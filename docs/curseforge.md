@@ -8,12 +8,13 @@ Made for WoW Forever, and works on Retail too. Everything on this page works wit
 
 ### A window in game
 
-Type `/wct` or click the WCT button on the minimap.
+Type `/wct` or click the WCT button on the minimap. The tabs sit as icons down the left side.
 
-- **Home**: the character you're on, with level, item level, gold, played time and time on this level. A chart of your level times, with your average, fastest and slowest level. On Forever, how much played time is left to max level at your recent pace.
-- **Today**: your biggest numbers since midnight (levels, boss kills, epics, mounts, gold made or lost, herbs, veins and more), and the newest moments from you and your friends.
-- **Characters**: every character on this WoW account, with realm, item level, zone, gold, professions, talents, level times and gear.
-- **Recipes**: browse any character's known recipes like the profession window, and **Who knows it?** finds a recipe across your characters and your friends'.
+- **Home**: the character you're on, on a card in its class color: portrait, level, an XP bar with this level's time, item level, gold, played time and a chart of your level times. On Forever, how much played time is left to max level at your recent pace. Under it **Today**, your biggest numbers since midnight (levels, boss kills, epics, mounts, gold made or lost, herbs, veins and more), and on the right the newest moments from you and your friends.
+- **Characters**: every character on this WoW account. Click one for its item level, realm, zone, gold, talents, level times and professions as skill bars, with its gear, highlights and reputations a click away. Your main wears a gold crown.
+- **Recipes**: click a profession's skill bar to browse its recipes like the profession window, and **Who knows it?** finds a recipe across your characters and your friends'.
+- **Friends**: the Battle.net friends who share with you, online first, with their characters, gear and level times.
+- **Sharing**: what goes to group chat and what friends get, and **Incognito** for a stretch of play you keep to yourself.
 - **Note**: a note per character, in a box you can lock anywhere on screen.
 - **Looks**: four themes, and the window can be resized.
 
