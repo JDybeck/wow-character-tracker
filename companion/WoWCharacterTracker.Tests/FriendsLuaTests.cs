@@ -513,6 +513,46 @@ public class FriendsLuaTests
         Assert.False(b.Lua("return ns.friendChatOn()").Boolean);
     }
 
+    // A new moment goes out within seconds, not with the next due send; a second one soon after waits
+    // MOMENT_GAP so a burst of loot can't flood Battle.net, and a moment in combat waits for it to end.
+    [Fact]
+    public void A_new_moment_reaches_friends_within_seconds_and_a_burst_is_paced()
+    {
+        var a = new Client(A, AFriends, ADb(AShares).Replace("items = {", "events = {},\n items = {"));
+        var b = new Client(B, BFriends, BDb(BReceives), files: [.. AllFiles, "Announce.lua"]);
+        a.Call("friendsTick");
+        b.Call("friendsTick");
+        Talk(a, b);
+        a.Run(60);
+
+        a.Lua("""
+            e = { kind = 'boss', guid = 'Player-1-0000000A', at = time(), level = 42, boss = 'Onyxia', groupSize = 40 }
+            table.insert(WoWCharacterTrackerDB.events, e)
+            ns.friendMoment(e)
+            """);
+        Talk(a, b, 5); // 5 seconds, far under GROUP_EVERY and ONLINE_EVERY
+        Assert.Single(b.Said(), "Deadbeck (JDybeck): Killed Onyxia!");
+
+        var before = Count(a, "DATA");
+        a.Lua("""
+            e = { kind = 'loot', guid = 'Player-1-0000000A', at = time(), level = 42, item = 'Thunderfury', itemId = 19019, quality = 5 }
+            table.insert(WoWCharacterTrackerDB.events, e)
+            ns.friendMoment(e)
+            """);
+        Talk(a, b, 5);
+        Assert.Equal(before, Count(a, "DATA")); // MOMENT_GAP since the last one
+        Talk(a, b, 20);
+        Assert.Contains(b.Said(), s => s.Contains("Thunderfury", StringComparison.Ordinal));
+
+        // Someone else's or a plain event: nothing extra goes.
+        before = Count(a, "DATA");
+        a.Run(60);
+        a.Lua("ns.friendMoment({ kind = 'loot', guid = 'Player-1-0000000C', at = time(), level = 12, item = 'X', itemId = 1, quality = 4 })");
+        a.Lua("ns.friendMoment({ kind = 'quest', guid = 'Player-1-0000000A', at = time() })");
+        Talk(a, b, 10);
+        Assert.Equal(before, Count(a, "DATA"));
+    }
+
     // Three boss kills under twelve newer epics: the highlights only hold the epics, the day counts all of it.
     [Fact]
     public void Day_counts_reach_a_friend_past_the_newest_highlights()
