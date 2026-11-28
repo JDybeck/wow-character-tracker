@@ -24,7 +24,7 @@ Nothing leaves your PC unless you set it up. See [Privacy](#privacy).
 **The addon on its own**, nothing else to install:
 
 - **Group lines**: one line in party / raid chat for dings, end boss kills, epic loot, new mounts, wins, profession milestones and hardcore deaths. You pick which.
-- **A window in game** (`/wct`): the character you're on with its level times and today's numbers, your characters on this account with gear and talents, and your notes.
+- **A window in game** (`/wct`): the character you're on with its level times and today's numbers, your characters on this account with gear, talents and professions, your friends' characters, and your notes.
 - **Sharing with Battle.net friends**: their characters in your window, yours in theirs, and their spot on your map if they allow it.
 
 **With the app on top** (Windows):
@@ -48,7 +48,7 @@ From then on the app waits in the tray and opens when you start WoW.
 
 **Home**: the character you're playing, how fast it's leveling, and your newest dings, kills, loot and mounts, each one a click from Discord.
 
-**Characters**: click a character for its overview, gear and bags, leveling and notes. Gear shows set bonuses, effects and enchants; Equipment Manager sets show what's in your bags or bank.
+**Characters**: click a character for its overview, gear and bags, leveling and notes. The overview leads with its item level and shows each profession as a skill bar that opens its recipes; your main wears a gold crown. Gear shows set bonuses, effects and enchants; Equipment Manager sets show what's in your bags or bank.
 
 <img src="docs/images/gear-and-bags.png" alt="A character's gear and bags in the app" width="640">
 
@@ -56,7 +56,13 @@ From then on the app waits in the tray and opens when you start WoW.
 
 ![The Items page: every item with who has it and where](docs/images/items.png)
 
-**Professions**: every profession on every character, yours and the ones friends share, with skill and max, so you see who can craft what.
+**Professions**: every profession on every character, yours and the ones friends share, with skill and max, so you see who can craft what. Search a recipe to find everyone who knows it.
+
+![The Professions page: every profession with its characters and skill bars](docs/images/professions.png)
+
+**Stats**: leaderboards for the day, week, month or all time, you against your friends or your own characters against each other: levels, quests, boss kills, epics, gold made and more, with an MVP podium on top.
+
+![The Stats page: the MVP podium and a board per stat](docs/images/stats.png)
 
 **Friends**: Battle.net friends with the addon can share their characters with you, gear and talents included, and you pick what they get of yours (gold and location only if you allow it). Nothing is shared until you say so.
 
