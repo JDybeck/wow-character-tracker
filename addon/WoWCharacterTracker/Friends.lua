@@ -322,6 +322,62 @@ function ns.friendsTick()
   end
 end
 
+-- A new moment (a highlight or a level time) goes to contacts within seconds instead of waiting for
+-- the next due send (up to GROUP_EVERY or ONLINE_EVERY plus a TICK, so friends saw your loot minutes
+-- late). It's the same DATA as always, and it still waits out combat and boss fights in Comms.lua.
+local MOMENT_WAIT = 3  -- seconds after a moment, so a burst of loot goes as one send
+local MOMENT_GAP = 20  -- at least this long between two sends to one contact
+local momentDue = {}   -- [account] = true: has a moment it hasn't been sent yet
+local momentWaiting = false
+
+local function isMoment(e)
+  if type(e) ~= "table" then return false end
+  if ns.isFriendHighlight(e) then return true end
+  return (e.kind == nil or e.kind == "level") and type(e.level) == "number" and type(e.seconds) == "number" and e.seconds > 0
+end
+
+local function scheduleMoments(wait)
+  if momentWaiting then return end
+  momentWaiting = true
+  C_Timer.After(wait, function()
+    momentWaiting = false
+    ns.sendMoments()
+  end)
+end
+
+-- Sends the character being played to every contact with a moment due, or waits for the ones that
+-- had a send less than MOMENT_GAP ago (or still have one queued) and tries again.
+function ns.sendMoments()
+  local s = ns.shareSettings()
+  if not s.enabled then momentDue = {} return end
+  local now, wait = time(), nil
+  for _, f in ipairs(online()) do
+    local contact = s.contacts[f.tag]
+    if momentDue[f.account] and contact and contact.share and heard[f.account] and not s.blocked[f.tag] then
+      local last = lastSent[f.account]
+      local left = last and MOMENT_GAP - (now - last.at) or 0
+      if left <= 0 and ns.comms.queued(f.account, "DATA") then left = MOMENT_WAIT end -- the older one goes first
+      if left > 0 then
+        wait = math.min(wait or left, left)
+      else
+        momentDue[f.account] = nil
+        sendCurrent(f, contact, false, true)
+      end
+    end
+  end
+  if wait then scheduleMoments(wait) else momentDue = {} end
+end
+
+-- Called for every recorded event (ns.addEvent), after the incognito check there.
+function ns.friendMoment(e)
+  if not isMoment(e) or e.guid ~= UnitGUID("player") then return end
+  if ns.inIncognito and ns.inIncognito(e.at, true) then return end -- friends paused: never shared
+  local s = ns.shareSettings()
+  if not s.enabled then return end
+  for _, f in ipairs(online()) do momentDue[f.account] = true end
+  scheduleMoments(MOMENT_WAIT)
+end
+
 local ticker
 function ns.startFriends()
   if ticker or not (C_Timer and C_Timer.NewTicker) then return end
