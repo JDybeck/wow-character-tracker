@@ -495,6 +495,7 @@ function ns.addEvent(e)
   -- line, screenshot or ask box, and the app skips it when the saved file brings it.
   if ns.incognitoActive() then return end
   if ns.announce then ns.announce(e) end -- guild/group chat (Announce.lua)
+  if ns.friendMoment then ns.friendMoment(e) end -- to friends within seconds (Friends.lua)
   local posted = wanted(e)
   local shot = posted and wantsScreenshot(e.kind)
   if shot then e.shot = true end

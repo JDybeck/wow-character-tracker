@@ -2,6 +2,14 @@
 
 The app shows the notes for a new version when it finds an update, and the newest three under **What's new**. Each release takes its notes from its section here. A section has an optional intro, then `### New` for features and `### Fixes and tweaks` for the rest, leave out the one that's empty.
 
+## v0.44.1
+
+Update the addon with the app (it does this by itself) and /reload in game. Friends get your moments sooner once they have it too.
+
+### Fixes and tweaks
+
+- **Friends see your moments within seconds.** Loot, boss kills, level-ups and other moments used to reach friends only with the next regular update of your character: up to 2 minutes later in a group, 5 minutes when they're elsewhere. Now a moment goes out a few seconds after it happens. A burst of loot goes as one message, and each friend gets at most one every 20 seconds, so Battle.net isn't flooded. Messages still wait out combat and boss fights.
+
 ## v0.44.0
 
 Update the addon with the app (it does this by itself) and /reload in game.
