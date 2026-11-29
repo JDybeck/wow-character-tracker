@@ -129,9 +129,20 @@ static class WeeklyRecap
             Add($"🛡️ Item level {Ilvl(ilvlFrom)} to **{Ilvl(ilvlTo)}**", 2);
 
         // Gold: what it spent and made over the week, each on its own (a 900g mount bought on a week
-        // that made 600g is "Spent 900g, made 600g", not "Spent 300g"). Under a gold either way is left out.
+        // that made 600g is "Spent 900g, made 600g", not "Spent 300g"). Gold that changed between one
+        // day's end and the next one's start (a change the addon hadn't saved yet at logout) counts
+        // too, so spent minus made is always what it had at the end against the start. Under a gold
+        // either way is left out.
         var (spent, made) = (0L, 0L);
-        foreach (var d in days) { var (s, m) = Gold(d); spent += s; made += m; }
+        DayTotals? before = null;
+        foreach (var d in days.Where(d => d.Money > 0 || d.MoneyStart > 0))
+        {
+            var (s, m) = Gold(d);
+            var between = before is null ? 0 : d.MoneyStart - before.Money;
+            spent += s + Math.Max(0, -between);
+            made += m + Math.Max(0, between);
+            before = d;
+        }
         var goldParts = new[] { (spent, "Spent"), (made, "Made") }
             .Where(x => x.Item1 >= 10000).OrderByDescending(x => x.Item1).ToList();
         if (goldParts.Count > 0)
@@ -157,7 +168,6 @@ static class WeeklyRecap
     // missed) goes to spent or made by its sign.
     internal static (long Spent, long Made) Gold(DayTotals d)
     {
-        if (d.Money <= 0 && d.MoneyStart <= 0 && d.Spent == 0 && d.Earned == 0) return (0, 0);
         var rest = d.Money - d.MoneyStart - (d.Earned - d.Spent);
         return (d.Spent + Math.Max(0, -rest), d.Earned + Math.Max(0, rest));
     }

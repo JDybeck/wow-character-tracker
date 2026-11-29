@@ -111,11 +111,13 @@ public class WeeklyRecapTests
             Day("y1", 19, moneyStart: 569_0000, money: 17_0000),                                            // 552g less, before spent was counted
             Day("y1", 20, moneyStart: 17_0000, money: 55_0000) with { Spent = 900_0000, Earned = 938_0000 }, // the mount
             Day("y1", 21, moneyStart: 55_0000, money: 65_0000) with { Spent = 2_0000, Earned = 5_0000 },     // 7g the addon missed
+            Day("y1", 22, moneyStart: 35_0000, money: 35_0000),                                             // 30g gone between days
         ];
 
         var week = Assert.Single(WeeklyRecap.Build([Zeb], [], days, Slot));
 
-        Assert.Equal(["💸 Spent **1,454g**, made 1,014g"], week.Lines);
+        // Spent minus made is the week's end against its start: 1,484 - 1,168 = 351 - 35.
+        Assert.Equal(["💸 Spent **1,484g**, made 1,168g"], week.Lines);
     }
 
     [Fact]
