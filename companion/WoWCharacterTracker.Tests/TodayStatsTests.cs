@@ -64,6 +64,29 @@ public class TodayStatsTests
         Assert.Equal((30.0, 32.5, 5000.0, 25000.0), (t.Get("ilvlStart").Number, t.Get("ilvl").Number, t.Get("moneyStart").Number, t.Get("money").Number));
     }
 
+    // Each change in gold adds to the day's spent or earned, so buying a mount and selling loot
+    // both show; the first gold seen in a session is only where counting starts.
+    [Fact]
+    public void Gold_spent_and_earned_count_each_change()
+    {
+        var (script, _) = Load();
+        script.DoString("""
+            gold = 5000000
+            function GetMoney() return gold end
+            ns.todaySnapshot({ guid = 'Player-1-0000000A', money = gold }) -- logging in: 500g
+            gold = 5600000 ns.todayMoney()                                  -- +60g
+            gold = 1000000 ns.todayMoney()                                  -- a 460g mount
+            ns.todaySnapshot({ guid = 'Player-1-0000000A', money = gold })  -- a snapshot with the same gold
+            gold = 1250000 ns.todayMoney()                                  -- +25g
+            """);
+        var t = script.DoString("return WoWCharacterTrackerDB.today['Player-1-0000000A']").Table;
+        Assert.Equal((4600000.0, 850000.0, 5000000.0, 1250000.0),
+            (t.Get("spent").Number, t.Get("earned").Number, t.Get("moneyStart").Number, t.Get("money").Number));
+
+        var day = Assert.Single(WoWCharacterTracker.Services.SavedVariables.ReadDays(script.DoString("return { ['Player-1-0000000A'] = { ['2026-11-09'] = WoWCharacterTrackerDB.today['Player-1-0000000A'] } }")));
+        Assert.Equal((4600000L, 850000L), (day.Spent, day.Earned));
+    }
+
     // The finished day is kept for the Stats page (the newest 8 per character), and the app reads it.
     [Fact]
     public void A_finished_day_is_kept_and_read_by_the_app()

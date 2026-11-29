@@ -93,10 +93,43 @@ public class WeeklyRecapTests
             "📜 20 quests done",
             "🌿 Gathered 3 herbs",
             "🛡️ Item level 40 to **45.5**",
-            "💰 **+150g**",
+            "💰 Made **150g**",
             "🪦 Died once",
         ], weeks[0].Lines);
         Assert.Equal(["⬆️ Levelled from **11** to **12** in 10m 0s"], weeks[1].Lines);
+    }
+
+    // A 900g mount on a week that also made gold is "Spent 900g, made ..." (it used to say only the
+    // difference over the week). Days the addon counted say spent and earned; older days only their
+    // start and end, which count by their sign.
+    [Fact]
+    public void Gold_spent_and_made_are_each_counted()
+    {
+        DayTotals[] days =
+        [
+            Day("y1", 17, moneyStart: 351_0000, money: 415_0000),                                           // made 64g
+            Day("y1", 19, moneyStart: 569_0000, money: 17_0000),                                            // 552g less, before spent was counted
+            Day("y1", 20, moneyStart: 17_0000, money: 55_0000) with { Spent = 900_0000, Earned = 938_0000 }, // the mount
+            Day("y1", 21, moneyStart: 55_0000, money: 65_0000) with { Spent = 2_0000, Earned = 5_0000 },     // 7g the addon missed
+        ];
+
+        var week = Assert.Single(WeeklyRecap.Build([Zeb], [], days, Slot));
+
+        Assert.Equal(["💸 Spent **1,454g**, made 1,014g"], week.Lines);
+    }
+
+    [Fact]
+    public void Gold_under_a_gold_either_way_is_left_out()
+    {
+        DayTotals[] days =
+        [
+            Day("y1", 20, quests: 1, moneyStart: 100_0000, money: 99_5000),
+            Day("y1", 21, moneyStart: 99_5000, money: 300_0000) with { Spent = 2000, Earned = 200_7000 },
+        ];
+
+        var week = Assert.Single(WeeklyRecap.Build([Zeb], [], days, Slot));
+
+        Assert.Equal(["📜 1 quest done", "💰 Made **200g**"], week.Lines);
     }
 
     [Fact]
