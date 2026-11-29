@@ -120,6 +120,22 @@ public class WeeklyRecapTests
         Assert.Equal(["💸 Spent **1,484g**, made 1,168g"], week.Lines);
     }
 
+    // Feeding your bank character isn't spending, and what it gets isn't made.
+    [Fact]
+    public void Gold_mailed_between_your_own_characters_is_left_out()
+    {
+        DayTotals[] days =
+        [
+            Day("y1", 20, moneyStart: 500_0000, money: 290_0000) with { Spent = 10_0000, ToAlts = 200_0000 },
+            Day("y2", 20, quests: 1, moneyStart: 0, money: 200_0000) with { FromAlts = 200_0000 },
+        ];
+
+        var weeks = WeeklyRecap.Build([Zeb, Ronnie], [], days, Slot);
+
+        Assert.Equal(["💸 Spent **10g**"], weeks.Single(w => w.Title.StartsWith("Zeb", StringComparison.Ordinal)).Lines);
+        Assert.Equal(["📜 1 quest done"], weeks.Single(w => w.Title.StartsWith("Ronnie", StringComparison.Ordinal)).Lines);
+    }
+
     [Fact]
     public void Gold_under_a_gold_either_way_is_left_out()
     {

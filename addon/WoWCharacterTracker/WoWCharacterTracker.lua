@@ -32,6 +32,7 @@ function on.ADDON_LOADED(name)
 end
 
 function on.PLAYER_LOGIN()
+  ns.todayWatchMail() -- gold mailed between your own characters isn't spent or earned (Today.lua)
   -- Forever only, once per account: the stress test's characters (Cleanup.lua). Before onLogin, so
   -- nothing from them is used; the character being played always stays.
   local db = WoWCharacterTrackerDB

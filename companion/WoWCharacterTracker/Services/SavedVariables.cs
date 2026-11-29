@@ -62,7 +62,7 @@ static class SavedVariables
     static DayTotals Day(string guid, Table t) =>
         new(guid, S(t, "day"), N(t, "ilvlStart"), N(t, "ilvl"), (long)N(t, "moneyStart"), (long)N(t, "money"),
             (int)N(t, "quests"), (int)N(t, "herbs"), (int)N(t, "ore"), (int)N(t, "skins"), (int)N(t, "fish"))
-        { Spent = (long)N(t, "spent"), Earned = (long)N(t, "earned") };
+        { Spent = (long)N(t, "spent"), Earned = (long)N(t, "earned"), ToAlts = (long)N(t, "toAlts"), FromAlts = (long)N(t, "fromAlts") };
 
     // gameSettings: the In game settings as changed in the addon's options page (Shared.lua editSettings).
     internal static InGameSettings? ReadInGame(DynValue value)

@@ -87,6 +87,39 @@ public class TodayStatsTests
         Assert.Equal((4600000L, 850000L), (day.Spent, day.Earned));
     }
 
+    // Gold mailed to your own bank character, or taken from a mail it sent, is a transfer: neither
+    // spent nor earned. Mail to or from anyone else still is.
+    [Fact]
+    public void Gold_mailed_between_your_own_characters_is_neither_spent_nor_earned()
+    {
+        var (script, _) = Load();
+        script.DoString("""
+            WoWCharacterTrackerDB.chars = { ['Player-1-0000000B'] = { char = 'Bank' } }
+            gold, sendMoney = 5000000, 0
+            inbox = { { 'Bank', 200000 }, { 'Stranger', 50000 } }
+            function GetMoney() return gold end
+            function GetSendMailMoney() return sendMoney end
+            function SendMail() end
+            function TakeInboxMoney() end
+            function GetInboxHeaderInfo(i) return nil, nil, inbox[i][1], 'subject', inbox[i][2] end
+            function hooksecurefunc(name, after)
+              local before = _G[name]
+              _G[name] = function(...) before(...) after(...) end
+            end
+            ns.todayWatchMail()
+            ns.todaySnapshot({ guid = 'Player-1-0000000A', money = gold })
+            sendMoney = 1000000 SendMail('bank-Realm', 'gold', '')   -- 100g to your bank
+            gold = 3999970 ns.todayMoney()                           -- and 30c postage
+            sendMoney = 100000 SendMail('Stranger', 'gold', '')      -- 10g to someone else
+            gold = 3899940 ns.todayMoney()
+            TakeInboxMoney(1) gold = 4099940 ns.todayMoney()         -- 20g back from the bank
+            TakeInboxMoney(2) gold = 4149940 ns.todayMoney()         -- 5g from someone else
+            """);
+        var t = script.DoString("return WoWCharacterTrackerDB.today['Player-1-0000000A']").Table;
+        Assert.Equal((1000000.0, 200000.0, 100060.0, 50000.0),
+            (t.Get("toAlts").Number, t.Get("fromAlts").Number, t.Get("spent").Number, t.Get("earned").Number));
+    }
+
     // The finished day is kept for the Stats page (the newest 8 per character), and the app reads it.
     [Fact]
     public void A_finished_day_is_kept_and_read_by_the_app()

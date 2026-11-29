@@ -131,8 +131,8 @@ static class WeeklyRecap
         // Gold: what it spent and made over the week, each on its own (a 900g mount bought on a week
         // that made 600g is "Spent 900g, made 600g", not "Spent 300g"). Gold that changed between one
         // day's end and the next one's start (a change the addon hadn't saved yet at logout) counts
-        // too, so spent minus made is always what it had at the end against the start. Under a gold
-        // either way is left out.
+        // too, so spent minus made is what it had at the end against the start, apart from gold mailed
+        // between your own characters. Under a gold either way is left out.
         var (spent, made) = (0L, 0L);
         DayTotals? before = null;
         foreach (var d in days.Where(d => d.Money > 0 || d.MoneyStart > 0))
@@ -165,10 +165,10 @@ static class WeeklyRecap
 
     // A day's gold spent and made, in copper. The addon counts both as the gold moves (Spent, Earned);
     // whatever its start and end differ by beyond that (days from before it counted, or a change it
-    // missed) goes to spent or made by its sign.
+    // missed) goes to spent or made by its sign. Gold mailed between your own characters is neither.
     internal static (long Spent, long Made) Gold(DayTotals d)
     {
-        var rest = d.Money - d.MoneyStart - (d.Earned - d.Spent);
+        var rest = d.Money - d.MoneyStart - (d.Earned - d.Spent) - (d.FromAlts - d.ToAlts);
         return (d.Spent + Math.Max(0, -rest), d.Earned + Math.Max(0, rest));
     }
 
