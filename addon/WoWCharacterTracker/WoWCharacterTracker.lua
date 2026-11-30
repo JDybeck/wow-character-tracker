@@ -32,6 +32,7 @@ function on.ADDON_LOADED(name)
 end
 
 function on.PLAYER_LOGIN()
+  ns.todayWatchMail() -- gold mailed between your own characters isn't spent or earned (Today.lua)
   -- Forever only, once per account: the stress test's characters (Cleanup.lua). Before onLogin, so
   -- nothing from them is used; the character being played always stays.
   local db = WoWCharacterTrackerDB
@@ -224,8 +225,12 @@ on.PLAYER_GUILD_UPDATE = snapshotSoon
 
 -- ...and money, which changes a lot (every loot and vendor), so at most every few seconds, and only
 -- the money and currency fields.
+-- (Today's gold spent and earned counts each change right away, Today.lua.)
 local moneyChanged = ns.debounce(3, function() ns.saveMoney() end)
-on.PLAYER_MONEY = moneyChanged
+function on.PLAYER_MONEY()
+  ns.todayMoney()
+  moneyChanged()
+end
 on.CURRENCY_DISPLAY_UPDATE = moneyChanged
 
 -- Today's quests and gathering (Today.lua).

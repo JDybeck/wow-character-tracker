@@ -4,7 +4,7 @@ namespace WoWCharacterTracker.Services.Discord;
 
 // The weekly recap: once a week, on the day and hour picked under Sharing (Sunday 20:00 by default,
 // local time), one post to the tab's webhooks with what each of your characters did that week:
-// "Levelled 41 to 48", the epics and mounts it got, bosses, quests, gold, item level, professions.
+// "Levelled 41 to 48", the epics and mounts it got, bosses, quests, gold spent and made, item level, professions.
 // Your own progress only, no comparing with friends (that's the Stats page). The app may be closed at
 // that time, so a missed recap still posts when it opens, for the week up to the planned time,
 // unless that was more than CatchUp ago (no recap days late).
@@ -128,10 +128,29 @@ static class WeeklyRecap
         if (ilvlFrom > 0 && Math.Round(ilvlTo - ilvlFrom, 1) >= 0.1)
             Add($"🛡️ Item level {Ilvl(ilvlFrom)} to **{Ilvl(ilvlTo)}**", 2);
 
-        // Gold: what it had at the start of its first day against the end of its last.
-        var moneyDays = days.Where(d => d.Money > 0 || d.MoneyStart > 0).ToList();
-        if (moneyDays.Count > 0 && moneyDays[^1].Money - moneyDays[0].MoneyStart is var gold && Math.Abs(gold) >= 10000)
-            Add(gold > 0 ? $"💰 **+{Format.Gold(gold)}**" : $"💸 Spent {Format.Gold(-gold)}");
+        // Gold: what it spent and made over the week, each on its own (a 900g mount bought on a week
+        // that made 600g is "Spent 900g, made 600g", not "Spent 300g"). Gold that changed between one
+        // day's end and the next one's start (a change the addon hadn't saved yet at logout) counts
+        // too, so spent minus made is what it had at the end against the start, apart from gold mailed
+        // between your own characters. Under a gold either way is left out.
+        var (spent, made) = (0L, 0L);
+        DayTotals? before = null;
+        foreach (var d in days.Where(d => d.Money > 0 || d.MoneyStart > 0))
+        {
+            var (s, m) = Gold(d);
+            var between = before is null ? 0 : d.MoneyStart - before.Money;
+            spent += s + Math.Max(0, -between);
+            made += m + Math.Max(0, between);
+            before = d;
+        }
+        var goldParts = new[] { (spent, "Spent"), (made, "Made") }
+            .Where(x => x.Item1 >= 10000).OrderByDescending(x => x.Item1).ToList();
+        if (goldParts.Count > 0)
+        {
+            var line = $"{goldParts[0].Item2} **{Format.Gold(goldParts[0].Item1)}**";
+            if (goldParts.Count > 1) line += $", {goldParts[1].Item2.ToLowerInvariant()} {Format.Gold(goldParts[1].Item1)}";
+            Add((goldParts[0].Item2 == "Spent" ? "💸 " : "💰 ") + line);
+        }
 
         var duels = Kind("duel", "makgora").Count(e => !e.Lost);
         var bgs = Kind("bg").Count(e => !e.Lost);
@@ -142,6 +161,15 @@ static class WeeklyRecap
         if (deaths > 0) Add($"🪦 Died {(deaths == 1 ? "once" : $"{deaths} times")}", 0);
 
         return lines.Count == 0 ? null : new Week($"{c.Name}, level {c.Level}", lines, score);
+    }
+
+    // A day's gold spent and made, in copper. The addon counts both as the gold moves (Spent, Earned);
+    // whatever its start and end differ by beyond that (days from before it counted, or a change it
+    // missed) goes to spent or made by its sign. Gold mailed between your own characters is neither.
+    internal static (long Spent, long Made) Gold(DayTotals d)
+    {
+        var rest = d.Money - d.MoneyStart - (d.Earned - d.Spent) - (d.FromAlts - d.ToAlts);
+        return (d.Spent + Math.Max(0, -rest), d.Earned + Math.Max(0, rest));
     }
 
     // The post, or null when none of your characters did anything that week.

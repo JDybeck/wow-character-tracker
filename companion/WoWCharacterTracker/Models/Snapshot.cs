@@ -51,6 +51,14 @@ record DayTotals(string Guid, string Day, double IlvlStart, double Ilvl, long Mo
     public int Duels { get; init; }
     public int Battlegrounds { get; init; }
     public int Deaths { get; init; }
+
+    // Copper spent and made that day, counted by the addon as the gold moved (Today.lua).
+    // A day with neither has only its start and end (MoneyStart, Money).
+    public long Spent { get; init; }
+    public long Earned { get; init; }
+    // Copper mailed to and taken from your own other characters that day: neither spent nor made.
+    public long ToAlts { get; init; }
+    public long FromAlts { get; init; }
 }
 
 // Everything read for one game tab: events, character snapshots, what each character carries, and

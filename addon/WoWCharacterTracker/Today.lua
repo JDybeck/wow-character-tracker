@@ -1,7 +1,7 @@
 -- Today's numbers per character that aren't events: quests turned in, gold made or lost, item
 -- level gained, herbs, veins, skins and fish gathered. WoWCharacterTrackerDB.today[guid] holds one day
--- ({ day = "2026-11-09", ilvlStart, ilvl, moneyStart, money, quests, herbs, ore, skins, fish }) and
--- starts over on the next. ns.todayStats ranks them with the event counts for the Home tab (the
+-- ({ day = "2026-11-09", ilvlStart, ilvl, moneyStart, money, spent, earned, toAlts, fromAlts, quests,
+-- herbs, ore, skins, fish }) and starts over on the next. ns.todayStats ranks them with the event counts for the Home tab (the
 -- app's TodayStats, same order). No game calls at load, so the app's tests load it.
 local ADDON, ns = ...
 
@@ -71,19 +71,101 @@ function ns.onQuestTurnedIn(questID)
   ns.todayCount("quests")
 end
 
+-- The last gold seen this session ({ guid, money }), so each change counts as spent or earned.
+local lastMoney
+local note -- a line for /wct gather's trace (below)
+
+-- Gold on its way to or from one of your own characters by mail ({ copper, at }): the next change
+-- in gold that way is a transfer (toAlts / fromAlts), not spent or earned.
+local mailOut, mailIn
+local MAIL_WAIT = 60 -- seconds the change may take to show
+
+-- Whether a mail name ("Zeb" or "Zeb-Realm") is one of your own characters.
+local function ownName(name)
+  name = type(name) == "string" and name:match("^[^-]+")
+  if not name or name == "" then return false end
+  name = name:lower()
+  for _, c in pairs(WoWCharacterTrackerDB and WoWCharacterTrackerDB.chars or {}) do
+    if type(c) == "table" and type(c.char) == "string" and c.char:lower() == name then return true end
+  end
+  return false
+end
+
+-- Takes what's pending of a transfer from a change in gold; returns what's left of the change.
+local function fromMail(pending, amount)
+  if not pending or GetTime() - pending.at > MAIL_WAIT or pending.copper <= 0 then return amount, 0 end
+  local taken = math.min(amount, pending.copper)
+  pending.copper = pending.copper - taken
+  return amount - taken, taken
+end
+
 -- Item level and gold now (from the saved snapshot, so values the game can't give right now are
--- skipped); the first of the day is the start.
+-- skipped); the first of the day is the start. Every change in gold since the last one seen this
+-- session adds to the day's spent or earned (copper), so a day that bought a 900g mount and made
+-- 600g says both, not only "300g less".
 function ns.todaySnapshot(info)
-  local t = info and todayFor(info.guid or UnitGUID("player"))
+  local guid = info and (info.guid or UnitGUID("player"))
+  local t = todayFor(guid)
   if not t then return end
   if type(info.ilvl) == "number" and info.ilvl > 0 then
     t.ilvl = info.ilvl
     t.ilvlStart = t.ilvlStart or info.ilvl
   end
   if type(info.money) == "number" then
+    if lastMoney and lastMoney.guid == guid then
+      local moved, alts = info.money - lastMoney.money, 0
+      if moved > 0 then
+        moved, alts = fromMail(mailIn, moved)
+        if alts > 0 then t.fromAlts = (t.fromAlts or 0) + alts end
+        if moved > 0 then t.earned = (t.earned or 0) + moved end
+      elseif moved < 0 then
+        moved, alts = fromMail(mailOut, -moved)
+        if alts > 0 then t.toAlts = (t.toAlts or 0) + alts end
+        if moved > 0 then t.spent = (t.spent or 0) + moved end
+      end
+    end
+    lastMoney = { guid = guid, money = info.money }
     t.money = info.money
     t.moneyStart = t.moneyStart or info.money
   end
+end
+
+-- Gold mailed to one of your own characters, or taken from a mail one of them sent, moves between
+-- your characters: it's left out of spent and earned. Hooks the mail calls once (PLAYER_LOGIN), so
+-- the mailbox and mail addons that use the same calls are both seen.
+function ns.todayWatchMail()
+  if ns.todayWatchingMail or not hooksecurefunc then return end
+  ns.todayWatchingMail = true
+  if SendMail and GetSendMailMoney then
+    hooksecurefunc("SendMail", function(recipient)
+      local copper = ns.plain(GetSendMailMoney())
+      if type(copper) == "number" and copper > 0 and ownName(ns.plain(recipient)) then
+        mailOut = { copper = copper, at = GetTime() }
+        note("mail to own character: " .. copper)
+      end
+    end)
+  end
+  local function taking(index)
+    if not GetInboxHeaderInfo then return end
+    local _, _, sender, _, copper = GetInboxHeaderInfo(index)
+    copper = ns.plain(copper)
+    if type(copper) == "number" and copper > 0 and ownName(ns.plain(sender)) then
+      if mailIn and GetTime() - mailIn.at <= MAIL_WAIT then copper = copper + mailIn.copper end
+      mailIn = { copper = copper, at = GetTime() }
+      note("mail from own character: " .. copper)
+    end
+  end
+  for _, name in ipairs({ "TakeInboxMoney", "AutoLootMailItem" }) do
+    if _G[name] then hooksecurefunc(name, taking) end
+  end
+end
+
+-- Each change in gold as it happens (PLAYER_MONEY), so buying and selling within seconds of each
+-- other still count as spent and earned instead of evening out.
+function ns.todayMoney()
+  local ok, money = pcall(GetMoney)
+  money = ok and ns.plain(money)
+  if type(money) == "number" then ns.todaySnapshot({ money = money }) end
 end
 
 -- Gathering: the cast says what (by the base spells' names, so any rank and language), the loot
@@ -101,7 +183,7 @@ local spellName = ns.spellName
 
 -- The last gathering casts and loot windows, for /wct gather (kept while logged in).
 local trace = {}
-local function note(line)
+function note(line)
   trace[#trace + 1] = date("%H:%M:%S") .. " " .. line
   if #trace > 15 then table.remove(trace, 1) end
 end
