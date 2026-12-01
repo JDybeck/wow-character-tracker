@@ -142,6 +142,7 @@ local function matchArgs(list, text)
 end
 
 -- From CHAT_MSG_LOOT: rare and better (or followed) loot anyone in the party got, while in a run.
+-- Quest items (a boss's head for a weekly quest) aren't loot.
 function ns.runLoot(text)
   text = ns.plain(text)
   if type(text) ~= "string" then return end
@@ -160,6 +161,7 @@ function ns.runLoot(text)
   local itemId = tonumber(link:match("item:(%d+)"))
   local name = link:match("%[(.-)%]")
   if not itemId or not name then return end
+  if ns.isQuestItem(link) then return end
   local quality = ns.itemQuality(link)
   if not ns.isFollowed(itemId) and (not quality or quality < 3 or ns.isRareReagent(link, quality)) then return end
   if #run.drops >= MAX_DROPS then return end
