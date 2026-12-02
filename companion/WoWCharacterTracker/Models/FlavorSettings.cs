@@ -55,6 +55,10 @@ class FlavorSettings
     public bool PostMounts { get; set; } = true;
     public bool PostBosses { get; set; }
     public bool PostDeaths { get; set; }
+    // Deaths of characters that aren't hardcore ("died"), PvP ones on their own. Off by default: the
+    // addon only records them while one of these is on.
+    public bool PostDied { get; set; }
+    public bool PostPvpDied { get; set; }
     public bool FirstBossKillOnly { get; set; } = true; // each character's first kill of each end boss, not the farming after
     // Dungeon runs (Runs.lua, not on Retail): one post per 5-player dungeon run with its bosses, the
     // group and who got what, in place of the run's loot posts (legendaries and the end boss still post on their own).
@@ -328,6 +332,7 @@ class FlavorSettings
         (PostMaxLevel, PostDuels, PostMakgora, PostBattlegrounds, PostMPlus, PostPvp) = (d.PostMaxLevel, d.PostDuels, d.PostMakgora, d.PostBattlegrounds, d.PostMPlus, d.PostPvp);
         (PostProfessions, ProfessionSteps, PostAchievements, PostWeekly) = (d.PostProfessions, [.. d.ProfessionSteps], d.PostAchievements, d.PostWeekly);
         (PostReputations, ReputationFrom) = (d.PostReputations, d.ReputationFrom);
+        (PostDied, PostPvpDied) = (d.PostDied, d.PostPvpDied);
         (MPlusSteps, PvpSteps) = ([.. d.MPlusSteps], [.. d.PvpSteps]);
         Screenshot = new(d.Screenshot);
         PostScreenshot = new(d.PostScreenshot);
@@ -397,6 +402,7 @@ class FlavorSettings
         "run" => PostRuns && (e.Cleared || e.Drops.Length > 0) && SkipBossBecause(e) is null,
         "keyrun" => PostKeyRuns && e.KeyLevel >= KeyRunMinLevel && (e.Timed || !KeyRunTimedOnly),
         "death" => PostDeaths,
+        "died" => e.Pvp ? PostPvpDied : PostDied,
         "duel" => PostDuels && !e.Lost, // only wins are posted
         "makgora" => PostMakgora && !e.Lost,
         "bg" => PostBattlegrounds && !e.Lost,

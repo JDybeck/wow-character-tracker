@@ -168,14 +168,16 @@ class Config
         return Webhooks.Where(w => ids.Contains(w.Id)).ToList();
     }
 
-    // The tab's webhooks that take this character: only those for its ruleset (games with rulesets)
-    // and only those that post for one of its tags. Events and posts from the app both go by this.
-    public List<WebhookInfo> WebhooksFor(Flavor f, string guid, string ruleset, bool hardcore)
+    // The tab's webhooks that take this character: only those for its ruleset (games with rulesets),
+    // only those that post for one of its tags and, for a moment (Moments.KeyOf), only those that take
+    // that moment. Events and posts from the app both go by this.
+    public List<WebhookInfo> WebhooksFor(Flavor f, string guid, string ruleset, bool hardcore, string? moment = null)
     {
         var tags = TagsOf(guid);
         return ActiveWebhooks(f)
             .Where(w => !f.HasRulesets || w.AcceptsRuleset(ruleset, hardcore))
             .Where(w => w.AcceptsTags(tags))
+            .Where(w => w.AcceptsMoment(moment))
             .ToList();
     }
 

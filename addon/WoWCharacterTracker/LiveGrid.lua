@@ -11,7 +11,7 @@ local SHORT = {
   boss = "b", instance = "I", item = "m", itemId = "M", quality = "q", gold = "G", killer = "K",
   mount = "w", bought = "B", shot = "S", group = "P", groupSize = "Z", money = "N", crests = "R",
   maxLevel = "X", guild = "U", surname = "L", opponent = "O", fled = "F", rating = "T", step = "H", bracket = "D", talentExport = "J", talentCalc = "Q", region = "A", lost = "Y", opponentInfo = "V", keystone = "W", zoneType = "f",
-  mplusScore = "j", pvpRatings = "pr", faction = "fa", spellId = "sp", keyLevel = "kl", upgrades = "ku", profession = "pf", boe = "be", mat = "mt", askedKind = "ak", midBoss = "mb", run = "rn", bosses = "bs", drops = "dr", cleared = "cl", achievement = "an", achievementId = "ai", reputation = "rp", factionId = "fi", renown = "rr", quest = "qn", sell = "sv", bag = "sb", extras = "ex", -- single letters are used up, so new keys get two
+  mplusScore = "j", pvpRatings = "pr", faction = "fa", spellId = "sp", keyLevel = "kl", upgrades = "ku", profession = "pf", boe = "be", mat = "mt", askedKind = "ak", midBoss = "mb", run = "rn", bosses = "bs", drops = "dr", cleared = "cl", achievement = "an", achievementId = "ai", reputation = "rp", factionId = "fi", renown = "rr", quest = "qn", sell = "sv", bag = "sb", extras = "ex", pvp = "pv", -- single letters are used up, so new keys get two
 }
 
 -- Too long for the data grid; these only reach the app through the saved file. (The talent
@@ -443,7 +443,7 @@ end
 
 -- How long to wait before a normal screenshot, so the moment is on screen (the ding glow, the
 -- boss corpse, the death screen).
-local SHOT_DELAY = { level = 1.0, boss = 1.5, keyrun = 2.0, loot = 0.3, mount = 0.5, death = 0.2 }
+local SHOT_DELAY = { level = 1.0, boss = 1.5, keyrun = 2.0, loot = 0.3, mount = 0.5, death = 0.2, died = 0.2 }
 
 -- Will the app post this event? Settings.lua carries the app's "What gets posted" choices, so
 -- the addon only sends events live (and screenshots them) when they'll actually be posted.
@@ -476,6 +476,7 @@ local function wanted(e)
     if not k or not k.on or (e.keyLevel or 0) < (k.min or 0) then return false end
     return not k.timed or (e.upgrades or 0) > 0
   end
+  if e.kind == "died" then return post[e.pvp and "pvpdied" or "died"] and true or false end -- PvP deaths have their own row
   if e.lost then return false end -- duels and Mak'gora: only wins are posted
   return post[e.kind] and true or false
 end

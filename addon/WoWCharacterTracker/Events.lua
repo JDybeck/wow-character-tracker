@@ -633,7 +633,8 @@ end
 
 -- What killed you, from the game's death recap (the combat log is off limits on newer clients): the
 -- newest hit, by its time when it has one, else the last listed. An attacker's name, or falling,
--- drowning and so on as "Falling". Nil when the recap is empty or has none.
+-- drowning and so on as "Falling". Nil when the recap is empty or has none. Second: true when the
+-- newest hit came from another player.
 local function deathCause()
   if not (DeathRecap_HasEvents and DeathRecap_GetEvents) then return nil end
   local ok, events = pcall(function() return DeathRecap_HasEvents() and DeathRecap_GetEvents() end)
@@ -647,8 +648,16 @@ local function deathCause()
     environment = tostring(environment)
     return environment:sub(1, 1):upper() .. environment:sub(2):lower()
   end
-  local source = ns.plain(last.sourceName)
-  return source ~= "" and source or nil
+  local source, sourceGuid = ns.plain(last.sourceName), ns.plain(last.sourceGUID)
+  local byPlayer = type(sourceGuid) == "string" and sourceGuid:find("^Player%-") ~= nil
+  return source ~= "" and source or nil, byPlayer
+end
+
+-- A death in a battleground or arena counts as PvP whoever got the last hit.
+local function inPvpInstance()
+  if not IsInInstance then return false end
+  local _, kind = IsInInstance()
+  return kind == "pvp" or kind == "arena"
 end
 
 -- PLAYER_DEAD has been seen firing twice for one death on Forever (a hunter, cause unknown), and a
@@ -663,9 +672,29 @@ local function writeDeath()
   ns.saveSnapshot()
 end
 
+-- Any other death ("died"): only recorded when the app posts that kind (the Deaths or PvP deaths
+-- row), so a character that dies a lot doesn't fill the history for nothing.
+local function writeDied()
+  deathWaiting = false
+  lastDeathAt = time()
+  local killer, byPlayer = deathCause()
+  local pvp = byPlayer or inPvpInstance()
+  local post = ns.postRules()
+  if not (post and post[pvp and "pvpdied" or "died"]) then return end
+  ns.record("died", { killer = killer, pvp = pvp or nil })
+end
+
 function ns.recordDeath()
-  if not ns.isHardcore() then return end
   if UnitIsFeignDeath and UnitIsFeignDeath("player") then return end
+  if not ns.isHardcore() then
+    local post = ns.postRules()
+    if not (post and (post.died or post.pvpdied)) then return end
+    if deathWaiting or time() - lastDeathAt < DEATH_COOLDOWN then return end
+    if deathCause() or not C_Timer then return writeDied() end
+    deathWaiting = true
+    C_Timer.After(0.5, writeDied)
+    return
+  end
   if deathWaiting or time() - lastDeathAt < DEATH_COOLDOWN then return end
   -- The recap can land a moment after the event: one short wait when it's still empty.
   if deathCause() or not C_Timer then return writeDeath() end

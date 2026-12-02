@@ -103,7 +103,7 @@ public class MomentsTests
         Assert.Equal(announced.Order(), Moments.All.Select(m => m.Announce).OfType<string>().Order());
         // The defaults (boss, rare, epic) are among the moments that can be asked about.
         Assert.Subset(Moments.All.Select(m => m.Ask).OfType<string>().ToHashSet(), FlavorSettings.AllAskKinds.ToHashSet());
-        Assert.Equal(["followed"], Moments.All.Where(m => m.Ask is null).Select(m => m.Key).Where(k => k != "run"));
+        Assert.Equal(["followed"], Moments.All.Where(m => m.Ask is null).Select(m => m.Key).Where(k => k is not ("run" or "died" or "pvpdied")));
     }
 
     // A config from before legacy achievements, on any preset, is still that preset once the new row

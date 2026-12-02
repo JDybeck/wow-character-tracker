@@ -18,6 +18,7 @@ static class EventKinds
         new("run", "Dungeon runs", NoRatings: true), // no screenshot: it's saved minutes after the moment
         new("keyrun", "Mythic+ runs", Shot: true, Highlight: true, RatingsOnly: true),
         new("death", "Deaths", Shot: true, Highlight: true, NoRatings: true),
+        new("died", "Other deaths", Shot: true), // not hardcore: only recorded when posted, never a highlight
         new("duel", "Duels", Shot: true, Highlight: true),
         new("makgora", "Mak'gora", Shot: true, Highlight: true, NoRatings: true),
         new("bg", "Battlegrounds", Shot: true, Highlight: true),

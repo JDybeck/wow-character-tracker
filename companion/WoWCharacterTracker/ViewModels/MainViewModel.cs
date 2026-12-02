@@ -586,9 +586,9 @@ sealed class MainViewModel : Observable
 
     // The tab's webhooks that take this character: on Forever only those for its ruleset, and only
     // webhooks that post for its tags. Says so in the console when there are none.
-    List<WebhookInfo> WebhooksFor(FlavorViewModel tab, CharacterRow c)
+    List<WebhookInfo> WebhooksFor(FlavorViewModel tab, CharacterRow c, string? moment = null)
     {
-        var hooks = Config.WebhooksFor(tab.Flavor, c.Guid, c.Ruleset, c.Hardcore);
+        var hooks = Config.WebhooksFor(tab.Flavor, c.Guid, c.Ruleset, c.Hardcore, moment);
         if (hooks.Count == 0)
             Log.Warn($"[{tab.Name}] No webhook to post {c.Name} to. Turn one on under Sharing" +
                      (tab.Flavor.HasRulesets ? $" (and check it takes {c.Ruleset} characters)." : "."));
@@ -613,7 +613,7 @@ sealed class MainViewModel : Observable
     async Task PostHighlightAsync(HighlightRow h, CharacterRow? c)
     {
         if (SelectedFlavor is not { } tab || h.Source is not { } e || c is null) return;
-        foreach (var w in WebhooksFor(tab, c)) // says so when there's none
+        foreach (var w in WebhooksFor(tab, c, Moments.KeyOf(e))) // says so when there's none
             if (await PosterFor(tab, w).PostAsync(e))
             {
                 Log.Success($"[{tab.Name}] Posted {h.Text.Trim()} to \"{w.Name}\".");

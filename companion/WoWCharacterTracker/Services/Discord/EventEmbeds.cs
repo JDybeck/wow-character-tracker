@@ -30,6 +30,7 @@ sealed class EventEmbeds(Flavor flavor)
             "loot" => LootText(e, itemPicture),
             "mount" => MountText(e, itemPicture),
             "death" => DeathText(e),
+            "died" => DiedText(e),
             "duel" => DuelText(e),
             "makgora" => MakgoraText(e),
             "bg" => BattlegroundText(e),
@@ -62,7 +63,7 @@ sealed class EventEmbeds(Flavor flavor)
             embed["color"] = qc;
         else if (e.Kind == "weekly")
             embed["color"] = 0xFFD100; // gold, it's about the gold
-        else if (e.Kind is "death" or "makgora")
+        else if (e.Kind is "death" or "makgora" or "died")
             embed["color"] = 0x8B0000;
         else if (e.Kind == "mplus" || (e.Kind == "keyrun" && e.Timed))
             embed["color"] = 0xA335EE;
@@ -274,6 +275,16 @@ sealed class EventEmbeds(Flavor flavor)
         if (e.Played > 0) lines.Add($"Total played: **{Format.Played(e.Played)}**.");
         lines.Add($"Gold lost: **{Format.Money(e.Gold)}**.");
         return ($"\U0001F480 {e.Char} has died.", lines);
+    }
+
+    // Any other death (not hardcore): who or what killed them and where. Nothing is lost, so no gold.
+    static (string, List<string>) DiedText(Entry e)
+    {
+        var where = e.Zone.Length > 0 ? $" in **{e.Zone}**" : "";
+        var line = e.Killer.Length > 0
+            ? $"Killed by **{e.Killer}**{where} at level {e.Level}."
+            : $"Died{where} at level {e.Level}.";
+        return (e.Pvp ? $"\u2694\uFE0F {e.Char} was killed by {(e.Killer.Length > 0 ? e.Killer : "another player")}." : $"\U0001FAA6 {e.Char} died.", [line]);
     }
 
     static (string, List<string>) DuelText(Entry e)
