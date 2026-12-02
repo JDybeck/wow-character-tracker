@@ -73,12 +73,13 @@ sealed class HomeViewModel(Flavor flavor, GameLookup lookup) : Observable
 
         ShowToday(rows, events, days, sent, DateTime.Now);
 
-        Fill(Feed, rows.ToDictionary(r => r.Guid), events, sent);
+        Fill(Feed, rows.ToDictionary(r => r.Guid), events, sent, group: false);
         Raise(nameof(HasFeed));
 
         // Friends' moments come with their rows (the highlights and level times they share).
         var friendRows = friends.GroupBy(f => f.Guid).ToDictionary(g => g.Key, g => g.First());
-        Fill(FriendFeed, friendRows, friendRows.Values.SelectMany(f => f.Events), sent);
+        // A friend's run of the same moment (a battleground again and again) shows once (MomentRuns).
+        Fill(FriendFeed, friendRows, friendRows.Values.SelectMany(f => f.Events), sent, group: true);
         Raise(nameof(HasFriendFeed));
     }
 
@@ -108,22 +109,24 @@ sealed class HomeViewModel(Flavor flavor, GameLookup lookup) : Observable
             .OrderByDescending(r => r.LastSeen)
             .Select(r => new OtherToday(r, done[r.Guid]));
 
-    // The newest level-ups and highlights of these characters, newest first.
-    void Fill(ObservableCollection<MomentRow> feed, Dictionary<string, CharacterRow> byGuid, IEnumerable<Entry> events, IReadOnlySet<string> sent)
+    // The newest level-ups and highlights of these characters, newest first. group: a run of the same
+    // moment by one character is one row (your own stay one each, each can be shared on its own).
+    void Fill(ObservableCollection<MomentRow> feed, Dictionary<string, CharacterRow> byGuid, IEnumerable<Entry> events, IReadOnlySet<string> sent, bool group)
     {
         var newest = events
             .Where(e => byGuid.ContainsKey(e.Guid) && (e.Kind == "level" || EventKinds.Highlights.Contains(e.Kind)))
-            .OrderByDescending(e => e.At)
-            .Take(FeedSize);
+            .Where(e => HighlightText.Of(e) is var (verb, subject) && verb.Length + subject.Length > 0)
+            .OrderByDescending(e => e.At);
+        var runs = group ? MomentRuns.Of(newest) : newest.Take(FeedSize).Select(e => new List<Entry> { e }).ToList();
         feed.Clear();
         var portraits = new HashSet<CharacterRow>();
-        foreach (var e in newest)
+        foreach (var run in runs.Take(FeedSize))
         {
+            var e = run[0];
             var row = HighlightRow.From(e);
-            if (row.Text.Length == 0) continue;
             row.Info = row.ItemId > 0 ? lookup.For("item", row.ItemId) : null;
             var who = byGuid[e.Guid];
-            feed.Add(new MomentRow(row, who, who.IsOwn && sent.Contains(e.Id)));
+            feed.Add(new MomentRow(row, who, who.IsOwn && sent.Contains(e.Id), run));
             if (e.Kind == "level") { if (portraits.Add(who)) _ = who.LoadPictureAsync(flavor); } // once per character
             else _ = row.LoadIconAsync(flavor);
         }
@@ -161,13 +164,21 @@ sealed record OtherToday(CharacterRow Character, IReadOnlyList<TodayCount> Count
 }
 
 // A moment in Home's feed: who did what ("Kitty Pryde looted Felvine Seed"), when, and whether it went to Discord.
-sealed class MomentRow(HighlightRow row, CharacterRow character, bool posted) : Observable
+// run: the moments this row stands for, newest first (a friend's "won 3, lost 2 in Warsong Gulch"); the row's is the first.
+sealed class MomentRow(HighlightRow row, CharacterRow character, bool posted, IReadOnlyList<Entry>? run = null) : Observable
 {
     public HighlightRow Row { get; } = row;
     public CharacterRow Character { get; } = character;
-    readonly (string Verb, string Subject) line = HighlightText.AfterName(row.Verb, row.Subject);
+    readonly (string Verb, string Subject, string Tail) line = run is { Count: > 1 } ? MomentRuns.Line(run) : One(row);
+    static (string, string, string) One(HighlightRow row)
+    {
+        var (verb, subject) = HighlightText.AfterName(row.Verb, row.Subject);
+        return (verb, subject, "");
+    }
     public string Verb => " " + line.Verb;
     public string Subject => line.Subject;
+    // After the subject, in the text's color: " 3 times".
+    public string Tail => line.Tail;
     // "Rasmus · 1h ago" for a friend's (whose friend it is), "1h ago" for yours.
     public string When => Character.IsFriend
         ? $"{Character.FriendName} · {Format.Ago(Row.Source?.At ?? 0)}"
