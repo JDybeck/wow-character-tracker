@@ -2,6 +2,17 @@
 
 The app shows the notes for a new version when it finds an update, and the newest three under **What's new**. Each release takes its notes from its section here. A section has an optional intro, then `### New` for features and `### Fixes and tweaks` for the rest, leave out the one that's empty.
 
+## v0.45.0
+
+Update the addon with the app (it does this by itself) and /reload in game.
+
+### New
+
+- **Pick the moments each Discord webhook posts.** A webhook's options (the gear on Sharing) now list the moments, so one channel can take only deaths, loot or milestones. Pick them one by one or click a preset: **All**, **Deaths**, **Loot**, **Milestones**, **Dungeons** or **PvP**. The weekly recap is a choice too. None picked means all of them, as before.
+- **Deaths and PvP deaths for characters that aren't hardcore.** Two new Sharing rows post any death with what killed you, where, and a screenshot. PvP deaths (another player or their pet got the killing blow, or you died in a battleground or arena) have their own row. Both are off by default, also in **Everything**, since dying is common: give them a channel of their own. While both are off the addon doesn't record these deaths.
+- **Stream overlay from another PC.** Tick **Allow from LAN** under Stream overlay and OBS on a separate streaming PC can open the overlay at the address shown, like `http://192.168.1.20:8721/`. The first time, click **Allow on this PC** and say yes to Windows: it reserves the address for you and opens the port for your local network only.
+- **Running on Linux.** The guide has a community-tested section on running the app through Steam's Proton.
+
 ## v0.44.2
 
 Update the addon with the app (it does this by itself) and /reload in game.
