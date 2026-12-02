@@ -315,6 +315,11 @@ Not built yet, roughly in order:
 
 - **Per-character posting rules**, on top of each game's Sharing.
 - **Warband bank** (Retail), maybe through Baganator's saved data.
+- **Native Linux and macOS app** (looked at in December 2026, not planned yet). Linux works through Proton (see [On Linux](#on-linux-community-tested)); macOS has no easy workaround.
+  - Already cross-platform: the addon, and most of the app's non-window code (saved data, tracking, Discord posting, Wowhead and armory lookups, friends, the overlay page).
+  - Windows-only: the window itself (WPF: all the XAML, the `Ui` helpers, and the view models and services that use WPF colors, images or timers, including the Discord card images and the live channel's screenshot reader), finding WoW through the registry, the tray icon, autostart, the Start menu shortcut, the uninstaller, the self-updater, and the netsh/firewall step for the LAN overlay (not needed on Linux or macOS). Releases are only built for Windows, and a Mac build would need an Apple Developer account ($99/year) to be signed.
+  - Options: Avalonia (WPF-like XAML that runs everywhere, would replace WPF on Windows too, roughly 3 to 5 weeks), a web page served by the app (a bigger rewrite), or MAUI (ruled out, no Linux).
+  - First step, if this goes ahead: move the plain .NET code into its own project that builds on every OS, with its tests running on Linux in CI (a day or two, and useful on its own). Port the window only when Mac players ask for it and someone with a Mac can test.
 
 ## Notes and limits
 
