@@ -17,7 +17,9 @@ static class SharingPresets
         {
             Quiet => rows.Where(m => m.Key is "level" or "maxlevel" or "epic" or "followed"),
             Normal => rows.Where(m => m.GetPost(d)),
-            _ => rows.Where(m => m.Key != "run"), // runs trade the loot posts for one, a style, not more
+            // Runs trade the loot posts for one, a style, not more. Every death of a character that isn't
+            // hardcore is a lot of posts: a channel of its own people pick themselves.
+            _ => rows.Where(m => m.Key is not ("run" or "died" or "pvpdied")),
         };
         var keys = on.Select(m => m.Key).ToHashSet();
         foreach (var m in Moments.All) m.SetPost(s, keys.Contains(m.Key));
@@ -35,7 +37,9 @@ static class SharingPresets
         {
             Quiet => [],
             Normal => EventKinds.ShotKinds.Where(d.Shoots).ToHashSet(),
-            _ => rows.Select(m => m.Shot).OfType<string>().ToHashSet(),
+            // Only the shots of the rows it posts: a config saved before a row that Everything leaves off
+            // (deaths that aren't hardcore) has no box for its shot, and must still read as Everything.
+            _ => on.Select(m => m.Shot).OfType<string>().ToHashSet(),
         };
         s.Screenshot = EventKinds.ShotKinds.ToDictionary(k => k, shots.Contains);
         // Attaching is the standard: a screenshot that's taken goes with its post. Quiet takes none, and

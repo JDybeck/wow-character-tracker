@@ -30,6 +30,16 @@ Everything the app and the addon do, page by page. New here? The [README](../REA
 3. That's it. With **Open with World of Warcraft** on (the default), the app waits in the system tray and opens when you start WoW. When you close WoW it goes back to the tray, and it keeps tracking the whole time. Closing the window also sends it to the tray; right-click the tray icon to quit. Untick the option at the top to use it as a normal app instead.
 4. In game, type `/wct test`. The console in the app (the bottom icon on the right edge) should say instant posting works within a few seconds. The addon reminds you of `/wct help` when you log in, and **In game commands** in the app's **?** menu lists them all.
 
+### On Linux (community tested)
+
+The app is made for Windows, but players run it on Linux through Steam's Proton. It isn't tested here, so expect some rough edges in the window. What has worked, from [this write-up](https://github.com/JDybeck/wow-character-tracker/discussions/98) (WoW installed with Faugus, Proton 10):
+
+1. In Steam, **Add a Game** > **Add a Non-Steam Game...** and pick `WoWCharacterTracker.exe`.
+2. Right-click it in your library > **Properties** > **Compatibility**, tick **Force the use of a specific Steam Play compatibility tool** and pick **Proton 10.0** (or newer).
+3. Start it from Steam. When the app asks for your game folders, go to the `Z:` drive (your Linux file system) and pick the WoW folder inside your Wine or Faugus prefix, like `~/Faugus/battlenet/drive_c/Program Files (x86)/World of Warcraft/_forever_/`.
+
+From there the setup is the same as above. Found a better setup? Add it to the discussion.
+
 ## Sharing
 
 Each game has a **Sharing** page: who hears about your moments, and which moments.
@@ -59,6 +69,7 @@ The moments:
   - **End boss kills** (Forever): the last boss of a dungeon or raid, with the group. On by default, only each character's first kill of a boss is posted (turn off **First kill only** to post every kill). You can skip the post when someone in the group matches a regex, for friends who run the tracker too, so the same kill isn't posted twice.
   - **Dungeon runs** (Forever, off by default): one post per 5-player dungeon run instead of a post per boss and item. It lists how long the run took, every boss killed, the group with role icons (tank and healer first; the role comes from the group finder or a role check, else from the talents for you and the class for the others) and the rare and better loot everyone got, with Wowhead links. The run's loot doesn't post on its own, legendaries and followed items still do. The end boss kill still posts by the End boss kills row, with its screenshot (the run is saved minutes later, often on a loading screen, so it has no picture). The run ends a few minutes after the end boss (its loot and rolls come after the kill) or when you leave after it; leave without the end boss and it ends 15 minutes later, so a corpse run or a summon back in stays the same run. A run without the end boss is only posted when someone got loot. The group's skip regex works here too.
   - **Hardcore deaths**: what killed the character, total played and the gold they had on them.
+  - **Deaths** and **PvP deaths**: any death of a character that isn't hardcore, with what killed it and where, and a screenshot of the moment. PvP deaths (another player got the killing blow, or you died in a battleground or arena) have their own row, so you can post one without the other. Both are off by default, also in **Everything**: dying is common, so give them a channel of their own (see Discord under The app). While both are off the addon doesn't record these deaths at all.
   - **Mythic+ rating** (Retail): when your rating climbs past one of your steps (2000, 2500, 3000, 3500 and 4000 by default). Going from 2800 to 3000 with a finished key posts; going from 3000 to 3200 doesn't, and neither does logging in with a rating you already had. Each step posts once per season.
 - **PvP**
   - **Duels won**: who you beat, or who ran away.
@@ -195,7 +206,7 @@ The search box at the top finds your characters (by name, class, race, realm or 
   <img src="images/character-card.png" alt="A character card as posted to Discord" width="480">
 
 - **Filter**: chips at the top of the Characters and Items pages filter by realm on Retail and by ruleset (Hardcore, Self-found, Normal) on Forever. With lots of realms they wrap onto more lines.
-- **Discord** (on Sharing): add as many webhooks as you like. Click one to turn it on or off for the game tab you're on; posts go to every webhook that's on. The gear opens its options: which games it posts for, on Forever which rulesets (so a hardcore channel only gets hardcore characters), and which character tags (none picked means every character). Click the pencil to rename a webhook, like "#leveling / My Guild". Hover a webhook to see its masked link.
+- **Discord** (on Sharing): add as many webhooks as you like. Click one to turn it on or off for the game tab you're on; posts go to every webhook that's on. The gear opens its options: which games it posts for, on Forever which rulesets (so a hardcore channel only gets hardcore characters), which character tags (none picked means every character), and which **moments** it posts (none picked means all of them). Moments make a channel just for deaths, loot or milestones: pick them one by one, or click a preset (**All**, **Deaths**, **Loot**, **Milestones**, **Dungeons**, **PvP**). The weekly recap is one of the choices too. A moment still has to be on in the Sharing table to be posted anywhere. Click the pencil to rename a webhook, like "#leveling / My Guild". Hover a webhook to see its masked link.
 
   <img src="images/webhook-options.png" alt="Webhooks under the Discord switch, one with its options open: games and Forever rulesets" width="640">
 
@@ -255,7 +266,7 @@ Add these to an address to change it: `?scale=1.5` bigger (or `0.8` smaller, it 
 
 **Text files** opens a folder with the same info, one value per file, for OBS **Text** sources (tick **Read from file**): `character.txt`, `character_line.txt` (Ronnie Raket, level 22 Paladin), `level.txt`, `last_level.txt` (21 to 22 took 23m 11s), `levels.txt`, `today.txt`, `highlights.txt`, `duels.txt`, `makgora.txt` and `battlegrounds.txt` (like 12 won, 3 lost), `zone.txt`, `played.txt` and `item_level.txt`.
 
-Only your own PC can open the page. Test characters never show up on it.
+Only your own PC can open the page, unless you tick **Allow from LAN**: then OBS on another PC in your home network (a separate streaming PC) can open it too, at the address shown under the switch, like `http://192.168.1.20:8721/` (the `?only=` and `?scale=` parts work there too). The first time, Windows needs an admin OK: click **Allow on this PC** and say yes. That reserves the overlay's address for you and opens its port in the firewall for your local network only. Test characters never show up on the page.
 
 ## Making a Discord webhook
 
@@ -315,7 +326,7 @@ Not built yet, roughly in order:
 - Clicking the page tab you're on (Characters, Items...) starts that page over: the open character closes, filters and search reset, and it scrolls to the top.
 - Rating and profession milestones start counting from the first time the addon sees your rating or skill, so what you already had isn't posted.
 - During a boss fight the game hides chat text from addons, so loot from the fight itself isn't seen. The kill is.
-- A hardcore death's killer comes from the game's death recap. When that's empty the post goes out without a name.
+- A death's killer comes from the game's death recap. When that's empty the post goes out without a name.
 - Bind on Equip is read from the game when you loot. Loot from before 0.29.0 doesn't know it, and an item the game hasn't loaded yet counts as not BoE.
 - Retail portraits are the character's own render, found through Raider.IO (after the next login with the updated addon). Forever characters show their own portrait in the app: the addon puts it next to the data grid in the check-in shot after you log in (and again a moment after a new look at the barbershop, or a new sex or race), and the app cuts it out. A /reload also takes a fresh one. Posts upload it with the message as their picture (unless you picked Standard for that character). One rule picks the picture everywhere: the app, posts and character cards. With the app, the addon window shows the same pictures, small and round, on the Characters tab and on friends' cards and character rows: the app saves them into the addon's Portraits folder, and the game picks up new ones on /reload. The first time the game needs a full restart to find the folder's files. Until a character has one, its class icon shows (the character you're on shows its live portrait).
 - Screenshots go out at full size first (boosted servers allow bigger uploads). If Discord says one is too big, a smaller JPEG copy is sent instead, and only if that's still too big does the post go out without it.

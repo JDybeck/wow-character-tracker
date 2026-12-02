@@ -30,6 +30,7 @@ sealed class EventEmbeds(Flavor flavor)
             "loot" => LootText(e, itemPicture),
             "mount" => MountText(e, itemPicture),
             "death" => DeathText(e),
+            "died" => DiedText(e),
             "duel" => DuelText(e),
             "makgora" => MakgoraText(e),
             "bg" => BattlegroundText(e),
@@ -62,7 +63,7 @@ sealed class EventEmbeds(Flavor flavor)
             embed["color"] = qc;
         else if (e.Kind == "weekly")
             embed["color"] = 0xFFD100; // gold, it's about the gold
-        else if (e.Kind is "death" or "makgora")
+        else if (e.Kind is "death" or "makgora" or "died")
             embed["color"] = 0x8B0000;
         else if (e.Kind == "mplus" || (e.Kind == "keyrun" && e.Timed))
             embed["color"] = 0xA335EE;
@@ -275,6 +276,24 @@ sealed class EventEmbeds(Flavor flavor)
         lines.Add($"Gold lost: **{Format.Money(e.Gold)}**.");
         return ($"\U0001F480 {e.Char} has died.", lines);
     }
+
+    // Any other death (not hardcore): who or what killed them and where. Nothing is lost, so no gold.
+    static (string, List<string>) DiedText(Entry e)
+    {
+        var where = e.Zone.Length > 0 ? $" in **{e.Zone}**" : "";
+        // Falling, drowning and the like (the addon's deathCause): no one killed them, even in a battleground.
+        var environment = Environmental.Contains(e.Killer);
+        var line = e.Killer.Length == 0 ? $"Died{where} at level {e.Level}."
+            : environment ? $"Died of {e.Killer.ToLowerInvariant()}{where} at level {e.Level}."
+            : $"Killed by **{e.Killer}**{where} at level {e.Level}.";
+        var title = !e.Pvp ? $"\U0001FAA6 {e.Char} died."
+            : environment ? $"\u2694\uFE0F {e.Char} died in PvP."
+            : $"\u2694\uFE0F {e.Char} was killed by {(e.Killer.Length > 0 ? e.Killer : "another player")}.";
+        return (title, [line]);
+    }
+
+    // The death recap's environmental causes, as the addon writes them.
+    static readonly HashSet<string> Environmental = ["Drowning", "Falling", "Fatigue", "Fire", "Lava", "Slime"];
 
     static (string, List<string>) DuelText(Entry e)
     {

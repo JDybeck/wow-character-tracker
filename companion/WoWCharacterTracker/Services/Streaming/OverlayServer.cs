@@ -7,7 +7,10 @@ namespace WoWCharacterTracker.Services.Streaming;
 
 // The stream overlay as a web page for an OBS / Streamlabs Browser source: http://localhost:<port>/
 // serves the page (Assets/overlay.html, inside the exe) and /state the current StreamSnapshot as
-// JSON, which the page asks for every couple of seconds. Only localhost can reach it.
+// JSON, which the page asks for every couple of seconds. Only localhost can reach it, unless
+// "Allow from LAN" is on (a streaming PC running OBS next to the gaming PC): then it listens on every
+// address. Windows only lets a normal user do that after a one-time URL reservation, which
+// LanAccess.AllowAsync makes (with a firewall rule for the local network) after an admin OK.
 sealed class OverlayServer : IDisposable
 {
     readonly HttpListener listener = new();
@@ -35,12 +38,18 @@ sealed class OverlayServer : IDisposable
 
     public StreamSnapshot Snapshot { get; set; } = StreamSnapshot.Empty;
     public string Url { get; }
+    public bool Lan { get; }
+    // Start failed because Windows hasn't reserved the LAN address for this user yet (LanAccess).
+    public bool NeedsLanAccess { get; private set; }
 
-    public OverlayServer(int port)
+    public OverlayServer(int port, bool lan = false)
     {
+        Lan = lan;
         Url = $"http://localhost:{port}/";
-        listener.Prefixes.Add(Url);
+        listener.Prefixes.Add(lan ? $"http://+:{port}/" : Url);
     }
+
+    const int AccessDenied = 5;
 
     // False (with the reason logged) when the port is taken or Windows says no.
     public bool Start()
@@ -48,6 +57,12 @@ sealed class OverlayServer : IDisposable
         try
         {
             listener.Start();
+        }
+        catch (HttpListenerException ex) when (Lan && ex.ErrorCode == AccessDenied)
+        {
+            NeedsLanAccess = true;
+            Log.Warn("The stream overlay can't listen on your network yet: Windows needs an admin OK once. Click Allow on this PC under Allow from LAN.");
+            return false;
         }
         catch (HttpListenerException ex)
         {

@@ -486,10 +486,10 @@ sealed class FlavorViewModel : Observable
             Log.Info($"[{Name}] Discord posts are paused, so the weekly recap wasn't posted.");
             return null;
         }
-        var hooks = main.Config.ActiveWebhooks(Flavor);
+        var hooks = main.Config.ActiveWebhooks(Flavor).Where(w => w.AcceptsMoment(Moments.Recap)).ToList();
         if (hooks.Count == 0)
         {
-            Log.Warn($"[{Name}] No webhook for the weekly recap. Turn one on under Sharing.");
+            Log.Warn($"[{Name}] No webhook for the weekly recap. Turn one on under Sharing (and check it takes the weekly recap).");
             return null;
         }
         var weeks = Stats.Yours is { } yours
@@ -830,7 +830,7 @@ sealed class FlavorViewModel : Observable
 
         tracker?.Dispose();
         tracker = new Tracker(Flavor, path, () => main.Config.ActiveWebhooks(Flavor), () => Settings,
-            e => main.Config.WebhooksFor(Flavor, e.Guid, e.Ruleset, e.Hardcore), w => main.PosterFor(this, w), main.Backfill);
+            e => main.Config.WebhooksFor(Flavor, e.Guid, e.Ruleset, e.Hardcore, Moments.KeyOf(e)), w => main.PosterFor(this, w), main.Backfill);
         tracker.DataChanged += data => MainViewModel.OnUi(() => { ShowData(data); CheckReloaded(); });
         // A sync that finds nothing new doesn't raise DataChanged, so a game that closed without
         // writing its saved file (a crash) clears the reload banner this way.

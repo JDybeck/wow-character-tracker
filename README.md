@@ -42,6 +42,8 @@ Nothing leaves your PC unless you set it up. See [Privacy](#privacy).
 
 From then on the app waits in the tray and opens when you start WoW.
 
+**On Linux?** Players run the app through Steam's Proton: see [On Linux](docs/GUIDE.md#on-linux-community-tested) in the guide.
+
 **Only the addon?** Copy the `addon/WoWCharacterTracker` folder from the latest release's source code into `Interface\AddOns` in your game folder. You can add the app later, it picks up everything the addon saved.
 
 ## A quick tour

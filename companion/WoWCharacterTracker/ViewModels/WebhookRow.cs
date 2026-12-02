@@ -1,7 +1,8 @@
 namespace WoWCharacterTracker.ViewModels;
 
 sealed class WebhookRow(WebhookInfo info, bool isActive, bool isExpanded,
-    IReadOnlyList<ToggleOption> games, IReadOnlyList<ToggleOption> rulesets, IReadOnlyList<ToggleOption> tags) : Observable
+    IReadOnlyList<ToggleOption> games, IReadOnlyList<ToggleOption> rulesets, IReadOnlyList<ToggleOption> tags,
+    IReadOnlyList<ToggleOption> moments, IReadOnlyList<WebhookPreset> presets) : Observable
 {
     public WebhookInfo Info { get; } = info;
     public string Name => Info.Name;
@@ -13,6 +14,9 @@ sealed class WebhookRow(WebhookInfo info, bool isActive, bool isExpanded,
     public IReadOnlyList<ToggleOption> Rulesets { get; } = rulesets;
     public IReadOnlyList<ToggleOption> Tags { get; } = tags;
     public bool HasTags => Tags.Count > 0;
+    // Which moments it posts (none picked = everything the game's Sharing table posts).
+    public IReadOnlyList<ToggleOption> Moments { get; } = moments;
+    public IReadOnlyList<WebhookPreset> Presets { get; } = presets;
 
     bool isExpanded = isExpanded;
     public bool IsExpanded { get => isExpanded; set => Set(ref isExpanded, value); }
@@ -29,7 +33,9 @@ sealed class WebhookRow(WebhookInfo info, bool isActive, bool isExpanded,
             if (on.Contains(forever) && rules.Count < Rulesets.Count)
                 on[on.IndexOf(forever)] = $"{forever} ({(rules.Count == 0 ? "no rulesets" : string.Join(", ", rules))})";
             var tagged = Tags.Where(t => t.IsOn).Select(t => t.Name).ToList();
-            return "Posts for " + string.Join(", ", on) + (tagged.Count > 0 ? $", only {string.Join(", ", tagged)}" : "");
+            var picked = Moments.Where(m => m.IsOn).Select(m => m.Name).ToList();
+            return "Posts for " + string.Join(", ", on) + (tagged.Count > 0 ? $", only {string.Join(", ", tagged)}" : "")
+                + (picked.Count > 0 ? $". Only {(picked.Count <= 3 ? string.Join(", ", picked) : $"{picked.Count} moments")}" : "");
         }
     }
 
@@ -64,3 +70,6 @@ sealed class WebhookRow(WebhookInfo info, bool isActive, bool isExpanded,
         }
     }
 }
+
+// A one-click pick of a webhook's moments (Moments.WebhookPresets). IsOn: the chips match it now.
+sealed record WebhookPreset(string Name, System.Windows.Input.ICommand Command, bool IsOn);

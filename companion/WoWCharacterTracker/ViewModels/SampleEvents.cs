@@ -44,6 +44,8 @@ static class SampleEvents
             },
             "keyrun" => e with { Kind = "keyrun", Instance = "Ara-Kara, City of Echoes", KeyLevel = 12, Upgrades = 2, Seconds = 26 * 60 + 41, Rating = 2847, Group = group, GroupSize = 5 },
             "death" => e with { Kind = "death", Killer = "Defias Pillager", Gold = 123456, Hardcore = true },
+            "died" => e with { Kind = "died", Killer = "Defias Pillager", Zone = "Westfall", Hardcore = false },
+            "pvpdied" => e with { Kind = "died", Killer = "Grimtusk", Zone = "Stranglethorn Vale", Pvp = true, Hardcore = false },
             "duel" => e with { Kind = "duel", Opponent = "Grimtusk", OpponentInfo = $"{Math.Max(e.Level, 2)}~WARRIOR~Warrior~Orc" },
             "makgora" => e with { Kind = "makgora", Opponent = "Grimtusk", OpponentInfo = $"{Math.Max(e.Level, 2)}~WARRIOR~Warrior~Orc", Hardcore = true },
             "bg" => e with { Kind = "bg", Instance = "Warsong Gulch" },

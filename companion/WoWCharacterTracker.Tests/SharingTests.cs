@@ -103,7 +103,7 @@ public class MomentsTests
         Assert.Equal(announced.Order(), Moments.All.Select(m => m.Announce).OfType<string>().Order());
         // The defaults (boss, rare, epic) are among the moments that can be asked about.
         Assert.Subset(Moments.All.Select(m => m.Ask).OfType<string>().ToHashSet(), FlavorSettings.AllAskKinds.ToHashSet());
-        Assert.Equal(["followed"], Moments.All.Where(m => m.Ask is null).Select(m => m.Key).Where(k => k != "run"));
+        Assert.Equal(["followed"], Moments.All.Where(m => m.Ask is null).Select(m => m.Key).Where(k => k is not ("run" or "died" or "pvpdied")));
     }
 
     // A config from before legacy achievements, on any preset, is still that preset once the new row
@@ -152,6 +152,25 @@ public class MomentsTests
 
             Assert.Equal(preset, SharingPresets.Detect(s, flavor));
             Assert.True(s.HasReputations);
+        }
+    }
+
+    // Deaths that aren't hardcore came later and are off on every preset: a config saved before them
+    // (no screenshot box for "died") keeps its preset.
+    [Theory]
+    [InlineData(SharingPresets.Quiet)]
+    [InlineData(SharingPresets.Normal)]
+    [InlineData(SharingPresets.Everything)]
+    public void Old_configs_keep_their_preset_when_other_deaths_come(string preset)
+    {
+        foreach (var flavor in new[] { Flavors.Forever, Flavors.Retail })
+        {
+            var s = new FlavorSettings();
+            SharingPresets.Apply(s, flavor, preset);
+            s.Screenshot.Remove("died");
+            s.PostScreenshot.Remove("died");
+
+            Assert.Equal(preset, SharingPresets.Detect(s, flavor));
         }
     }
 

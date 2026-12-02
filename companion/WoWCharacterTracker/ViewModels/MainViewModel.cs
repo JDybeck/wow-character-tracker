@@ -586,14 +586,19 @@ sealed class MainViewModel : Observable
 
     // The tab's webhooks that take this character: on Forever only those for its ruleset, and only
     // webhooks that post for its tags. Says so in the console when there are none.
-    List<WebhookInfo> WebhooksFor(FlavorViewModel tab, CharacterRow c)
+    List<WebhookInfo> WebhooksFor(FlavorViewModel tab, CharacterRow c, string? moment = null)
     {
-        var hooks = Config.WebhooksFor(tab.Flavor, c.Guid, c.Ruleset, c.Hardcore);
-        if (hooks.Count == 0)
+        var hooks = Config.WebhooksFor(tab.Flavor, c.Guid, c.Ruleset, c.Hardcore, moment);
+        if (hooks.Count == 0 && moment is not null && Config.WebhooksFor(tab.Flavor, c.Guid, c.Ruleset, c.Hardcore).Count > 0)
+            Log.Warn($"[{tab.Name}] No webhook takes {MomentName(moment)} posts. Pick it under a webhook's Moments on Sharing, or pick none there for all of them.");
+        else if (hooks.Count == 0)
             Log.Warn($"[{tab.Name}] No webhook to post {c.Name} to. Turn one on under Sharing" +
                      (tab.Flavor.HasRulesets ? $" (and check it takes {c.Ruleset} characters)." : "."));
         return hooks;
     }
+
+    static string MomentName(string key) =>
+        Moments.WebhookChoices.FirstOrDefault(c => c.Key == key).Name ?? key;
 
     // Sends the character's card to the webhooks that take this character.
     async Task PostCharacterAsync(CharacterRow c)
@@ -613,7 +618,7 @@ sealed class MainViewModel : Observable
     async Task PostHighlightAsync(HighlightRow h, CharacterRow? c)
     {
         if (SelectedFlavor is not { } tab || h.Source is not { } e || c is null) return;
-        foreach (var w in WebhooksFor(tab, c)) // says so when there's none
+        foreach (var w in WebhooksFor(tab, c, Moments.KeyOf(e))) // says so when there's none
             if (await PosterFor(tab, w).PostAsync(e))
             {
                 Log.Success($"[{tab.Name}] Posted {h.Text.Trim()} to \"{w.Name}\".");
@@ -638,6 +643,14 @@ sealed class MainViewModel : Observable
             return;
         }
         var sample = tab.SampleEntry(kind);
+        // Only where that moment would go (a webhook's Moments), like the real post.
+        var moment = Moments.KeyOf(sample);
+        hooks = [.. hooks.Where(w => w.AcceptsMoment(moment))];
+        if (hooks.Count == 0)
+        {
+            Log.Warn($"[{tab.Name}] No webhook takes {MomentName(moment!)} posts. Pick it under a webhook's Moments on Sharing, or pick none there for all of them.");
+            return;
+        }
         foreach (var w in hooks)
             if (await PosterFor(tab, w).PostAsync(sample, isTest: true))
                 Log.Success($"[{tab.Name}] Test {kind} post sent to \"{w.Name}\".");

@@ -84,8 +84,29 @@ sealed class DiscordViewModel : Observable
                 if (w.Tags.Count == 0) w.Tags = null; // back to every character
                 OptionsChanged();
             })).ToList();
+            // The moments the tracked games have (and the weekly recap); none picked = all of them.
+            var offered = main.FlavorTabs.SelectMany(t => Moments.For(t.Flavor)).Select(m => m.Key).Append(Moments.Recap).ToHashSet();
+            var moments = Moments.WebhookChoices.Where(c => offered.Contains(c.Key)).Select(c => new ToggleOption(c.Name, w.Moments?.Contains(c.Key) ?? false, on =>
+            {
+                w.Moments ??= [];
+                w.Moments.Remove(c.Key);
+                if (on) w.Moments.Add(c.Key);
+                if (w.Moments.Count == 0)
+                {
+                    w.Moments = null; // back to every moment
+                    Log.Warn($"\"{w.Name}\" has no moments picked now, so it posts every moment again.");
+                }
+                OptionsChanged();
+            }) { Key = c.Key }).ToList();
+            // Presets set the chips in one click (keys no tracked game has are left out).
+            var presets = Moments.WebhookPresets.Select(p => new WebhookPreset(p.Name, new RelayCommand(_ =>
+            {
+                w.Moments = p.Keys is null ? null : [.. p.Keys.Where(offered.Contains)];
+                if (w.Moments is { Count: 0 }) w.Moments = null;
+                OptionsChanged();
+            }), p.Keys is null ? w.Moments is not { Count: > 0 } : w.Moments is { } m && m.ToHashSet().SetEquals(p.Keys.Where(offered.Contains)))).ToList();
             var active = main.SelectedFlavor is { } tab && Config.IsActive(tab.Flavor, w);
-            Webhooks.Add(new WebhookRow(w, active, expanded.Contains(w.Id), games, rulesets, tags));
+            Webhooks.Add(new WebhookRow(w, active, expanded.Contains(w.Id), games, rulesets, tags, moments, presets));
         }
         Raise(nameof(HasWebhooks));
         Raise(nameof(ShowWebhookHelp));

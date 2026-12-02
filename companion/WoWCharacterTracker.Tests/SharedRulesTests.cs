@@ -234,7 +234,7 @@ public class SharedRulesTests
             var ns = new Table(script);
             foreach (var file in new[] { "Shared.lua", "LiveGrid.lua" })
                 script.Call(script.LoadString(AddonFile(file)), "WoWCharacterTracker", ns);
-            var ev = script.DoString($"return {{ kind = '{e.Kind}', level = {e.Level}, quality = {e.Quality}, maxLevel = {(e.MaxLevel ? "true" : "nil")}, lost = {(e.Lost ? "true" : "nil")}, boe = {(e.Boe ? "true" : "nil")}, mat = {(e.Mat ? "true" : "nil")}, keyLevel = {e.KeyLevel}, upgrades = {e.Upgrades}, itemId = {e.ItemId}, run = {(e.Run > 0 ? e.Run.ToString(CultureInfo.InvariantCulture) : "nil")}, cleared = {(e.Cleared ? "true" : "nil")}, drops = [[{e.Drops}]] }}");
+            var ev = script.DoString($"return {{ kind = '{e.Kind}', level = {e.Level}, quality = {e.Quality}, maxLevel = {(e.MaxLevel ? "true" : "nil")}, lost = {(e.Lost ? "true" : "nil")}, boe = {(e.Boe ? "true" : "nil")}, mat = {(e.Mat ? "true" : "nil")}, keyLevel = {e.KeyLevel}, upgrades = {e.Upgrades}, itemId = {e.ItemId}, run = {(e.Run > 0 ? e.Run.ToString(CultureInfo.InvariantCulture) : "nil")}, cleared = {(e.Cleared ? "true" : "nil")}, pvp = {(e.Pvp ? "true" : "nil")}, drops = [[{e.Drops}]] }}");
             return script.Call(ns.Get("wanted"), ev).Boolean;
         }
         finally { Directory.Delete(dir, recursive: true); }
@@ -254,6 +254,63 @@ public class SharedRulesTests
         Assert.True(s.Wants(Kill("b", "Ragnaros", 150), history)); // another character's first
         s.FirstBossKillOnly = false;
         Assert.True(s.Wants(again, history));
+    }
+
+    // Deaths of characters that aren't hardcore: PvP ones go by their own row, in the app and the addon.
+    [Theory]
+    [InlineData(false, false, false, false)]
+    [InlineData(true, false, false, true)]
+    [InlineData(true, false, true, false)]
+    [InlineData(false, true, true, true)]
+    [InlineData(false, true, false, false)]
+    public void Other_deaths_post_by_their_rows(bool died, bool pvpDied, bool pvp, bool posted)
+    {
+        var s = new FlavorSettings { PostDied = died, PostPvpDied = pvpDied };
+        var e = new Entry { Kind = "died", Level = 20, Pvp = pvp };
+        Assert.Equal(posted, s.Wants(e));
+        Assert.Equal(posted, AddonWants(s, e));
+    }
+
+    [Fact]
+    public void Moments_name_the_row_an_event_belongs_to()
+    {
+        Assert.Equal("maxlevel", Moments.KeyOf(new Entry { Kind = "level", MaxLevel = true }));
+        Assert.Equal("level", Moments.KeyOf(new Entry { Kind = "level" }));
+        Assert.Equal("rare", Moments.KeyOf(new Entry { Kind = "loot", Quality = 3 }));
+        Assert.Equal("epic", Moments.KeyOf(new Entry { Kind = "loot", Quality = 5 }));
+        Assert.Equal("followed", Moments.KeyOf(new Entry { Kind = "loot", Quality = 3, Followed = true }));
+        Assert.Equal("pvpdied", Moments.KeyOf(new Entry { Kind = "died", Pvp = true }));
+        Assert.Equal("died", Moments.KeyOf(new Entry { Kind = "died" }));
+        Assert.Equal("boss", Moments.KeyOf(new Entry { Kind = "ask", AskedKind = "boss" }));
+        Assert.Null(Moments.KeyOf(new Entry { Kind = "test" }));
+        // Every row's key is a moment KeyOf can give (the webhook chips match real events).
+        Assert.All(Moments.WebhookPresets.SelectMany(p => p.Keys ?? []), k => Assert.Contains(k, Moments.WebhookChoices.Select(c => c.Key)));
+    }
+
+    [Fact]
+    public void Webhooks_can_take_only_some_moments()
+    {
+        var config = new Config();
+        var all = new WebhookInfo { Name = "all" };
+        var deaths = new WebhookInfo { Name = "deaths", Moments = ["death", "died"] };
+        config.Webhooks.AddRange([all, deaths]);
+        foreach (var w in config.Webhooks) config.SetActive(Flavors.Forever, w, true);
+
+        Assert.Equal(["all", "deaths"], config.WebhooksFor(Flavors.Forever, "x", "Normal", false, "died").Select(w => w.Name));
+        Assert.Equal(["all"], config.WebhooksFor(Flavors.Forever, "x", "Normal", false, "pvpdied").Select(w => w.Name));
+        Assert.Equal(["all"], config.WebhooksFor(Flavors.Forever, "x", "Normal", false, "epic").Select(w => w.Name));
+        Assert.Equal(["all", "deaths"], config.WebhooksFor(Flavors.Forever, "x", "Normal", false).Select(w => w.Name)); // not a moment: everyone
+        Assert.False(deaths.AcceptsMoment(Moments.Recap));
+    }
+
+    [Fact]
+    public void Everything_leaves_other_deaths_off()
+    {
+        var s = new FlavorSettings();
+        SharingPresets.Apply(s, Flavors.Forever, SharingPresets.Everything);
+        Assert.False(s.PostDied);
+        Assert.False(s.PostPvpDied);
+        Assert.True(s.PostDeaths);
     }
 
     [Fact]

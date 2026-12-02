@@ -1,7 +1,7 @@
 namespace WoWCharacterTracker.Models;
 
 // One thing that happened: a level-up ("level"), an end boss kill ("boss"), a Mythic+ run
-// ("keyrun"), rare loot ("loot"), a new mount ("mount"), a hardcore death ("death") or a
+// ("keyrun"), rare loot ("loot"), a new mount ("mount"), a hardcore death ("death"), any other death ("died") or a
 // live-channel check ("test").
 record Entry
 {
@@ -55,6 +55,7 @@ record Entry
     public string Opponent { get; init; } = ""; // duel / makgora
     public bool Fled { get; init; }              // duel: the loser ran away (the opponent, or this character when Lost)
     public bool Lost { get; init; }              // duel / makgora: this character lost
+    public bool Pvp { get; init; }               // died: another player got the killing blow (or it was in a battleground or arena)
     public string OpponentInfo { get; init; } = ""; // duel / makgora: "level~CLASSFILE~Class~Race" (from 0.16.0)
 
     // "level 21 Human Warrior", or "" when the addon couldn't see the opponent.
@@ -181,6 +182,7 @@ record Entry
             Opponent = s("opponent"),
             Fled = s("fled") is "true" or "1",
             Lost = s("lost") is "true" or "1",
+            Pvp = s("pvp") is "true" or "1",
             OpponentInfo = s("opponentInfo"),
             Rating = (int)n("rating"),
             Step = (int)n("step"),

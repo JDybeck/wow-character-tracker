@@ -293,7 +293,9 @@ sealed class Tracker : IDisposable
         foreach (var e in toPost)
         {
             if (disposed) break; // the tab was turned off mid-batch: the rest waits for it to come back
-            var forThis = webhooksFor(e);
+            // Marked followed before the webhooks are picked: a webhook can take only followed items.
+            var followed = s.PostsAsFollowed(e) ? e with { Followed = true } : null;
+            var forThis = webhooksFor(followed ?? e);
             var due = forThis.Where(w => !posted!.Contains($"{e.Id}@{w.Id}")).ToList();
             // The app shows it as posted once any webhook has it, not only when all have.
             var shown = due.Count < forThis.Count;
@@ -307,7 +309,7 @@ sealed class Tracker : IDisposable
             var allSent = waiting.Count == 0;
             foreach (var w in due)
             {
-                if (await posterFor(w).PostAsync(s.PostsAsFollowed(e) ? e with { Followed = true } : e.Moment, screenshot: shot))
+                if (await posterFor(w).PostAsync(followed ?? e.Moment, screenshot: shot))
                 {
                     posted!.Add($"{e.Id}@{w.Id}");
                     sent++;

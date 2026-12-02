@@ -25,6 +25,7 @@ static class HighlightText
         "mplus" => ("Reached ", $"{e.Step} Mythic+ rating" + (e.Rating > 0 ? $" ({e.Rating})" : "")),
         "pvp" => ("Reached ", $"{e.Step} in {e.Bracket}" + (e.Rating > 0 ? $" ({e.Rating})" : "")),
         "death" => ("", $"Died at level {e.Level}" + (e.Killer.Length > 0 ? $", killed by {e.Killer}" : "")),
+        "died" => ("", $"Died at level {e.Level}" + (e.Killer.Length > 0 ? $", killed by {e.Killer}" : "") + (e.Pvp ? " (PvP)" : "")),
         _ => ("", ""),
     };
 

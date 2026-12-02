@@ -1,4 +1,6 @@
 using System.Collections.ObjectModel;
+using System.Net.NetworkInformation;
+using System.Windows;
 using System.Windows.Input;
 using System.Windows.Media;
 
@@ -23,6 +25,20 @@ sealed class StreamViewModel : Observable
         OpenOverlayCommand = new RelayCommand(_ => Browser.Open(Url + "?preview=1")); // a dark backdrop behind it
         TestAlertCommand = new RelayCommand(_ => TestAlert(), _ => server is not null);
         TogglePanelCommand = new RelayCommand(_ => PanelOpen = !PanelOpen);
+        AllowLanCommand = new RelayCommand(async _ =>
+        {
+            if (!await LanAccess.AllowAsync(main.Config.StreamPort)) return;
+            Restart();
+        }, _ => NeedsLanAccess);
+        CopyLanCommand = new RelayCommand(_ => Copy(LanUrl), _ => lanIp is not null);
+        // The address is looked up once and again when the network changes, not on every binding
+        // read or command requery (it walks every network adapter).
+        NetworkChange.NetworkAddressChanged += (_, _) => Application.Current?.Dispatcher.BeginInvoke(() =>
+        {
+            lanIp = LanAccess.LocalAddress();
+            Raise(nameof(LanUrl));
+            CommandManager.InvalidateRequerySuggested();
+        });
         StartFromNowCommand = new RelayCommand(_ =>
         {
             Options.Range = "now";
@@ -51,8 +67,33 @@ sealed class StreamViewModel : Observable
     public ICommand StartFromNowCommand { get; }
     public ICommand TodayCommand { get; }
     public ICommand AllTimeCommand { get; }
+    public ICommand AllowLanCommand { get; }
+    public ICommand CopyLanCommand { get; }
 
     public string Url => $"http://localhost:{main.Config.StreamPort}/";
+
+    // Allow from LAN: OBS on another PC uses this PC's network address instead of localhost.
+    public bool AllowLan
+    {
+        get => main.Config.StreamAllowLan;
+        set
+        {
+            if (main.Config.StreamAllowLan == value) return;
+            main.Config.StreamAllowLan = value;
+            main.Config.Save();
+            Restart();
+        }
+    }
+
+    // Windows hasn't reserved the address yet: Allow on this PC shows.
+    public bool NeedsLanAccess => server is null && Enabled && AllowLan && lanBlocked;
+    bool lanBlocked;
+    string? lanIp; // LanAccess.LocalAddress, kept up to date in Apply and on network changes
+
+    // What other PCs use, or why there's none.
+    public string LanUrl => lanIp is { } ip
+        ? $"http://{ip}:{main.Config.StreamPort}/"
+        : "No network found. Connect this PC to your network to get its address.";
 
     public bool Enabled
     {
@@ -258,16 +299,24 @@ sealed class StreamViewModel : Observable
         alertKinds = null;
         fields = null;
         gameSections = null;
+        if (AllowLan) lanIp = LanAccess.LocalAddress();
         Raise(string.Empty);
         if (Enabled && server is null)
         {
-            server = new OverlayServer(main.Config.StreamPort);
+            server = new OverlayServer(main.Config.StreamPort, AllowLan);
+            lanBlocked = false;
             if (server.Start())
             {
-                Log.Success($"Stream overlay on: add {Url} as a Browser source in OBS. Text files: {StreamFiles.Dir}");
+                Log.Success($"Stream overlay on: add {(AllowLan && lanIp is not null ? LanUrl + " (on another PC) or " : "")}{Url} as a Browser source in OBS. Text files: {StreamFiles.Dir}");
                 Refresh(); // built now: while off, only the game was kept
             }
-            else { server.Dispose(); server = null; }
+            else
+            {
+                lanBlocked = server.NeedsLanAccess;
+                server.Dispose();
+                server = null;
+            }
+            Raise(nameof(NeedsLanAccess));
         }
         else if (!Enabled && server is not null)
         {
@@ -276,6 +325,15 @@ sealed class StreamViewModel : Observable
             Log.Info("Stream overlay off.");
         }
         CommandManager.InvalidateRequerySuggested();
+    }
+
+    // Allow from LAN changed, or Windows now allows it: the overlay starts over with the new address.
+    void Restart()
+    {
+        server?.Dispose();
+        server = null;
+        lanBlocked = false;
+        Apply();
     }
 
     // A game tab's characters changed: the overlay follows the character played last (test

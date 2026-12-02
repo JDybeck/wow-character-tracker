@@ -33,6 +33,10 @@ static class Moments
             Shot: "keyrun", Announce: "keyrun", AnnounceSample: "\"Timed +12 Ara-Kara, City of Echoes (+2)!\"", Ask: "keyrun", Alert: "keyrun", Test: "keyrun"),
         new("death", "Hardcore deaths", "What killed them, total played and the gold they had", s => s.PostDeaths, (s, on) => s.PostDeaths = on,
             Shot: "death", Announce: "death", AnnounceSample: "\"Fell at level 34 to Hogger. Rest in peace.\"", Ask: "death", Alert: "death", Test: "death"),
+        new("died", "Deaths", "Any death of a character that isn't hardcore: what killed them and where. Not PvP deaths, those have their own row.",
+            s => s.PostDied, (s, on) => s.PostDied = on, Shot: "died", Test: "died"),
+        new("pvpdied", "PvP deaths", "Killed by another player, or dying in a battleground or arena, on a character that isn't hardcore",
+            s => s.PostPvpDied, (s, on) => s.PostPvpDied = on, Shot: "died", Test: "pvpdied"),
         new("duel", "Duels won", "Who you beat, or who ran away", s => s.PostDuels, (s, on) => s.PostDuels = on,
             Shot: "duel", Announce: "duel", AnnounceSample: "\"Won a duel against Grimtusk.\"", Ask: "duel", Alert: "duel", Test: "duel"),
         new("makgora", "Mak'gora won", "The hardcore duel to the death", s => s.PostMakgora, (s, on) => s.PostMakgora = on,
@@ -54,6 +58,40 @@ static class Moments
             Announce: "mplus", AnnounceSample: "\"Reached 2500 Mythic+ rating!\"", Ask: "mplus", Alert: "mplus", Test: "mplus"),
         new("pvp", "PvP rating", "Passing a rating step", s => s.PostPvp, (s, on) => s.PostPvp = on,
             Announce: "pvp", AnnounceSample: "\"Reached 1800 rating in 3v3!\"", Ask: "pvp", Alert: "pvp", Test: "pvp"),
+    ];
+
+    // The row an event belongs to, for the moments a webhook takes (WebhookInfo.Moments). Null for
+    // what isn't a moment (tests, check-ins): every webhook gets those.
+    public static string? KeyOf(Entry e)
+    {
+        if (e.IsAsk) return e.AskedKind.Length > 0 ? KeyOf(e.Moment) : null;
+        if (e.Followed && e.Kind is "loot" or "mount") return "followed";
+        return e.Kind switch
+        {
+            "level" => e.MaxLevel ? "maxlevel" : "level",
+            "loot" => e.Quality >= 4 ? "epic" : "rare", // legendaries go with the epics
+            "died" => e.Pvp ? "pvpdied" : "died",
+            "test" or "snapshot" or "portrait" => null,
+            _ => e.Kind,
+        };
+    }
+
+    // The weekly recap isn't a moment, but a webhook can be picked for it the same way.
+    public const string Recap = "recap";
+
+    // What a webhook can be set to take: one chip per row (any game's), then the weekly recap.
+    public static IReadOnlyList<(string Key, string Name)> WebhookChoices { get; } =
+        [.. All.Select(m => (m.Key, m.Name)), (Recap, "Weekly recap")];
+
+    // One-click picks for a webhook's moments, like a channel just for deaths. Null keys: all moments.
+    public static IReadOnlyList<(string Name, string[]? Keys)> WebhookPresets { get; } =
+    [
+        ("All", null),
+        ("Deaths", ["death", "died", "pvpdied"]),
+        ("Loot", ["epic", "rare", "followed", "mount", "weekly"]),
+        ("Milestones", ["level", "maxlevel", "profession", "reputation", "achievement", "mplus", "pvp"]),
+        ("Dungeons", ["boss", "run", "keyrun"]),
+        ("PvP", ["duel", "makgora", "bg", "pvp", "pvpdied"]),
     ];
 
     public static IReadOnlyList<Moment> For(Flavor flavor) => [.. All.Where(m => EventKinds.OfferedIn(m.Key, flavor.HasRatings))];
