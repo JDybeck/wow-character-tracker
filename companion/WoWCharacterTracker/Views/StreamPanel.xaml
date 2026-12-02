@@ -30,7 +30,7 @@
           </TextBlock>
         </Button>
         <CheckBox DockPanel.Dock="Right" IsChecked="{Binding Enabled}" VerticalAlignment="Center" Margin="0,0,8,0"
-                  ToolTip="On: a page only your PC can open, for OBS or Streamlabs, plus text files. Off: nothing runs.">
+                  ToolTip="On: a page for OBS or Streamlabs (only your PC can open it, unless Allow from LAN is on), plus text files. Off: nothing runs.">
           <TextBlock Text="On" FontSize="12" Foreground="{StaticResource TextSoft}"/>
         </CheckBox>
         <Button Style="{StaticResource GhostButton}" Padding="0" Command="{Binding TogglePanelCommand}" HorizontalAlignment="Left" Background="Transparent">
@@ -61,6 +61,27 @@
             <Button Style="{StaticResource SmallButton}" Content="Alert" Command="{Binding CopyCommand}" CommandParameter="?only=alert"
                     ToolTip="Copy the address of just the alert (DING!, VICTORY!, EPIC LOOT!...). Make its Browser source roomy, the glow fades out at the edges."/>
           </WrapPanel>
+          <!-- Allow from LAN: OBS on another PC (a streaming PC) reaches the overlay at this PC's network address. -->
+          <CheckBox IsChecked="{Binding AllowLan}" Margin="0,0,0,4"
+                    ToolTip="On: other PCs on your local network can open the overlay too, like OBS on a separate streaming PC. Off: only this PC.">
+            <TextBlock Text="Allow from LAN" FontSize="12" Foreground="{StaticResource TextSoft}"/>
+          </CheckBox>
+          <StackPanel Visibility="{Binding AllowLan, Converter={StaticResource Visible}}" Margin="22,0,0,8">
+            <StackPanel Visibility="{Binding NeedsLanAccess, Converter={StaticResource Visible}}">
+              <TextBlock Style="{StaticResource Hint}" FontSize="11" TextWrapping="Wrap" Margin="0,0,0,4"
+                         Text="Windows needs an admin OK once to let the overlay listen on your network, and to open its port in the firewall for your local network only."/>
+              <Button Style="{StaticResource SmallButton}" Content="Allow on this PC" Command="{Binding AllowLanCommand}" HorizontalAlignment="Left"
+                      ToolTip="Asks Windows (one admin prompt) to reserve the overlay's address for you and allow the port from your local network"/>
+            </StackPanel>
+            <StackPanel Visibility="{Binding NeedsLanAccess, Converter={StaticResource Hidden}}">
+              <TextBlock Style="{StaticResource Hint}" FontSize="11" Text="On the other PC, use this address:"/>
+              <DockPanel>
+                <Button DockPanel.Dock="Right" Style="{StaticResource SmallButton}" Content="Copy" Command="{Binding CopyLanCommand}" VerticalAlignment="Center"
+                        ToolTip="Copy the address for OBS on the other PC. Add ?only=card, ?only=highlights or ?only=alert for one part."/>
+                <TextBlock Text="{Binding LanUrl}" FontFamily="{StaticResource Mono}" FontSize="11" Foreground="{DynamicResource BlueText}" TextWrapping="Wrap" VerticalAlignment="Center"/>
+              </DockPanel>
+            </StackPanel>
+          </StackPanel>
           <WrapPanel Margin="0,0,0,8">
             <Button Style="{StaticResource SmallButton}" Content="Preview" Command="{Binding OpenOverlayCommand}"
                     ToolTip="Open the overlay in your browser, on a dark backdrop, to see how it looks"/>

@@ -76,6 +76,8 @@ class Config
     // Stream overlay (a localhost page for OBS) and stream text files, off until turned on.
     public bool StreamEnabled { get; set; }
     public int StreamPort { get; set; } = 8721;
+    // Allow from LAN: the overlay also answers other PCs on the local network (OBS on a streaming PC).
+    public bool StreamAllowLan { get; set; }
     public StreamOptions StreamOptions { get; set; } = new();
 
     // The color theme picked per game tab (flavor key -> Theme option key); missing = the game's default.

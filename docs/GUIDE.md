@@ -30,6 +30,16 @@ Everything the app and the addon do, page by page. New here? The [README](../REA
 3. That's it. With **Open with World of Warcraft** on (the default), the app waits in the system tray and opens when you start WoW. When you close WoW it goes back to the tray, and it keeps tracking the whole time. Closing the window also sends it to the tray; right-click the tray icon to quit. Untick the option at the top to use it as a normal app instead.
 4. In game, type `/wct test`. The console in the app (the bottom icon on the right edge) should say instant posting works within a few seconds. The addon reminds you of `/wct help` when you log in, and **In game commands** in the app's **?** menu lists them all.
 
+### On Linux (community tested)
+
+The app is made for Windows, but players run it on Linux through Steam's Proton. It isn't tested here, so expect some rough edges in the window. What has worked, from [this write-up](https://github.com/JDybeck/wow-character-tracker/discussions/98) (WoW installed with Faugus, Proton 10):
+
+1. In Steam, **Add a Game** > **Add a Non-Steam Game...** and pick `WoWCharacterTracker.exe`.
+2. Right-click it in your library > **Properties** > **Compatibility**, tick **Force the use of a specific Steam Play compatibility tool** and pick **Proton 10.0** (or newer).
+3. Start it from Steam. When the app asks for your game folders, go to the `Z:` drive (your Linux file system) and pick the WoW folder inside your Wine or Faugus prefix, like `~/Faugus/battlenet/drive_c/Program Files (x86)/World of Warcraft/_forever_/`.
+
+From there the setup is the same as above. Found a better setup? Add it to the discussion.
+
 ## Sharing
 
 Each game has a **Sharing** page: who hears about your moments, and which moments.
@@ -255,7 +265,7 @@ Add these to an address to change it: `?scale=1.5` bigger (or `0.8` smaller, it 
 
 **Text files** opens a folder with the same info, one value per file, for OBS **Text** sources (tick **Read from file**): `character.txt`, `character_line.txt` (Ronnie Raket, level 22 Paladin), `level.txt`, `last_level.txt` (21 to 22 took 23m 11s), `levels.txt`, `today.txt`, `highlights.txt`, `duels.txt`, `makgora.txt` and `battlegrounds.txt` (like 12 won, 3 lost), `zone.txt`, `played.txt` and `item_level.txt`.
 
-Only your own PC can open the page. Test characters never show up on it.
+Only your own PC can open the page, unless you tick **Allow from LAN**: then OBS on another PC in your home network (a separate streaming PC) can open it too, at the address shown under the switch, like `http://192.168.1.20:8721/` (the `?only=` and `?scale=` parts work there too). The first time, Windows needs an admin OK: click **Allow on this PC** and say yes. That reserves the overlay's address for you and opens its port in the firewall for your local network only. Test characters never show up on the page.
 
 ## Making a Discord webhook
 
