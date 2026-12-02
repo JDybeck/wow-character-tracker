@@ -91,6 +91,37 @@ public class DungeonRunTests
         Assert.True(script.Call(ns.Get("wanted"), run).Boolean);
     }
 
+    // Quest items (class 12, or bound to a quest: bind type 4), like a boss's head for a weekly quest,
+    // aren't loot: not in the run's drops and not recorded, whoever got them, even when followed.
+    [Theory]
+    [InlineData("12", "nil")]
+    [InlineData("nil", "4")]
+    public void Quest_items_are_not_loot(string classId, string bindType)
+    {
+        var (script, ns, recorded) = Load($$"""
+            function GetItemInfoInstant(link) if link:find('item:9999:') then return 9999, 'x', 'y', 'z', 'i', {{classId}}, 0 end return 872, 'x', 'y', 'z', 'i', 2, 0 end
+            function GetItemInfo(link)
+              local bind = link:find('item:9999:') and {{bindType}} or 1
+              return nil, nil, tonumber(link:match('cnIQ(%d)')), nil, nil, nil, nil, nil, nil, nil, nil, nil, nil, bind
+            end
+            """);
+        ns["isFollowed"] = (Func<DynValue, bool>)(_ => true);
+        script.Call(ns.Get("checkRun"));
+        script.Call(ns.Get("recordBoss"), "Rhahk'Zor");
+        script.Call(ns.Get("runLoot"), "Tanky receives loot: |cnIQ4:|Hitem:9999::::::::|h[Head of Rhahk'Zor]|h|r.");
+        script.Call(ns.Get("runLoot"), "Tanky receives loot: |cnIQ3:|Hitem:872::::::::|h[Rockslicer]|h|r.");
+        var head = "You receive loot: |cnIQ4:|Hitem:9999::::::::|h[Head of Rhahk'Zor]|h|r.";
+        script.Call(ns.Get("recordLoot"), head);
+        script.Call(ns.Get("runLoot"), head);
+        script.DoString("now = 7000");
+        script.Call(ns.Get("recordBoss"), "Edwin VanCleef");
+        script.DoString("now = 7200");
+        script.DoString("timers[#timers]()");
+
+        Assert.Equal("Tanky~872~3~Rockslicer", RunOf(recorded).Get("drops").String);
+        Assert.DoesNotContain(recorded, e => e.Get("kind").String == "loot");
+    }
+
     [Fact]
     public void A_corpse_run_is_still_the_same_run()
     {

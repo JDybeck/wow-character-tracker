@@ -413,6 +413,15 @@ function ns.itemClass(item)
   return nil
 end
 
+-- Quest items (class 12, or bound to a quest: bind type 4), such as a boss's head for a weekly
+-- quest: not loot, never recorded, even when followed. The bind type needs the item cache, the class
+-- doesn't, so a quest item the game doesn't have yet is still told by its class.
+function ns.isQuestItem(item)
+  if ns.itemClass(item) == 12 then return true end
+  local bindType = select(14, ns.itemInfo(item))
+  return bindType == 4
+end
+
 -- Rare (blue) crafting materials, Trade Goods (7) or Reagent (5): too common to be a moment, so
 -- they're never recorded, unless followed.
 function ns.isRareReagent(item, quality)

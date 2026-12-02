@@ -546,6 +546,7 @@ function ns.recordLoot(text, retried)
     ns.recordMount(name, itemId)
     return
   end
+  if ns.isQuestItem(link) then return end
   -- Items on the app's followed list count at any quality and however they came.
   local followed = ns.isFollowed(itemId)
   if pushed and not followed then return end -- rare loot means looted, not bought or handed out
