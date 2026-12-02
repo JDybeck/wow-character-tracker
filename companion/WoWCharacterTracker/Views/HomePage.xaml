@@ -96,8 +96,9 @@
                       </Hyperlink>
                     </TextBlock>
                     <TextBlock DockPanel.Dock="Left" FontSize="13" FontWeight="SemiBold" Foreground="{StaticResource Text}" Text="{Binding Verb}"/>
-                    <TextBlock FontSize="13" FontWeight="SemiBold" TextTrimming="CharacterEllipsis" Text="{Binding Subject}" Foreground="{Binding Row.Brush}"
-                               HorizontalAlignment="Left" ui:ItemTip.Info="{Binding Row.Info}"/>
+                    <!-- A friend's run of the same moment ends "3 times" (MomentRuns), in the text's color. -->
+                    <TextBlock FontSize="13" FontWeight="SemiBold" TextTrimming="CharacterEllipsis" Foreground="{Binding Row.Brush}"
+                               HorizontalAlignment="Left" ui:ItemTip.Info="{Binding Row.Info}"><Run Text="{Binding Subject, Mode=OneWay}"/><Run Text="{Binding Tail, Mode=OneWay}" Foreground="{StaticResource Text}"/></TextBlock>
                   </DockPanel>
                   <TextBlock FontSize="11" Foreground="{StaticResource Dim}" TextTrimming="CharacterEllipsis" Text="{Binding When}"/>
                 </StackPanel>

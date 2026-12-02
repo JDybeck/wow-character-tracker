@@ -220,7 +220,9 @@ local function showColumn(col)
     if item then
       local e = item.e
       local open = item.c and function() ns.toggleFriendDetails(item.c, item.label) end or nil
-      setMomentRow(row, ns.fullName(e), e.classFile, ns.momentLine(e), e.at, open, momentItem(e), item.label, e.guid)
+      local what = ns.momentLine(e)
+      if (item.count or 1) > 1 then what = string.format("%s  (%d times)", what, item.count) end
+      setMomentRow(row, ns.fullName(e), e.classFile, what, e.at, open, momentItem(e), item.label, e.guid)
     else
       row:Hide()
     end
@@ -230,10 +232,32 @@ local function showColumn(col)
   col.more:SetText(string.format("%d-%d of %d", col.offset + 1, math.min(col.offset + size, #list), #list))
 end
 
--- A list of moments from list ({ e, c, label }: c and label for a friend's, whose click opens it).
+-- A list of moments from list ({ e, c, label, count }: c and label for a friend's, whose click opens
+-- it; count: a run of the same moment shown once, as runs() makes them).
 local function fillColumn(col, list)
   col.list = list
   showColumn(col)
+end
+
+-- Friends' moments come in bursts (a battleground won ten times in an evening): a character's run of
+-- the same line, with nothing else of theirs in between, is one item at its newest, with how many it
+-- stands for (the app's MomentRuns). Level-ups and deaths are each their own. list: newest first.
+local NEVER_RUNS = { level = true, death = true }
+local function runs(list)
+  local out, open = {}, {}
+  for _, item in ipairs(list) do
+    local e = item.e
+    local key = not NEVER_RUNS[e.kind] and ns.momentLine(e) or nil
+    local last = open[e.guid or ""]
+    if key and last and last.key == key then
+      last.item.count = last.item.count + 1
+    else
+      item.count = 1
+      out[#out + 1] = item
+      open[e.guid or ""] = { key = key, item = item }
+    end
+  end
+  return out
 end
 
 -- Scrolls col by delta (the wheel's: 1 up, -1 down); false at the end, so the page scrolls instead.
@@ -831,6 +855,7 @@ function ns.buildHomeTab(p)
       end
     end
     table.sort(happened, function(a, b) return a.e.at > b.e.at end)
+    happened = runs(happened)
     for i = #happened, FEED_MAX + 1, -1 do happened[i] = nil end
     fillColumn(theirs, happened)
 
