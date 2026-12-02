@@ -634,7 +634,7 @@ end
 -- What killed you, from the game's death recap (the combat log is off limits on newer clients): the
 -- newest hit, by its time when it has one, else the last listed. An attacker's name, or falling,
 -- drowning and so on as "Falling". Nil when the recap is empty or has none. Second: true when the
--- newest hit came from another player.
+-- newest hit came from another player or something a player controls.
 local function deathCause()
   if not (DeathRecap_HasEvents and DeathRecap_GetEvents) then return nil end
   local ok, events = pcall(function() return DeathRecap_HasEvents() and DeathRecap_GetEvents() end)
@@ -648,8 +648,11 @@ local function deathCause()
     environment = tostring(environment)
     return environment:sub(1, 1):upper() .. environment:sub(2):lower()
   end
-  local source, sourceGuid = ns.plain(last.sourceName), ns.plain(last.sourceGUID)
-  local byPlayer = type(sourceGuid) == "string" and sourceGuid:find("^Player%-") ~= nil
+  local source, sourceGuid, flags = ns.plain(last.sourceName), ns.plain(last.sourceGUID), ns.plain(last.sourceFlags)
+  -- A player, or what a player controls (a hunter's pet, a warlock's demon, a totem): the recap's
+  -- combat log flags say so (COMBATLOG_OBJECT_CONTROL_PLAYER), the GUID only for players themselves.
+  local byPlayer = (type(sourceGuid) == "string" and sourceGuid:find("^Player%-") ~= nil)
+    or (type(flags) == "number" and bit and bit.band(flags, 0x100) ~= 0) or false
   return source ~= "" and source or nil, byPlayer
 end
 

@@ -281,11 +281,19 @@ sealed class EventEmbeds(Flavor flavor)
     static (string, List<string>) DiedText(Entry e)
     {
         var where = e.Zone.Length > 0 ? $" in **{e.Zone}**" : "";
-        var line = e.Killer.Length > 0
-            ? $"Killed by **{e.Killer}**{where} at level {e.Level}."
-            : $"Died{where} at level {e.Level}.";
-        return (e.Pvp ? $"\u2694\uFE0F {e.Char} was killed by {(e.Killer.Length > 0 ? e.Killer : "another player")}." : $"\U0001FAA6 {e.Char} died.", [line]);
+        // Falling, drowning and the like (the addon's deathCause): no one killed them, even in a battleground.
+        var environment = Environmental.Contains(e.Killer);
+        var line = e.Killer.Length == 0 ? $"Died{where} at level {e.Level}."
+            : environment ? $"Died of {e.Killer.ToLowerInvariant()}{where} at level {e.Level}."
+            : $"Killed by **{e.Killer}**{where} at level {e.Level}.";
+        var title = !e.Pvp ? $"\U0001FAA6 {e.Char} died."
+            : environment ? $"\u2694\uFE0F {e.Char} died in PvP."
+            : $"\u2694\uFE0F {e.Char} was killed by {(e.Killer.Length > 0 ? e.Killer : "another player")}.";
+        return (title, [line]);
     }
+
+    // The death recap's environmental causes, as the addon writes them.
+    static readonly HashSet<string> Environmental = ["Drowning", "Falling", "Fatigue", "Fire", "Lava", "Slime"];
 
     static (string, List<string>) DuelText(Entry e)
     {

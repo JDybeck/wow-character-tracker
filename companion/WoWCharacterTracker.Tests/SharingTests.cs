@@ -155,6 +155,25 @@ public class MomentsTests
         }
     }
 
+    // Deaths that aren't hardcore came later and are off on every preset: a config saved before them
+    // (no screenshot box for "died") keeps its preset.
+    [Theory]
+    [InlineData(SharingPresets.Quiet)]
+    [InlineData(SharingPresets.Normal)]
+    [InlineData(SharingPresets.Everything)]
+    public void Old_configs_keep_their_preset_when_other_deaths_come(string preset)
+    {
+        foreach (var flavor in new[] { Flavors.Forever, Flavors.Retail })
+        {
+            var s = new FlavorSettings();
+            SharingPresets.Apply(s, flavor, preset);
+            s.Screenshot.Remove("died");
+            s.PostScreenshot.Remove("died");
+
+            Assert.Equal(preset, SharingPresets.Detect(s, flavor));
+        }
+    }
+
     // The lowest standing that posts goes to the addon with the post rules, and shows under the row's name.
     [Fact]
     public void The_reputation_standing_reaches_the_addon_and_the_table()

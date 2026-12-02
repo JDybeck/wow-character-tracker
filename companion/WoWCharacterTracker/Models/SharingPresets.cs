@@ -37,7 +37,9 @@ static class SharingPresets
         {
             Quiet => [],
             Normal => EventKinds.ShotKinds.Where(d.Shoots).ToHashSet(),
-            _ => rows.Select(m => m.Shot).OfType<string>().ToHashSet(),
+            // Only the shots of the rows it posts: a config saved before a row that Everything leaves off
+            // (deaths that aren't hardcore) has no box for its shot, and must still read as Everything.
+            _ => on.Select(m => m.Shot).OfType<string>().ToHashSet(),
         };
         s.Screenshot = EventKinds.ShotKinds.ToDictionary(k => k, shots.Contains);
         // Attaching is the standard: a screenshot that's taken goes with its post. Quiet takes none, and

@@ -17,13 +17,15 @@ static class LanAccess
 {
     public const string RuleName = "WoW Character Tracker stream overlay";
 
-    // The two netsh commands, joined for one elevated cmd. Public for the tests.
+    // The netsh commands, joined for one elevated cmd. The URL reservation goes last, so cmd's exit
+    // code is its own: the one that fails when the address is already reserved (another app, another
+    // Windows user). Public for the tests.
     public static string Commands(int port, string userSid) =>
-        $"netsh http add urlacl url=http://+:{port}/ sddl=D:(A;;GX;;;{userSid})"
-        + $" & netsh advfirewall firewall delete rule name=\"{RuleName}\""
-        + $" & netsh advfirewall firewall add rule name=\"{RuleName}\" dir=in action=allow protocol=TCP localport={port} remoteip=localsubnet profile=any";
+        $"netsh advfirewall firewall delete rule name=\"{RuleName}\""
+        + $" & netsh advfirewall firewall add rule name=\"{RuleName}\" dir=in action=allow protocol=TCP localport={port} remoteip=localsubnet profile=any"
+        + $" & netsh http add urlacl url=http://+:{port}/ sddl=D:(A;;GX;;;{userSid})";
 
-    // True when netsh ran (the player said yes to Windows). The overlay then starts again.
+    // True when netsh made the reservation (the player said yes to Windows). The overlay then starts again.
     public static async Task<bool> AllowAsync(int port)
     {
         var sid = WindowsIdentity.GetCurrent().User?.Value;
@@ -38,7 +40,10 @@ static class LanAccess
             });
             if (p is null) return false;
             await p.WaitForExitAsync();
-            return true;
+            if (p.ExitCode == 0) return true;
+            Log.Warn($"Allow from LAN: Windows couldn't reserve http://+:{port}/ for you (netsh error {p.ExitCode})."
+                + " Another app or Windows user may have reserved it already: check netsh http show urlacl, or pick another port.");
+            return false;
         }
         catch (Win32Exception ex)
         {

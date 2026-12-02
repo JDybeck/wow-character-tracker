@@ -1,4 +1,6 @@
 using System.Collections.ObjectModel;
+using System.Net.NetworkInformation;
+using System.Windows;
 using System.Windows.Input;
 using System.Windows.Media;
 
@@ -28,7 +30,15 @@ sealed class StreamViewModel : Observable
             if (!await LanAccess.AllowAsync(main.Config.StreamPort)) return;
             Restart();
         }, _ => NeedsLanAccess);
-        CopyLanCommand = new RelayCommand(_ => Copy(LanUrl), _ => LanAccess.LocalAddress() is not null);
+        CopyLanCommand = new RelayCommand(_ => Copy(LanUrl), _ => lanIp is not null);
+        // The address is looked up once and again when the network changes, not on every binding
+        // read or command requery (it walks every network adapter).
+        NetworkChange.NetworkAddressChanged += (_, _) => Application.Current?.Dispatcher.BeginInvoke(() =>
+        {
+            lanIp = LanAccess.LocalAddress();
+            Raise(nameof(LanUrl));
+            CommandManager.InvalidateRequerySuggested();
+        });
         StartFromNowCommand = new RelayCommand(_ =>
         {
             Options.Range = "now";
@@ -78,9 +88,10 @@ sealed class StreamViewModel : Observable
     // Windows hasn't reserved the address yet: Allow on this PC shows.
     public bool NeedsLanAccess => server is null && Enabled && AllowLan && lanBlocked;
     bool lanBlocked;
+    string? lanIp; // LanAccess.LocalAddress, kept up to date in Apply and on network changes
 
     // What other PCs use, or why there's none.
-    public string LanUrl => LanAccess.LocalAddress() is { } ip
+    public string LanUrl => lanIp is { } ip
         ? $"http://{ip}:{main.Config.StreamPort}/"
         : "No network found. Connect this PC to your network to get its address.";
 
@@ -288,6 +299,7 @@ sealed class StreamViewModel : Observable
         alertKinds = null;
         fields = null;
         gameSections = null;
+        if (AllowLan) lanIp = LanAccess.LocalAddress();
         Raise(string.Empty);
         if (Enabled && server is null)
         {
@@ -295,7 +307,7 @@ sealed class StreamViewModel : Observable
             lanBlocked = false;
             if (server.Start())
             {
-                Log.Success($"Stream overlay on: add {(AllowLan ? LanUrl + " (on another PC) or " : "")}{Url} as a Browser source in OBS. Text files: {StreamFiles.Dir}");
+                Log.Success($"Stream overlay on: add {(AllowLan && lanIp is not null ? LanUrl + " (on another PC) or " : "")}{Url} as a Browser source in OBS. Text files: {StreamFiles.Dir}");
                 Refresh(); // built now: while off, only the game was kept
             }
             else

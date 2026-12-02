@@ -91,7 +91,11 @@ sealed class DiscordViewModel : Observable
                 w.Moments ??= [];
                 w.Moments.Remove(c.Key);
                 if (on) w.Moments.Add(c.Key);
-                if (w.Moments.Count == 0) w.Moments = null; // back to every moment
+                if (w.Moments.Count == 0)
+                {
+                    w.Moments = null; // back to every moment
+                    Log.Warn($"\"{w.Name}\" has no moments picked now, so it posts every moment again.");
+                }
                 OptionsChanged();
             }) { Key = c.Key }).ToList();
             // Presets set the chips in one click (keys no tracked game has are left out).
