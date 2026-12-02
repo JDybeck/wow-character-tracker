@@ -2,6 +2,16 @@
 
 The app shows the notes for a new version when it finds an update, and the newest three under **What's new**. Each release takes its notes from its section here. A section has an optional intro, then `### New` for features and `### Fixes and tweaks` for the rest, leave out the one that's empty.
 
+## v0.44.2
+
+Update the addon with the app (it does this by itself) and /reload in game.
+
+### Fixes and tweaks
+
+- **The weekly recap shows gold spent and gold made on their own.** It used to compare the gold at the start and end of the week, so a big purchase vanished behind what you made that week. Now the addon counts every gold change as spent or made, and the recap posts both, like "Spent 900g, made 615g". Days saved before this update are split as well as they can be, so the full numbers show from next week.
+- **Quest items aren't loot in run recaps.** Weekly quest items that bosses drop, like a boss's head, no longer show under Loot in a dungeon run, for you or your party.
+- **A friend's repeated moments show once.** On Home, a run of the same moment by one friend is one row at its newest time: "won 3, lost 2 in Darkspear Islands", "lost 2 duels to Grimtusk" or "looted Felvine Seed 3 times". Level-ups and deaths are never grouped. The addon's Friends' moments column does the same.
+
 ## v0.44.1
 
 Update the addon with the app (it does this by itself) and /reload in game. Friends get your moments sooner once they have it too.
