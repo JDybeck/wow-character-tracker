@@ -252,8 +252,6 @@ sealed class MainViewModel : Observable
         foreach (var tab in FlavorTabs) tab.Start();
         StartRecapTimer();
         _ = Task.Run(ExtractedFiles.CleanUp); // what older versions unpacked into %TEMP%
-        try { Directory.Delete(Path.Combine(Config.Dir, "logos"), recursive: true); } // before 0.27.2; ImageCache keeps them now
-        catch (Exception ex) when (ex is IOException or UnauthorizedAccessException) { }
         if (Config.Webhooks.Count == 0)
             Log.Warn("No Discord webhook yet. Add one on Sharing so posts can go out.");
         await Task.WhenAll(FlavorTabs.Where(t => t.IsOn).Select(t => t.CheckDiscordAsync()));

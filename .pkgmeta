@@ -21,4 +21,6 @@ ignore:
   - build.cmd
   - release.cmd
   - release.ps1
+  - verify.cmd
+  - .luacheckrc
   - tools

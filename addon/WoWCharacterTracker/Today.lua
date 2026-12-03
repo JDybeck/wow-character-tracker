@@ -113,7 +113,7 @@ function ns.todaySnapshot(info)
   end
   if type(info.money) == "number" then
     if lastMoney and lastMoney.guid == guid then
-      local moved, alts = info.money - lastMoney.money, 0
+      local moved, alts = info.money - lastMoney.money
       if moved > 0 then
         moved, alts = fromMail(mailIn, moved)
         if alts > 0 then t.fromAlts = (t.fromAlts or 0) + alts end

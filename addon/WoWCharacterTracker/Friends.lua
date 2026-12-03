@@ -531,12 +531,12 @@ local function noteVersion(f, contact, body)
   if type(body) == "string" and #body <= 16 and body:match("^[%w%.%-]+$") then e.version = body end
 end
 
-local on = {}
-local answeredHi = {}
+local on = {} -- [kind] = what to do with a message of that kind
+local answeredHi = {} -- [account] = when we last answered their hello
 
 -- Another file's handler for a kind (FriendMap.lua: WATCH and POS), called like these: (f, contact,
 -- body), only for contacts, only with sharing on.
-function ns.onFriendKind(kind, handler) on[kind] = handler end -- [account] = when we last answered their hello
+function ns.onFriendKind(kind, handler) on[kind] = handler end
 
 -- A contact came online, reloaded or switched character: always answered (within HELLO_GAP), since
 -- their addon sends us nothing until it hears from us. The character being played goes along at
@@ -826,11 +826,11 @@ end
 -- The categories and rules a request asks for ("map,gold,otherFaction"), known ones only, in
 -- CATEGORIES then RULES order. Older addons send an empty body and ignore what they don't know.
 local function wantsOf(body)
-  local asked, out = {}, {}
-  for k in tostring(body or ""):gmatch("[^,]+") do asked[k] = true end
+  local want, out = {}, {}
+  for k in tostring(body or ""):gmatch("[^,]+") do want[k] = true end
   for _, list in ipairs({ CATEGORIES, RULES }) do
     for _, k in ipairs(list) do
-      if asked[k] then out[#out + 1] = k end
+      if want[k] then out[#out + 1] = k end
     end
   end
   return out
@@ -994,8 +994,8 @@ local function keepChoices(tag, choices)
     for _, list in ipairs({ CATEGORIES, RULES }) do
       for _, k in ipairs(list) do
         if choices[k] ~= nil then
-          local on = choices[k] == true
-          if on == (s.defaults[k] == true) then c[k] = nil else c[k] = on end
+          local picked = choices[k] == true
+          if picked == (s.defaults[k] == true) then c[k] = nil else c[k] = picked end
         end
       end
     end
@@ -1209,8 +1209,8 @@ function ns.cycleContactCategory(tag, key)
 end
 
 -- Share with a contact or stop. Returns what it said.
-function ns.setContactShare(tag, on)
-  if on then return share(tag) end
+function ns.setContactShare(tag, yes)
+  if yes then return share(tag) end
   if not ns.shareSettings().contacts[tag] then return nil end
   ns.editShare(function(s) s.contacts[tag].share = false end)
   changed()
@@ -1218,9 +1218,9 @@ function ns.setContactShare(tag, on)
 end
 
 -- Keep what a contact sends, or not.
-function ns.setContactReceive(tag, on)
+function ns.setContactReceive(tag, yes)
   if not ns.shareSettings().contacts[tag] then return end
-  ns.editShare(function(s) s.contacts[tag].receive = on end)
+  ns.editShare(function(s) s.contacts[tag].receive = yes end)
   changed()
 end
 

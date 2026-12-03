@@ -176,7 +176,7 @@ local function finishLevel(guid, level, newStart, total, live)
   if not (oldStart and newStart >= oldStart and (startLevel == level - 1 or (startLevel == nil and live))) then return false end
   if not ns.hasEvent(guid .. ":" .. level) then
     local seconds = newStart - oldStart
-    ns.recordLevel(guid, level, seconds, total)
+    ns.recordLevel(level, seconds, total)
     ns.say(string.format("Level %d took %s.", level - 1, ns.formatDuration(seconds)))
     if live then ns.offerPost(level) end
   end
@@ -187,7 +187,7 @@ end
 -- without a time.
 local function logUntimed(guid, level, total)
   if ns.hasEvent(guid .. ":" .. level) then return end
-  ns.recordLevel(guid, level, nil, total)
+  ns.recordLevel(level, nil, total)
   ns.say(string.format("Level %d logged. Its time is unknown (no starting point for level %d yet).", level, level - 1))
   ns.offerPost(level)
 end
@@ -258,7 +258,7 @@ function ns.onTimePlayed(total, thisLevel)
   -- Not right away: frames registered during this event could still get this same message.
   C_Timer.After(0.5, ns.unmutePlayed)
 end
-function ns.recordLevel(guid, level, seconds, played)
+function ns.recordLevel(level, seconds, played)
   local fields = {
     level = level, -- UnitLevel can lag right after the ding
     seconds = seconds, -- nil when the level's start isn't known
@@ -579,8 +579,7 @@ function ns.checkProfessions()
   WoWCharacterTrackerDB.professions[guid] = known
   for _, p in ipairs(ns.professionRanks()) do
     local old = known[p.name]
-    if p.rank <= 0 then -- hidden right now: keep the baseline
-    elseif old then
+    if p.rank > 0 and old then -- a rank of 0 is hidden right now: the baseline stays
       local step = ns.stepPassed(old, p.rank, steps)
       if step then
         ns.recordOnce("profession", { profession = p.name, step = step, rating = p.rank }, string.format("profession:%s:%d", p.name, step))

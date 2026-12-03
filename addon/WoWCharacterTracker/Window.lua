@@ -2127,8 +2127,9 @@ local function ownChars()
     end
   end
   -- Your main first, then the pinned ones (ns.ownPicks, set here or in the app), then newest first.
-  local main = ns.ownMain()
-  for _, c in ipairs(out) do c.isMain, c.isPinned = c.guid == main, ns.isPinned(c.guid) end
+  local picks, pinned = ns.ownPicks(), {} -- read once, not per character
+  for _, g in ipairs(picks.pinned) do pinned[g] = true end
+  for _, c in ipairs(out) do c.isMain, c.isPinned = c.guid == picks.main, pinned[c.guid] == true end
   table.sort(out, function(a, b)
     if a.isMain ~= b.isMain then return a.isMain end
     if a.isPinned ~= b.isPinned then return a.isPinned end
