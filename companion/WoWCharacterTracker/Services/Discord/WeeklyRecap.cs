@@ -11,7 +11,7 @@ namespace WoWCharacterTracker.Services.Discord;
 static class WeeklyRecap
 {
     public static readonly TimeSpan CatchUp = TimeSpan.FromDays(2);
-    const int Color = 0xFFD100;
+    const int Color = GameColors.Gold;
     const int MaxCharacters = 24; // Discord takes 25 fields; the last says how many more there were
     const int Named = 3;          // epics, mounts, bosses...: the first three by name, then "and 2 more"
 

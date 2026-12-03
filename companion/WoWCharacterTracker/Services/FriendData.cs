@@ -118,7 +118,7 @@ static partial class FriendData
             var t = p.Value.Table;
             string S(string key) => Text(t.Get(key), Max[key], lines: key is "enchants" or "highlights" or "levels" or "recipes" or "days" or "reputations");
             double N(string key) => Number(t.Get(key));
-            var guid = t.Get("guid").Type == DataType.String ? t.Get("guid").String : "";
+            var guid = Lua.Str(t, "guid") ?? "";
             var name = S("char");
             if (!PlayerGuid().IsMatch(guid) || name.Length == 0) continue;
             var snapshot = new Snapshot(guid, name, Realms.Of(guid, S("realm"), fromFriend: true), (int)N("level"), S("class"), S("classFile"), S("race"), S("raceFile"),
@@ -203,35 +203,31 @@ static partial class FriendData
     {
         if (share.Type != DataType.Table) return null;
         var t = share.Table;
-        bool? Flag(Table table, string key) => table.Get(key).Type == DataType.Boolean ? table.Get(key).Boolean : null;
         var d = t.Get("defaults").Type == DataType.Table ? t.Get("defaults").Table : null;
         var general = new GeneralCategories();
         if (d is not null)
-            general = new(Flag(d, "gear") ?? general.Gear, Flag(d, "talents") ?? general.Talents,
-                Flag(d, "location") ?? general.Location, Flag(d, "gold") ?? general.Gold, Flag(d, "professions") ?? general.Professions,
-                Flag(d, "map") ?? general.Map, Flag(d, "otherFaction") ?? general.OtherFaction, Flag(d, "highlights") ?? general.Highlights, Flag(d, "leveling") ?? general.Leveling,
-                Flag(d, "reputations") ?? general.Reputations);
+            general = new(Lua.Flag(d, "gear") ?? general.Gear, Lua.Flag(d, "talents") ?? general.Talents,
+                Lua.Flag(d, "location") ?? general.Location, Lua.Flag(d, "gold") ?? general.Gold, Lua.Flag(d, "professions") ?? general.Professions,
+                Lua.Flag(d, "map") ?? general.Map, Lua.Flag(d, "otherFaction") ?? general.OtherFaction, Lua.Flag(d, "highlights") ?? general.Highlights, Lua.Flag(d, "leveling") ?? general.Leveling,
+                Lua.Flag(d, "reputations") ?? general.Reputations);
         var chars = new Dictionary<string, bool>();
-        foreach (var p in Pairs(t.Get("chars")))
+        foreach (var p in Lua.StringPairs(t.Get("chars")))
             if (p.Value.Type == DataType.Boolean) chars[p.Key.String] = p.Value.Boolean;
         var contacts = new Dictionary<string, ShareContact>();
-        foreach (var p in Pairs(t.Get("contacts")))
+        foreach (var p in Lua.StringPairs(t.Get("contacts")))
             if (p.Value.Type == DataType.Table)
             {
                 var c = p.Value.Table;
-                contacts[p.Key.String] = new(Flag(c, "share") == true, Flag(c, "receive") == true,
-                    Flag(c, "gear"), Flag(c, "talents"), Flag(c, "location"), Flag(c, "gold"), Flag(c, "professions"),
-                    Flag(c, "map"), Flag(c, "otherFaction"), Flag(c, "highlights"), Flag(c, "leveling"), Flag(c, "reputations"));
+                contacts[p.Key.String] = new(Lua.Flag(c, "share") == true, Lua.Flag(c, "receive") == true,
+                    Lua.Flag(c, "gear"), Lua.Flag(c, "talents"), Lua.Flag(c, "location"), Lua.Flag(c, "gold"), Lua.Flag(c, "professions"),
+                    Lua.Flag(c, "map"), Lua.Flag(c, "otherFaction"), Lua.Flag(c, "highlights"), Lua.Flag(c, "leveling"), Lua.Flag(c, "reputations"));
             }
-        var blocked = Pairs(t.Get("blocked")).Where(p => p.Value.CastToBool()).Select(p => p.Key.String).ToHashSet();
+        var blocked = Lua.StringPairs(t.Get("blocked")).Where(p => p.Value.CastToBool()).Select(p => p.Key.String).ToHashSet();
         var rate = (int)Number(t.Get("mapRate"));
-        return new(Flag(t, "enabled") ?? true, Flag(t, "newChars") ?? true, general, chars, contacts, blocked, (long)Number(t.Get("at")),
+        return new(Lua.Flag(t, "enabled") ?? true, Lua.Flag(t, "newChars") ?? true, general, chars, contacts, blocked, (long)Number(t.Get("at")),
             ShareSettings.MapRates.Contains(rate) ? rate : 5);
     }
 
-    // A table's pairs with string keys (anything else is ignored).
-    static IEnumerable<TablePair> Pairs(DynValue v) =>
-        v.Type == DataType.Table ? v.Table.Pairs.Where(p => p.Key.Type == DataType.String) : [];
 
     // No | (WoW's escape character) and no control characters (line breaks only where allowed), cut to max.
     static string Text(DynValue v, int max, bool lines = false)

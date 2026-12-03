@@ -432,10 +432,10 @@ sealed class FlavorViewModel : Observable
         }
     }
 
-    IReadOnlyList<DayChoice>? recapDays;
+    IReadOnlyList<RadioChoice>? recapDays;
     // Monday first, like the game's calendar in Europe.
-    public IReadOnlyList<DayChoice> RecapDays => recapDays ??=
-        [.. Enumerable.Range(1, 7).Select(i => (DayOfWeek)(i % 7)).Select(d => new DayChoice(d, $"recapday-{Name}", () => Settings.RecapDay == d, () =>
+    public IReadOnlyList<RadioChoice> RecapDays => recapDays ??=
+        [.. Enumerable.Range(1, 7).Select(i => (DayOfWeek)(i % 7)).Select(d => new RadioChoice(d.ToString()[..3], $"recapday-{Name}", () => Settings.RecapDay == d, () =>
         {
             Settings.RecapDay = d;
             SkipToNextRecap();
@@ -538,16 +538,16 @@ sealed class FlavorViewModel : Observable
     public bool GridBottomLeft { get => Corner == "BOTTOMLEFT"; set { if (value) SetCorner("BOTTOMLEFT"); } }
     public bool GridBottomRight { get => Corner == "BOTTOMRIGHT"; set { if (value) SetCorner("BOTTOMRIGHT"); } }
     // How long the in-game post box stays: one chip per choice, picked like radio buttons.
-    IReadOnlyList<SecondsChoice>? askSecondsChoices;
-    public IReadOnlyList<SecondsChoice> AskSecondsChoices => askSecondsChoices ??=
-        [.. FlavorSettings.AskSecondsChoices.Select(n => new SecondsChoice(n, $"askseconds-{Name}",
+    IReadOnlyList<RadioChoice>? askSecondsChoices;
+    public IReadOnlyList<RadioChoice> AskSecondsChoices => askSecondsChoices ??=
+        [.. FlavorSettings.AskSecondsChoices.Select(n => new RadioChoice($"{n} s", $"askseconds-{Name}",
             () => Settings.AskSeconds == n, () => { Settings.AskSeconds = n; InGameChanged(nameof(AskSecondsChoices)); RefreshAskSeconds(); }))];
     void RefreshAskSeconds() { foreach (var c in AskSecondsChoices) c.Refresh(); }
 
     // The lowest standing a reputation milestone posts (Friendly to Exalted), each standing above it too.
-    IReadOnlyList<StandingChoice>? reputationFromChoices;
-    public IReadOnlyList<StandingChoice> ReputationFromChoices => reputationFromChoices ??=
-        [.. Enumerable.Range(Reputations.LowestStep, Reputations.Exalted - Reputations.LowestStep + 1).Select(n => new StandingChoice(n, $"reputationfrom-{Name}",
+    IReadOnlyList<RadioChoice>? reputationFromChoices;
+    public IReadOnlyList<RadioChoice> ReputationFromChoices => reputationFromChoices ??=
+        [.. Enumerable.Range(Reputations.LowestStep, Reputations.Exalted - Reputations.LowestStep + 1).Select(n => new RadioChoice(Reputations.StandingName(n), $"reputationfrom-{Name}",
             () => Settings.ReputationFrom == n, () =>
             {
                 Settings.ReputationFrom = n;

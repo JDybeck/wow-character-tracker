@@ -43,20 +43,15 @@ static class SavedVariables
     internal static List<DayTotals> ReadToday(DynValue table)
     {
         if (table.Type != DataType.Table) return [];
-        return [.. table.Table.Pairs
-            .Where(p => p.Key.Type == DataType.String && p.Value.Type == DataType.Table)
-            .Select(p => Day(p.Key.String, p.Value.Table))];
+        return [.. Lua.Tables(table).Select(p => Day(p.Key, p.Value))];
     }
 
     // days[guid][day] = a finished day, the same fields as today's (Today.lua archive).
     internal static List<DayTotals> ReadDays(DynValue table)
     {
         if (table.Type != DataType.Table) return [];
-        return [.. table.Table.Pairs
-            .Where(p => p.Key.Type == DataType.String && p.Value.Type == DataType.Table)
-            .SelectMany(p => p.Value.Table.Pairs
-                .Where(d => d.Key.Type == DataType.String && d.Value.Type == DataType.Table)
-                .Select(d => Day(p.Key.String, d.Value.Table) with { Day = d.Key.String }))];
+        return [.. Lua.Tables(table).SelectMany(p => Lua.Tables(p.Value)
+            .Select(d => Day(p.Key, d.Value) with { Day = d.Key }))];
     }
 
     static DayTotals Day(string guid, Table t) =>
@@ -74,7 +69,6 @@ static class SavedVariables
         static List<string> On(DynValue kinds) => kinds.Type != DataType.Table ? [] :
             [.. kinds.Table.Pairs.Where(p => p.Key.Type == DataType.String && p.Value.CastToBool()).Select(p => p.Key.String)];
         // A setting the change doesn't have is null: the addon then reads the app's value (Shared.lua ns.setting).
-        bool? Flag(string key) => t.Get(key).Type == DataType.Boolean ? t.Get(key).Boolean : null;
         var announce = t.Get("announce");
         var a = announce.Type == DataType.Table ? announce.Table : null; // the addon takes this table whole
         var ask = t.Get("ask");
@@ -83,21 +77,21 @@ static class SavedVariables
             a is null ? null : On(a.Get("kinds")),
             a?.Get("partyKinds").Type == DataType.Table ? On(a.Get("partyKinds")) : null, // an older addon had one list for both
             ask.Type == DataType.Table ? On(ask) : null,
-            t.Get("gridCorner").Type == DataType.String ? t.Get("gridCorner").String : null,
-            Flag("gridLabel"), Flag("keepAllHistory"),
+            Lua.Str(t, "gridCorner"),
+            Lua.Flag(t, "gridLabel"), Lua.Flag(t, "keepAllHistory"),
             t.Get("askSeconds").CastToNumber() is double seconds ? (int)seconds : null,
             t.Get("ignored").Type == DataType.Table ? On(t.Get("ignored")) : null,
-            t.Get("preset").Type == DataType.String ? t.Get("preset").String : null,
+            Lua.Str(t, "preset"),
             ReadFilters(t.Get("filters")),
             Switches(t.Get("posts")), Switches(t.Get("screenshot")),
-            t.Get("distanceUnit").Type == DataType.String ? t.Get("distanceUnit").String : null);
+            Lua.Str(t, "distanceUnit"));
     }
 
     // { key = true/false }: the Sharing table's Discord and screenshot boxes, off ones included.
     static Dictionary<string, bool>? Switches(DynValue value)
     {
         if (value.Type != DataType.Table) return null;
-        return value.Table.Pairs.Where(p => p.Key.Type == DataType.String && p.Value.Type == DataType.Boolean)
+        return Lua.StringPairs(value).Where(p => p.Value.Type == DataType.Boolean)
             .ToDictionary(p => p.Key.String, p => p.Value.Boolean);
     }
 
@@ -106,8 +100,7 @@ static class SavedVariables
         if (value.Type != DataType.Table) return null;
         var f = value.Table;
         int? Number(string key) => f.Get(key).CastToNumber() is double n ? (int)n : null;
-        bool? Flag(string key) => f.Get(key).Type == DataType.Boolean ? f.Get(key).Boolean : null;
-        return new GameFilters(Number("split"), Number("before"), Number("after"), Flag("rareBoe"), Flag("firstKill"));
+        return new GameFilters(Number("split"), Number("before"), Number("after"), Lua.Flag(f, "rareBoe"), Lua.Flag(f, "firstKill"));
     }
 
     // notes[guid] = { text, at }: notes edited in game. The game keeps "|" as "||".
@@ -115,9 +108,8 @@ static class SavedVariables
     {
         var notes = new List<GameNote>();
         if (table.Type != DataType.Table) return notes;
-        foreach (var p in table.Table.Pairs)
-            if (p.Key.Type == DataType.String && p.Value.Type == DataType.Table)
-                notes.Add(new GameNote(p.Key.String, S(p.Value.Table, "text").Replace("||", "|"), (long)N(p.Value.Table, "at")));
+        foreach (var (guid, t) in Lua.Tables(table))
+            notes.Add(new GameNote(guid, S(t, "text").Replace("||", "|"), (long)N(t, "at")));
         return notes;
     }
 
@@ -125,9 +117,8 @@ static class SavedVariables
     internal static List<GameNickname> ReadNicknames(DynValue table)
     {
         if (table.Type != DataType.Table) return [];
-        return [.. table.Table.Pairs
-            .Where(p => p.Key.Type == DataType.String && p.Value.Type == DataType.Table && N(p.Value.Table, "at") > 0)
-            .Select(p => new GameNickname(p.Key.String, S(p.Value.Table, "name").Replace("||", "|"), (long)N(p.Value.Table, "at")))];
+        return [.. Lua.Tables(table).Where(p => N(p.Value, "at") > 0)
+            .Select(p => new GameNickname(p.Key, S(p.Value, "name").Replace("||", "|"), (long)N(p.Value, "at")))];
     }
 
     // friendOrder = { tags = { battleTag, ... }, at }: the Friends tab's order, dragged in game.
@@ -137,9 +128,7 @@ static class SavedVariables
         var at = (long)N(value.Table, "at");
         var tags = value.Table.Get("tags");
         if (at <= 0 || tags.Type != DataType.Table) return null;
-        var list = tags.Table;
-        return new GameFriendOrder([.. Enumerable.Range(1, list.Length).Select(i => list.Get(i))
-            .Where(v => v.Type == DataType.String).Select(v => v.String).Distinct()], at);
+        return new GameFriendOrder(Lua.StringList(tags), at);
     }
 
     // ownPicks = { main = guid, pinned = { guid, ... }, at }: your main and pinned characters, picked in game.
@@ -148,11 +137,7 @@ static class SavedVariables
         if (value.Type != DataType.Table) return null;
         var at = (long)N(value.Table, "at");
         if (at <= 0) return null;
-        var main = value.Table.Get("main") is { Type: DataType.String } m ? m.String : "";
-        var pinned = value.Table.Get("pinned");
-        List<string> list = pinned.Type != DataType.Table ? [] : [.. Enumerable.Range(1, pinned.Table.Length).Select(i => pinned.Table.Get(i))
-            .Where(v => v.Type == DataType.String).Select(v => v.String).Distinct()];
-        return new GameOwnPicks(main, list, at);
+        return new GameOwnPicks(Lua.Str(value.Table, "main") ?? "", Lua.StringList(value.Table.Get("pinned")), at);
     }
 
     // itemClasses[itemId] = the item's class (consumable, weapon, armor, trade goods...).
@@ -226,10 +211,7 @@ static class SavedVariables
     static List<Inventory> ReadInventories(DynValue items)
     {
         if (items.Type != DataType.Table) return [];
-        return items.Table.Pairs
-            .Where(p => p.Key.Type == DataType.String && p.Value.Type == DataType.Table)
-            .Select(p => Inventory.Parse(p.Key.String, k => S(p.Value.Table, k), k => N(p.Value.Table, k)))
-            .ToList();
+        return [.. Lua.Tables(items).Select(p => Inventory.Parse(p.Key, k => S(p.Value, k), k => N(p.Value, k)))];
     }
 
     // xpTable[level] = XP that level needs on this client.

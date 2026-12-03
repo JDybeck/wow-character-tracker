@@ -14,7 +14,6 @@ sealed class CharacterSort : Observable
     bool descending = true;
 
     public string Key => key;
-    public bool Descending => descending;
 
     public static CharacterSort Parse(string? saved)
     {

@@ -71,10 +71,5 @@ sealed class ThemeChoice(Theme.Option option, bool isSelected)
     public SolidColorBrush AccentText { get; } = Brush(option.Colors.AccentText);
     public SolidColorBrush Second { get; } = Brush(option.Colors.SecondMid);
 
-    static SolidColorBrush Brush(string hex)
-    {
-        var b = new SolidColorBrush(Theme.ColorOf(hex));
-        b.Freeze();
-        return b;
-    }
+    static SolidColorBrush Brush(string hex) => ClassColors.Brush(Theme.ColorOf(hex));
 }
