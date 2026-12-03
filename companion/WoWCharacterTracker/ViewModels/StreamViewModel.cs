@@ -155,7 +155,7 @@ sealed class StreamViewModel : Observable
     public Brush BackgroundBrush => Swatch(Options.Background, "#0a0806");
 
     static Brush Swatch(string hex, string fallback) =>
-        new SolidColorBrush((Color)ColorConverter.ConvertFromString(StreamLook.Hex(hex) is { Length: > 0 } h ? h : fallback));
+        ClassColors.Brush((Color)ColorConverter.ConvertFromString(StreamLook.Hex(hex) is { Length: > 0 } h ? h : fallback));
 
     void ColorsChanged()
     {

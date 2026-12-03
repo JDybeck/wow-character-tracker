@@ -11,12 +11,17 @@ sealed class Tracker : IDisposable
     readonly string flavorDir;
     readonly Func<List<WebhookInfo>> webhooks;
     readonly Func<Entry, List<WebhookInfo>> webhooksFor; // the tab's webhooks that take this event's character (Config.WebhooksFor)
-    readonly Func<WebhookInfo, DiscordPoster> posterFor;
+    readonly Func<WebhookInfo, Entry, string?, Task<bool>> post; // sends one event (and screenshot) to one webhook
     readonly Func<FlavorSettings> settings;
     readonly bool backfill;
     readonly string statePath;
     bool firstRun; // no posted state yet (or it was unreadable, ReadPosted): what's there is marked as handled
+    // gate: reading the saved files and showing them. postGate: posting, held apart so a slow webhook
+    // (or waiting for a screenshot) never holds back what the app shows. posted is only touched under postGate.
     readonly SemaphoreSlim gate = new(1, 1);
+    readonly SemaphoreSlim postGate = new(1, 1);
+    volatile TrackerData? latest; // the last read, for the next posting run
+    volatile bool postAgain; // a read came in while posting: post once more after
     readonly ConcurrentDictionary<string, Entry> live = new();
     readonly ScreenshotChannel shots;
     // Latest live state per character (from check-ins, tests and events), newer than the saved file.
@@ -56,13 +61,13 @@ sealed class Tracker : IDisposable
     public event Action? GameClosed; // noticed by the minute check, so up to a minute late
 
     public Tracker(Flavor flavor, string flavorDir, Func<List<WebhookInfo>> webhooks, Func<FlavorSettings> settings,
-        Func<Entry, List<WebhookInfo>> webhooksFor, Func<WebhookInfo, DiscordPoster> posterFor, bool backfill)
+        Func<Entry, List<WebhookInfo>> webhooksFor, Func<WebhookInfo, Entry, string?, Task<bool>> post, bool backfill)
     {
         this.flavor = flavor;
         this.flavorDir = flavorDir;
         this.webhooks = webhooks;
         this.webhooksFor = webhooksFor;
-        this.posterFor = posterFor;
+        this.post = post;
         this.settings = settings;
         this.backfill = backfill;
 
@@ -157,20 +162,64 @@ sealed class Tracker : IDisposable
     public async Task SyncAsync(bool report = false)
     {
         await gate.WaitAsync();
-        var sent = 0;
+        TrackerData? data = null;
         try
         {
             if (disposed) return; // a sync scheduled just before the tab was turned off
-            posted ??= ReadPosted();
 
             // Nothing new since the last sync: the app already shows it, only posts that failed are tried again.
-            var (data, stamp) = ReadAll();
+            (data, var stamp) = ReadAll();
             if (stamp != shownStamp || report)
             {
                 shownStamp = stamp;
                 NoteSaves(data);
                 DataChanged?.Invoke(data with { Events = [.. data.Events.Where(e => !e.IsAsk)] }); // a request to post, not a moment of its own
             }
+            latest = data;
+        }
+        catch (Exception ex)
+        {
+            Log.Error($"{Tag}Sync failed: {ex.Message}");
+            return;
+        }
+        finally
+        {
+            gate.Release();
+        }
+
+        if (report)
+        {
+            // Sync now waits for its own posting run, so it can say what went out.
+            await postGate.WaitAsync();
+            try { await PostLatestAsync(report: true); }
+            finally { postGate.Release(); }
+        }
+        else postAgain = true;
+
+        // One posting run at a time. A read that comes in meanwhile only asks for another run, which
+        // the running one does when it's done (with the newest data), so posts stay in order.
+        while (postAgain && await postGate.WaitAsync(0))
+        {
+            try
+            {
+                postAgain = false;
+                await PostLatestAsync(report: false);
+            }
+            finally
+            {
+                postGate.Release();
+            }
+        }
+    }
+
+    // Posts what's new in the last read. Only under postGate.
+    async Task PostLatestAsync(bool report)
+    {
+        if (disposed || latest is not { } data) return;
+        var sent = 0;
+        try
+        {
+            posted ??= ReadPosted();
             var handled = posted.Count;
 
             // On the very first run, mark old entries as posted instead of flooding the channel.
@@ -217,10 +266,6 @@ sealed class Tracker : IDisposable
         catch (Exception ex)
         {
             Log.Error($"{Tag}Sync failed: {ex.Message}");
-        }
-        finally
-        {
-            gate.Release();
         }
     }
 
@@ -309,7 +354,7 @@ sealed class Tracker : IDisposable
             var allSent = waiting.Count == 0;
             foreach (var w in due)
             {
-                if (await posterFor(w).PostAsync(followed ?? e.Moment, screenshot: shot))
+                if (await post(w, followed ?? e.Moment, shot))
                 {
                     posted!.Add($"{e.Id}@{w.Id}");
                     sent++;

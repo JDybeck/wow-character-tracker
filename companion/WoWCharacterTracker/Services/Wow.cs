@@ -187,14 +187,24 @@ static class Wow
     }
 
     // Is this flavor's game running? Its exe running from this folder: Retail and Forever both have a Wow.exe.
+    // The exe names are looked up on disk once a minute per folder: this runs on every sync and
+    // timer tick, and from the UI thread.
     public static bool IsRunning(string flavorDir)
     {
         try
         {
-            return Directory.GetFiles(flavorDir, "Wow*.exe")
-                .Select(Path.GetFileNameWithoutExtension)
-                .Any(n => GameProcesses.IsRunningFrom(n!, flavorDir));
+            return ExeNames(flavorDir).Any(n => GameProcesses.IsRunningFrom(n, flavorDir));
         }
         catch (Exception ex) when (ex is IOException or UnauthorizedAccessException or ArgumentException) { return false; }
+    }
+
+    static readonly System.Collections.Concurrent.ConcurrentDictionary<string, (DateTime At, string[] Names)> Exes = new(StringComparer.OrdinalIgnoreCase);
+
+    static string[] ExeNames(string flavorDir)
+    {
+        if (Exes.TryGetValue(flavorDir, out var known) && DateTime.UtcNow - known.At < TimeSpan.FromMinutes(1)) return known.Names;
+        var names = Directory.GetFiles(flavorDir, "Wow*.exe").Select(f => Path.GetFileNameWithoutExtension(f)).ToArray();
+        Exes[flavorDir] = (DateTime.UtcNow, names);
+        return names;
     }
 }

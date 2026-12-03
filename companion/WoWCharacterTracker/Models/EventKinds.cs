@@ -41,8 +41,4 @@ static class EventKinds
     // offered everywhere.
     public static bool OfferedIn(string key, bool hasRatings) =>
         All.FirstOrDefault(k => k.Key == key) is not { } kind || (hasRatings ? !kind.NoRatings : !kind.RatingsOnly);
-
-    // On/off chips for the kinds a game offers: (kind, name, tip) tables filtered the same way everywhere.
-    public static IEnumerable<(string Kind, string Name, string Tip)> Offered(IEnumerable<(string Kind, string Name, string Tip)> names, bool hasRatings) =>
-        names.Where(n => OfferedIn(n.Kind, hasRatings));
 }

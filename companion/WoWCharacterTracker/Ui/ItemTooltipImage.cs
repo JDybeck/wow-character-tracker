@@ -1,4 +1,6 @@
+using System.Collections.Concurrent;
 using System.Windows;
+using System.Windows.Threading;
 using System.Windows.Controls;
 using System.Windows.Media;
 using System.Windows.Media.Imaging;
@@ -15,13 +17,28 @@ static class ItemTooltipImage
     // Null when Wowhead doesn't know the item (or can't be reached) or drawing fails; the post then
     // goes out without the picture. Safe to call from any thread. type "spell" draws a spell's tooltip
     // the same way (mounts learned without an item).
-    public static async Task<byte[]?> RenderAsync(int id, Flavor flavor, string type = "item")
+    // A post goes to each webhook in turn, so the same picture is asked for once per webhook: it's
+    // drawn once and shared. A failed one isn't kept, so the next post tries again.
+    static readonly ConcurrentDictionary<(int Id, string Flavor, string Type), Task<byte[]?>> Drawn = new();
+
+    public static Task<byte[]?> RenderAsync(int id, Flavor flavor, string type = "item")
     {
-        if (id <= 0 || Application.Current is not { } app) return null;
+        if (id <= 0 || Application.Current is null) return Task.FromResult<byte[]?>(null);
+        if (Drawn.Count > 32) Drawn.Clear(); // only recent posts need it
+        var key = (id, flavor.Key, type);
+        var task = Drawn.GetOrAdd(key, _ => DrawAsync(id, flavor, type));
+        _ = task.ContinueWith(t => { if (!t.IsCompletedSuccessfully || t.Result is null) Drawn.TryRemove(new(key, t)); }, TaskScheduler.Default);
+        return task;
+    }
+
+    static async Task<byte[]?> DrawAsync(int id, Flavor flavor, string type)
+    {
+        if (Application.Current is not { } app) return null;
         var info = await Wowhead.GetAsync(type, id, flavor);
         if (info?.Html is not { Length: > 0 } html) return null;
         var icon = info.Icon.Length > 0 ? await ImageCache.LoadAsync(Wowhead.IconUrl(info.Icon, "large")) : null;
-        return await app.Dispatcher.InvokeAsync(() => Draw(html, icon));
+        // Below input and layout, so drawing a picture for a post never makes the window stutter.
+        return await app.Dispatcher.InvokeAsync(() => Draw(html, icon), DispatcherPriority.Background);
     }
 
     static byte[]? Draw(string html, BitmapSource? icon)

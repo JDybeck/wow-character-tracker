@@ -64,8 +64,8 @@ sealed class HighlightRow(string glyph, SolidColorBrush brush, string verb, stri
             "mount" => ("", 0x4ADE80),
             "profession" => ("", 0xFCD34D), // a wrench
             "reputation" => ("", 0x22C55E), // a thumbs up, in the game's friendly green
-            "achievement" => ("", 0xFFD100), // a star, in achievement gold
-            "weekly" => ("", 0xFFD100), // the loot bag, in gold
+            "achievement" => ("", GameColors.Gold), // a star, in achievement gold
+            "weekly" => ("", GameColors.Gold), // the loot bag, in gold
             _ => ("", 0xF87171), // Mak'gora wins, deaths
         };
         var brush = e.Kind == "loot" ? QualityBrush(e.Quality) ?? ClassColors.Hex(0x0070DD) : ClassColors.Hex(color);

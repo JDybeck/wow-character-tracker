@@ -58,11 +58,11 @@ sealed class EventEmbeds(Flavor flavor)
         };
 
         if (e.MaxLevel)
-            embed["color"] = 0xFFD100; // gold, it's a big one
+            embed["color"] = GameColors.Gold; // gold, it's a big one
         else if (e.Kind == "loot" && e.Quality is >= 3 and <= 6 && GameColors.Quality(e.Quality) is int qc) // rare to artifact
             embed["color"] = qc;
         else if (e.Kind == "weekly")
-            embed["color"] = 0xFFD100; // gold, it's about the gold
+            embed["color"] = GameColors.Gold; // gold, it's about the gold
         else if (e.Kind is "death" or "makgora" or "died")
             embed["color"] = 0x8B0000;
         else if (e.Kind == "mplus" || (e.Kind == "keyrun" && e.Timed))

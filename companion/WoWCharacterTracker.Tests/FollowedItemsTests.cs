@@ -175,6 +175,27 @@ public class FollowedItemsTests
         Assert.False(s.Follows(new Entry { Kind = "boss", ItemId = Followed }));
     }
 
+    // Follows keeps the ids it looked up, so it has to notice the list or a ready-made list changing.
+    [Fact]
+    public void Follows_sees_the_list_and_the_ready_made_lists_change()
+    {
+        var deathcharger = new Entry { Kind = "mount", ItemId = 13335 };
+        var mine = new Entry { Kind = "loot", ItemId = Followed };
+        var s = new FlavorSettings();
+        Assert.False(s.Follows(mine));
+
+        s.FollowedItems = [new FollowedItem(Followed, "x")];
+        Assert.True(s.Follows(mine));
+        s.FollowedItems.Clear(); // in place, too
+        Assert.False(s.Follows(mine));
+
+        Assert.False(s.Follows(deathcharger));
+        s.ReadyMadeLists.Add(ReadyMadeList.RareAndFun.Key);
+        Assert.True(s.Follows(deathcharger));
+        s.ReadyMadeLists.Remove(ReadyMadeList.RareAndFun.Key);
+        Assert.False(s.Follows(deathcharger));
+    }
+
     // The post switch off: the other rules decide, as if it weren't followed.
     [Fact]
     public void With_the_post_switched_off_the_other_rules_decide()

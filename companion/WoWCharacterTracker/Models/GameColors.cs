@@ -8,6 +8,9 @@ static class GameColors
     // Poor, common, uncommon, rare, epic, legendary, artifact, heirloom, WoW Token.
     static readonly int[] Qualities = [0x9D9D9D, 0xFFFFFF, 0x1EFF00, 0x0070DD, 0xA335EE, 0xFF8000, 0xE6CC80, 0x00CCFF, 0x00CCFF];
 
+    // WoW's gold yellow (item level lines, achievements, big moments in posts).
+    public const int Gold = 0xFFD100;
+
     public static int? Quality(int quality) => quality >= 0 && quality < Qualities.Length ? Qualities[quality] : null;
 
     // "#A335EE" for epic, null when it isn't a quality.
@@ -30,7 +33,7 @@ static class GameColors
 
     static Dictionary<string, int> BuildWowhead()
     {
-        var colors = new Dictionary<string, int> { ["q"] = 0xFFD100, ["toycolor"] = 0x68CCEF,
+        var colors = new Dictionary<string, int> { ["q"] = Gold, ["toycolor"] = 0x68CCEF,
             ["moneygold"] = 0xFFD700, ["moneysilver"] = 0xC7C7CF, ["moneycopper"] = 0xC87533 };
         for (var i = 0; i < Qualities.Length; i++) colors[$"q{i}"] = Qualities[i];
         for (var i = 0; i < Classes.Length; i++) colors[$"c{i + 1}"] = Classes[i].Color;
