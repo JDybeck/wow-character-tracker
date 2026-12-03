@@ -47,6 +47,29 @@ public sealed class DayHistoryTests : IDisposable
     }
 
     [Fact]
+    public void Adding_picks_like_one_per_day_and_keeps_the_list_when_nothing_changed()
+    {
+        var history = new DayHistory(FilePath);
+        var seen = new[]
+        {
+            OnDay("y1", "2026-11-14", quests: 5, money: 100),
+            OnDay("r1", "2026-11-13", quests: 1),
+            OnDay("y1", "2026-11-14", quests: 5, money: 300), // same counts, gold moved on
+            OnDay("y1", "2026-11-14", quests: 2, money: 900), // an older copy with fewer quests
+            OnDay("y1", "2026-11-12", quests: 7),
+        };
+
+        var days = history.Add(seen);
+
+        Assert.Equal(DayHistory.OnePerDay(seen), days);
+        Assert.Same(days, history.Add(seen)); // nothing new: the same list, no rebuild or write
+        var later = history.Add([OnDay("y1", "2026-11-14", quests: 6)]);
+        Assert.Equal(6, Assert.Single(later, d => d.Guid == "y1" && d.Day == "2026-11-14").Quests);
+        Assert.Equal(DayHistory.OnePerDay(later), later);
+        Assert.Equal(later, new DayHistory(FilePath).All); // written, and read back after the write
+    }
+
+    [Fact]
     public void A_broken_file_starts_over_instead_of_failing()
     {
         File.WriteAllText(FilePath, "{ not json");

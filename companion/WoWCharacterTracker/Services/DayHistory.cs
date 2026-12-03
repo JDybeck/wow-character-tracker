@@ -1,3 +1,4 @@
+using System.Collections.Concurrent;
 using System.Text.Json;
 using System.Text.Json.Serialization;
 
@@ -10,15 +11,51 @@ sealed class DayHistory(string filePath)
 {
     static readonly JsonSerializerOptions Json = new() { DefaultIgnoreCondition = JsonIgnoreCondition.WhenWritingDefault };
     List<DayTotals>? days;
+    Dictionary<(string Guid, string Day), int>? index; // where each character day is in days
+    // Writes in order, off the UI thread; a read of the same file waits for them.
+    static readonly ConcurrentDictionary<string, Task> Writes = new(StringComparer.OrdinalIgnoreCase);
 
-    // Adds the days just read and returns all of them, one per character and day.
+    // Adds the days just read and returns all of them, one per character and day. Runs on every
+    // sync, so it only looks at the days just read (the same pick as OnePerDay: the busiest, of equals
+    // the later one) and keeps the list as it was when nothing changed.
     public IReadOnlyList<DayTotals> Add(IEnumerable<DayTotals> seen)
     {
         days ??= Read();
-        var merged = OnePerDay([.. days, .. seen]);
-        if (merged.SequenceEqual(days)) return days;
-        Save(merged);
-        return merged;
+        index ??= Index(days);
+        List<DayTotals>? next = null;
+        var added = false;
+        foreach (var d in seen)
+        {
+            if (index.TryGetValue((d.Guid, d.Day), out var i))
+            {
+                var had = (next ?? days)[i];
+                if (Activity(d) < Activity(had) || d == had) continue;
+                next ??= [.. days];
+                next[i] = d;
+            }
+            else
+            {
+                next ??= [.. days];
+                index[(d.Guid, d.Day)] = next.Count;
+                next.Add(d);
+                added = true;
+            }
+        }
+        if (next is null || !added && next.SequenceEqual(days)) return days; // copies that changed back
+        if (added)
+        {
+            next = [.. next.OrderBy(d => d.Guid, StringComparer.Ordinal).ThenBy(d => d.Day, StringComparer.Ordinal)];
+            index = Index(next);
+        }
+        Save(next);
+        return next;
+    }
+
+    static Dictionary<(string, string), int> Index(List<DayTotals> days)
+    {
+        var index = new Dictionary<(string, string), int>(days.Count);
+        for (var i = 0; i < days.Count; i++) index[(days[i].Guid, days[i].Day)] = i;
+        return index;
     }
 
     // Every day kept, one per character and day.
@@ -29,14 +66,19 @@ sealed class DayHistory(string filePath)
     {
         days ??= Read();
         var kept = days.Where(d => !gone(d)).ToList();
-        if (kept.Count < days.Count) Save(kept);
+        if (kept.Count < days.Count) { Save(kept); index = null; }
     }
 
+    // The list is never changed after this (Add and Remove make new ones), so it's written as it is.
     void Save(List<DayTotals> next)
     {
         days = next;
-        try { Files.WriteAtomic(filePath, Serialize(days)); }
-        catch (Exception ex) when (ex is IOException or UnauthorizedAccessException) { } // kept in memory, saved next time
+        void Write()
+        {
+            try { Files.WriteAtomic(filePath, Serialize(next)); }
+            catch (Exception ex) when (ex is IOException or UnauthorizedAccessException) { } // kept in memory, saved next time
+        }
+        Writes.AddOrUpdate(filePath, _ => Task.Run(Write), (_, before) => before.ContinueWith(_ => Write(), TaskScheduler.Default));
     }
 
     // One per character and day, by character and date: the busiest, and of equals the later one (a day
@@ -55,6 +97,7 @@ sealed class DayHistory(string filePath)
 
     List<DayTotals> Read()
     {
+        if (Writes.TryGetValue(filePath, out var writing)) writing.Wait();
         try { return File.Exists(filePath) ? OnePerDay(Deserialize(File.ReadAllText(filePath))) : []; }
         catch (Exception ex) when (ex is IOException or UnauthorizedAccessException or JsonException) { return []; }
     }

@@ -830,8 +830,14 @@ sealed class FlavorViewModel : Observable
 
         tracker?.Dispose();
         tracker = new Tracker(Flavor, path, () => main.Config.ActiveWebhooks(Flavor), () => Settings,
-            e => main.Config.WebhooksFor(Flavor, e.Guid, e.Ruleset, e.Hardcore, Moments.KeyOf(e)), w => main.PosterFor(this, w), main.Backfill);
-        tracker.DataChanged += data => MainViewModel.OnUi(() => { ShowData(data); CheckReloaded(); });
+            e => main.Config.WebhooksFor(Flavor, e.Guid, e.Ruleset, e.Hardcore, Moments.KeyOf(e)), (w, e, shot) => main.PosterFor(this, w).PostAsync(e, screenshot: shot), main.Backfill);
+        // Reads that come in faster than the window can show them (a burst of live events) are shown
+        // once, the newest: only one rebuild waits on the UI thread at a time.
+        tracker.DataChanged += data =>
+        {
+            Volatile.Write(ref queuedData, data);
+            if (Interlocked.Exchange(ref showQueued, 1) == 0) MainViewModel.OnUi(ShowQueued);
+        };
         // A sync that finds nothing new doesn't raise DataChanged, so a game that closed without
         // writing its saved file (a crash) clears the reload banner this way.
         tracker.GameClosed += () => MainViewModel.OnUi(CheckReloaded);
@@ -960,6 +966,17 @@ sealed class FlavorViewModel : Observable
     // The Stats page: leaderboards for today, the week, the month or all time, you against your friends.
     public StatsViewModel Stats { get; } = new();
     // Every day seen, yours and friends', for the Stats page's month and all time (the addon keeps 8).
+    TrackerData? queuedData;
+    int showQueued;
+
+    void ShowQueued()
+    {
+        Volatile.Write(ref showQueued, 0); // before taking the data, so a read that lands now queues another show
+        if (Interlocked.Exchange(ref queuedData, null) is not { } data) return;
+        ShowData(data);
+        CheckReloaded();
+    }
+
     DayHistory DayHistory => dayHistory ??= new(Path.Combine(Config.Dir, $"days-{Flavor.Key}.json"));
     DayHistory? dayHistory;
     // The Professions page: your characters' professions and your friends' (the ones you haven't hidden),
