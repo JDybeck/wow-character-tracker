@@ -2,6 +2,18 @@
 
 The app shows the notes for a new version when it finds an update, and the newest three under **What's new**. Each release takes its notes from its section here. A section has an optional intro, then `### New` for features and `### Fixes and tweaks` for the rest, leave out the one that's empty.
 
+## v0.45.1
+
+Update the addon with the app (it does this by itself) and /reload in game. No new features: this one is about less lag and smoother posting.
+
+### Fixes and tweaks
+
+- **Less lag in game.** Friend sync no longer prepares your character before it knows a send is due, a burst of alts goes out one per frame instead of all at once, and the addon window's fade stops running while the window is closed. The friend map and Friends tab redraw once per burst of updates instead of once per message.
+- **Boss kills and loot cause one hitch, not several.** Loot that drops right after a boss shares the boss kill's screenshot instead of taking its own, and talents are read once for the whole burst.
+- **Posting doesn't hold up the app.** A slow Discord webhook or the wait for a screenshot no longer keeps new events from showing in the window, and posts still go out in order. Big screenshots that a server rejects as too large go straight to the smaller copy next time, instead of uploading twice.
+- **Smoother app window.** A burst of events redraws the window once, and day history is updated in the background.
+- **Portraits on more moments.** On the app's Home, every moment without an item (boss kills, battlegrounds and so on) shows the character's portrait, like level-ups already did.
+
 ## v0.45.0
 
 Update the addon with the app (it does this by itself) and /reload in game.
