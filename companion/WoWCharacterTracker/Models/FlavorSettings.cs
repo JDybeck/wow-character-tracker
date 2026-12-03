@@ -375,7 +375,23 @@ class FlavorSettings
 
     // An item on this game's followed list: loot, or a mount that came as an item.
     public bool Follows(Entry e) => e.Kind is "loot" or "mount" && e.ItemId > 0
-        && (FollowedItems.Any(i => i.Id == e.ItemId) || ListsOn.Any(l => l.Contains(e.ItemId)));
+        && FollowedIds().Contains(e.ItemId);
+
+    // Every followed item id (yours and the lists switched on), built again only when either changes:
+    // Follows runs for every event on every sync. One immutable set, so the tracker's thread reads it safely.
+    sealed record FollowedSet(List<FollowedItem> Items, int Count, string Lists, HashSet<int> Ids);
+    FollowedSet? followedSet;
+
+    HashSet<int> FollowedIds()
+    {
+        var items = FollowedItems;
+        var lists = string.Join(",", ReadyMadeLists);
+        if (followedSet is { } known && ReferenceEquals(known.Items, items) && known.Count == items.Count && known.Lists == lists)
+            return known.Ids;
+        var ids = items.Select(i => i.Id).Concat(ListsOn.SelectMany(l => l.Items.Select(i => i.Id))).ToHashSet();
+        followedSet = new FollowedSet(items, items.Count, lists, ids);
+        return ids;
+    }
 
     // This event posted as a followed item, whatever the other loot rules say. It stays one event, so
     // one post, when another rule wants it too.

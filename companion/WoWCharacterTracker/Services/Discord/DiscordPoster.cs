@@ -45,7 +45,7 @@ sealed class DiscordPoster(string webhookUrl, Flavor flavor, string nameStyle = 
         byte[] image;
         try
         {
-            image = await File.ReadAllBytesAsync(screenshot);
+            image = await ScreenshotBytesAsync(screenshot);
         }
         catch (Exception ex) when (ex is IOException or UnauthorizedAccessException)
         {
@@ -62,11 +62,17 @@ sealed class DiscordPoster(string webhookUrl, Flavor flavor, string nameStyle = 
         }
 
         // The full screenshot first (boosted servers take big files), then a smaller JPEG if
-        // Discord says it's too large, and the post without it as the last resort.
+        // Discord says it's too large, and the post without it as the last resort. A webhook that
+        // turned down this size before gets the smaller copy straight away, instead of every big
+        // screenshot going up twice.
         var name = "screenshot" + Path.GetExtension(screenshot).ToLowerInvariant();
         shotEmbed["image"] = new { url = "attachment://" + name };
-        var result = await webhook.SendOrReportAsync(list, [.. files, (image, name)]);
-        if (result != DiscordWebhook.Result.TooLarge) return result == DiscordWebhook.Result.Sent;
+        if (!(TooLargeFrom.TryGetValue(webhookUrl, out var limit) && image.Length >= limit))
+        {
+            var result = await webhook.SendOrReportAsync(list, [.. files, (image, name)]);
+            if (result != DiscordWebhook.Result.TooLarge) return result == DiscordWebhook.Result.Sent;
+            TooLargeFrom.AddOrUpdate(webhookUrl, image.Length, (_, had) => Math.Min(had, image.Length));
+        }
 
         if (await Task.Run(() => ImageShrinker.ToJpegUnder(image, DiscordWebhook.FreeUploadLimit)) is { } smaller)
         {
@@ -79,6 +85,22 @@ sealed class DiscordPoster(string webhookUrl, Flavor flavor, string nameStyle = 
         else list.Remove(shotEmbed);
         Log.Warn("The screenshot was too big for Discord even when shrunk, so the post went out without it.");
         return await webhook.SendAsync(list, files);
+    }
+
+    // The smallest screenshot each webhook said was too large (its server isn't boosted that far).
+    static readonly System.Collections.Concurrent.ConcurrentDictionary<string, long> TooLargeFrom = new();
+
+    // The last screenshot read: a post goes to each webhook in turn with the same file.
+    sealed record ShotBytes(string Path, DateTime WrittenAt, byte[] Data);
+    static volatile ShotBytes? lastShot;
+
+    static async Task<byte[]> ScreenshotBytesAsync(string path)
+    {
+        var written = File.GetLastWriteTimeUtc(path);
+        if (lastShot is { } shot && shot.Path == path && shot.WrittenAt == written) return shot.Data;
+        var data = await File.ReadAllBytesAsync(path);
+        lastShot = new(path, written, data);
+        return data;
     }
 
     // A character card, sent from the character details in the app. With a rendered card image

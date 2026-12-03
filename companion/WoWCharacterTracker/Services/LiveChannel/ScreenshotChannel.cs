@@ -72,6 +72,13 @@ sealed class ScreenshotChannel(string flavorDir, Func<string> corner) : IDisposa
 
     volatile bool disposed;
 
+    // A data shot is deleted once read; gone, it needn't stay in seen (which otherwise grows all session).
+    void Forget(string file)
+    {
+        Files.TryDelete(file);
+        if (!File.Exists(file)) seen.TryRemove(file, out _);
+    }
+
     void Poll()
     {
         if (!Monitor.TryEnter(pollLock)) return;
@@ -97,7 +104,7 @@ sealed class ScreenshotChannel(string flavorDir, Func<string> corner) : IDisposa
                     case GridResult.Ok:
                         seen[file] = true;
                         var shotAt = File.GetCreationTime(file);
-                        Files.TryDelete(file);
+                        Forget(file);
                         foreach (var entry in Payload.ParseAll(payload!))
                             EntryReceived?.Invoke(entry, shotAt, entry.Kind is "snapshot" or "portrait" ? GridDecoder.CropPortrait(frame!, cellSize, where) : null);
                         break;
@@ -108,7 +115,7 @@ sealed class ScreenshotChannel(string flavorDir, Func<string> corner) : IDisposa
                         seen[file] = true;
                         // The addon's own shot (it has the grid's start), just unreadable: the event
                         // comes with the next save anyway, so it doesn't stay in the Screenshots folder.
-                        Files.TryDelete(file);
+                        Forget(file);
                         Unreadable?.Invoke(file);
                         break;
                     default:
