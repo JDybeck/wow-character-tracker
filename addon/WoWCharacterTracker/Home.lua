@@ -174,10 +174,7 @@ local function setRowIcon(row, classFile, itemId, guid)
   end
 end
 
-local function hexColor(classFile)
-  local r, g, b = ui.classRgb(classFile)
-  return string.format("|cff%02x%02x%02x", r * 255, g * 255, b * 255)
-end
+local hexColor = ui.classHex
 
 -- A friend row's hover: how long the last level took while they level; at max level that's old
 -- news, so their latest moment instead, or no hover at all.
@@ -345,9 +342,7 @@ local function accountGold(me)
     end
   end
   if others == 0 then return "Gold" end
-  local g = tostring(math.floor(total / 10000))
-  local grouped = g:reverse():gsub("(%d%d%d)", "%1,"):reverse():gsub("^,", "")
-  return grouped .. "g account"
+  return ns.formatGold(total) .. " account"
 end
 
 -- A card: the theme's card color with a thin edge.
@@ -859,7 +854,7 @@ function ns.buildHomeTab(p)
     for i = #happened, FEED_MAX + 1, -1 do happened[i] = nil end
     fillColumn(theirs, happened)
 
-    table.sort(latest, function(a, b) return a.at > b.at end)
+    table.sort(latest, ns.newestFirst)
     shownFriends = math.min(#latest, FRIENDS_SHOWN)
     for i, row in ipairs(friendRows) do
       local f = latest[i]

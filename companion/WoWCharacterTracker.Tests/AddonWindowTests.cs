@@ -1017,6 +1017,28 @@ public class AddonWindowTests
         Assert.Equal(1, Num(c, "recipes.shownAlpha"), 3);
     }
 
+    // With the window and the recipes and reputations windows closed, nothing runs every frame.
+    [Fact]
+    public void The_fade_stops_while_everything_is_closed_and_starts_again_on_open()
+    {
+        var c = FriendsTab();
+        c.Lua("""
+            win = named('WoWCharacterTrackerWindow')
+            win.IsMouseOver = function() return false end
+            recipes = CreateFrame('Frame', 'WoWCharacterTrackerRecipes', UIParent)
+            _G.WoWCharacterTrackerRecipes = recipes
+            recipes.IsMouseOver = function() return false end
+            function tick() win.fadeTicker.scripts.OnUpdate(win.fadeTicker, 1) end
+            win:Hide()
+            tick()
+            """);
+        Assert.True(c.Lua("return win.fadeTicker.shown").Boolean); // the recipes window is still open
+        c.Lua("recipes:Hide() tick()");
+        Assert.False(c.Lua("return win.fadeTicker.shown").Boolean);
+        c.Lua("ns.wakeFade()");
+        Assert.True(c.Lua("return win.fadeTicker.shown").Boolean);
+    }
+
     [Fact]
     public void Clicking_the_resize_grip_does_not_resize_and_dragging_does()
     {

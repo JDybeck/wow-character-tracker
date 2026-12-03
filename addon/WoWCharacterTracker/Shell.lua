@@ -111,7 +111,7 @@ local function newIncognitoChip(head)
     GameTooltip:SetText("Nothing is posted or said in chat. Click to end it now.", 1, 1, 1, 1, true)
     GameTooltip:Show()
   end)
-  chip:SetScript("OnLeave", function() if GameTooltip then GameTooltip:Hide() end end)
+  chip:SetScript("OnLeave", ns.hideTip)
   chip:Hide()
   return chip
 end
@@ -222,12 +222,25 @@ local function paintAlpha(window, alpha)
   end
 end
 
+-- Whether anything that fades is open: the window (the details, highlights and sharing panels sit
+-- on it) or the recipes or reputations window, which can be open on their own.
+local function anyOpen(window)
+  if window:IsShown() then return true end
+  local recipes, reputations = _G.WoWCharacterTrackerRecipes, _G.WoWCharacterTrackerReputations
+  return (recipes and recipes:IsShown()) or (reputations and reputations:IsShown()) or false
+end
+
 function ns.fadeWhenAway(window)
   window.alpha = 1
   -- On UIParent, so the recipes and reputations windows fade even with the main window closed.
   local ticker = CreateFrame("Frame", nil, UIParent)
   window.fadeTicker = ticker
-  ticker:SetScript("OnUpdate", function(_, elapsed)
+  -- With everything closed the ticker hides itself, so nothing runs every frame; opening the window,
+  -- the recipes or the reputations window shows it again (ns.wakeFade).
+  ns.wakeFade = function() ticker:Show() end
+  window:HookScript("OnShow", ns.wakeFade)
+  ticker:SetScript("OnUpdate", function(self, elapsed)
+    if not anyOpen(window) then self:Hide() return end
     local want = inUse(window) and 1 or AWAY_ALPHA
     if window.alpha == want then paintAlpha(window, want) return end -- a panel opened since
     local step = (elapsed or 0) * FADE_SPEED * (1 - AWAY_ALPHA)

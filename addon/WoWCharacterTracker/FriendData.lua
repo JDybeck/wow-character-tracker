@@ -128,7 +128,7 @@ local function encodeHighlights(events, allowed)
   for _, e in ipairs(events or {}) do
     if ns.isFriendHighlight(e) then list[#list + 1] = e end
   end
-  table.sort(list, function(x, y) return x.at > y.at end)
+  table.sort(list, ns.newestFirst)
   local lines, size = {}, 0
   for i = 1, math.min(#list, MAX_HIGHLIGHTS) do
     local e = list[i]
@@ -355,7 +355,7 @@ function ns.friendHighlights(c)
       if not isReagentLoot(e) then out[#out + 1] = e end
     end
   end
-  table.sort(out, function(x, y) return x.at > y.at end)
+  table.sort(out, ns.newestFirst)
   return out
 end
 

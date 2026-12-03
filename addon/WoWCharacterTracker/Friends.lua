@@ -40,6 +40,20 @@ local function changed()
   if ns.friendsChanged then ns.friendsChanged() end
 end
 
+-- The same, once for a burst: a friend's alts arrive one DATA after another, and the whole tab
+-- would otherwise be redrawn for each.
+local CHANGED_WAIT = 0.3
+local changedPending = false
+local function changedSoon()
+  if not (C_Timer and C_Timer.After) then return changed() end
+  if changedPending then return end
+  changedPending = true
+  C_Timer.After(CHANGED_WAIT, function()
+    changedPending = false
+    changed()
+  end)
+end
+
 -- Nicknames -----------------------------------------------------------------------------------
 -- Set in the app (Settings.lua friendNames, with friendNameAt) or here (WoWCharacterTrackerDB
 -- .friendNames[tag] = { name, at }, which the app reads back); the newer one wins, like notes. "" = none.
@@ -210,11 +224,14 @@ local function online()
 end
 
 -- The BattleTag behind a game account that sent us something, or nil (not a friend online here).
+-- A game account's BattleTag never changes, so they're remembered: the friends list is read again
+-- only for an account not seen yet, not for every message.
+local tagByAccount = {}
 local function tagOf(account)
-  for _, f in ipairs(online()) do
-    if f.account == account then return f.tag end
-  end
-  return nil
+  local tag = tagByAccount[account]
+  if tag then return tag end
+  for _, f in ipairs(online()) do tagByAccount[f.account] = f.tag end
+  return tagByAccount[account]
 end
 
 local function version() return ns.addonVersion() end
@@ -244,7 +261,7 @@ local function readEvents()
       end
       local list = recentHighlights[e.guid] or {}
       list[#list + 1] = e
-      table.sort(list, function(x, y) return x.at > y.at end)
+      table.sort(list, ns.newestFirst)
       list[ns.FRIEND_HIGHLIGHTS + 1] = nil
       recentHighlights[e.guid] = list
     elseif type(e) == "table" and (e.kind == nil or e.kind == "level") and e.guid and type(e.level) == "number" and type(e.seconds) == "number" and e.seconds > 0
@@ -291,14 +308,12 @@ end
 local function sendCurrent(f, contact, inGroup, force)
   local me = UnitGUID("player")
   if not ns.isCharShared(ns.shareSettings(), me) then return end
+  -- Not due yet: return before encoding, which is the costly part (up to 12 KB of text).
+  local last, now = lastSent[f.account], time()
+  if not force and last and now - last.at < (inGroup and GROUP_EVERY or ONLINE_EVERY) then return end
   local text, key = charText(me, contact)
   if not text then return end
-  local last, now = lastSent[f.account], time()
-  if not force and last then
-    local since = now - last.at
-    if since < (inGroup and GROUP_EVERY or ONLINE_EVERY) then return end
-    if key == last.key and since < HEARTBEAT then return end
-  end
+  if not force and last and key == last.key and now - last.at < HEARTBEAT then return end
   lastSent[f.account] = { at = now, key = key }
   ns.comms.send(f.account, "DATA", text)
 end
@@ -561,7 +576,7 @@ local function momentsOf(char)
         maxLevel = type(char.maxLevel) == "number" and l.level >= char.maxLevel or nil }
     end
   end
-  table.sort(out, function(x, y) return x.at > y.at end)
+  table.sort(out, ns.newestFirst)
   return out
 end
 
@@ -595,7 +610,7 @@ function on.DATA(f, contact, body)
   local ok, err = pcall(ns.sayFriendMoments, f.tag, old, char)
   if not ok then ns.lastCommsError = tostring(err) end
   noteArrival(f.tag, char)
-  changed()
+  changedSoon()
 end
 
 -- Their addon speaks another protocol: the app shows that one of you needs to update.
@@ -712,23 +727,40 @@ function on.HAVE(f, contact, body)
   if #wants > 0 then ns.comms.send(f.account, "WANT", table.concat(wants, ",")) end
 end
 
+-- Sends these alts' DATA to one contact, one alt per frame: encoding is the costly part, and
+-- up to MAX_CHARS of them at once would hitch the game. Messages go out SPACING apart anyway, so
+-- nobody waits longer. Stops when the send queue is full (the rest would be refused anyway) and
+-- after max sent; then runs done, if given.
+local function sendAlts(f, contact, guids, max, done)
+  local i, n = 0, 0
+  local function step()
+    i = i + 1
+    local guid = guids[i]
+    if not guid or n >= max or ns.comms.room() <= 0 then
+      if done then done() end
+      return
+    end
+    local text = charText(guid, contact)
+    if text then
+      n = n + 1
+      ns.comms.send(f.account, "DATA", text)
+    end
+    C_Timer.After(0, step)
+  end
+  step()
+end
+
 -- The alts a contact asked for, if we share them, at most once per REQUEST_COOLDOWN.
 function on.WANT(f, contact, body)
   if not contact.share then return end
   local now = time()
   if wantAnswered[f.account] and now - wantAnswered[f.account] < REQUEST_COOLDOWN then return end
   wantAnswered[f.account] = now
-  local s, me, n = ns.shareSettings(), UnitGUID("player"), 0
+  local s, me, guids = ns.shareSettings(), UnitGUID("player"), {}
   for guid in string.gmatch(body or "", "[^,]+") do
-    if n >= MAX_CHARS then break end
-    if guid ~= me and ns.isCharShared(s, guid) then
-      local text = charText(guid, contact)
-      if text then
-        n = n + 1
-        ns.comms.send(f.account, "DATA", text)
-      end
-    end
+    if guid ~= me and ns.isCharShared(s, guid) then guids[#guids + 1] = guid end
   end
+  sendAlts(f, contact, guids, MAX_CHARS)
 end
 
 -- Everything a contact may see, for one who asked: the character being played, the alts once a
@@ -737,14 +769,9 @@ end
 -- aren't counted as sent and go again next time.
 local function answer(f, contact, unsure)
   sendCurrent(f, contact, false, true)
-  if not altsSent[f.tag] then
-    if not unsure then altsSent[f.tag] = true end
-    for _, guid in ipairs(sharedAlts()) do
-      local text = charText(guid, contact)
-      if text then ns.comms.send(f.account, "DATA", text) end
-    end
-  end
-  sendCharList(f)
+  if altsSent[f.tag] then return sendCharList(f) end
+  if not unsure then altsSent[f.tag] = true end
+  sendAlts(f, contact, sharedAlts(), math.huge, function() sendCharList(f) end)
 end
 
 -- Makes tag a contact whose characters we keep, and shares ours with them too when share is true

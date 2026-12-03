@@ -898,6 +898,20 @@ public class FriendsLuaTests
         Assert.Equal(1, Count(a, "DATA")); // the heartbeat
     }
 
+    // Encoding the character is the costly part of a tick, so it waits until a send is due.
+    [Fact]
+    public void A_tick_before_the_character_is_due_does_not_encode_it()
+    {
+        var a = HelloDone();
+        a.Lua("encodes = 0; local encode = ns.encodeFriendChar; ns.encodeFriendChar = function(...) encodes = encodes + 1; return encode(...) end");
+        a.Run(200);
+        a.Call("friendsTick");
+        Assert.Equal(0, a.Lua("return encodes").Number);
+        a.Run(300);
+        a.Call("friendsTick");
+        Assert.Equal(1, a.Lua("return encodes").Number);
+    }
+
     [Theory]
     [InlineData("{ 'Player-1-0000000B' }", 1)]
     [InlineData("{}", 0)]
@@ -1952,6 +1966,9 @@ public class FriendsLuaTests
         b.Receive("1:PONG:1:1:1:0.33.0", AAccount); // known to have the addon already
         CountChanges(b);
         b.Receive("1:DATA:2:1:1:guid=Player-1-0000000A;char=Deadbeck", AAccount);
+        b.Receive("1:DATA:3:1:1:guid=Player-1-0000000C;char=Altbeck", AAccount);
+        Assert.Equal(0, Changes(b)); // a burst of alts redraws the tab once, a moment later
+        b.Run(0.3);
         Assert.Equal(1, Changes(b));
     }
 }

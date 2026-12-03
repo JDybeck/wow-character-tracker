@@ -11,10 +11,7 @@ local ADDON, ns = ...
 local EXALTED = 8
 local LOWEST_STEP = 5 -- Friendly: the lowest standing the app offers as a milestone
 
-local function num(v)
-  v = ns.plain and ns.plain(v) or v
-  return type(v) == "number" and v or nil
-end
+local num = ns.plainNumber
 
 -- The faction list, the same way on both APIs: count(), at(i) as { id, name, standing, header,
 -- collapsed, hasRep, low, high, value }, expand(i) and collapse(i). Nil on a client with neither.

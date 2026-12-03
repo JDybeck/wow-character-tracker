@@ -2512,7 +2512,7 @@ local function buildVersion()
   fs:SetPoint("LEFT", b, "LEFT", 2, 0)
   b.line = fs
   b:SetScript("OnEnter", versionTip)
-  b:SetScript("OnLeave", function() if GameTooltip then GameTooltip:Hide() end end)
+  b:SetScript("OnLeave", hideTip)
   b:SetScript("OnClick", function(self)
     if ns.findOnlineFriends then ns.findOnlineFriends() end
     self.line:SetText(versionLine() .. "  ·  checking...")

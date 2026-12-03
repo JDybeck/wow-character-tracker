@@ -4,10 +4,7 @@ local ADDON, ns = ...
 -- Numbers like stats can be "secret" on Midnight-era clients (retail 12.x, Forever) at times like a ding or a
 -- fight: doing math with them is an error. num() turns those (and anything not a number) into nil,
 -- so they're skipped and the snapshot keeps the last readable ones.
-local function num(v)
-  if type(v) ~= "number" or (issecretvalue and issecretvalue(v)) then return nil end
-  return v
-end
+local num = ns.plainNumber
 
 -- Primary professions in Classic-style clients. Names are matched in English,
 -- so on a non-English client the profession list will come back empty.

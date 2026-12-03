@@ -310,8 +310,7 @@ local function overviewLines()
 end
 
 local function personText(who)
-  local r, g, b = ui.classRgb(who.c.classFile)
-  local name = string.format("|cff%02x%02x%02x%s|r", r * 255, g * 255, b * 255, ns.fullName(who.c))
+  local name = ui.classHex(who.c.classFile) .. ns.fullName(who.c) .. "|r"
   return who.owner and (name .. "  |cff9a9a9a" .. who.owner .. "|r") or name
 end
 
@@ -541,6 +540,7 @@ local function build()
   win:SetScript("OnDragStart", win.StartMoving)
   win:SetScript("OnDragStop", win.StopMovingOrSizing)
   if UISpecialFrames then table.insert(UISpecialFrames, NAME) end
+  win:HookScript("OnShow", function() if ns.wakeFade then ns.wakeFade() end end) -- Shell.lua's fade
   ui.box(win, C.window, C.border)
 
   local close = CreateFrame("Button", nil, win)

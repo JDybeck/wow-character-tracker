@@ -17,13 +17,21 @@ function ns.formatPlayed(s)
   return string.format("%dd %dh %dm", math.floor(s / 86400), math.floor(s % 86400 / 3600), math.floor(s % 3600 / 60))
 end
 
+-- A whole number with thousands separators: 1250 -> "1,250".
+function ns.groupDigits(n)
+  local s, done = tostring(n), nil
+  repeat s, done = s:gsub("^(%d+)(%d%d%d)", "%1,%2") until done == 0
+  return s
+end
+
 -- Copper as whole gold with thousands: 123456789 -> "12,345g" (the app's Format.Gold).
 function ns.formatGold(copper)
-  local g = tostring(math.floor(math.max(0, copper or 0) / 10000))
-  local out = g:reverse():gsub("(%d%d%d)", "%1,"):reverse()
-  if out:sub(1, 1) == "," then out = out:sub(2) end
-  return out .. "g"
+  return ns.groupDigits(math.floor(math.max(0, copper or 0) / 10000)) .. "g"
 end
+
+-- Sort comparator for lists of events or highlights, newest first. One shared function, so sorts
+-- don't build a new closure each time.
+function ns.newestFirst(x, y) return x.at > y.at end
 
 -- A function that runs fn once, delay seconds after it's first called; calls in the meantime belong
 -- to that same run (bag updates while looting, money ticks, a whole equipment set swapping in).
@@ -378,6 +386,12 @@ function ns.plain(v)
   return v
 end
 
+-- A readable number, or nil: secret values (math on them is an error) and anything not a number.
+function ns.plainNumber(v)
+  if type(v) ~= "number" or (issecretvalue and issecretvalue(v)) then return nil end
+  return v
+end
+
 -- The game's chat lockdown (Midnight-era clients, boss fights and the like): no chat, whispers or addon messages.
 function ns.chatLocked()
   return (C_ChatInfo and C_ChatInfo.InChatMessagingLockdown and C_ChatInfo.InChatMessagingLockdown()) and true or false
@@ -550,6 +564,20 @@ function ns.formatPattern(fmt)
     end
   end
   return "^" .. table.concat(out) .. "$", order
+end
+
+-- Several game format strings as { pattern, order } entries, skipping any the client lacks (counted
+-- by select, not ipairs: a client without the first string would otherwise lose them all).
+function ns.formatPatterns(...)
+  local list = {}
+  for i = 1, select("#", ...) do
+    local fmt = select(i, ...)
+    if type(fmt) == "string" then
+      local pattern, order = ns.formatPattern(fmt)
+      list[#list + 1] = { pattern = pattern, order = order }
+    end
+  end
+  return list
 end
 
 -- Saved event ids, so finding one doesn't walk the whole list each time. Events are appended

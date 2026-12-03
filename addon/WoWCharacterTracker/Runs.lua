@@ -114,17 +114,7 @@ end
 
 -- "You receive loot: %s." and "%s receives loot: %s." (plus the stack variants) as patterns, with
 -- each capture's argument number, so this works in the client's own language.
-local function patterns(...)
-  local list = {}
-  for i = 1, select("#", ...) do
-    local fmt = select(i, ...)
-    if type(fmt) == "string" then
-      local pattern, order = ns.formatPattern(fmt)
-      table.insert(list, { pattern = pattern, order = order })
-    end
-  end
-  return list
-end
+local patterns = ns.formatPatterns
 local SELF = patterns(LOOT_ITEM_SELF_MULTIPLE, LOOT_ITEM_SELF)
 local OTHERS = patterns(LOOT_ITEM_MULTIPLE, LOOT_ITEM)
 

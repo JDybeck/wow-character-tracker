@@ -93,6 +93,7 @@ local function build()
   win:SetScript("OnDragStart", win.StartMoving)
   win:SetScript("OnDragStop", win.StopMovingOrSizing)
   if UISpecialFrames then table.insert(UISpecialFrames, NAME) end
+  win:HookScript("OnShow", function() if ns.wakeFade then ns.wakeFade() end end) -- Shell.lua's fade
   ui.box(win, C.window, C.border)
 
   local close = CreateFrame("Button", nil, win)

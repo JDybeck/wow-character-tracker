@@ -320,9 +320,7 @@ function ns.todayValue(s)
   if s.key == "gold" then
     local sign, copper = s.value < 0 and "-" or "+", math.abs(s.value)
     if copper < 10000 then return sign .. math.floor(copper / 100) end
-    local text, n = tostring(math.floor(copper / 10000)), 0
-    repeat text, n = text:gsub("^(%d+)(%d%d%d)", "%1,%2") until n == 0
-    return sign .. text
+    return sign .. ns.groupDigits(math.floor(copper / 10000))
   end
   return tostring(s.value)
 end

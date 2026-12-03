@@ -119,6 +119,9 @@ end
 -- How many messages wait to go out.
 function comms.pending() return #queue end
 
+-- How many more message parts fit in the queue.
+function comms.room() return MAX_QUEUE - #queue end
+
 -- Whether a kind to account still waits to go out.
 function comms.queued(account, kind)
   for _, item in ipairs(queue) do
