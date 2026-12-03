@@ -1037,6 +1037,13 @@ public class AddonWindowTests
         Assert.False(c.Lua("return win.fadeTicker.shown").Boolean);
         c.Lua("ns.wakeFade()");
         Assert.True(c.Lua("return win.fadeTicker.shown").Boolean);
+        // The reputations window wakes it too, on its very first open (it's built shown, so no OnShow).
+        foreach (var file in new[] { "Reputation.lua", "ReputationWindow.lua" })
+            c.Script.Call(c.Script.LoadString(File.ReadAllText(Path.Combine(AddonLuaTests.AddonDir, file)), codeFriendlyName: file), "WoWCharacterTracker", c.Ns);
+        c.Lua("tick()");
+        Assert.False(c.Lua("return win.fadeTicker.shown").Boolean);
+        c.Lua("ns.openReputations({ char = 'Deadbeck' })");
+        Assert.True(c.Lua("return win.fadeTicker.shown").Boolean);
     }
 
     [Fact]

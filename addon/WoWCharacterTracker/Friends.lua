@@ -224,8 +224,9 @@ local function online()
 end
 
 -- The BattleTag behind a game account that sent us something, or nil (not a friend online here).
--- A game account's BattleTag never changes, so they're remembered: the friends list is read again
--- only for an account not seen yet, not for every message.
+-- They're remembered, so the friends list is read again only for an account not seen yet, not for
+-- every message; ns.friendsTick starts over (every TICK, and when the friends list changes), so a
+-- friend who went offline or was removed doesn't stay known.
 local tagByAccount = {}
 local function tagOf(account)
   local tag = tagByAccount[account]
@@ -321,6 +322,7 @@ end
 -- Every TICK seconds, and soon after a friend comes online: hello to contacts newly online, and
 -- the character being played to those that are due.
 function ns.friendsTick()
+  tagByAccount = {}
   local s = ns.shareSettings()
   if not s.enabled then return end
   local group = ns.groupGuids()
@@ -514,6 +516,7 @@ function ns.onFriendKind(kind, handler) on[kind] = handler end -- [account] = wh
 -- their addon sends us nothing until it hears from us. The character being played goes along at
 -- most once per GROUP_EVERY, so a contact saying hello over and over can't flood us (or Battle.net).
 local sendCharList -- below, with the requests
+local sendingAlts = {} -- [account] = true while alts go out one per frame; "list" when CHARS waits for them
 local holdGift     -- below: data from someone whose request waits for an answer
 
 function on.HI(f, contact, body)
@@ -698,6 +701,9 @@ end
 -- then each alt's snapshot time (HAVE "guid~at,..."): the friend asks (WANT) for the ones it has
 -- an older copy of, so alts played while they were offline catch up. Older addons ignore HAVE.
 sendCharList = function(f)
+  -- After the alts still going out, as when they were all queued at once: HAVE ahead of them would
+  -- have the friend ask (WANT) for alts already on their way.
+  if sendingAlts[f.account] then sendingAlts[f.account] = "list" return end
   local alts, me = sharedAlts(), UnitGUID("player")
   local list, stamps = {}, {}
   for i, guid in ipairs(alts) do
@@ -733,11 +739,14 @@ end
 -- after max sent; then runs done, if given.
 local function sendAlts(f, contact, guids, max, done)
   local i, n = 0, 0
+  sendingAlts[f.account] = sendingAlts[f.account] or true
   local function step()
     i = i + 1
     local guid = guids[i]
     if not guid or n >= max or ns.comms.room() <= 0 then
-      if done then done() end
+      local listWaits = sendingAlts[f.account] == "list"
+      sendingAlts[f.account] = nil
+      if done then done() elseif listWaits then sendCharList(f) end
       return
     end
     local text = charText(guid, contact)
