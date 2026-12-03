@@ -1,5 +1,5 @@
-# Runs verify.cmd (build with warnings as errors, then every C# and addon test) on each pull request
-# and each push to main, so a PR shows a red or green check before it's merged.
+# Runs verify.cmd (build with warnings as errors, then every C# and addon test) and luacheck on the
+# addon on each pull request and each push to main, so a PR shows a red or green check before it's merged.
 name: Tests
 
 on:
@@ -29,3 +29,16 @@ jobs:
       - name: verify.cmd
         shell: cmd
         run: call verify.cmd
+
+  # The addon's Lua through luacheck (.luacheckrc): catches typos in names, values that are never
+  # used and globals set by mistake. Takes seconds, so it runs on Linux next to the Windows job.
+  lua-lint:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v7
+
+      - name: Install luacheck
+        run: sudo apt-get update -qq && sudo apt-get install -y -qq lua-check
+
+      - name: luacheck
+        run: luacheck addon/WoWCharacterTracker --no-color

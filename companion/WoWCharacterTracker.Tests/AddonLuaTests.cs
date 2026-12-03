@@ -1112,6 +1112,43 @@ public class AddonLuaTests
         Assert.Equal(1, script.Globals.Get("shots").Number);
     }
 
+    // Loot right after a boss kill uses the boss's picture (still on its way, or taken a moment
+    // ago), so a kill and its drops are one screenshot. Every event is still marked as having one,
+    // so the app looks for it. Loot later on, and anything that isn't loot, gets its own.
+    [Fact]
+    public void Loot_right_after_a_boss_shares_its_screenshot()
+    {
+        var (script, ns) = LiveScript();
+        script.DoString("""
+            WoWCharacterTrackerDB.live = false -- no grids: only the events' own screenshots count here
+            WoWCharacterTrackerSettings.screenshot = { boss = true, loot = true, level = true }
+            """);
+        ns["postRules"] = script.DoString("return function() return nil end"); // everything gets posted
+        void Add(string kind) => script.Call(ns.Get("addEvent"), script.DoString($"return {{ kind = '{kind}', id = 'x{kind}', level = 12 }}"));
+        double Shots() => script.Globals.Get("shots").Number;
+
+        Add("boss");
+        script.DoString("wait(0.5)");
+        Add("loot"); // the boss's shot is still waiting
+        script.DoString("wait(1.2) frame()");
+        Assert.Equal(1, Shots());
+        Add("loot"); // the boss's shot was just taken
+        script.Call(ns.Get("onScreenshotEvent"), true);
+        script.DoString("wait(3) frame()");
+        Assert.Equal(1, Shots());
+
+        Add("loot"); // seconds later: its own
+        script.DoString("wait(0.5) frame()");
+        Assert.Equal(2, Shots());
+        script.Call(ns.Get("onScreenshotEvent"), true);
+
+        Add("level"); // not loot: its own, even right after a shot
+        script.DoString("wait(2.5) frame()");
+        Assert.Equal(3, Shots());
+
+        Assert.Equal(5, script.DoString("local n = 0 for _, e in ipairs(WoWCharacterTrackerDB.events) do if e.shot then n = n + 1 end end return n").Number);
+    }
+
     // A steady stream of events (looting a pile of blues) still goes out, at most 10 s after the first.
     [Fact]
     public void A_steady_stream_of_events_goes_out_within_ten_seconds()

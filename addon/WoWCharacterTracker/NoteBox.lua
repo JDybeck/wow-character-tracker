@@ -27,9 +27,14 @@ function ns.currentNote()
   return fromApp and fromApp.text or ""
 end
 
+-- Stamped newer than the app's note, like the other "newest wins" settings: an edit here in the
+-- same second as one in the app still wins.
 function ns.saveNote(text)
+  local guid = UnitGUID("player")
+  local fromApp = (ns.setting("notes") or {})[guid]
+  local appAt = type(fromApp) == "table" and tonumber(fromApp.at) or 0
   WoWCharacterTrackerDB.notes = WoWCharacterTrackerDB.notes or {}
-  WoWCharacterTrackerDB.notes[UnitGUID("player")] = { text = text, at = time() }
+  WoWCharacterTrackerDB.notes[guid] = { text = text, at = math.max(time(), appAt + 1) }
 end
 
 local function savePosition()

@@ -72,8 +72,6 @@ sealed class Tracker : IDisposable
         this.backfill = backfill;
 
         statePath = Path.Combine(Config.Dir, $"posted-{flavor.Key}.json");
-        var oldState = Path.Combine(Config.Dir, "posted.json"); // from before there were tabs
-        if (flavor == Flavors.Retail && !File.Exists(statePath) && File.Exists(oldState)) File.Move(oldState, statePath);
         firstRun = !File.Exists(statePath);
 
         shots = new ScreenshotChannel(flavorDir, () => settings().GridCorner);

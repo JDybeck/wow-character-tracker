@@ -208,6 +208,8 @@ local savedCVars
 -- share a file and the second one overwrites the first. A ding shot in combat followed by the
 -- grid right as combat ended did exactly that. The next shot waits for the clock to move on.
 local lastShotSecond = 0
+-- When the last event screenshot (not a grid) was taken, for loot that shares it (sharedShot).
+local lastEventShot = 0
 
 local getCVar = (C_CVar and C_CVar.GetCVar) or GetCVar
 local setCVar = (C_CVar and C_CVar.SetCVar) or SetCVar
@@ -335,6 +337,7 @@ end
 
 local function takeShot(item)
   item.taken = true
+  if not item.bits then lastEventShot = time() end
   Screenshot()
   -- The game captures at the end of this frame, so the next frame's start says how long it held.
   onNextFrame(function(elapsed)
@@ -487,6 +490,20 @@ local function wantsScreenshot(kind)
   return s and s[kind] and type(Screenshot) == "function"
 end
 
+-- Loot right after a boss kill (or another drop) uses the picture already on its way: one still
+-- waiting in the queue, or one taken this second or the last. Every screenshot holds the game for a
+-- moment, so a kill and three drops were four hitches a second apart. The app picks the first
+-- picture written from 2 s before an event on (Tracker.ScreenshotFileFor), which is that one.
+local function sharedShot(kind)
+  if kind ~= "loot" then return false end
+  if time() - lastEventShot <= 1 then return true end
+  if shotItem and not shotItem.bits and not shotItem.taken then return true end
+  for _, item in ipairs(shotQueue) do
+    if not item.bits then return true end
+  end
+  return false
+end
+
 -- Stores an event in SavedVariables and sends it live, so the app's level history and highlights
 -- stay current while you play, whether it gets posted or not. Only events that will be posted get
 -- a screenshot (if the app asked for one).
@@ -501,7 +518,7 @@ function ns.addEvent(e)
   local shot = posted and wantsScreenshot(e.kind)
   if shot then e.shot = true end
   ns.sendLive(e)
-  if shot then
+  if shot and not sharedShot(e.kind) then
     table.insert(shotQueue, { delay = SHOT_DELAY[e.kind] or 0.5, kind = e.kind })
     ns.processShots()
   end

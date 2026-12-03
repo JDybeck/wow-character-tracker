@@ -19,7 +19,8 @@ end
 
 -- A whole number with thousands separators: 1250 -> "1,250".
 function ns.groupDigits(n)
-  local s, done = tostring(n), nil
+  local s = tostring(n)
+  local done
   repeat s, done = s:gsub("^(%d+)(%d%d%d)", "%1,%2") until done == 0
   return s
 end
@@ -304,8 +305,8 @@ function ns.editSettings(edit)
   edit(changed)
   -- The preset these now match, so the app never puts a preset back over a change made here.
   changed.preset = ns.detectPreset(changed) or changed.preset
-  local fromApp = WoWCharacterTrackerSettings and WoWCharacterTrackerSettings.inGameAt or 0
-  changed.at = math.max(time(), fromApp + 1)
+  local appAt = WoWCharacterTrackerSettings and WoWCharacterTrackerSettings.inGameAt or 0
+  changed.at = math.max(time(), appAt + 1)
   WoWCharacterTrackerDB.gameSettings = changed
 end
 
@@ -348,12 +349,12 @@ function ns.setOwnMain(guid)
   setOwnPicks(guid, copy(picks.pinned))
 end
 
-function ns.setPinned(guid, on)
+function ns.setPinned(guid, pin)
   local picks, pinned = ns.ownPicks(), {}
   for _, g in ipairs(picks.pinned) do
     if g ~= guid then pinned[#pinned + 1] = g end
   end
-  if on then pinned[#pinned + 1] = guid end
+  if pin then pinned[#pinned + 1] = guid end
   setOwnPicks(picks.main, pinned)
 end
 
@@ -549,7 +550,8 @@ end
 function ns.formatPattern(fmt)
   local out, order, i = {}, {}, 1
   while i <= #fmt do
-    local n, kind, len = fmt:match("^%%(%d)%$([sd])", i)
+    local len
+    local n, kind = fmt:match("^%%(%d)%$([sd])", i)
     if n then len = 4 else kind = fmt:match("^%%([sd])", i); len = 2 end
     if kind then
       order[#order + 1] = n and tonumber(n) or #order + 1

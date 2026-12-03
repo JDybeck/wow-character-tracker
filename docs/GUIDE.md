@@ -305,7 +305,7 @@ WoW addons can't make network calls and only save their data on `/reload` or log
 
 <sub>The grid enlarged 3x. The top row and left column alternate black and white so the app can measure the cell size, even if the picture is scaled.</sub>
 
-Every event goes out this way, posted or not, so the level history and highlights stay current while you play. There's also one check-in about 15 seconds after you log in, so your character's row in the app updates right away. In-game screenshots are only taken for events that get posted. Nothing is posted twice.
+Every event goes out this way, posted or not, so the level history and highlights stay current while you play. There's also one check-in about 15 seconds after you log in, so your character's row in the app updates right away. In-game screenshots are only taken for events that get posted. Loot within a second or two of a boss kill or another posted drop uses that same picture instead of taking its own, so a kill and its drops hold the game once. Nothing is posted twice.
 
 Level times: the addon stores your total played at the start of each level, and a finished level's time is the difference. It times the level right at the ding from the played time it already knows (the played time at your last logout, plus the time since you logged in), so it doesn't wait on the game. `RequestTimePlayed()` answers then make the next level's start exact. Level 1 to 2 always counts from 0. If the addon came in mid-level, that level is still logged, with its time shown as "?".
 
