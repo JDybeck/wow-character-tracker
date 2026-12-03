@@ -898,6 +898,42 @@ public class FriendsLuaTests
         Assert.Equal(1, Count(a, "DATA")); // the heartbeat
     }
 
+    // Encoding the character is the costly part of a tick, so it waits until a send is due.
+    [Fact]
+    public void A_tick_before_the_character_is_due_does_not_encode_it()
+    {
+        var a = HelloDone();
+        a.Lua("encodes = 0; local encode = ns.encodeFriendChar; ns.encodeFriendChar = function(...) encodes = encodes + 1; return encode(...) end");
+        a.Run(200);
+        a.Call("friendsTick");
+        Assert.Equal(0, a.Lua("return encodes").Number);
+        a.Run(300);
+        a.Call("friendsTick");
+        Assert.Equal(1, a.Lua("return encodes").Number);
+    }
+
+    // One friends tick to contacts that may see the same things encodes the character once for them;
+    // a contact with other choices gets its own (and, not seeing the zone, nothing new to send).
+    [Theory]
+    [InlineData("location = true", 1, 2)]
+    [InlineData("location = false", 2, 1)]
+    public void Contacts_with_the_same_choices_share_one_encode(string second, int expected, int data)
+    {
+        var a = new Client(A, "{ { tag = 'Zeb#2222', account = 2, guid = 'Player-1-0000000B' }, { tag = 'Bob#3333', account = 3, guid = 'Player-1-0000000E' } }",
+            ADb("{ enabled = true, contacts = { ['Zeb#2222'] = { share = true, receive = true, location = true }, ['Bob#3333'] = { share = true, receive = true, " + second + " } }, chars = {}, at = 100 }"));
+        a.Call("friendsTick");
+        a.Receive("1:HEY:1:1:1:0.33.0", 2);
+        a.Receive("1:HEY:1:1:1:0.33.0", 3);
+        a.Run(1);
+        a.Lua("WoWCharacterTrackerDB.chars['Player-1-0000000A'].zone = 'Booty Bay'");
+        a.Lua("sent = {}; encodes = 0; local encode = ns.encodeFriendChar; ns.encodeFriendChar = function(...) encodes = encodes + 1; return encode(...) end");
+        a.Run(400);
+        a.Call("friendsTick");
+        a.Run(30);
+        Assert.Equal(expected, a.Lua("return encodes").Number);
+        Assert.Equal(data, Count(a, "DATA"));
+    }
+
     [Theory]
     [InlineData("{ 'Player-1-0000000B' }", 1)]
     [InlineData("{}", 0)]
@@ -1952,6 +1988,9 @@ public class FriendsLuaTests
         b.Receive("1:PONG:1:1:1:0.33.0", AAccount); // known to have the addon already
         CountChanges(b);
         b.Receive("1:DATA:2:1:1:guid=Player-1-0000000A;char=Deadbeck", AAccount);
+        b.Receive("1:DATA:3:1:1:guid=Player-1-0000000C;char=Altbeck", AAccount);
+        Assert.Equal(0, Changes(b)); // a burst of alts redraws the tab once, a moment later
+        b.Run(0.3);
         Assert.Equal(1, Changes(b));
     }
 }

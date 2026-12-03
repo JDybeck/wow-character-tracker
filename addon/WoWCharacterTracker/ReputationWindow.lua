@@ -147,6 +147,9 @@ function ns.openReputations(c)
   ns.ui.scrollTo(win.scroll, 0)
   win:Show()
   win:Raise()
+  -- Shell.lua's fade, called here: the window starts out shown when built, so OnShow doesn't fire
+  -- on the first open.
+  if ns.wakeFade then ns.wakeFade() end
 end
 
 -- /wct rep: the character you're on, read fresh.

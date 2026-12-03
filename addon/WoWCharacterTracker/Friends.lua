@@ -40,6 +40,20 @@ local function changed()
   if ns.friendsChanged then ns.friendsChanged() end
 end
 
+-- The same, once for a burst: a friend's alts arrive one DATA after another, and the whole tab
+-- would otherwise be redrawn for each.
+local CHANGED_WAIT = 0.3
+local changedPending = false
+local function changedSoon()
+  if not (C_Timer and C_Timer.After) then return changed() end
+  if changedPending then return end
+  changedPending = true
+  C_Timer.After(CHANGED_WAIT, function()
+    changedPending = false
+    changed()
+  end)
+end
+
 -- Nicknames -----------------------------------------------------------------------------------
 -- Set in the app (Settings.lua friendNames, with friendNameAt) or here (WoWCharacterTrackerDB
 -- .friendNames[tag] = { name, at }, which the app reads back); the newer one wins, like notes. "" = none.
@@ -210,11 +224,15 @@ local function online()
 end
 
 -- The BattleTag behind a game account that sent us something, or nil (not a friend online here).
+-- They're remembered, so the friends list is read again only for an account not seen yet, not for
+-- every message; ns.friendsTick starts over (every TICK, and when the friends list changes), so a
+-- friend who went offline or was removed doesn't stay known.
+local tagByAccount = {}
 local function tagOf(account)
-  for _, f in ipairs(online()) do
-    if f.account == account then return f.tag end
-  end
-  return nil
+  local tag = tagByAccount[account]
+  if tag then return tag end
+  for _, f in ipairs(online()) do tagByAccount[f.account] = f.tag end
+  return tagByAccount[account]
 end
 
 local function version() return ns.addonVersion() end
@@ -244,7 +262,7 @@ local function readEvents()
       end
       local list = recentHighlights[e.guid] or {}
       list[#list + 1] = e
-      table.sort(list, function(x, y) return x.at > y.at end)
+      table.sort(list, ns.newestFirst)
       list[ns.FRIEND_HIGHLIGHTS + 1] = nil
       recentHighlights[e.guid] = list
     elseif type(e) == "table" and (e.kind == nil or e.kind == "level") and e.guid and type(e.level) == "number" and type(e.seconds) == "number" and e.seconds > 0
@@ -272,18 +290,40 @@ local function withLiveXp(guid, char)
   return setmetatable({ xp = xp, xpMax = xpMax, lastSeen = time() }, { __index = char })
 end
 
+-- While set (one friends tick, one round of moments), texts already encoded, by character and what
+-- the contact may see: contacts with the same choices get the same text, so it's encoded once
+-- per round instead of once per contact.
+local textMemo
+
+-- What a contact may see, as a short key ("1101..."), for textMemo.
+local function allowedKey(allowed)
+  local out = {}
+  for _, list in ipairs({ CATEGORIES, RULES }) do
+    for _, k in ipairs(list) do out[#out + 1] = allowed[k] and "1" or "0" end
+  end
+  return table.concat(out)
+end
+
 -- One of your characters as a contact may see it, and its change key; nil without a snapshot.
 local function charText(guid, contact)
   local db = WoWCharacterTrackerDB
   local char = db.chars and db.chars[guid]
   if not char then return nil end
+  local allowed = ns.allowedFor(ns.shareSettings(), contact)
+  -- (Only within the same second: one left behind by an error never serves an old text.)
+  local memo = textMemo and textMemo.at == time() and textMemo
+  local memoKey = memo and (guid .. ":" .. allowedKey(allowed))
+  local done = memoKey and memo[memoKey]
+  if done then return done[1], done[2] end
   char = withLiveXp(guid, char)
   readEvents()
   -- Your main goes along when the friend may see that character (shared, not removed or ignored).
   local main = ns.ownMain()
   if main and not ns.isCharShared(ns.shareSettings(), main) then main = nil end
-  return ns.encodeFriendChar(guid, char, db.items and db.items[guid], ns.allowedFor(ns.shareSettings(), contact),
+  local text, key = ns.encodeFriendChar(guid, char, db.items and db.items[guid], allowed,
     recentHighlights[guid], levelsOf(guid), ns.recentDays and ns.recentDays(guid), dayCounts[guid], main)
+  if memoKey then memo[memoKey] = { text, key } end
+  return text, key
 end
 
 -- The character being played, to one contact: when due (GROUP_EVERY or ONLINE_EVERY since the
@@ -291,14 +331,12 @@ end
 local function sendCurrent(f, contact, inGroup, force)
   local me = UnitGUID("player")
   if not ns.isCharShared(ns.shareSettings(), me) then return end
+  -- Not due yet: return before encoding, which is the costly part (up to 12 KB of text).
+  local last, now = lastSent[f.account], time()
+  if not force and last and now - last.at < (inGroup and GROUP_EVERY or ONLINE_EVERY) then return end
   local text, key = charText(me, contact)
   if not text then return end
-  local last, now = lastSent[f.account], time()
-  if not force and last then
-    local since = now - last.at
-    if since < (inGroup and GROUP_EVERY or ONLINE_EVERY) then return end
-    if key == last.key and since < HEARTBEAT then return end
-  end
+  if not force and last and key == last.key and now - last.at < HEARTBEAT then return end
   lastSent[f.account] = { at = now, key = key }
   ns.comms.send(f.account, "DATA", text)
 end
@@ -306,9 +344,11 @@ end
 -- Every TICK seconds, and soon after a friend comes online: hello to contacts newly online, and
 -- the character being played to those that are due.
 function ns.friendsTick()
+  tagByAccount = {}
   local s = ns.shareSettings()
   if not s.enabled then return end
   local group = ns.groupGuids()
+  textMemo = { at = time() }
   for _, f in ipairs(online()) do
     local contact = s.contacts[f.tag]
     if contact and not s.blocked[f.tag] then
@@ -320,6 +360,7 @@ function ns.friendsTick()
       end
     end
   end
+  textMemo = nil
 end
 
 -- A new moment (a highlight or a level time) goes to contacts within seconds instead of waiting for
@@ -351,6 +392,7 @@ function ns.sendMoments()
   local s = ns.shareSettings()
   if not s.enabled then momentDue = {} return end
   local now, wait = time(), nil
+  textMemo = { at = time() }
   for _, f in ipairs(online()) do
     local contact = s.contacts[f.tag]
     if momentDue[f.account] and contact and contact.share and heard[f.account] and not s.blocked[f.tag] then
@@ -365,6 +407,7 @@ function ns.sendMoments()
       end
     end
   end
+  textMemo = nil
   if wait then scheduleMoments(wait) else momentDue = {} end
 end
 
@@ -499,6 +542,7 @@ function ns.onFriendKind(kind, handler) on[kind] = handler end -- [account] = wh
 -- their addon sends us nothing until it hears from us. The character being played goes along at
 -- most once per GROUP_EVERY, so a contact saying hello over and over can't flood us (or Battle.net).
 local sendCharList -- below, with the requests
+local sendingAlts = {} -- [account] = true while alts go out one per frame; "list" when CHARS waits for them
 local holdGift     -- below: data from someone whose request waits for an answer
 
 function on.HI(f, contact, body)
@@ -561,7 +605,7 @@ local function momentsOf(char)
         maxLevel = type(char.maxLevel) == "number" and l.level >= char.maxLevel or nil }
     end
   end
-  table.sort(out, function(x, y) return x.at > y.at end)
+  table.sort(out, ns.newestFirst)
   return out
 end
 
@@ -595,7 +639,7 @@ function on.DATA(f, contact, body)
   local ok, err = pcall(ns.sayFriendMoments, f.tag, old, char)
   if not ok then ns.lastCommsError = tostring(err) end
   noteArrival(f.tag, char)
-  changed()
+  changedSoon()
 end
 
 -- Their addon speaks another protocol: the app shows that one of you needs to update.
@@ -683,6 +727,9 @@ end
 -- then each alt's snapshot time (HAVE "guid~at,..."): the friend asks (WANT) for the ones it has
 -- an older copy of, so alts played while they were offline catch up. Older addons ignore HAVE.
 sendCharList = function(f)
+  -- After the alts still going out, as when they were all queued at once: HAVE ahead of them would
+  -- have the friend ask (WANT) for alts already on their way.
+  if sendingAlts[f.account] then sendingAlts[f.account] = "list" return end
   local alts, me = sharedAlts(), UnitGUID("player")
   local list, stamps = {}, {}
   for i, guid in ipairs(alts) do
@@ -712,23 +759,43 @@ function on.HAVE(f, contact, body)
   if #wants > 0 then ns.comms.send(f.account, "WANT", table.concat(wants, ",")) end
 end
 
+-- Sends these alts' DATA to one contact, one alt per frame: encoding is the costly part, and
+-- up to MAX_CHARS of them at once would hitch the game. Messages go out SPACING apart anyway, so
+-- nobody waits longer. Stops when the send queue is full (the rest would be refused anyway) and
+-- after max sent; then runs done, if given.
+local function sendAlts(f, contact, guids, max, done)
+  local i, n = 0, 0
+  sendingAlts[f.account] = sendingAlts[f.account] or true
+  local function step()
+    i = i + 1
+    local guid = guids[i]
+    if not guid or n >= max or ns.comms.room() <= 0 then
+      local listWaits = sendingAlts[f.account] == "list"
+      sendingAlts[f.account] = nil
+      if done then done() elseif listWaits then sendCharList(f) end
+      return
+    end
+    local text = charText(guid, contact)
+    if text then
+      n = n + 1
+      ns.comms.send(f.account, "DATA", text)
+    end
+    C_Timer.After(0, step)
+  end
+  step()
+end
+
 -- The alts a contact asked for, if we share them, at most once per REQUEST_COOLDOWN.
 function on.WANT(f, contact, body)
   if not contact.share then return end
   local now = time()
   if wantAnswered[f.account] and now - wantAnswered[f.account] < REQUEST_COOLDOWN then return end
   wantAnswered[f.account] = now
-  local s, me, n = ns.shareSettings(), UnitGUID("player"), 0
+  local s, me, guids = ns.shareSettings(), UnitGUID("player"), {}
   for guid in string.gmatch(body or "", "[^,]+") do
-    if n >= MAX_CHARS then break end
-    if guid ~= me and ns.isCharShared(s, guid) then
-      local text = charText(guid, contact)
-      if text then
-        n = n + 1
-        ns.comms.send(f.account, "DATA", text)
-      end
-    end
+    if guid ~= me and ns.isCharShared(s, guid) then guids[#guids + 1] = guid end
   end
+  sendAlts(f, contact, guids, MAX_CHARS)
 end
 
 -- Everything a contact may see, for one who asked: the character being played, the alts once a
@@ -737,14 +804,9 @@ end
 -- aren't counted as sent and go again next time.
 local function answer(f, contact, unsure)
   sendCurrent(f, contact, false, true)
-  if not altsSent[f.tag] then
-    if not unsure then altsSent[f.tag] = true end
-    for _, guid in ipairs(sharedAlts()) do
-      local text = charText(guid, contact)
-      if text then ns.comms.send(f.account, "DATA", text) end
-    end
-  end
-  sendCharList(f)
+  if altsSent[f.tag] then return sendCharList(f) end
+  if not unsure then altsSent[f.tag] = true end
+  sendAlts(f, contact, sharedAlts(), math.huge, function() sendCharList(f) end)
 end
 
 -- Makes tag a contact whose characters we keep, and shares ours with them too when share is true

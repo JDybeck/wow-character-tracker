@@ -28,17 +28,36 @@ local watchLoop = false
 
 local function round(v) return math.floor(v * 1000 + 0.5) / 1000 end
 
+-- Redraws the map's pins once for a burst of positions and layers (several friends answering in
+-- the same moment), PINS_WAIT after the first, instead of once per message.
+local PINS_WAIT = 0.2
+local pinsPending = false
 local function pinsChanged()
-  if ns.friendPinsChanged then ns.friendPinsChanged() end
+  if not ns.friendPinsChanged then return end
+  if not (C_Timer and C_Timer.After) then return ns.friendPinsChanged() end
+  if pinsPending then return end
+  pinsPending = true
+  C_Timer.After(PINS_WAIT, function()
+    pinsPending = false
+    ns.friendPinsChanged()
+  end)
 end
 
+-- Friends online here with labels, contact and share state, sorted (for pins and watches).
 local function online()
   local ok, list = pcall(ns.onlineFriends)
   return ok and list or {}
 end
 
+-- The plain Battle.net rows (tag, account, guid, faction, ...): enough where only those are read,
+-- without labels, share lookups and a sort for each message.
+local function plainOnline()
+  local ok, list = pcall(ns.friendsOnline)
+  return ok and list or {}
+end
+
 local function friendByAccount(account)
-  for _, f in ipairs(online()) do
+  for _, f in ipairs(plainOnline()) do
     if f.account == account then return f end
   end
   return nil
@@ -142,7 +161,7 @@ function ns.friendMapTick()
       if not paused then
         if not looked then
           r, looked = currentReading(now, rate), true
-          for _, f in ipairs(online()) do rows[f.account] = f end -- once per tick, not per watcher
+          for _, f in ipairs(plainOnline()) do rows[f.account] = f end -- once per tick, not per watcher
         end
         local f = rows[account]
         sendTo(account, w, (f and mayGet(f)) and r or nil, rate, now)
@@ -201,8 +220,11 @@ ns.onFriendKind("LAYER", function(f, contact, body)
   if not asked or time() - asked > WATCH_LASTS then return end
   local server, map = string.match(body or "", "^(%d%d?%d?%d?%d?%d?),(%d%d?%d?%d?%d?)$")
   local row = friendByAccount(f.account)
-  layers[f.account] = server and { server = tonumber(server), map = tonumber(map), guid = row and row.guid } or nil
-  pinsChanged()
+  local old, new = layers[f.account], server and { server = tonumber(server), map = tonumber(map), guid = row and row.guid } or nil
+  layers[f.account] = new
+  -- The same layer again (every WATCH renewal says it) changes no pin.
+  if old and new and old.server == new.server and old.map == new.map and old.guid == new.guid then return end
+  if old or new then pinsChanged() end
 end)
 
 -- Seconds until a pin fades to "last seen", by the sender's rate. It stays until the friend goes

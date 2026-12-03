@@ -4,10 +4,7 @@ local ADDON, ns = ...
 -- Numbers like stats can be "secret" on Midnight-era clients (retail 12.x, Forever) at times like a ding or a
 -- fight: doing math with them is an error. num() turns those (and anything not a number) into nil,
 -- so they're skipped and the snapshot keeps the last readable ones.
-local function num(v)
-  if type(v) ~= "number" or (issecretvalue and issecretvalue(v)) then return nil end
-  return v
-end
+local num = ns.plainNumber
 
 -- Primary professions in Classic-style clients. Names are matched in English,
 -- so on a non-English client the profession list will come back empty.
@@ -482,11 +479,28 @@ end
 
 -- Everything we show about the character, both in posts and in the companion app. forEvent: for
 -- ns.record, which leaves out the saved snapshot's extras (stats, talent picks and export).
+-- A moment's talents, kept for a few seconds: a boss kill and the loot off it record several
+-- moments within seconds, and reading the talents walks the whole tree (Forever: every node).
+-- Talents can't change in between without TRAIT_CONFIG_UPDATED, CHARACTER_POINTS_CHANGED or
+-- PLAYER_SPECIALIZATION_CHANGED, which forget them (ns.talentsChanged).
+local EVENT_TALENTS_KEEP = 10
+local eventTalents
+function ns.talentsChanged() eventTalents = nil end
+local function talentsForEvent()
+  local now, guid = (GetTime and GetTime()) or time(), UnitGUID("player")
+  local c = eventTalents
+  if c and c.guid == guid and now >= c.at and now - c.at < EVENT_TALENTS_KEEP then return c.talents, c.spec, nil, c.calc end
+  local talents, spec, _, calc = safe(ns.getTalents, true)
+  eventTalents = { at = now, guid = guid, talents = talents, spec = spec, calc = calc }
+  return talents, spec, nil, calc
+end
+
 function ns.characterInfo(forEvent)
   local className, classFile = safe(UnitClass, "player")
   local raceName, raceFile = safe(UnitRace, "player")
   local sex = safe(UnitSex, "player") -- 2 = male, 3 = female
-  local talents, spec, picks, calc = safe(ns.getTalents, forEvent)
+  local talents, spec, picks, calc
+  if forEvent then talents, spec, picks, calc = talentsForEvent() else talents, spec, picks, calc = safe(ns.getTalents, forEvent) end
   local info = {
     guid = UnitGUID("player"),
     char = safe(UnitName, "player"),

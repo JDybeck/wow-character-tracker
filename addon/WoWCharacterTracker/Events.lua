@@ -434,13 +434,9 @@ end
 
 -- LOOT_ITEM_SELF is "You receive loot: %s." (and a "%sx%d." variant for stacks). Turned into
 -- Lua patterns so this works with the client's own language; the item link comes first.
--- (By count, not ipairs: a client without the first string would otherwise lose them all.)
 local function patterns(...)
-  local list = {}
-  for i = 1, select("#", ...) do
-    local fmt = select(i, ...)
-    if type(fmt) == "string" then table.insert(list, (ns.formatPattern(fmt))) end
-  end
+  local list = ns.formatPatterns(...)
+  for i, p in ipairs(list) do list[i] = p.pattern end
   return list
 end
 local LOOT_PATTERNS = patterns(LOOT_ITEM_SELF_MULTIPLE, LOOT_ITEM_SELF)

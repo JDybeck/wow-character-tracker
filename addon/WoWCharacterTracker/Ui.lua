@@ -95,6 +95,12 @@ function ui.classRgb(classFile)
   return 1, 1, 1
 end
 
+-- The same color as a "|cffRRGGBB" chat escape, for text that starts in the class color.
+function ui.classHex(classFile)
+  local r, g, b = ui.classRgb(classFile)
+  return string.format("|cff%02x%02x%02x", r * 255, g * 255, b * 255)
+end
+
 -- "12g 34s 56c" from copper.
 function ui.gold(copper)
   copper = math.floor(copper)
@@ -259,7 +265,7 @@ function ui.hookChatItemTips()
       frame:HookScript("OnHyperlinkEnter", function(self, link)
         if type(link) == "string" and link:match("^item:") then ui.itemTip(self, link, nil, "ANCHOR_CURSOR") end
       end)
-      frame:HookScript("OnHyperlinkLeave", function() if GameTooltip then GameTooltip:Hide() end end)
+      frame:HookScript("OnHyperlinkLeave", ns.hideTip)
     end
   end
 end
@@ -515,7 +521,7 @@ local function showBarTip(self)
   GameTooltip:SetText(self.text, 1, 1, 1)
   GameTooltip:Show()
 end
-local function hideBarTip() if GameTooltip then GameTooltip:Hide() end end
+local hideBarTip = ns.hideTip
 
 function ui.levelChart(parent, count, height, step)
   local chart = CreateFrame("Frame", nil, parent)
@@ -780,7 +786,7 @@ local function crownTip(self)
 end
 local function crownClick(self, button) rowScript(self, "OnMouseUp", button) end
 local function crownLeave(self)
-  if GameTooltip then GameTooltip:Hide() end
+  ns.hideTip()
   rowScript(self, "OnLeave")
 end
 function ui.setMainCrown(row, main)
@@ -901,7 +907,7 @@ local function gearTileTip(self)
 end
 local function gearTileLeave(self)
   self.hover:Hide()
-  if GameTooltip then GameTooltip:Hide() end
+  ns.hideTip()
 end
 function ui.gearTile(parent)
   local t = CreateFrame("Button", nil, parent)
@@ -997,7 +1003,7 @@ local function newProfessionRow(parent)
   end)
   r:SetScript("OnLeave", function(self)
     self.hover:Hide()
-    if GameTooltip then GameTooltip:Hide() end
+    ns.hideTip()
   end)
   r:SetScript("OnMouseUp", function(self, button)
     if self.open and button ~= "RightButton" then self.open(self.profession) end
