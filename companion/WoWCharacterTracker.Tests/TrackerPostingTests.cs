@@ -10,6 +10,7 @@ public sealed class TrackerPostingTests : IDisposable
     public TrackerPostingTests()
     {
         Directory.CreateDirectory(Path.GetDirectoryName(SavedFile)!);
+        Directory.CreateDirectory(Config.Dir); // a fresh machine has none yet
         File.Delete(Path.Combine(Config.Dir, $"posted-{flavor.Key}.json"));
     }
 

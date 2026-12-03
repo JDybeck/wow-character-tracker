@@ -95,9 +95,15 @@ sealed class DayHistory(string filePath)
     public static string Serialize(IReadOnlyList<DayTotals> days) => JsonSerializer.Serialize(days, Json);
     public static List<DayTotals> Deserialize(string text) => JsonSerializer.Deserialize<List<DayTotals>>(text, Json) ?? [];
 
-    List<DayTotals> Read()
+    // Until every write of this file started so far is done (a read, and the tests before they clean up).
+    public static void WaitForWrites(string filePath)
     {
         if (Writes.TryGetValue(filePath, out var writing)) writing.Wait();
+    }
+
+    List<DayTotals> Read()
+    {
+        WaitForWrites(filePath);
         try { return File.Exists(filePath) ? OnePerDay(Deserialize(File.ReadAllText(filePath))) : []; }
         catch (Exception ex) when (ex is IOException or UnauthorizedAccessException or JsonException) { return []; }
     }

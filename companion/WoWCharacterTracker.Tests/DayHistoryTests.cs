@@ -7,7 +7,11 @@ public sealed class DayHistoryTests : IDisposable
     string FilePath => Path.Combine(dir, "days-test.json");
 
     public DayHistoryTests() => Directory.CreateDirectory(dir);
-    public void Dispose() => Directory.Delete(dir, recursive: true);
+    public void Dispose()
+    {
+        DayHistory.WaitForWrites(FilePath); // the file is written on a worker thread; Windows won't delete a folder mid-write
+        Directory.Delete(dir, recursive: true);
+    }
 
     static DayTotals OnDay(string guid, string day, int quests = 0, long money = 0) => new(guid, day, 0, 0, 0, money, quests, 0, 0, 0, 0);
 
