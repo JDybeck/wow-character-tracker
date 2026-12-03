@@ -218,9 +218,14 @@ function on.PLAYER_EQUIPMENT_CHANGED()
   ns.equipSetsChanged()
   ns.scanInventorySoon()
 end
-on.PLAYER_SPECIALIZATION_CHANGED = snapshotSoon
-on.TRAIT_CONFIG_UPDATED = snapshotSoon
-on.CHARACTER_POINTS_CHANGED = snapshotSoon
+-- Talents changed: moments read them fresh again (Character.lua keeps them a few seconds).
+local function talentsChanged()
+  if ns.talentsChanged then ns.talentsChanged() end
+  snapshotSoon()
+end
+on.PLAYER_SPECIALIZATION_CHANGED = talentsChanged
+on.TRAIT_CONFIG_UPDATED = talentsChanged
+on.CHARACTER_POINTS_CHANGED = talentsChanged
 on.PLAYER_GUILD_UPDATE = snapshotSoon
 
 -- ...and money, which changes a lot (every loot and vendor), so at most every few seconds, and only

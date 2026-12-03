@@ -290,18 +290,40 @@ local function withLiveXp(guid, char)
   return setmetatable({ xp = xp, xpMax = xpMax, lastSeen = time() }, { __index = char })
 end
 
+-- While set (one friends tick, one round of moments), texts already encoded, by character and what
+-- the contact may see: contacts with the same choices get the same text, so it's encoded once
+-- per round instead of once per contact.
+local textMemo
+
+-- What a contact may see, as a short key ("1101..."), for textMemo.
+local function allowedKey(allowed)
+  local out = {}
+  for _, list in ipairs({ CATEGORIES, RULES }) do
+    for _, k in ipairs(list) do out[#out + 1] = allowed[k] and "1" or "0" end
+  end
+  return table.concat(out)
+end
+
 -- One of your characters as a contact may see it, and its change key; nil without a snapshot.
 local function charText(guid, contact)
   local db = WoWCharacterTrackerDB
   local char = db.chars and db.chars[guid]
   if not char then return nil end
+  local allowed = ns.allowedFor(ns.shareSettings(), contact)
+  -- (Only within the same second: one left behind by an error never serves an old text.)
+  local memo = textMemo and textMemo.at == time() and textMemo
+  local memoKey = memo and (guid .. ":" .. allowedKey(allowed))
+  local done = memoKey and memo[memoKey]
+  if done then return done[1], done[2] end
   char = withLiveXp(guid, char)
   readEvents()
   -- Your main goes along when the friend may see that character (shared, not removed or ignored).
   local main = ns.ownMain()
   if main and not ns.isCharShared(ns.shareSettings(), main) then main = nil end
-  return ns.encodeFriendChar(guid, char, db.items and db.items[guid], ns.allowedFor(ns.shareSettings(), contact),
+  local text, key = ns.encodeFriendChar(guid, char, db.items and db.items[guid], allowed,
     recentHighlights[guid], levelsOf(guid), ns.recentDays and ns.recentDays(guid), dayCounts[guid], main)
+  if memoKey then memo[memoKey] = { text, key } end
+  return text, key
 end
 
 -- The character being played, to one contact: when due (GROUP_EVERY or ONLINE_EVERY since the
@@ -326,6 +348,7 @@ function ns.friendsTick()
   local s = ns.shareSettings()
   if not s.enabled then return end
   local group = ns.groupGuids()
+  textMemo = { at = time() }
   for _, f in ipairs(online()) do
     local contact = s.contacts[f.tag]
     if contact and not s.blocked[f.tag] then
@@ -337,6 +360,7 @@ function ns.friendsTick()
       end
     end
   end
+  textMemo = nil
 end
 
 -- A new moment (a highlight or a level time) goes to contacts within seconds instead of waiting for
@@ -368,6 +392,7 @@ function ns.sendMoments()
   local s = ns.shareSettings()
   if not s.enabled then momentDue = {} return end
   local now, wait = time(), nil
+  textMemo = { at = time() }
   for _, f in ipairs(online()) do
     local contact = s.contacts[f.tag]
     if momentDue[f.account] and contact and contact.share and heard[f.account] and not s.blocked[f.tag] then
@@ -382,6 +407,7 @@ function ns.sendMoments()
       end
     end
   end
+  textMemo = nil
   if wait then scheduleMoments(wait) else momentDue = {} end
 end
 

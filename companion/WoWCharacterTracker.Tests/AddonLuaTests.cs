@@ -1602,6 +1602,36 @@ public class AddonLuaTests
         Assert.Equal("5~1005~Crystalline Radiance~7980", result[2].String); // the enchant id from the item link
     }
 
+    // A boss kill and its loot record several moments within seconds: the talents are read once for
+    // them, not per moment, and read fresh again after a few seconds or when they change.
+    [Fact]
+    public void Moments_close_together_read_the_talents_once()
+    {
+        var script = new Script();
+        script.DoString("""
+            now = 100
+            function GetTime() return now end
+            function UnitGUID() return "Player-1" end
+            """);
+        var ns = new Table(script);
+        foreach (var file in new[] { "Shared.lua", "Character.lua" })
+            script.Call(script.LoadString(File.ReadAllText(Path.Combine(AddonDir, file))), "WoWCharacterTracker", ns);
+        script.Globals["ns"] = ns;
+        var reads = script.DoString("""
+            local reads = 0
+            ns.getTalents = function(skipPicks) reads = reads + 1; return "Arms " .. reads, "Arms" end
+            local out = {}
+            out[1] = ns.characterInfo(true).talents
+            now = 105; out[2] = ns.characterInfo(true).talents   -- the loot off the boss
+            ns.talentsChanged(); out[3] = ns.characterInfo(true).talents  -- a talent changed
+            now = 116; out[4] = ns.characterInfo(true).talents   -- 11 s later
+            ns.characterInfo(); ns.characterInfo()                -- snapshots always read them
+            return reads, table.concat(out, ",")
+            """).Tuple;
+        Assert.Equal(5, reads[0].Number);
+        Assert.Equal("Arms 1,Arms 1,Arms 2,Arms 3", reads[1].String);
+    }
+
     // ns.trimEvents: the newest 300 loot, duels and battlegrounds per character stay, in order; level-ups,
     // boss kills and other characters' events aren't touched.
     [Fact]
