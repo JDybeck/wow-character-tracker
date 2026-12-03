@@ -20,8 +20,20 @@
     <EnableCompressionInSingleFile>true</EnableCompressionInSingleFile>
     <!-- Precompiled, so the first window doesn't wait for the JIT: about 0.4 s less frozen at startup, for ~5 MB. -->
     <PublishReadyToRun>true</PublishReadyToRun>
+    <!-- With single file, the SDK otherwise recompiles the whole framework into one composite image (~4.6 MB more);
+         Microsoft's own precompiled framework is as good for startup. -->
+    <PublishReadyToRunComposite>false</PublishReadyToRunComposite>
     <DebugType>embedded</DebugType>
     <PublishTrimmed>false</PublishTrimmed>
+  </PropertyGroup>
+
+  <!-- The small exe (-p:SmallBuild=true, released as WoWCharacterTracker-small.exe): the same app without the
+       .NET runtime inside, about 6 MB, for people who have the .NET 10 Desktop Runtime installed. Windows offers
+       the runtime's download if it's missing. .NET can't compress a single file that has no runtime inside. -->
+  <PropertyGroup Condition="'$(SmallBuild)' == 'true'">
+    <SelfContained>false</SelfContained>
+    <EnableCompressionInSingleFile>false</EnableCompressionInSingleFile>
+    <DefineConstants>$(DefineConstants);SMALL_BUILD</DefineConstants>
   </PropertyGroup>
 
   <ItemGroup>
@@ -57,13 +69,13 @@
   <!-- Runtime parts the app never loads, left out of the published exe (~10 MB). Trimming isn't
        supported for WPF, so this is a fixed list: debugger and dump helpers, other GCs, features
        we don't use (VB, DataSet, LDAP, mail, HTTP/3, PLINQ, Dataflow, tar, async LINQ, XML/CMS
-       signatures (only signed XPS packages need them), event log message texts) and the XP themes plus
+       signatures (only signed XPS packages need them), event log message texts, `dynamic`, System.Drawing/GDI+ (WPF only needs them for System.Drawing interop)) and the XP themes plus
        Fluent (Windows 10/11 use Aero2; Aero, AeroLite and Classic stay for older or high contrast
        setups). Ribbon looks unused but WPF loads it at startup: without it the window never shows.
        A missing one only fails when its code is reached, so render every page (screenshot mode)
        after a .NET upgrade. -->
   <PropertyGroup>
-    <UnusedRuntimeFiles>;Microsoft.DiaSymReader.Native.amd64.dll;mscordaccore.dll;mscordbi.dll;createdump.exe;clrgc.dll;clrgcexp.dll;Microsoft.VisualBasic.Core.dll;System.Data.Common.dll;PresentationFramework-SystemData.dll;System.Transactions.Local.dll;System.DirectoryServices.dll;System.Diagnostics.PerformanceCounter.dll;System.Net.Mail.dll;msquic.dll;System.Linq.Parallel.dll;System.Threading.Tasks.Dataflow.dll;System.Formats.Tar.dll;System.Linq.AsyncEnumerable.dll;System.Security.Cryptography.Xml.dll;System.Security.Cryptography.Pkcs.dll;System.Diagnostics.EventLog.Messages.dll;PresentationFramework.Luna.dll;PresentationFramework.Royale.dll;PresentationFramework.Fluent.dll;</UnusedRuntimeFiles>
+    <UnusedRuntimeFiles>;Microsoft.DiaSymReader.Native.amd64.dll;mscordaccore.dll;mscordbi.dll;createdump.exe;clrgc.dll;clrgcexp.dll;Microsoft.VisualBasic.Core.dll;System.Data.Common.dll;PresentationFramework-SystemData.dll;System.Transactions.Local.dll;System.DirectoryServices.dll;System.Diagnostics.PerformanceCounter.dll;System.Net.Mail.dll;msquic.dll;System.Linq.Parallel.dll;System.Threading.Tasks.Dataflow.dll;System.Formats.Tar.dll;System.Linq.AsyncEnumerable.dll;System.Security.Cryptography.Xml.dll;System.Security.Cryptography.Pkcs.dll;System.Diagnostics.EventLog.Messages.dll;Microsoft.CSharp.dll;System.Drawing.Common.dll;System.Private.Windows.GdiPlus.dll;PresentationFramework-SystemDrawing.dll;PresentationFramework.Luna.dll;PresentationFramework.Royale.dll;PresentationFramework.Fluent.dll;</UnusedRuntimeFiles>
   </PropertyGroup>
   <Target Name="LeaveOutUnusedRuntime" AfterTargets="ComputeResolvedFilesToPublishList">
     <ItemGroup>

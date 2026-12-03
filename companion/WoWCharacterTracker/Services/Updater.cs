@@ -10,7 +10,12 @@ static class Updater
 {
     // Releases are built by the GitHub workflow when a v* tag is pushed (release.cmd).
     const string Repo = "JDybeck/wow-character-tracker";
+    // Each exe updates to its own kind: the small one (no .NET runtime inside) to the small one.
+#if SMALL_BUILD
+    const string AssetName = "WoWCharacterTracker-small.exe";
+#else
     const string AssetName = "WoWCharacterTracker.exe";
+#endif
 
     public sealed record Release(Version Version, string Tag, string Notes, string DownloadUrl, string PageUrl);
 
