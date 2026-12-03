@@ -55,8 +55,8 @@
             <Border x:Name="Box" CornerRadius="10" Padding="10,8" Margin="0,0,6,4" BorderThickness="1" BorderBrush="Transparent" Background="Transparent">
               <DockPanel>
                 <Grid DockPanel.Dock="Left" Width="34" Height="34" Margin="0,0,12,0">
-                  <!-- A level-up: the character's portrait. -->
-                  <Grid DataContext="{Binding Character}" Visibility="{Binding DataContext.IsLevel, RelativeSource={RelativeSource AncestorType=DockPanel}, Converter={StaticResource Visible}}">
+                  <!-- A moment without an item (level-up, boss kill, battleground...): the character's portrait. -->
+                  <Grid DataContext="{Binding Character}" Visibility="{Binding DataContext.ShowsPortrait, RelativeSource={RelativeSource AncestorType=DockPanel}, Converter={StaticResource Visible}}">
                     <Ellipse Fill="{Binding ClassSoftBrush}" Stroke="#1AFFFFFF"/>
                     <TextBlock Text="{Binding Initial}" Foreground="{Binding ClassBrush}" FontSize="14" FontWeight="Bold" HorizontalAlignment="Center" VerticalAlignment="Center"/>
                     <Image Source="{Binding PictureUrl, Converter={StaticResource WebImage}}" Stretch="UniformToFill">
@@ -66,9 +66,9 @@
                     </Image>
                     <Ellipse Stroke="{Binding ClassBrush}" StrokeThickness="1.5"/>
                   </Grid>
-                  <!-- Anything else: the item's icon, else the kind's glyph. -->
+                  <!-- Loot, mounts, the weekly satchel: the item's icon, else the kind's glyph. -->
                   <Grid DataContext="{Binding Row}" ui:ItemTip.Info="{Binding Info}"
-                        Visibility="{Binding DataContext.IsLevel, RelativeSource={RelativeSource AncestorType=DockPanel}, Converter={StaticResource Hidden}}">
+                        Visibility="{Binding DataContext.ShowsPortrait, RelativeSource={RelativeSource AncestorType=DockPanel}, Converter={StaticResource Hidden}}">
                     <Border CornerRadius="8" Background="{DynamicResource CardHeader}"/>
                     <TextBlock Style="{StaticResource Icon}" Text="{Binding Glyph}" Foreground="{Binding Brush}" FontSize="15" HorizontalAlignment="Center"
                                Visibility="{Binding HasIcon, Converter={StaticResource Hidden}}"/>

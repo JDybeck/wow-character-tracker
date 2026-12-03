@@ -127,8 +127,8 @@ sealed class HomeViewModel(Flavor flavor, GameLookup lookup) : Observable
             row.Info = row.ItemId > 0 ? lookup.For("item", row.ItemId) : null;
             var who = byGuid[e.Guid];
             feed.Add(new MomentRow(row, who, who.IsOwn && sent.Contains(e.Id), run));
-            if (e.Kind == "level") { if (portraits.Add(who)) _ = who.LoadPictureAsync(flavor); } // once per character
-            else _ = row.LoadIconAsync(flavor);
+            if (row.ItemId > 0) _ = row.LoadIconAsync(flavor);
+            else if (portraits.Add(who)) _ = who.LoadPictureAsync(flavor); // once per character
         }
     }
 
@@ -187,8 +187,9 @@ sealed class MomentRow(HighlightRow row, CharacterRow character, bool posted, IR
     bool isPosted = posted;
     public bool Posted { get => isPosted; set => Set(ref isPosted, value); }
 
-    // A level-up shows the character's portrait instead of an icon.
-    public bool IsLevel => Row.Source?.Kind == "level";
+    // Loot, mounts and the weekly satchel show the item's icon; every other moment (a level-up, a boss
+    // kill, a battleground) the character's portrait, like the addon's Home.
+    public bool ShowsPortrait => Row.ItemId == 0;
 
     // Epic and legendary loot, max level, a hardcore death: the rows that stand out.
     public bool Big => Row.Source is { } e && (e.Kind == "loot" && e.Quality >= 4 || e.MaxLevel || e.Kind is "death" or "makgora" && !e.Lost);
