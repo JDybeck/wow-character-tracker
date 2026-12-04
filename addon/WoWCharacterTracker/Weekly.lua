@@ -11,9 +11,9 @@ local SATCHEL = 271994 -- Undermine Satchel
 -- In Demand - Blackrock Legal Records, Ancient Elven Curiosities, Plague Records, Titan Relics.
 local IN_DEMAND_QUESTS = { [96075] = true, [96076] = true, [96087] = true, [96088] = true }
 local IN_DEMAND_PREFIX = "^In Demand"
--- The four valuables and what they sell for, in copper: by id (the necklace's isn't known) and by
--- name, so they count even before the game has the item. Only these get a price in the report.
-local VALUABLES = { [272016] = 100000, [272015] = 200000, [272001] = 1000000 }
+-- The four valuables and what they sell for, in copper: by id (Forever's ItemSparse on wago.tools,
+-- build 1.60.1.71139) and by name, so they count even before the game has the item. Only these get a price in the report.
+local VALUABLES = { [272016] = 100000, [272015] = 200000, [272014] = 400000, [272001] = 1000000 }
 local VALUABLE_NAMES = { ["Gold Nugget"] = 100000, ["Huge Quartz Gem"] = 200000, ["Silver Necklace"] = 400000, ["Gold Ring"] = 1000000 }
 local KEEP_QUEST = 8 * 86400 -- a quest turned in longer ago than a week (and a bit) isn't this satchel's
 

@@ -15,6 +15,9 @@ local ADDON, ns = ...
 -- Checked 2026-11-17 (build 1.60.1.70959): every dungeon has its end boss here. Krol'dok Stronghold
 -- and Blackmaw Hold have no kill statistic yet, so theirs come from the encounter order only, not
 -- yet seen in game. Hyjal Summit and Barrow Deeps have statistics but no encounters yet.
+-- Checked again 2026-12-04 (build 1.60.1.71139, hotfixes on): nothing new to add. Two encounters on
+-- an instance with no name yet (map 3002) and a new dungeon map with no encounters yet (Manor
+-- Mistmantle) wait until the game names them.
 -- Later, if players ask: other languages. Names only match an English client; the encounter id
 -- from ENCOUNTER_END would work in every language.
 local END_BOSSES = {
