@@ -1,4 +1,4 @@
-## Interface: 120105, 16001
+## Interface: 120107, 16001
 ## Title: WoW Character Tracker
 ## Notes: Tells your group about your big moments, and with the free app posts them to Discord and tracks all your characters.
 ## Author: JDybeck
