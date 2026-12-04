@@ -58,6 +58,33 @@ public class HomeFeedTests
         Assert.Equal("Reached max level 60", HighlightRow.From(new Entry { Kind = "level", Level = 60, MaxLevel = true, At = 1 }).Text);
     }
 
+    // Your own run of level-ups is one row with a row per level; posting a level marks it, and the
+    // run says Posted once every level went.
+    [Fact]
+    public void A_run_of_your_level_ups_is_posted_level_by_level()
+    {
+        var snap = Snapshot.Of(new Entry { Guid = "Player-1-A", Char = "Aria", Realm = "Realm", Level = 6, At = 30 });
+        var lookup = new GameLookup(Flavors.Forever, () => { });
+        var aria = CharacterRow.Build(new TrackerData([], [snap]), Flavors.Forever, lookup).Single();
+        List<Entry> run = new[] { 6, 5 }.Select(l => new Entry { Id = $"Player-1-A:{l}", Kind = "level", Guid = "Player-1-A", Level = l, Seconds = 600, At = 20 + l }).ToList();
+        var levels = run.Select(e => new MomentRow(HighlightRow.From(e), aria, false)).ToList();
+        var home = new HomeViewModel(Flavors.Forever, lookup);
+        home.Feed.Add(new MomentRow(HighlightRow.From(run[0]), aria, false, run, levels));
+
+        var row = home.Feed[0];
+        Assert.True(row.HasLevels);
+        Assert.Equal("reached levels ", row.Verb.TrimStart());
+        Assert.Equal("5 to 6", row.Subject);
+        Assert.StartsWith("Level 6  ·  took 10m", row.LevelsTip, StringComparison.Ordinal);
+        Assert.Equal("Level 5", levels[1].LevelName);
+
+        home.MarkPosted("Player-1-A:5");
+        Assert.True(levels[1].Posted);
+        Assert.False(levels[0].Posted || row.Posted);
+        home.MarkPosted("Player-1-A:6");
+        Assert.True(row.Posted);
+    }
+
     // Friends on Home: each friend once (their newest character), the one seen last first.
     [Fact]
     public void Friends_are_each_friend_once_latest_seen_first()

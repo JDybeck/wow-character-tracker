@@ -109,15 +109,16 @@ sealed class HomeViewModel(Flavor flavor, GameLookup lookup) : Observable
             .OrderByDescending(r => r.LastSeen)
             .Select(r => new OtherToday(r, done[r.Guid]));
 
-    // The newest level-ups and highlights of these characters, newest first. group: a run of the same
-    // moment by one character is one row (your own stay one each, each can be shared on its own).
+    // The newest level-ups and highlights of these characters, newest first. Level-ups one after
+    // another are one row ("reached levels 4 to 6"); your own row lists each level to share on its own.
+    // group: a friend's run of the same moment is one row too (your other moments stay one each).
     void Fill(ObservableCollection<MomentRow> feed, Dictionary<string, CharacterRow> byGuid, IEnumerable<Entry> events, IReadOnlySet<string> sent, bool group)
     {
         var newest = events
             .Where(e => byGuid.ContainsKey(e.Guid) && (e.Kind == "level" || EventKinds.Highlights.Contains(e.Kind)))
             .Where(e => HighlightText.Of(e) is var (verb, subject) && verb.Length + subject.Length > 0)
             .OrderByDescending(e => e.At);
-        var runs = group ? MomentRuns.Of(newest) : newest.Take(FeedSize).Select(e => new List<Entry> { e }).ToList();
+        var runs = MomentRuns.Of(newest, levelsOnly: !group);
         feed.Clear();
         var portraits = new HashSet<CharacterRow>();
         foreach (var run in runs.Take(FeedSize))
@@ -126,7 +127,11 @@ sealed class HomeViewModel(Flavor flavor, GameLookup lookup) : Observable
             var row = HighlightRow.From(e);
             row.Info = row.ItemId > 0 ? lookup.For("item", row.ItemId) : null;
             var who = byGuid[e.Guid];
-            feed.Add(new MomentRow(row, who, who.IsOwn && sent.Contains(e.Id), run));
+            // Your own run of level-ups: each level, to share one of them.
+            var levels = who.IsOwn && run.Count > 1
+                ? run.Select(l => new MomentRow(HighlightRow.From(l), who, sent.Contains(l.Id))).ToList()
+                : null;
+            feed.Add(new MomentRow(row, who, who.IsOwn && run.All(m => sent.Contains(m.Id)), run, levels));
             if (row.ItemId > 0) _ = row.LoadIconAsync(flavor);
             else if (portraits.Add(who)) _ = who.LoadPictureAsync(flavor); // once per character
         }
@@ -142,7 +147,13 @@ sealed class HomeViewModel(Flavor flavor, GameLookup lookup) : Observable
     // Posted just now (by the tracker or a Share click): the row says so.
     public void MarkPosted(string id)
     {
-        foreach (var m in Feed.Where(m => m.Row.Source?.Id == id)) m.Posted = true;
+        foreach (var m in Feed)
+        {
+            if (m.Row.Source?.Id == id && m.Levels is null) m.Posted = true;
+            if (m.Levels is not { } levels) continue;
+            foreach (var l in levels.Where(l => l.Row.Source?.Id == id)) l.Posted = true;
+            m.Posted = levels.All(l => l.Posted);
+        }
     }
 
     // How the leveling goes; at max level the last ding is old news, so nothing.
@@ -165,7 +176,9 @@ sealed record OtherToday(CharacterRow Character, IReadOnlyList<TodayCount> Count
 
 // A moment in Home's feed: who did what ("Kitty Pryde looted Felvine Seed"), when, and whether it went to Discord.
 // run: the moments this row stands for, newest first (a friend's "won 3, lost 2 in Warsong Gulch"); the row's is the first.
-sealed class MomentRow(HighlightRow row, CharacterRow character, bool posted, IReadOnlyList<Entry>? run = null) : Observable
+// levels: your own run of level-ups, a row per level, each shared on its own from the row's list.
+sealed class MomentRow(HighlightRow row, CharacterRow character, bool posted, IReadOnlyList<Entry>? run = null,
+    IReadOnlyList<MomentRow>? levels = null) : Observable
 {
     public HighlightRow Row { get; } = row;
     public CharacterRow Character { get; } = character;
@@ -186,6 +199,18 @@ sealed class MomentRow(HighlightRow row, CharacterRow character, bool posted, IR
 
     bool isPosted = posted;
     public bool Posted { get => isPosted; set => Set(ref isPosted, value); }
+
+    public IReadOnlyList<MomentRow>? Levels { get; } = levels;
+    public bool HasLevels => Levels is not null;
+    // On hover, a run of level-ups lists each level with its time; else no tooltip.
+    public string? LevelsTip { get; } = run is { Count: > 1 } && run[0].Kind == "level" ? string.Join("\n", MomentRuns.LevelLines(run)) : null;
+    // A level in the list: "Level 6", and its time and when under it.
+    public string LevelName => $"Level {Row.Source?.Level}";
+    public string LevelDetail => Row.Source is { } e ? MomentRuns.LevelDetail(e) : "";
+
+    // The list of levels to share (Share on your own run of level-ups opens it).
+    bool showLevels;
+    public bool ShowLevels { get => showLevels; set => Set(ref showLevels, value); }
 
     // Loot, mounts and the weekly satchel show the item's icon; every other moment (a level-up, a boss
     // kill, a battleground) the character's portrait, like the addon's Home.

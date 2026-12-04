@@ -156,7 +156,8 @@ public class AddonWindowTests
         GameTooltip = {
           SetOwner = function(self, owner, anchor) self.owner, self.anchor, self.link, self.text = owner, anchor, nil, nil end,
           SetHyperlink = function(self, link) self.link = link end,
-          SetText = function(self, s) self.text = s end,
+          SetText = function(self, s) self.text, self.lines = s, {} end,
+          AddDoubleLine = function(self, l, r) self.lines[#self.lines + 1] = l .. ' | ' .. r end,
           Show = function(self) self.up = true end,
           Hide = function(self) self.up = false end,
         }
@@ -192,6 +193,44 @@ public class AddonWindowTests
         c.Lua("r = shownText('Killed Archaedas in Uldaman!').owner; r.scripts.OnEnter(r)");
         Assert.True(Bool(c, "GameTooltip.link == nil"));
         Assert.Equal("Zeb: Killed Archaedas in Uldaman!", c.Lua("return GameTooltip.text").String);
+    }
+
+    // Level-ups one after another are one row in Latest moments, each level with its time on hover; a
+    // break in the levels or another moment of the character's in between starts a new row.
+    [Fact]
+    public void Home_groups_level_ups_one_after_another()
+    {
+        var c = Load("""
+            { chars = {}, items = {}, events = {
+              { kind = 'level', guid = 'Player-1-0000000A', char = 'Aria', level = 2, seconds = 300, at = 5 },
+              { kind = 'boss', guid = 'Player-1-0000000A', char = 'Aria', level = 2, boss = 'Hogger', instance = 'Elwynn', at = 6 },
+              { kind = 'level', guid = 'Player-1-0000000A', char = 'Aria', level = 4, seconds = 600, at = 10 },
+              { kind = 'level', guid = 'Player-1-0000000B', char = 'Bram', level = 9, at = 15 },
+              { kind = 'level', guid = 'Player-1-0000000A', char = 'Aria', level = 5, seconds = 900, at = 20 },
+              { kind = 'level', guid = 'Player-1-0000000A', char = 'Aria', level = 6, at = 30 } } }
+            """);
+        c.Lua("""
+            function UnitName() return 'Aria' end
+            function UnitLevel() return 6 end
+            function UnitClass() return 'Warrior', 'WARRIOR' end
+            function date() return { year = 2026, month = 11, day = 9 } end
+            ns.playedNow = function() return 100000 end
+            ns.levelTimeNow = function() return 1200 end
+            """);
+        c.Lua(TooltipStub);
+        c.Script.Call(c.Script.LoadString(File.ReadAllText(Path.Combine(AddonLuaTests.AddonDir, "Announce.lua"))), "WoWCharacterTracker", c.Ns);
+        c.Lua("SlashCmdList.CHARACTERTRACKER('')");
+
+        Assert.True(Bool(c, "shownText('Ding! Levels 4 to 6.') ~= nil"));
+        Assert.True(Bool(c, "find('Ding! Level 5. 4 to 5 took 15m 0s.') == nil"));
+        Assert.True(Bool(c, "shownText('Ding! Level 9.') ~= nil")); // another character's in between doesn't break it
+        Assert.True(Bool(c, "shownText('Ding! Level 2. 1 to 2 took 5m 0s.') ~= nil")); // the boss after it does
+        c.Lua("r = shownText('Ding! Levels 4 to 6.').owner; r.scripts.OnEnter(r)");
+        Assert.Equal("Aria: Ding! Levels 4 to 6.", c.Lua("return GameTooltip.text").String);
+        Assert.Equal(3, Num(c, "#GameTooltip.lines"));
+        Assert.StartsWith("Level 6 | ", c.Lua("return GameTooltip.lines[1]").String, StringComparison.Ordinal);
+        Assert.DoesNotContain("took", c.Lua("return GameTooltip.lines[1]").String, StringComparison.Ordinal); // not timed
+        Assert.StartsWith("Level 5 | took 15m 0s  ·  ", c.Lua("return GameTooltip.lines[2]").String, StringComparison.Ordinal);
     }
 
     // Item links in chat show their tooltip on hover (the game only does it on a click), hooked once.
