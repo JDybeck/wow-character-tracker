@@ -21,7 +21,7 @@ static class EventShots
     public static string GameDir(string flavorDir) => Path.Combine(flavorDir, "Screenshots");
     public static string Dir(string flavorDir) => Path.Combine(GameDir(flavorDir), FolderName);
 
-    // Where an event's picture is kept: "Zeb\2026-12-03 21.07.05 Zeb killed Ragnaros.jpg".
+    // Where an event's picture is kept: "Aldric\2026-12-03 21.07.05 Aldric killed Ragnaros.jpg".
     public static string PathFor(string flavorDir, Entry e, string picture)
     {
         var at = DateTimeOffset.FromUnixTimeSeconds(e.At).LocalDateTime;

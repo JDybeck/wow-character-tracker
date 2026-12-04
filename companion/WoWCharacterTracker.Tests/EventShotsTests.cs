@@ -28,16 +28,16 @@ public sealed class EventShotsTests : IDisposable
     public void A_picture_is_kept_in_its_characters_folder_named_by_date_and_what_happened()
     {
         var at = new DateTimeOffset(2026, 12, 3, 21, 7, 5, TimeSpan.Zero).ToUnixTimeSeconds();
-        var path = EventShots.PathFor(dir, Level("Zeb", at), "WoWScrnShot_120326_210707.JPG");
+        var path = EventShots.PathFor(dir, Level("Aldric", at), "WoWScrnShot_120326_210707.JPG");
         var local = DateTimeOffset.FromUnixTimeSeconds(at).LocalDateTime;
 
-        Assert.Equal(Path.Combine(ShotsDir, "WoW Character Tracker", "Zeb"), Path.GetDirectoryName(path));
-        Assert.Equal($"{local:yyyy-MM-dd HH.mm.ss} Zeb dinged level 12.jpg", Path.GetFileName(path));
+        Assert.Equal(Path.Combine(ShotsDir, "WoW Character Tracker", "Aldric"), Path.GetDirectoryName(path));
+        Assert.Equal($"{local:yyyy-MM-dd HH.mm.ss} Aldric dinged level 12.jpg", Path.GetFileName(path));
     }
 
     [Fact]
     public void Names_lose_what_Windows_doesnt_allow_in_a_file_name() =>
-        Assert.Equal("Zeb killed Onyxia Big one", EventShots.Safe("Zeb killed \"Onyxia\": Big one?..", 120));
+        Assert.Equal("Aldric killed Onyxia Big one", EventShots.Safe("Aldric killed \"Onyxia\": Big one?..", 120));
 
     string Picture(string name, DateTime writtenAt, byte b = 1)
     {
@@ -54,8 +54,8 @@ public sealed class EventShotsTests : IDisposable
     {
         var at = DateTimeOffset.UtcNow.ToUnixTimeSeconds();
         var picture = Picture("WoWScrnShot_1.jpg", DateTime.Now);
-        var boss = new Entry { Id = "b", Kind = "boss", Char = "Zeb", Boss = "Hogger", At = at, Shot = true };
-        var loot = Level("Zeb", at + 1) with { Id = "l" };
+        var boss = new Entry { Id = "b", Kind = "boss", Char = "Aldric", Boss = "Hogger", At = at, Shot = true };
+        var loot = Level("Aldric", at + 1) with { Id = "l" };
 
         var kept = EventShots.Keep(dir, picture, [boss, loot]);
 
@@ -68,7 +68,7 @@ public sealed class EventShotsTests : IDisposable
     [Fact]
     public void Two_moments_with_the_same_name_dont_overwrite_each_other()
     {
-        var e = Level("Zeb", DateTimeOffset.UtcNow.ToUnixTimeSeconds());
+        var e = Level("Aldric", DateTimeOffset.UtcNow.ToUnixTimeSeconds());
         var first = EventShots.Keep(dir, Picture("a.jpg", DateTime.Now, 1), [e])["x"];
         var second = EventShots.Keep(dir, Picture("b.jpg", DateTime.Now, 2), [e])["x"];
 
@@ -82,7 +82,7 @@ public sealed class EventShotsTests : IDisposable
     [Fact]
     public void The_cleanup_removes_old_kept_pictures_and_never_the_games()
     {
-        var keptDir = Path.Combine(EventShots.Dir(dir), "Zeb");
+        var keptDir = Path.Combine(EventShots.Dir(dir), "Aldric");
         Directory.CreateDirectory(keptDir);
         void Kept(string name, int daysOld)
         {
@@ -114,7 +114,7 @@ public sealed class EventShotsTests : IDisposable
         var at = DateTimeOffset.UtcNow.ToUnixTimeSeconds() - 200;
         var picture = Picture("WoWScrnShot_old.jpg", DateTimeOffset.FromUnixTimeSeconds(at).LocalDateTime.AddSeconds(1));
         File.WriteAllText(SavedFile, "WoWCharacterTrackerDB = { events = { " +
-            $"{{ id = 'a', kind = 'level', guid = 'Player-1-0000000A', char = 'Zeb', level = 20, at = {at}, shot = true }}" + " } }");
+            $"{{ id = 'a', kind = 'level', guid = 'Player-1-0000000A', char = 'Aldric', level = 20, at = {at}, shot = true }}" + " } }");
 
         var settings = new FlavorSettings { KeepShots = keep };
         using var tracker = new Tracker(flavor, dir, () => [], () => settings, _ => [], (_, _, _) => Task.FromResult(true), backfill: true)
@@ -126,6 +126,6 @@ public sealed class EventShotsTests : IDisposable
         Assert.Equal(!keep, File.Exists(picture));
         var kept = Directory.Exists(EventShots.Dir(dir)) ? Directory.GetFiles(EventShots.Dir(dir), "*", SearchOption.AllDirectories) : [];
         Assert.Equal(keep ? 1 : 0, kept.Length);
-        if (keep) Assert.EndsWith(" Zeb dinged level 20.jpg", kept[0], StringComparison.Ordinal);
+        if (keep) Assert.EndsWith(" Aldric dinged level 20.jpg", kept[0], StringComparison.Ordinal);
     }
 }
