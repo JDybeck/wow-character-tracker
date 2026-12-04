@@ -46,6 +46,28 @@
                         ToolTip="A new version installs by itself and the app restarts. It waits while World of Warcraft is running, so nothing in game is missed.">
                 <TextBlock Style="{StaticResource OptionTitle}" Text="Install updates automatically"/>
               </CheckBox>
+              <!-- App version: standard (.NET inside) or small (uses .NET 10 on the PC). UpdatesViewModel. -->
+              <Border DataContext="{Binding Updates}" Padding="12,10" Margin="0,0,0,12" CornerRadius="8" BorderThickness="1" BorderBrush="{DynamicResource Line}">
+                <StackPanel>
+                  <TextBlock Style="{StaticResource OptionTitle}" Text="{Binding KindTitle}"/>
+                  <TextBlock Style="{StaticResource Hint}" TextWrapping="Wrap" Text="{Binding KindDetail}" Margin="0,2,0,8"/>
+                  <WrapPanel>
+                    <Button Style="{StaticResource ButtonBase}" Padding="12,5" Margin="0,0,6,0" Command="{Binding CheckDotNetCommand}"
+                            Visibility="{Binding IsStandard, Converter={StaticResource Visible}}"
+                            ToolTip="Runs dotnet --list-runtimes and looks in Program Files\dotnet to see if the .NET 10 Desktop Runtime is installed. Changes nothing.">
+                      <TextBlock Text="Check for .NET 10"/>
+                    </Button>
+                    <Button Style="{StaticResource ButtonBase}" Padding="12,5" Command="{Binding SwitchKindCommand}" ToolTip="{Binding SwitchTip}"
+                            Visibility="{Binding CanSwitch, Converter={StaticResource Visible}}">
+                      <TextBlock Text="{Binding SwitchText}"/>
+                    </Button>
+                  </WrapPanel>
+                  <TextBlock Style="{StaticResource Hint}" TextWrapping="Wrap" Text="{Binding DotNetText}" Margin="0,8,0,0"
+                             Visibility="{Binding DotNetText, Converter={StaticResource VisibleIfSet}}"/>
+                  <TextBlock Style="{StaticResource Hint}" TextWrapping="Wrap" Text="{Binding SwitchStatus}" Margin="0,4,0,0"
+                             Visibility="{Binding SwitchStatus, Converter={StaticResource VisibleIfSet}}"/>
+                </StackPanel>
+              </Border>
               <CheckBox Style="{StaticResource Option}" IsChecked="{Binding Animations}"
                         ToolTip="Slides between pages and games, characters that unfold when opened, and the orb between the game tabs. Off: everything switches instantly.">
                 <TextBlock Style="{StaticResource OptionTitle}" Text="Animations"/>
