@@ -171,7 +171,7 @@ sealed class MainViewModel : Observable
             ShowItemsWhereOpen();
             Appearance.Apply();
             Config.SelectedFlavor = value.Flavor.Key;
-            Config.Save();
+            SaveSoon(); // not on the click itself: the write waits for the disk
             Discord.Refresh();
             Search.Refresh();
         }
