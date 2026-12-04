@@ -378,6 +378,39 @@ sealed class FlavorViewModel : Observable
     public bool ShowCustomize { get => showCustomize ??= IsCustom; set { showCustomize = value; Raise(nameof(ShowCustomize)); } }
     public ICommand ToggleCustomizeCommand => new RelayCommand(_ => ShowCustomize = !ShowCustomize);
 
+    // Opens the kept event screenshots (EventShots) in Explorer, made first if none are kept yet.
+    public ICommand OpenShotsCommand => new RelayCommand(_ =>
+    {
+        if (flavorDir is null) return;
+        var dir = EventShots.Dir(flavorDir);
+        try { Directory.CreateDirectory(dir); }
+        catch (Exception ex) when (ex is IOException or UnauthorizedAccessException) { dir = flavorDir; }
+        Browser.Open(dir);
+    }, _ => flavorDir is not null);
+
+    // Keeping every event screenshot, and the cleanup of the kept folder (Sharing, Advanced).
+    public bool KeepShots { get => Settings.KeepShots; set { Settings.KeepShots = value; Changed(); } }
+
+    IReadOnlyList<RadioChoice>? keepDaysChoices, keepSizeChoices;
+    public IReadOnlyList<RadioChoice> KeepDaysChoices => keepDaysChoices ??=
+        [.. EventShots.DaysChoices.Select(n => new RadioChoice(n switch { 0 => "Forever", 365 => "1 year", _ => $"{n / 30} months".Replace("1 months", "1 month") },
+            $"keepdays-{Name}", () => Settings.KeepShotsDays == n, () =>
+            {
+                Settings.KeepShotsDays = n;
+                Changed(nameof(KeepDaysChoices));
+                foreach (var c in KeepDaysChoices) c.Refresh();
+            }))];
+    public IReadOnlyList<RadioChoice> KeepSizeChoices => keepSizeChoices ??=
+        [.. EventShots.SizeChoices.Select(n => new RadioChoice(n == 0 ? "No limit" : $"{n} GB", $"keepsize-{Name}", () => Settings.KeepShotsGb == n, () =>
+            {
+                Settings.KeepShotsGb = n;
+                Changed(nameof(KeepSizeChoices));
+                foreach (var c in KeepSizeChoices) c.Refresh();
+            }))];
+
+    // "Kept so far: 1.2 GB in 340 screenshots." Read when the page shows it.
+    public string KeptShotsText => flavorDir is null ? "" : EventShots.Summary(flavorDir) is { Length: > 0 } s ? $"Kept so far: {s}." : "None kept yet.";
+
     // The table's screenshot box takes and attaches; off here keeps them in the Screenshots folder only.
     public bool AttachShots
     {
