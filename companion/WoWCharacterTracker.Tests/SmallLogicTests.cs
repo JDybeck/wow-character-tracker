@@ -849,7 +849,7 @@ public class LevelingEstimateTests
     }
 }
 
-// Reading `dotnet --list-runtimes` for the Settings check that offers the small exe.
+// Reading `dotnet --list-runtimes` for the Settings check that offers the lite exe.
 public class DotNetRuntimeTests
 {
     [Fact]

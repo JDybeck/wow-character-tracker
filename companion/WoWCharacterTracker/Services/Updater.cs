@@ -10,14 +10,14 @@ static class Updater
 {
     // Releases are built by the GitHub workflow when a v* tag is pushed (release.cmd).
     const string Repo = "JDybeck/wow-character-tracker";
-    // Two kinds of exe per release: the standard one with .NET inside, and the small one that uses the
+    // Two kinds of exe per release: the standard one with .NET inside, and the lite one that uses the
     // .NET 10 Desktop Runtime installed on the PC. Each updates to its own kind; Settings can switch.
-#if SMALL_BUILD
-    public const bool IsSmall = true;
+#if LITE_BUILD
+    public const bool IsLite = true;
 #else
-    public const bool IsSmall = false;
+    public const bool IsLite = false;
 #endif
-    static string AssetFor(bool small) => small ? "WoWCharacterTracker-small.exe" : "WoWCharacterTracker.exe";
+    static string AssetFor(bool lite) => lite ? "WoWCharacterTracker-lite.exe" : "WoWCharacterTracker.exe";
 
     public sealed record Release(Version Version, string Tag, string Notes, string DownloadUrl, string PageUrl);
 
@@ -36,13 +36,13 @@ static class Updater
     public static bool ShouldAutoInstall(bool optedIn, bool canInstall, bool gameRunning, bool triedThisVersion) =>
         optedIn && canInstall && !gameRunning && !triedThisVersion;
 
-    public static Task<Release?> LatestAsync() => GetAsync($"https://api.github.com/repos/{Repo}/releases/latest", IsSmall);
+    public static Task<Release?> LatestAsync() => GetAsync($"https://api.github.com/repos/{Repo}/releases/latest", IsLite);
 
-    // small: which kind of exe to download (this one's own kind unless switching).
-    public static Task<Release?> ForVersionAsync(Version v, bool small = IsSmall) =>
-        GetAsync($"https://api.github.com/repos/{Repo}/releases/tags/v{v}", small);
+    // lite: which kind of exe to download (this one's own kind unless switching).
+    public static Task<Release?> ForVersionAsync(Version v, bool lite = IsLite) =>
+        GetAsync($"https://api.github.com/repos/{Repo}/releases/tags/v{v}", lite);
 
-    static async Task<Release?> GetAsync(string url, bool small)
+    static async Task<Release?> GetAsync(string url, bool lite)
     {
         try
         {
@@ -52,7 +52,7 @@ static class Updater
             if (!Version.TryParse(tag.TrimStart('v'), out var tagged)) return null;
             var version = new Version(tagged.Major, tagged.Minor, Math.Max(0, tagged.Build)); // always x.y.z, like Current
             var download = root.GetProperty("assets").EnumerateArray()
-                .Where(a => a.GetProperty("name").GetString() == AssetFor(small))
+                .Where(a => a.GetProperty("name").GetString() == AssetFor(lite))
                 .Select(a => a.GetProperty("browser_download_url").GetString())
                 .FirstOrDefault() ?? "";
             return new Release(version, tag,

@@ -2,9 +2,9 @@ using System.Diagnostics;
 
 namespace WoWCharacterTracker.Services;
 
-// Whether this PC has the .NET 10 Desktop Runtime, which the small exe (WoWCharacterTracker-small.exe)
+// Whether this PC has the .NET 10 Desktop Runtime, which the lite exe (WoWCharacterTracker-lite.exe)
 // needs. Asks `dotnet --list-runtimes` like a person would, and if dotnet isn't on the PATH, looks in
-// the folder the runtime installs to (where the small exe itself looks for it).
+// the folder the runtime installs to (where the lite exe itself looks for it).
 static class DotNetRuntime
 {
     const string Name = "Microsoft.WindowsDesktop.App";

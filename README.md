@@ -36,7 +36,7 @@ Nothing leaves your PC unless you set it up. See [Privacy](#privacy).
 
 ## Install
 
-1. Download `WoWCharacterTracker.exe` from the [latest release](https://github.com/JDybeck/wow-character-tracker/releases/latest) and run it. Nothing else to install. If you already have the [.NET 10 Desktop Runtime](https://dotnet.microsoft.com/download/dotnet/10.0), `WoWCharacterTracker-small.exe` is the same app at about 6 MB instead of 58 MB. The standard exe is the one to pick if you're unsure; Settings can check for .NET 10 and switch either way later. Windows may show a SmartScreen warning since the exe isn't signed yet: click **More info**, then **Run anyway**.
+1. Download `WoWCharacterTracker.exe` from the [latest release](https://github.com/JDybeck/wow-character-tracker/releases/latest) and run it. Nothing else to install. If you already have the [.NET 10 Desktop Runtime](https://dotnet.microsoft.com/download/dotnet/10.0), `WoWCharacterTracker-lite.exe` is the same app at about 6 MB instead of 58 MB. The standard exe is the one to pick if you're unsure; Settings can check for .NET 10 and switch either way later. Windows may show a SmartScreen warning since the exe isn't signed yet: click **More info**, then **Run anyway**.
 2. **Help me set it up** opens by itself: it finds your game folders, installs the addon with one click, takes a Discord webhook if you want your moments posted ([how to make one](docs/GUIDE.md#making-a-discord-webhook)), and asks how chatty it should be. Every step can be skipped; the **?** at the top brings it back.
 3. In game, type `/wct test`. The app's console says instant posting works within a few seconds.
 

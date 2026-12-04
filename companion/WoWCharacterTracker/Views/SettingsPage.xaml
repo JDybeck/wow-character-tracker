@@ -46,7 +46,7 @@
                         ToolTip="A new version installs by itself and the app restarts. It waits while World of Warcraft is running, so nothing in game is missed.">
                 <TextBlock Style="{StaticResource OptionTitle}" Text="Install updates automatically"/>
               </CheckBox>
-              <!-- App version: standard (.NET inside) or small (uses .NET 10 on the PC). UpdatesViewModel. -->
+              <!-- App version: standard (.NET inside) or lite (uses .NET 10 on the PC). UpdatesViewModel. -->
               <Border DataContext="{Binding Updates}" Padding="12,10" Margin="0,0,0,12" CornerRadius="8" BorderThickness="1" BorderBrush="{DynamicResource Line}">
                 <StackPanel>
                   <TextBlock Style="{StaticResource OptionTitle}" Text="{Binding KindTitle}"/>

@@ -27,13 +27,13 @@
     <PublishTrimmed>false</PublishTrimmed>
   </PropertyGroup>
 
-  <!-- The small exe (-p:SmallBuild=true, released as WoWCharacterTracker-small.exe): the same app without the
+  <!-- The lite exe (-p:LiteBuild=true, released as WoWCharacterTracker-lite.exe): the same app without the
        .NET runtime inside, about 6 MB, for people who have the .NET 10 Desktop Runtime installed. Windows offers
        the runtime's download if it's missing. .NET can't compress a single file that has no runtime inside. -->
-  <PropertyGroup Condition="'$(SmallBuild)' == 'true'">
+  <PropertyGroup Condition="'$(LiteBuild)' == 'true'">
     <SelfContained>false</SelfContained>
     <EnableCompressionInSingleFile>false</EnableCompressionInSingleFile>
-    <DefineConstants>$(DefineConstants);SMALL_BUILD</DefineConstants>
+    <DefineConstants>$(DefineConstants);LITE_BUILD</DefineConstants>
   </PropertyGroup>
 
   <ItemGroup>
