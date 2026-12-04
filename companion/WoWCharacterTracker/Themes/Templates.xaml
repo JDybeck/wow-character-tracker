@@ -35,6 +35,7 @@
         <ColumnDefinition Width="*"/>
         <ColumnDefinition Width="Auto"/>
         <ColumnDefinition Width="Auto"/>
+        <ColumnDefinition Width="Auto"/>
       </Grid.ColumnDefinitions>
       <TextBlock Style="{StaticResource Icon}" Text="{Binding Glyph}" Foreground="{Binding Brush}" FontSize="12"
                  Visibility="{Binding HasIcon, Converter={StaticResource Hidden}}"/>
@@ -66,6 +67,12 @@
               Visibility="{Binding DataContext.IsOwn, RelativeSource={RelativeSource AncestorType=ItemsControl, AncestorLevel=1}, Converter={StaticResource Visible}}"
               Command="{Binding DataContext.PostHighlightCommand, RelativeSource={RelativeSource AncestorType=Window}}" CommandParameter="{Binding}">
         <TextBlock Style="{StaticResource Icon}" Text="&#xE724;" FontSize="11" Foreground="{StaticResource Dim}"/>
+      </Button>
+      <!-- The moment's kept screenshot (EventShots). -->
+      <Button Grid.Column="4" Style="{StaticResource GhostButton}" Padding="6,0" Margin="2,0,0,0" ToolTip="Show the screenshot taken of this moment" VerticalAlignment="Top"
+              AutomationProperties.Name="Show screenshot" Visibility="{Binding HasShot, Converter={StaticResource Visible}}"
+              Command="{Binding DataContext.ShowShotCommand, RelativeSource={RelativeSource AncestorType=Window}}" CommandParameter="{Binding Shot}">
+        <TextBlock Style="{StaticResource Icon}" Text="&#xE722;" FontSize="11" Foreground="{StaticResource Dim}"/>
       </Button>
     </Grid>
   </DataTemplate>
@@ -590,7 +597,8 @@
         <ControlTemplate TargetType="Button">
           <Border x:Name="Bd" CornerRadius="12" Padding="10,3" Margin="0,0,6,6" BorderThickness="1" BorderBrush="#334155" Background="Transparent">
             <StackPanel Orientation="Horizontal">
-              <TextBlock x:Name="Ico" Text="&#xE724;" FontFamily="{StaticResource Icons}" FontSize="10" Foreground="{StaticResource Muted}" VerticalAlignment="Center" Margin="0,0,6,0"/>
+              <!-- The send arrow, or another glyph in Tag (Show screenshot's camera). -->
+              <TextBlock x:Name="Ico" Text="{Binding Tag, RelativeSource={RelativeSource TemplatedParent}, TargetNullValue=&#xE724;}" FontFamily="{StaticResource Icons}" FontSize="10" Foreground="{StaticResource Muted}" VerticalAlignment="Center" Margin="0,0,6,0"/>
               <ContentPresenter x:Name="Txt" TextElement.Foreground="{StaticResource Muted}" TextElement.FontSize="11" VerticalAlignment="Center"/>
             </StackPanel>
           </Border>

@@ -82,6 +82,7 @@ sealed class Tracker : IDisposable
         statePath = Path.Combine(Config.Dir, $"posted-{flavor.Key}.json");
         firstRun = !File.Exists(statePath);
 
+        EventShots.Register(flavorDir);
         shots = new ScreenshotChannel(flavorDir, () => settings().GridCorner);
         shots.EntryReceived += OnLiveEntry;
         shots.Unreadable += file => Log.Warn($"{Tag}A live event screenshot couldn't be read ({Path.GetFileName(file)}). It gets posted on your next /reload or logout instead.");
@@ -456,14 +457,41 @@ sealed class Tracker : IDisposable
     // pictures are in a folder below, so they aren't either.
     string? ScreenshotFileFor(Entry e, int within = 90)
     {
-        var dir = EventShots.GameDir(flavorDir);
-        if (!Directory.Exists(dir)) return null;
+        var pictures = Pictures();
         var at = DateTimeOffset.FromUnixTimeSeconds(e.At).LocalDateTime;
-        return new DirectoryInfo(dir).EnumerateFiles()
-            .Where(f => f.Extension is ".jpg" or ".jpeg" or ".png")
-            .Where(f => f.LastWriteTime >= at.AddSeconds(-2) && f.LastWriteTime <= at.AddSeconds(within))
-            .OrderBy(f => f.LastWriteTime)
-            .FirstOrDefault()?.FullName;
+        var from = at.AddSeconds(-2);
+        // The first picture written at or after "from": a binary search on the sorted list.
+        int lo = 0, hi = pictures.Count;
+        while (lo < hi)
+        {
+            var mid = (lo + hi) / 2;
+            if (pictures[mid].Written < from) lo = mid + 1; else hi = mid;
+        }
+        for (; lo < pictures.Count && pictures[lo].Written <= at.AddSeconds(within); lo++)
+            if (File.Exists(pictures[lo].Path)) return pictures[lo].Path; // not moved or deleted since the listing
+        return null;
+    }
+
+    // The game's Screenshots folder (pictures only, oldest first), listed at most once a second
+    // instead of once per event: a big folder took a while for every post and every kept picture.
+    // A live event's picture that isn't in the listing yet is found on the next one, a second later.
+    (DateTime At, List<(DateTime Written, string Path)> Pictures) pictureList = (DateTime.MinValue, []);
+    List<(DateTime Written, string Path)> Pictures()
+    {
+        if (DateTime.UtcNow - pictureList.At < TimeSpan.FromSeconds(1)) return pictureList.Pictures;
+        var dir = EventShots.GameDir(flavorDir);
+        List<(DateTime, string)> list = [];
+        try
+        {
+            if (Directory.Exists(dir))
+                list = [.. new DirectoryInfo(dir).EnumerateFiles()
+                    .Where(f => f.Extension.ToLowerInvariant() is ".jpg" or ".jpeg" or ".png")
+                    .Select(f => (f.LastWriteTime, f.FullName))
+                    .OrderBy(f => f.LastWriteTime)];
+        }
+        catch (Exception ex) when (ex is IOException or UnauthorizedAccessException) { }
+        pictureList = (DateTime.UtcNow, list);
+        return list;
     }
 
     // For instant posts: how long from the moment to Discord, and where that time went.

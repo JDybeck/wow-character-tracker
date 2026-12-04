@@ -82,6 +82,8 @@ sealed class MainViewModel : Observable
             HighlightRow h => PostHighlightAsync(h, SelectedFlavor?.SelectedCharacter),
             _ => Task.CompletedTask,
         });
+        // A moment's kept screenshot, in Windows' picture viewer.
+        ShowShotCommand = new RelayCommand(p => { if (p is string path && File.Exists(path)) Browser.Open(path); });
         OpenTalentsCommand = new RelayCommand(OpenTalents);
         PostTalentsCommand = new RelayCommand(p =>
         {
@@ -205,6 +207,7 @@ sealed class MainViewModel : Observable
     public ICommand CancelRemoveCommand { get; }
     public ICommand PostCharacterCommand { get; }
     public ICommand PostHighlightCommand { get; }
+    public ICommand ShowShotCommand { get; }
     public ICommand OpenTalentsCommand { get; }
     public ICommand PostTalentsCommand { get; }
     public ICommand ExportCharacterCommand { get; }

@@ -65,6 +65,21 @@ public sealed class EventShotsTests : IDisposable
         Assert.NotEqual(kept["b"], kept["l"]);
     }
 
+    // The app's Show screenshot finds an event's kept picture, also one kept before this session.
+    [Fact]
+    public void An_events_kept_picture_is_found_for_show_screenshot()
+    {
+        EventShots.Register(dir);
+        var at = DateTimeOffset.UtcNow.ToUnixTimeSeconds();
+        var e = Level("Aldric", at) with { Id = "find-" + Guid.NewGuid().ToString("N") };
+        Assert.Null(EventShots.Find(e));
+
+        var kept = EventShots.Keep(dir, Picture("c.jpg", DateTime.Now), [e])[e.Id];
+        Assert.Equal(kept, EventShots.Find(e));
+        Assert.Equal(kept, EventShots.Find(e with { Id = "another-session" })); // found by its name
+        Assert.Null(EventShots.Find(e with { Shot = false }));
+    }
+
     [Fact]
     public void Two_moments_with_the_same_name_dont_overwrite_each_other()
     {

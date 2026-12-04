@@ -1,3 +1,4 @@
+using System.Collections.Concurrent;
 using System.Runtime.InteropServices;
 
 namespace WoWCharacterTracker.Services;
@@ -16,6 +17,23 @@ static class EventShots
     // Cleanup choices: days to keep (0 = forever) and the most to keep in GB (0 = no limit).
     public static readonly int[] DaysChoices = [0, 30, 90, 365];
     public static readonly int[] SizeChoices = [0, 1, 5, 20];
+
+    // Each game's folder (a tracker registers its own) and where each event's picture was kept this
+    // session, so the app can show an event's picture (Find).
+    static readonly ConcurrentDictionary<string, bool> games = new(StringComparer.OrdinalIgnoreCase);
+    static readonly ConcurrentDictionary<string, string> keptById = new();
+    public static void Register(string flavorDir) => games[flavorDir] = true;
+
+    // The kept picture of this event, or null: kept this session, else at the name it gets.
+    public static string? Find(Entry e)
+    {
+        if (!e.Shot) return null;
+        if (keptById.TryGetValue(e.Id, out var kept) && File.Exists(kept)) return kept;
+        foreach (var dir in games.Keys)
+            foreach (var type in PictureTypes)
+                if (PathFor(dir, e, type) is var path && File.Exists(path)) return path;
+        return null;
+    }
 
     // The game's Screenshots folder, and the kept pictures inside it.
     public static string GameDir(string flavorDir) => Path.Combine(flavorDir, "Screenshots");
@@ -54,9 +72,11 @@ static class EventShots
         }
         catch (Exception ex) when (ex is IOException or UnauthorizedAccessException)
         {
+            foreach (var (id, path) in kept) keptById[id] = path;
             if (kept.Count == 0) return kept;
             Log.Warn($"Couldn't keep all of the screenshot {Path.GetFileName(picture)} in {FolderName}: {ex.Message}");
         }
+        foreach (var (id, path) in kept) keptById[id] = path;
         return kept;
     }
 
