@@ -1,0 +1,131 @@
+namespace WoWCharacterTracker.Tests;
+
+// Every event screenshot is kept, a folder per character, named by date and what happened.
+public sealed class EventShotsTests : IDisposable
+{
+    readonly string dir = Path.Combine(Path.GetTempPath(), "wct-shots-" + Guid.NewGuid().ToString("N"));
+    readonly Flavor flavor = Flavors.Retail; // TrackerPostingTests uses Forever's posted file at the same time
+    string SavedFile => Wow.SavedVarsFile(dir, "ACCOUNT");
+    string ShotsDir => Path.Combine(dir, "Screenshots");
+
+    public EventShotsTests()
+    {
+        Directory.CreateDirectory(Path.GetDirectoryName(SavedFile)!);
+        Directory.CreateDirectory(ShotsDir);
+        Directory.CreateDirectory(Config.Dir);
+        File.Delete(Path.Combine(Config.Dir, $"posted-{flavor.Key}.json"));
+    }
+
+    public void Dispose()
+    {
+        Directory.Delete(dir, recursive: true);
+        File.Delete(Path.Combine(Config.Dir, $"posted-{flavor.Key}.json"));
+    }
+
+    static Entry Level(string name, long at) => new() { Id = "x", Kind = "level", Char = name, Level = 12, At = at, Shot = true };
+
+    [Fact]
+    public void A_picture_is_kept_in_its_characters_folder_named_by_date_and_what_happened()
+    {
+        var at = new DateTimeOffset(2026, 12, 3, 21, 7, 5, TimeSpan.Zero).ToUnixTimeSeconds();
+        var path = EventShots.PathFor(dir, Level("Zeb", at), "WoWScrnShot_120326_210707.JPG");
+        var local = DateTimeOffset.FromUnixTimeSeconds(at).LocalDateTime;
+
+        Assert.Equal(Path.Combine(ShotsDir, "WoW Character Tracker", "Zeb"), Path.GetDirectoryName(path));
+        Assert.Equal($"{local:yyyy-MM-dd HH.mm.ss} Zeb dinged level 12.jpg", Path.GetFileName(path));
+    }
+
+    [Fact]
+    public void Names_lose_what_Windows_doesnt_allow_in_a_file_name() =>
+        Assert.Equal("Zeb killed Onyxia Big one", EventShots.Safe("Zeb killed \"Onyxia\": Big one?..", 120));
+
+    string Picture(string name, DateTime writtenAt, byte b = 1)
+    {
+        var path = Path.Combine(ShotsDir, name);
+        File.WriteAllBytes(path, [b]);
+        File.SetLastWriteTime(path, writtenAt);
+        return path;
+    }
+
+    // The game's picture moves to the kept folder (so a cleanup frees the space), and a boss and the
+    // loot that shared its picture each get a name for it.
+    [Fact]
+    public void A_shared_picture_is_kept_under_each_events_name()
+    {
+        var at = DateTimeOffset.UtcNow.ToUnixTimeSeconds();
+        var picture = Picture("WoWScrnShot_1.jpg", DateTime.Now);
+        var boss = new Entry { Id = "b", Kind = "boss", Char = "Zeb", Boss = "Hogger", At = at, Shot = true };
+        var loot = Level("Zeb", at + 1) with { Id = "l" };
+
+        var kept = EventShots.Keep(dir, picture, [boss, loot]);
+
+        Assert.False(File.Exists(picture));
+        Assert.Equal(2, kept.Count);
+        Assert.All(kept.Values, p => Assert.Equal([1], File.ReadAllBytes(p)));
+        Assert.NotEqual(kept["b"], kept["l"]);
+    }
+
+    [Fact]
+    public void Two_moments_with_the_same_name_dont_overwrite_each_other()
+    {
+        var e = Level("Zeb", DateTimeOffset.UtcNow.ToUnixTimeSeconds());
+        var first = EventShots.Keep(dir, Picture("a.jpg", DateTime.Now, 1), [e])["x"];
+        var second = EventShots.Keep(dir, Picture("b.jpg", DateTime.Now, 2), [e])["x"];
+
+        Assert.NotEqual(first, second);
+        Assert.EndsWith(" (2).jpg", second, StringComparison.Ordinal);
+        Assert.Equal([1], File.ReadAllBytes(first));
+    }
+
+    // The cleanup: older than the days picked go, then the oldest until it's under the size. Only
+    // in the kept folder: the game's own pictures stay.
+    [Fact]
+    public void The_cleanup_removes_old_kept_pictures_and_never_the_games()
+    {
+        var keptDir = Path.Combine(EventShots.Dir(dir), "Zeb");
+        Directory.CreateDirectory(keptDir);
+        void Kept(string name, int daysOld)
+        {
+            var path = Path.Combine(keptDir, name);
+            File.WriteAllBytes(path, [1]);
+            File.SetLastWriteTimeUtc(path, DateTime.UtcNow.AddDays(-daysOld));
+        }
+        Kept("old.jpg", 40);
+        Kept("new.jpg", 2);
+        var own = Picture("own.jpg", DateTime.Now.AddDays(-400));
+
+        Assert.Equal(0, EventShots.Purge(dir, days: 0, maxGb: 0));
+        Assert.Equal(1, EventShots.Purge(dir, days: 30, maxGb: 0));
+        Assert.Equal(["new.jpg"], Directory.GetFiles(keptDir).Select(Path.GetFileName));
+        Assert.True(File.Exists(own));
+
+        File.Delete(Path.Combine(keptDir, "new.jpg"));
+        Assert.Equal(0, EventShots.Purge(dir, days: 30, maxGb: 0));
+        Assert.False(Directory.Exists(keptDir)); // an emptied character folder goes too
+    }
+
+    // Every event's picture is kept once nothing else can claim it, posted or not; with keeping
+    // off it stays where the game put it.
+    [Theory]
+    [InlineData(true)]
+    [InlineData(false)]
+    public async Task Event_screenshots_are_kept_after_their_window(bool keep)
+    {
+        var at = DateTimeOffset.UtcNow.ToUnixTimeSeconds() - 200;
+        var picture = Picture("WoWScrnShot_old.jpg", DateTimeOffset.FromUnixTimeSeconds(at).LocalDateTime.AddSeconds(1));
+        File.WriteAllText(SavedFile, "WoWCharacterTrackerDB = { events = { " +
+            $"{{ id = 'a', kind = 'level', guid = 'Player-1-0000000A', char = 'Zeb', level = 20, at = {at}, shot = true }}" + " } }");
+
+        var settings = new FlavorSettings { KeepShots = keep };
+        using var tracker = new Tracker(flavor, dir, () => [], () => settings, _ => [], (_, _, _) => Task.FromResult(true), backfill: true)
+        {
+            KeepShotsSince = at - 10,
+        };
+        await tracker.SyncAsync(report: true);
+
+        Assert.Equal(!keep, File.Exists(picture));
+        var kept = Directory.Exists(EventShots.Dir(dir)) ? Directory.GetFiles(EventShots.Dir(dir), "*", SearchOption.AllDirectories) : [];
+        Assert.Equal(keep ? 1 : 0, kept.Length);
+        if (keep) Assert.EndsWith(" Zeb dinged level 20.jpg", kept[0], StringComparison.Ordinal);
+    }
+}
