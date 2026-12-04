@@ -97,11 +97,13 @@ end
 local hideTip = ns.hideTip
 
 
--- The whole line on hover, for a moment cut short by its column.
+-- The whole line on hover, for a moment cut short by its column; under it, a run of level-ups'
+-- levels, each with its time (self.lines).
 local function showRowTip(self)
   if not (GameTooltip and self.full) then return end
   GameTooltip:SetOwner(self, "ANCHOR_TOP")
   GameTooltip:SetText(self.full, 1, 1, 1, 1, true)
+  for _, line in ipairs(self.lines or {}) do GameTooltip:AddDoubleLine(line[1], line[2], 1, 1, 1, 0.7, 0.7, 0.7) end
   GameTooltip:Show()
 end
 
@@ -192,20 +194,34 @@ local function friendTip(c)
 end
 
 -- open: what a click does (nil: nothing, no hover). itemId: the item the moment is about, for its
--- tooltip. label: whose friend it is, beside the time.
-local function setMomentRow(row, who, classFile, what, at, open, itemId, label, guid)
+-- tooltip. label: whose friend it is, beside the time. lines: more for the hover, { left, right } each.
+local function setMomentRow(row, who, classFile, what, at, open, itemId, label, guid, lines)
   setRowIcon(row, classFile, itemId, guid)
   row.what:SetText(what)
   local parts = { hexColor(classFile) .. (who or "?") .. "|r" }
   if label and label ~= "" then parts[#parts + 1] = label end
   parts[#parts + 1] = ns.ago(at)
   row.sub:SetText(table.concat(parts, "  ·  "))
-  row.full, row.open, row.itemId = (who or "?") .. ": " .. what, open, itemId
+  row.full, row.open, row.itemId, row.lines = (who or "?") .. ": " .. what, open, itemId, lines
   row:Show()
 end
 
 local ITEM_KINDS = { loot = true, mount = true }
 local function momentItem(e) return ITEM_KINDS[e.kind] and tonumber(e.itemId) or nil end
+
+-- A run of level-ups (newest first): "Ding! Levels 4 to 6." and on hover each level with its time
+-- and when, the newest on top (only a timed level says how long it took).
+local function levelRunLine(levels)
+  return string.format("Ding! Levels %d to %d.", levels[#levels].level, levels[1].level)
+end
+local function levelLines(levels)
+  local out = {}
+  for i, e in ipairs(levels) do
+    local took = type(e.seconds) == "number" and e.seconds > 0 and ("took " .. ns.formatDuration(e.seconds) .. "  ·  ") or ""
+    out[i] = { "Level " .. e.level, took .. ns.ago(e.at) }
+  end
+  return out
+end
 
 -- Shows col.size rows of col.list from col.offset (the mouse wheel moves it), and "1-6 of 50" when
 -- there's more. col.size grows with a taller page.
@@ -217,9 +233,13 @@ local function showColumn(col)
     if item then
       local e = item.e
       local open = item.c and function() ns.toggleFriendDetails(item.c, item.label) end or nil
-      local what = ns.momentLine(e)
-      if (item.count or 1) > 1 then what = string.format("%s  (%d times)", what, item.count) end
-      setMomentRow(row, ns.fullName(e), e.classFile, what, e.at, open, momentItem(e), item.label, e.guid)
+      local what, lines = ns.momentLine(e), nil
+      if item.levels then
+        what, lines = levelRunLine(item.levels), levelLines(item.levels)
+      elseif (item.count or 1) > 1 then
+        what = string.format("%s  (%d times)", what, item.count)
+      end
+      setMomentRow(row, ns.fullName(e), e.classFile, what, e.at, open, momentItem(e), item.label, e.guid, lines)
     else
       row:Hide()
     end
@@ -238,16 +258,27 @@ end
 
 -- Friends' moments come in bursts (a battleground won ten times in an evening): a character's run of
 -- the same line, with nothing else of theirs in between, is one item at its newest, with how many it
--- stands for (the app's MomentRuns). Level-ups and deaths are each their own. list: newest first.
-local NEVER_RUNS = { level = true, death = true }
-local function runs(list)
+-- stands for (the app's MomentRuns). Level-ups one after another (6, 5, 4) are one item too, its
+-- levels in item.levels; a max-level ding and deaths are each their own. list: newest first.
+-- levelsOnly: only level-ups group (your own moments).
+local function runKey(e, levelsOnly)
+  if e.kind == "level" then return not e.maxLevel and type(e.level) == "number" and "level" or nil end
+  if levelsOnly or e.kind == "death" then return nil end
+  return ns.momentLine(e)
+end
+local function runs(list, levelsOnly)
   local out, open = {}, {}
   for _, item in ipairs(list) do
     local e = item.e
-    local key = not NEVER_RUNS[e.kind] and ns.momentLine(e) or nil
+    local key = runKey(e, levelsOnly)
     local last = open[e.guid or ""]
-    if key and last and last.key == key then
+    local levels = last and last.item.levels or (last and { last.item.e })
+    if key and last and last.key == key and (key ~= "level" or levels[#levels].level == e.level + 1) then
       last.item.count = last.item.count + 1
+      if key == "level" then
+        levels[#levels + 1] = e
+        last.item.levels = levels
+      end
     else
       item.count = 1
       out[#out + 1] = item
@@ -823,12 +854,15 @@ function ns.buildHomeTab(p)
       ns.formatDuration(summary.slowest.seconds), summary.slowest.level - 1, summary.slowest.level) or "")
 
     -- Your newest moments that go to Discord, with a line (ns.momentLine), any of your characters.
+    -- Level-ups one after another are one item (runs), so a few more are read than are shown.
     local list, repeats = {}, repeatKills(events)
     for i = #events, 1, -1 do
-      if #list >= FEED_MAX then break end
+      if #list >= FEED_MAX * 2 then break end
       local e = type(events[i]) == "table" and postedMoment(events, i, repeats)
       if e and ns.momentLine and ns.momentLine(e) then list[#list + 1] = { e = e } end
     end
+    list = runs(list, true)
+    for i = #list, FEED_MAX + 1, -1 do list[i] = nil end
     fillColumn(mine, list)
   end
 
