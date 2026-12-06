@@ -20,7 +20,7 @@ public class FriendsLuaTests
         sent, shown, said, whispers, hidden = {}, {}, {}, {}, {}
         function BNGetNumFriends() return #friends end
         C_BattleNet = {
-          GetFriendAccountInfo = function(i) return friends[i] and { battleTag = friends[i].tag, bnetAccountID = friends[i].bnet or i * 100 } end,
+          GetFriendAccountInfo = function(i) return friends[i] and { battleTag = friends[i].tag, bnetAccountID = friends[i].bnet or i * 100, accountName = friends[i].accountName } end,
           GetFriendNumGameAccounts = function(i) return friends[i] and 1 or 0 end,
           GetFriendGameAccountInfo = function(i)
             local f = friends[i]
@@ -607,6 +607,26 @@ public class FriendsLuaTests
             ns.sayFriendMoments('Zeb#2222', { char = 'Kitty' }, { char = 'Kitty', highlights = 'loot~99900~53~Wildheart Belt~16716~3' })
             """);
         Assert.Equal(["Kitty (Zeb): Looted |cff0070dd|Hitem:16716::::::::|h[Wildheart Belt]|h|r!"], b.Said());
+    }
+
+    // The character's name opens a Battle.net whisper to the friend (in their class color), whichever
+    // character they're on; the plain name when the game gives no account name for them.
+    [Fact]
+    public void A_friends_name_in_chat_is_a_link_that_whispers_them()
+    {
+        var b = new Client(B, "{ { tag = 'Friend#1111', account = 7, accountName = '|Kq42|k', bnet = 42 } }", BDb(BReceives), files: [.. AllFiles, "Announce.lua"]);
+        b.Lua("""
+            clock = 100000
+            RAID_CLASS_COLORS = { MAGE = { colorStr = 'ff3fc7eb' } }
+            old = { char = 'Alpha', classFile = 'MAGE', levels = '10~600~99000' }
+            new = { char = 'Alpha', classFile = 'MAGE', levels = '10~600~99000\n11~700~99900' }
+            ns.sayFriendMoments('Friend#1111', old, new)
+            ns.sayFriendMoments('Other#2222', { char = 'Beta' }, { char = 'Beta', levels = '11~700~99900' })
+            """);
+        Assert.Equal([
+            "|cff3fc7eb|HBNplayer:|Kq42|k:42:0:BN_WHISPER:|h[Alpha]|h|r (Friend): Ding! Level 11. 10 to 11 took 11m 40s.",
+            "Beta (Other): Ding! Level 11. 10 to 11 took 11m 40s.",
+        ], b.Said());
     }
 
     [Fact]
