@@ -2,6 +2,12 @@
 
 The app shows the notes for a new version when it finds an update, and the newest three under **What's new**. Each release takes its notes from its section here. A section has an optional intro, then `### New` for features and `### Fixes and tweaks` for the rest, leave out the one that's empty.
 
+## v0.46.1
+
+### Fixes and tweaks
+
+- **The old exe is removed after an update or a switch to the lite version.** The new version sometimes started before Windows had let go of the old file, so the old one stayed next to it as `WoWCharacterTracker.exe.old` (about 58 MB) until the next start. It's now tried again for a minute.
+
 ## v0.46.0
 
 Update the addon with the app (it does this by itself) and /reload in game.
