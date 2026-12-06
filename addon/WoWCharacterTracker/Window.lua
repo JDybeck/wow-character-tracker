@@ -892,15 +892,21 @@ end
 
 -- The unfolded info under a row: the facts on the left, the level times and their chart on the
 -- right. One per tab page, placed under whichever row is open.
-local EXPAND_CHART = 30
+local EXPAND_CHART = 40
 local function newExpansion(p, width)
   local ex = CreateFrame("Frame", nil, p)
-  ex:SetWidth(width)
-  ex.width = width
   ui.box(ex, C.bar, C.border)
-  ex.half = math.floor((width - 36) / 2)
   ex.left, ex.right, ex.profs = {}, {}, {}
-  ex.chart = ui.levelChart(ex, 30, EXPAND_CHART, math.floor(ex.half / 30))
+  ex.chart = ui.levelChart(ex, 30, EXPAND_CHART, 10)
+  -- The window can be resized: each draw passes the width the rows have now, and both columns,
+  -- the chart and the buttons (Hide on the right) follow it.
+  function ex.resize(w)
+    ex:SetWidth(w)
+    ex.width = w
+    ex.half = math.floor((w - 36) / 2)
+    ex.chart.fit(ex.half, 24)
+  end
+  ex.resize(width)
   return ex
 end
 
@@ -1867,6 +1873,7 @@ local function buildFriends(p)
     if st.unfolded or expandedKey ~= charKey(c) then return y end
     st.unfolded = true
     expansion = expansion or newExpansion(p, width - 24)
+    expansion.resize(width - 24)
     local h = drawExpansion(expansion, c, friend)
     place(expansion, p, 28, y - 2)
     return y - 2 + h + 8
@@ -2175,6 +2182,7 @@ local function buildCharacters(p)
         if expandedKey == charKey(c) then
           unfolded = true
           expansion = expansion or newExpansion(p, width - 12)
+          expansion.resize(width - 12)
           place(expansion, p, 28, y - 2)
           y = y - 2 + drawExpansion(expansion, c) + 8
         end
