@@ -162,10 +162,21 @@ static class Updater
     }
 
     // Leftover from the last update.
+    // Right after an update or a switch, the old exe may still be closing (Windows lets go of its file a
+    // moment after the single-instance lock), so the delete is tried again for a while in the background.
     public static void CleanUp()
     {
         if (Environment.ProcessPath is not { } exe) return;
-        foreach (var f in new[] { exe + ".old", exe + ".new" })
-            Files.TryDelete(f);
+        var leftovers = new[] { exe + ".old", exe + ".new" };
+        foreach (var f in leftovers) Files.TryDelete(f);
+        if (!leftovers.Any(File.Exists)) return;
+        _ = Task.Run(async () =>
+        {
+            for (var i = 0; i < 30 && leftovers.Any(File.Exists); i++)
+            {
+                await Task.Delay(TimeSpan.FromSeconds(2));
+                foreach (var f in leftovers) Files.TryDelete(f);
+            }
+        });
     }
 }
