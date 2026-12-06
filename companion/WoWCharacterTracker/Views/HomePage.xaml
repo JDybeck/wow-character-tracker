@@ -52,7 +52,9 @@
       <Setter Property="ItemTemplate">
         <Setter.Value>
           <DataTemplate DataType="{x:Type vm:MomentRow}">
-            <Border x:Name="Box" CornerRadius="10" Padding="10,8" Margin="0,0,6,4" BorderThickness="1" BorderBrush="Transparent" Background="Transparent">
+            <!-- A run of level-ups lists each level with its time on hover (LevelsTip; none on other rows). -->
+            <Border x:Name="Box" CornerRadius="10" Padding="10,8" Margin="0,0,6,4" BorderThickness="1" BorderBrush="Transparent" Background="Transparent"
+                    ToolTip="{Binding LevelsTip}">
               <DockPanel>
                 <Grid DockPanel.Dock="Left" Width="34" Height="34" Margin="0,0,12,0">
                   <!-- A moment without an item (level-up, boss kill, battleground...): the character's portrait. -->
@@ -77,14 +79,41 @@
                   </Grid>
                 </Grid>
                 <!-- Posted, or a Share button (your own moments only). Share shows on hover or keyboard
-                     focus, and always on a big moment, so the feed reads as a story, not a column of buttons. -->
+                     focus, and always on a big moment, so the feed reads as a story, not a column of buttons.
+                     On a run of level-ups, Share opens the levels, each with its own Share. -->
                 <Grid DockPanel.Dock="Right" VerticalAlignment="Center" Margin="8,0,0,0"
                       Visibility="{Binding Character.IsOwn, Converter={StaticResource Visible}}">
                   <TextBlock Text="&#x2713; Posted" FontSize="11" Foreground="{StaticResource Green}" VerticalAlignment="Center"
                              Visibility="{Binding Posted, Converter={StaticResource Visible}}"/>
-                  <Button x:Name="Share" Style="{StaticResource ChipButton}" Content="Share" ToolTip="Post this moment to Discord" Opacity="0" IsHitTestVisible="False"
-                          Command="{Binding DataContext.PostHighlightCommand, RelativeSource={RelativeSource AncestorType=Window}}" CommandParameter="{Binding}"
-                          Visibility="{Binding Posted, Converter={StaticResource Hidden}}"/>
+                  <Grid x:Name="Shares" Opacity="0" IsHitTestVisible="False" Visibility="{Binding Posted, Converter={StaticResource Hidden}}">
+                    <Button x:Name="Share" Style="{StaticResource ChipButton}" Content="Share" ToolTip="Post this moment to Discord"
+                            Command="{Binding DataContext.PostHighlightCommand, RelativeSource={RelativeSource AncestorType=Window}}" CommandParameter="{Binding}"/>
+                    <Button x:Name="ShareLevels" Style="{StaticResource ChipButton}" Content="Share" ToolTip="Pick a level to post to Discord"
+                            Visibility="Collapsed" Click="OpenLevels" IsHitTestVisible="{Binding IsOpen, ElementName=LevelsMenu, Converter={StaticResource Not}}"/>
+                    <Popup x:Name="LevelsMenu" IsOpen="{Binding ShowLevels}" StaysOpen="False" PlacementTarget="{Binding ElementName=ShareLevels}"
+                           Placement="Bottom" HorizontalOffset="-180" VerticalOffset="4" AllowsTransparency="True" PopupAnimation="Fade">
+                      <Border Width="250" Padding="10,8" Background="{DynamicResource Card}" BorderBrush="{DynamicResource Line}" BorderThickness="1" CornerRadius="10">
+                        <ItemsControl ItemsSource="{Binding Levels}" Focusable="False">
+                          <ItemsControl.ItemTemplate>
+                            <DataTemplate DataType="{x:Type vm:MomentRow}">
+                              <DockPanel Margin="0,3">
+                                <Grid DockPanel.Dock="Right" VerticalAlignment="Center" Margin="8,0,0,0">
+                                  <TextBlock Text="&#x2713; Posted" FontSize="11" Foreground="{StaticResource Green}" VerticalAlignment="Center"
+                                             Visibility="{Binding Posted, Converter={StaticResource Visible}}"/>
+                                  <Button Style="{StaticResource ChipButton}" Content="Share" Margin="0,6,0,0" ToolTip="Post this level-up to Discord" Click="PostLevel"
+                                          Visibility="{Binding Posted, Converter={StaticResource Hidden}}"/>
+                                </Grid>
+                                <StackPanel VerticalAlignment="Center">
+                                  <TextBlock FontSize="13" FontWeight="SemiBold" Foreground="{StaticResource Text}" Text="{Binding LevelName}"/>
+                                  <TextBlock FontSize="11" Foreground="{StaticResource Dim}" Text="{Binding LevelDetail}"/>
+                                </StackPanel>
+                              </DockPanel>
+                            </DataTemplate>
+                          </ItemsControl.ItemTemplate>
+                        </ItemsControl>
+                      </Border>
+                    </Popup>
+                  </Grid>
                 </Grid>
                 <!-- The moment's kept screenshot (EventShots), shown on hover like Share. -->
                 <Button x:Name="ShowShot" DockPanel.Dock="Right" Style="{StaticResource ChipButton}" Content="Show screenshot" Tag="&#xE722;" Margin="8,0,0,0" VerticalAlignment="Center"
@@ -113,12 +142,16 @@
               <DataTrigger Binding="{Binding Big}" Value="True">
                 <Setter TargetName="Box" Property="Background" Value="{DynamicResource BlueSoft}"/>
                 <Setter TargetName="Box" Property="BorderBrush" Value="{DynamicResource BlueLine}"/>
-                <Setter TargetName="Share" Property="Opacity" Value="1"/>
-                <Setter TargetName="Share" Property="IsHitTestVisible" Value="True"/>
+                <Setter TargetName="Shares" Property="Opacity" Value="1"/>
+                <Setter TargetName="Shares" Property="IsHitTestVisible" Value="True"/>
+              </DataTrigger>
+              <DataTrigger Binding="{Binding HasLevels}" Value="True">
+                <Setter TargetName="Share" Property="Visibility" Value="Collapsed"/>
+                <Setter TargetName="ShareLevels" Property="Visibility" Value="Visible"/>
               </DataTrigger>
               <Trigger SourceName="Box" Property="IsMouseOver" Value="True">
-                <Setter TargetName="Share" Property="Opacity" Value="1"/>
-                <Setter TargetName="Share" Property="IsHitTestVisible" Value="True"/>
+                <Setter TargetName="Shares" Property="Opacity" Value="1"/>
+                <Setter TargetName="Shares" Property="IsHitTestVisible" Value="True"/>
                 <Setter TargetName="ShowShot" Property="Opacity" Value="1"/>
                 <Setter TargetName="ShowShot" Property="IsHitTestVisible" Value="True"/>
               </Trigger>
@@ -126,9 +159,14 @@
                 <Setter TargetName="ShowShot" Property="Opacity" Value="1"/>
                 <Setter TargetName="ShowShot" Property="IsHitTestVisible" Value="True"/>
               </Trigger>
-              <Trigger SourceName="Share" Property="IsKeyboardFocused" Value="True">
-                <Setter TargetName="Share" Property="Opacity" Value="1"/>
-                <Setter TargetName="Share" Property="IsHitTestVisible" Value="True"/>
+              <Trigger SourceName="Shares" Property="IsKeyboardFocusWithin" Value="True">
+                <Setter TargetName="Shares" Property="Opacity" Value="1"/>
+                <Setter TargetName="Shares" Property="IsHitTestVisible" Value="True"/>
+              </Trigger>
+              <!-- While the levels are open the row keeps its Share, so the list stays put by it. -->
+              <Trigger SourceName="LevelsMenu" Property="IsOpen" Value="True">
+                <Setter TargetName="Shares" Property="Opacity" Value="1"/>
+                <Setter TargetName="Shares" Property="IsHitTestVisible" Value="True"/>
               </Trigger>
             </DataTemplate.Triggers>
           </DataTemplate>
