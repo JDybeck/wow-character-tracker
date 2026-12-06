@@ -151,8 +151,8 @@ public class WeeklySatchelTests
         Assert.Equal("Weekly satchel: |cffffffff|Hitem:272015::::::::|h[Huge Quartz Gem]|h|r, sells for 20g. Bonus: |cff1eff00|Hitem:12363::::::::|h[Arcane Crystal]|h|r.", Assert.Single(said));
     }
 
-    // The Silver Necklace's id isn't known: its name makes it the valuable (40g). Something fun that
-    // sells for more than it (a priced bonus) still doesn't take its place.
+    // A Silver Necklace with an id the list doesn't have: its name makes it the valuable (40g).
+    // Something fun that sells for more than it (a priced bonus) still doesn't take its place.
     [Fact]
     public void The_necklace_counts_by_name_and_a_dearer_bonus_stays_a_bonus()
     {

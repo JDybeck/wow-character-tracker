@@ -535,7 +535,6 @@ function ui.levelChart(parent, count, height, step)
   for i = 1, count do
     local b = CreateFrame("Frame", nil, chart)
     b:SetWidth(step - 3)
-    b:SetPoint("BOTTOMLEFT", chart, "BOTTOMLEFT", (i - 1) * step, 1)
     b:EnableMouse(true)
     b.fill = b:CreateTexture(nil, "ARTWORK")
     b.fill:SetAllPoints()
@@ -543,6 +542,9 @@ function ui.levelChart(parent, count, height, step)
     b:SetScript("OnLeave", hideBarTip)
     bars[i] = b
   end
+  -- chart.fit(width, maxStep): from then on the bars share `width` (each at most maxStep apart), so a
+  -- few levels don't leave the line running on empty past them. Without it: `step` apart, `count` wide.
+  function chart.fit(width, maxStep) chart.fitWidth, chart.maxStep = width, maxStep end
   -- now: { level, seconds } for the level being played (time so far), drawn as a paler last bar.
   function chart.draw(levels, now)
     local shown = {}
@@ -551,7 +553,15 @@ function ui.levelChart(parent, count, height, step)
     local summary = ns.levelSummary(shown)
     local slowest = math.max(summary and summary.slowest.seconds or 1, now and now.seconds or 1)
     if now then shown[#shown + 1] = now end
+    local barStep = step
+    if chart.fitWidth and #shown > 0 then
+      barStep = math.max(4, math.min(chart.maxStep or step, math.floor((chart.fitWidth + 3) / #shown)))
+      chart:SetWidth(#shown * barStep - 3) -- the base line ends with the last bar
+    end
     for i, b in ipairs(bars) do
+      b:SetWidth(barStep - 3)
+      b:ClearAllPoints()
+      b:SetPoint("BOTTOMLEFT", chart, "BOTTOMLEFT", (i - 1) * barStep, 1)
       local l = shown[i]
       if l then
         b:SetHeight(math.max(2, (height - 2) * l.seconds / slowest))
@@ -861,8 +871,9 @@ local function newFactTile(parent)
 end
 
 -- facts: { { label, value, icon?, wide? } } in a grid of `cols` columns, `width` wide, from (x, y) in
--- parent; a wide one takes a whole row. Every tile is FACT_TILE high, so rows line up. pool keeps the
--- tiles between draws. Returns the y under the grid.
+-- parent; a wide one takes a whole row, and so does one whose value would be cut short in a column
+-- (a narrow window: "About 5d 12h played to level 60" gets the room instead of "..."). Every tile is
+-- FACT_TILE high, so rows line up. pool keeps the tiles between draws. Returns the y under the grid.
 ui.FACT_TILE, ui.FACT_GAP = 28, 8
 function ui.factTiles(parent, pool, facts, x, y, width, cols)
   local colWidth = math.floor((width - (cols - 1) * 10) / cols)
@@ -870,10 +881,11 @@ function ui.factTiles(parent, pool, facts, x, y, width, cols)
   for i, f in ipairs(facts) do
     local t = pool[i] or newFactTile(parent)
     pool[i] = t
-    if (col > 0 and (f[4] or col >= cols)) then rowTop, col = rowTop + ui.FACT_TILE + ui.FACT_GAP, 0 end
-    local w = f[4] and width or colWidth
     t.labelText:SetText(f[1])
     t.valueText:SetText(f[2])
+    local wide = f[4] or (cols > 1 and (ui.textWidth(t.valueText) > colWidth - 36 or ui.textWidth(t.labelText) > colWidth - 34))
+    if (col > 0 and (wide or col >= cols)) then rowTop, col = rowTop + ui.FACT_TILE + ui.FACT_GAP, 0 end
+    local w = wide and width or colWidth
     t.valueText:SetWidth(w - 36)
     local tex = f[3] or ui.FACT_ICONS[f[1]]
     t.icon:SetTexture(tex and (tex:find("\\") and tex or ICONS .. tex) or (ICONS .. "INV_Misc_QuestionMark"))
@@ -881,7 +893,7 @@ function ui.factTiles(parent, pool, facts, x, y, width, cols)
     t:ClearAllPoints()
     t:SetPoint("TOPLEFT", parent, "TOPLEFT", x + col * (colWidth + 10), -rowTop)
     t:Show()
-    col = f[4] and cols or col + 1
+    col = wide and cols or col + 1
   end
   for i = #facts + 1, #pool do pool[i]:Hide() end
   return #facts > 0 and (rowTop + ui.FACT_TILE) or y

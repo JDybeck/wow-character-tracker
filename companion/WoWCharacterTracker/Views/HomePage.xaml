@@ -115,6 +115,11 @@
                     </Popup>
                   </Grid>
                 </Grid>
+                <!-- The moment's kept screenshot (EventShots), shown on hover like Share. -->
+                <Button x:Name="ShowShot" DockPanel.Dock="Right" Style="{StaticResource ChipButton}" Content="Show screenshot" Tag="&#xE722;" Margin="8,0,0,0" VerticalAlignment="Center"
+                        ToolTip="Show the screenshot taken of this moment" Opacity="0" IsHitTestVisible="False"
+                        Command="{Binding DataContext.ShowShotCommand, RelativeSource={RelativeSource AncestorType=Window}}" CommandParameter="{Binding Row.Shot}"
+                        Visibility="{Binding Row.HasShot, Converter={StaticResource Visible}}"/>
                 <!-- "Kitty Pryde looted Felvine Seed": the name opens the character (a friend's on Friends), the thing
                      has the same tooltip as its icon. -->
                 <StackPanel VerticalAlignment="Center">
@@ -147,6 +152,12 @@
               <Trigger SourceName="Box" Property="IsMouseOver" Value="True">
                 <Setter TargetName="Shares" Property="Opacity" Value="1"/>
                 <Setter TargetName="Shares" Property="IsHitTestVisible" Value="True"/>
+                <Setter TargetName="ShowShot" Property="Opacity" Value="1"/>
+                <Setter TargetName="ShowShot" Property="IsHitTestVisible" Value="True"/>
+              </Trigger>
+              <Trigger SourceName="ShowShot" Property="IsKeyboardFocused" Value="True">
+                <Setter TargetName="ShowShot" Property="Opacity" Value="1"/>
+                <Setter TargetName="ShowShot" Property="IsHitTestVisible" Value="True"/>
               </Trigger>
               <Trigger SourceName="Shares" Property="IsKeyboardFocusWithin" Value="True">
                 <Setter TargetName="Shares" Property="Opacity" Value="1"/>

@@ -197,7 +197,7 @@ local function classFileOf(g)
 end
 
 -- Each game account of a Battle.net friend that is online in this same game: { tag, account, guid,
--- bnet, character, classFile, level, zone, faction, realm }.
+-- bnet, accountName, character, classFile, level, zone, faction, realm }.
 function ns.friendsOnline()
   local out = {}
   if not (BNGetNumFriends and C_BattleNet and C_BattleNet.GetFriendAccountInfo) then return out end
@@ -209,7 +209,7 @@ function ns.friendsOnline()
         local g = C_BattleNet.GetFriendGameAccountInfo(i, j)
         if g and g.isOnline and g.clientProgram == wow and g.wowProjectID == WOW_PROJECT_ID and g.gameAccountID then
           out[#out + 1] = { tag = info.battleTag, account = g.gameAccountID, guid = g.playerGuid, bnet = info.bnetAccountID,
-            character = g.characterName, classFile = classFileOf(g), level = g.characterLevel, zone = g.areaName,
+            accountName = info.accountName, character = g.characterName, classFile = classFileOf(g), level = g.characterLevel, zone = g.areaName,
             faction = g.factionName, realm = g.realmName }
         end
       end
@@ -586,7 +586,7 @@ local function noteArrival(tag, char)
   told[tag] = at
   local name = ns.friendNickname(tag)
   ns.say(string.format("%s shared %s with you (%s). More of their characters follow if they share them.",
-    name ~= "" and name or tag, ns.fullName(char), ns.theirShareSummary(friendEntry(tag).chars) or "only the basics"))
+    name ~= "" and name or tag, ns.friendNameLink(tag, char), ns.theirShareSummary(friendEntry(tag).chars) or "only the basics"))
 end
 
 -- Friends' moments in your chat --------------------------------------------------------------
@@ -609,6 +609,24 @@ local function momentsOf(char)
   return out
 end
 
+-- A friend's character's name as a link that opens a Battle.net whisper to them, the way a friend's
+-- name in the game's own Battle.net chat does: it reaches them on whichever character, realm or
+-- faction they're playing (a character whisper only reaches that character, on a realm and faction
+-- we can whisper). The game handles the click (shift-click is off for these, so the account id
+-- never goes out in chat). In their class color; the plain name when they aren't online right now.
+function ns.friendNameLink(tag, char)
+  local label = ns.fullName(char)
+  local f
+  for _, o in ipairs(online()) do
+    if o.tag == tag and o.bnet and o.accountName then f = o break end
+  end
+  local secret = f and issecretvalue and (issecretvalue(f.accountName) or issecretvalue(f.bnet))
+  if not f or secret then return label end
+  local color = RAID_CLASS_COLORS and char.classFile and RAID_CLASS_COLORS[char.classFile]
+  local hex = color and color.colorStr and ("|c" .. color.colorStr) or "|cff82c5ff" -- else Battle.net blue
+  return string.format("%s|HBNplayer:%s:%s:0:BN_WHISPER:|h[%s]|h|r", hex, f.accountName, tostring(f.bnet), label)
+end
+
 -- What a friend's character did since the copy we kept, as "Name (friend): line" in chat, oldest
 -- first. Nothing for a character we had no copy of: its whole history isn't news.
 function ns.sayFriendMoments(tag, old, char)
@@ -623,7 +641,7 @@ function ns.sayFriendMoments(tag, old, char)
   end
   if #lines == 0 then return end
   local name = ns.friendNickname(tag)
-  local who = string.format("%s (%s)", ns.fullName(char), name ~= "" and name or tag:match("^[^#]+"))
+  local who = string.format("%s (%s)", ns.friendNameLink(tag, char), name ~= "" and name or tag:match("^[^#]+"))
   for i = math.min(#lines, MOMENT_LINES), 1, -1 do ns.say(who .. ": " .. lines[i]) end
   if #lines > MOMENT_LINES then ns.say(string.format("%s: and %d more.", who, #lines - MOMENT_LINES)) end
 end

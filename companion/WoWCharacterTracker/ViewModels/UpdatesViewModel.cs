@@ -18,6 +18,8 @@ sealed class UpdatesViewModel : Observable
         InstallUpdateCommand = new RelayCommand(_ => InstallAsync(), _ => update is not null && !IsInstalling);
         ToggleNotesCommand = new RelayCommand(_ => ShowNotes = !ShowNotes);
         CloseBannerCommand = new RelayCommand(_ => ShowBanner = false);
+        CheckDotNetCommand = new RelayCommand(_ => CheckDotNetAsync(), _ => !IsChecking && !IsSwitching);
+        SwitchKindCommand = new RelayCommand(_ => SwitchKindAsync(), _ => !IsSwitching && !IsInstalling && (Updater.IsLite || DotNetFound));
     }
 
     readonly bool justUpdated;
@@ -166,6 +168,77 @@ sealed class UpdatesViewModel : Observable
     public double DownloadPercent { get => downloadPercent; set => Set(ref downloadPercent, value); }
     string downloadText = "";
     public string DownloadText { get => downloadText; set => Set(ref downloadText, value); }
+
+    // Settings, App version: the standard exe (.NET inside) is what everyone gets; the lite one is for
+    // PCs that already have the .NET 10 Desktop Runtime. The standard one can check for it and switch.
+    public ICommand CheckDotNetCommand { get; }
+    public ICommand SwitchKindCommand { get; }
+    public bool IsLite => Updater.IsLite;
+    public bool IsStandard => !Updater.IsLite;
+    public string KindTitle => Updater.IsLite ? "Lite version (uses .NET 10 on this PC)" : "Standard version (recommended)";
+    public string KindDetail => Updater.IsLite
+        ? "About 6 MB. It needs the .NET 10 Desktop Runtime installed. The standard version has .NET inside and works on any PC."
+        : "Has everything it needs inside, so it works on any PC. If you already have the .NET 10 Desktop Runtime installed, the lite version (about 6 MB instead of 58 MB) does the same.";
+    public string SwitchText => Updater.IsLite ? "Switch to the standard version" : "Switch to the lite version";
+    public string SwitchTip => Updater.IsLite
+        ? "Downloads the standard exe of this version, puts it in place of this one and restarts. Your settings and data stay."
+        : "Downloads the lite exe of this version, puts it in place of this one and restarts. Your settings and data stay. You can switch back here.";
+
+    bool isChecking;
+    public bool IsChecking { get => isChecking; private set => Set(ref isChecking, value); }
+    bool dotNetFound;
+    public bool DotNetFound { get => dotNetFound; private set { if (Set(ref dotNetFound, value)) Raise(nameof(CanSwitch)); } }
+    // The standard version shows the switch only once the check found .NET 10; the lite one always can.
+    public bool CanSwitch => Updater.IsLite || DotNetFound;
+    string dotNetText = "";
+    public string DotNetText { get => dotNetText; private set => Set(ref dotNetText, value); }
+    bool isSwitching;
+    public bool IsSwitching { get => isSwitching; private set => Set(ref isSwitching, value); }
+    string switchStatus = "";
+    public string SwitchStatus { get => switchStatus; private set => Set(ref switchStatus, value); }
+
+    async Task CheckDotNetAsync()
+    {
+        IsChecking = true;
+        DotNetText = "Checking...";
+        var found = await DotNetRuntime.FindDesktop10Async();
+        IsChecking = false;
+        DotNetFound = found is not null;
+        DotNetText = found is { } v
+            ? $"Found the .NET 10 Desktop Runtime ({v}). You can switch to the lite version, or keep the standard one."
+            : "The .NET 10 Desktop Runtime isn't installed, so keep the standard version.";
+        Log.Info(found is { } f ? $".NET 10 Desktop Runtime {f} is installed." : "No .NET 10 Desktop Runtime on this PC.");
+        CommandManager.InvalidateRequerySuggested();
+    }
+
+    async Task SwitchKindAsync()
+    {
+        if (IsSwitching) return;
+        if (!Updater.CanInstall) { SwitchStatus = "This is a development build, so it can't replace itself."; return; }
+        var lite = !Updater.IsLite;
+        IsSwitching = true;
+        SwitchStatus = "Looking up this version...";
+        var release = await Updater.ForVersionAsync(Updater.Current, lite);
+        if (release is null || release.DownloadUrl.Length == 0)
+        {
+            IsSwitching = false;
+            SwitchStatus = release is null ? "Couldn't reach GitHub. Try again in a moment."
+                : $"Version {Updater.Current} has no {(lite ? "lite" : "standard")} exe. It comes with the next update.";
+            return;
+        }
+        Log.Info($"Switching to the {(lite ? "lite" : "standard")} version...");
+        var outcome = await Updater.InstallAsync(release,
+            new Progress<Updater.Step>(s => SwitchStatus = Updater.Steps[s.Index] + (s.Detail.Length > 0 ? $" ({s.Detail})" : "") + "..."),
+            switching: true);
+        if (outcome.Problem is not { } problem)
+        {
+            UpdateStarted?.Invoke();
+            return;
+        }
+        Log.Error(problem);
+        SwitchStatus = problem;
+        IsSwitching = outcome.Installed; // only the restart is left
+    }
 
     // automatic: nobody clicked, so a failure stays in the banner instead of opening the release page.
     async Task InstallAsync(bool automatic = false)
