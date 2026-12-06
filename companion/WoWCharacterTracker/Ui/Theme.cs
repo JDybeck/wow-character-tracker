@@ -6,10 +6,11 @@ namespace WoWCharacterTracker.Ui;
 // Each game tab has its own look, picked from lore palettes (Config.Themes, per game). Both games
 // offer every palette; the defaults differ: Retail follows the current expansion (Midnight),
 // Forever is Classic+ (gold).
-// The tab's palette lives in its own merged dictionary, swapped in whole: every change to the
-// app's resources makes WPF walk the whole window for DynamicResource users, so one swap is one
-// walk instead of one per color. (It used to fade each color too, which redrew the window for
-// every animation frame; on Retail that was most of a second of CPU per tab switch.)
+// The tab's palette lives in its own merged dictionary, filled once. Switching palettes recolors
+// those same brushes in place: a brush's new color only redraws what uses it, while swapping or
+// re-adding resources makes WPF walk every element of the window (both game tabs' built pages)
+// to look their DynamicResources up again, which stalled the window most of a second per tab
+// switch. The colors change in one step: fading them redrew the window on every animation frame.
 static class Theme
 {
     // Background, card, card header, line, then the accent (buttons, checks, frames), its hover,
@@ -98,7 +99,10 @@ static class Theme
     public static void Apply(Flavor flavor, string? key)
     {
         var p = Find(flavor, key).Colors;
-        var dict = new ResourceDictionary();
+        // Recolor the brushes already in use, unless something froze one (a frozen brush can't
+        // change): then a fresh dictionary goes in whole, one walk as before.
+        var recolor = current is not null && current.Values.Cast<object>().All(v => v is Freezable { IsFrozen: false });
+        var dict = recolor ? current! : new ResourceDictionary();
         Set("Bg", p.Bg); Set("Card", p.Card); Set("CardHeader", p.CardHeader);
         Set("Line", p.Line); Set("LineSoft", p.Line, 0x80); Set("Hover", p.Line, 0x4D); Set("Selected", p.Line, 0x99);
         Set("Blue", p.Accent); Set("BlueHover", p.AccentHover); Set("BlueSoft", p.Accent, 0x33); Set("BlueLine", p.AccentHover, 0x80);
@@ -110,22 +114,26 @@ static class Theme
         // The framed character rows: an accent edge, stronger on hover and when open, over a soft
         // top-to-bottom shade of the card colors.
         Set("Frame", p.Accent, 0x8C); Set("FrameStrong", p.AccentHover, 0xE6);
-        var shade = new LinearGradientBrush(ColorOf(p.CardHeader), ColorOf(p.Card), 90);
-        shade.Freeze();
-        dict["RowBg"] = shade;
+        Color top = ColorOf(p.CardHeader), bottom = ColorOf(p.Card);
+        if (recolor && dict["RowBg"] is LinearGradientBrush { GradientStops: [{ IsFrozen: false } a, { IsFrozen: false } b] })
+        {
+            a.Color = top;
+            b.Color = bottom;
+        }
+        else dict["RowBg"] = new LinearGradientBrush(top, bottom, 90);
 
+        if (dict == current) return;
         var merged = Application.Current.Resources.MergedDictionaries;
         if (current is not null && merged.IndexOf(current) is var i and >= 0) merged[i] = dict;
         else merged.Add(dict); // last, so it wins over Palette.xaml's defaults
         current = dict;
 
-        // Styles freeze the brushes they use, so each key gets a new brush (the XAML uses
-        // DynamicResource for these). Frozen brushes are cheaper to render.
+        // Left unfrozen so the next palette can recolor them.
         void Set(string name, string hex, byte alpha = 0xFF)
         {
-            var brush = new SolidColorBrush(ColorOf(hex, alpha));
-            brush.Freeze();
-            dict[name] = brush;
+            var color = ColorOf(hex, alpha);
+            if (recolor && dict[name] is SolidColorBrush brush) brush.Color = color;
+            else dict[name] = new SolidColorBrush(color);
         }
     }
 }
