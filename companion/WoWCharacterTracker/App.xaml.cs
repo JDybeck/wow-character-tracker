@@ -22,7 +22,7 @@ public partial class App : Application
         // Right after an update the old version may still be closing, so wait for it a moment.
         singleInstance = new Mutex(false, InstanceName);
         bool isFirstInstance;
-        try { isFirstInstance = singleInstance.WaitOne(e.Args.Contains("--updated") ? TimeSpan.FromSeconds(15) : TimeSpan.Zero); }
+        try { isFirstInstance = singleInstance.WaitOne(e.Args.Contains("--updated") || e.Args.Contains("--switched") ? TimeSpan.FromSeconds(15) : TimeSpan.Zero); }
         catch (AbandonedMutexException) { isFirstInstance = true; } // the old one exited without letting go
         if (!isFirstInstance)
         {
@@ -42,7 +42,7 @@ public partial class App : Application
         base.OnStartup(e);
         Updater.CleanUp();
         StartMenu.Apply();
-        if (e.Args.Contains("--updated")) StartMenu.RefreshIcon();
+        if (e.Args.Contains("--updated") || e.Args.Contains("--switched")) StartMenu.RefreshIcon();
 
         vm = new MainViewModel(backfill: e.Args.Contains("--backfill"), justUpdated: e.Args.Contains("--updated"));
         vm.Updates.UpdateStarted += QuitForUpdate;

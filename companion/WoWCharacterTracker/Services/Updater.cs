@@ -10,7 +10,14 @@ static class Updater
 {
     // Releases are built by the GitHub workflow when a v* tag is pushed (release.cmd).
     const string Repo = "JDybeck/wow-character-tracker";
-    const string AssetName = "WoWCharacterTracker.exe";
+    // Two kinds of exe per release: the standard one with .NET inside, and the lite one that uses the
+    // .NET 10 Desktop Runtime installed on the PC. Each updates to its own kind; Settings can switch.
+#if LITE_BUILD
+    public const bool IsLite = true;
+#else
+    public const bool IsLite = false;
+#endif
+    static string AssetFor(bool lite) => lite ? "WoWCharacterTracker-lite.exe" : "WoWCharacterTracker.exe";
 
     public sealed record Release(Version Version, string Tag, string Notes, string DownloadUrl, string PageUrl);
 
@@ -29,11 +36,13 @@ static class Updater
     public static bool ShouldAutoInstall(bool optedIn, bool canInstall, bool gameRunning, bool triedThisVersion) =>
         optedIn && canInstall && !gameRunning && !triedThisVersion;
 
-    public static Task<Release?> LatestAsync() => GetAsync($"https://api.github.com/repos/{Repo}/releases/latest");
+    public static Task<Release?> LatestAsync() => GetAsync($"https://api.github.com/repos/{Repo}/releases/latest", IsLite);
 
-    public static Task<Release?> ForVersionAsync(Version v) => GetAsync($"https://api.github.com/repos/{Repo}/releases/tags/v{v}");
+    // lite: which kind of exe to download (this one's own kind unless switching).
+    public static Task<Release?> ForVersionAsync(Version v, bool lite = IsLite) =>
+        GetAsync($"https://api.github.com/repos/{Repo}/releases/tags/v{v}", lite);
 
-    static async Task<Release?> GetAsync(string url)
+    static async Task<Release?> GetAsync(string url, bool lite)
     {
         try
         {
@@ -43,7 +52,7 @@ static class Updater
             if (!Version.TryParse(tag.TrimStart('v'), out var tagged)) return null;
             var version = new Version(tagged.Major, tagged.Minor, Math.Max(0, tagged.Build)); // always x.y.z, like Current
             var download = root.GetProperty("assets").EnumerateArray()
-                .Where(a => a.GetProperty("name").GetString() == AssetName)
+                .Where(a => a.GetProperty("name").GetString() == AssetFor(lite))
                 .Select(a => a.GetProperty("browser_download_url").GetString())
                 .FirstOrDefault() ?? "";
             return new Release(version, tag,
@@ -68,7 +77,8 @@ static class Updater
     public sealed record Outcome(string? Problem, bool Installed = false);
 
     // background: the new version starts in the tray, like this one sits now.
-    public static async Task<Outcome> InstallAsync(Release release, IProgress<Step>? progress = null, bool background = false)
+    // switching: the other kind of exe of the same version (Settings), so no "what's new" after.
+    public static async Task<Outcome> InstallAsync(Release release, IProgress<Step>? progress = null, bool background = false, bool switching = false)
     {
         if (!CanInstall) return new("This is a development build, so it can't update itself. Build it again instead.");
         if (release.DownloadUrl.Length == 0) return new("That release has no exe attached.");
@@ -127,7 +137,8 @@ static class Updater
         progress?.Report(new Step(3));
         try
         {
-            System.Diagnostics.Process.Start(new System.Diagnostics.ProcessStartInfo(exe, background ? "--updated --background" : "--updated") { UseShellExecute = true });
+            System.Diagnostics.Process.Start(new System.Diagnostics.ProcessStartInfo(exe,
+                (switching ? "--switched" : "--updated") + (background ? " --background" : "")) { UseShellExecute = true });
             return new(null);
         }
         catch (System.ComponentModel.Win32Exception ex)

@@ -848,3 +848,16 @@ public class LevelingEstimateTests
         Assert.DoesNotContain(Bars(Dings, Saved(60, 0, 0) with { LevelTime = 900 }), b => b.Current); // max level
     }
 }
+
+// Reading `dotnet --list-runtimes` for the Settings check that offers the lite exe.
+public class DotNetRuntimeTests
+{
+    [Fact]
+    public void Finds_the_desktop_runtime_and_nothing_else()
+    {
+        Assert.Equal([new Version(10, 0, 15)], DotNetRuntime.Parse(@"Microsoft.WindowsDesktop.App 10.0.15 [C:\Program Files\dotnet\shared\Microsoft.WindowsDesktop.App]"));
+        Assert.Equal([new Version(10, 0, 0)], DotNetRuntime.Parse("Microsoft.WindowsDesktop.App 10.0.0-rc.2.25502.107 [C:\\x]\r"));
+        Assert.Empty(DotNetRuntime.Parse(@"Microsoft.NETCore.App 10.0.15 [C:\Program Files\dotnet\shared\Microsoft.NETCore.App]"));
+        Assert.Empty(DotNetRuntime.Parse(""));
+    }
+}
