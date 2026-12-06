@@ -45,6 +45,14 @@ sealed class Tracker : IDisposable
     // What the last sync showed (saved files and live version); the same again means nothing to show.
     string? shownStamp;
     volatile bool disposed;
+    // Event screenshots: events whose picture is kept (or was looked for and isn't there), and when
+    // this tab started. Only events from then on are kept: older ones may have the addon's data grid
+    // shots next to them (taken while the app was closed), which aren't moments to keep.
+    // keptShots: where each kept event's picture went, for a post tried again later.
+    readonly HashSet<string> shotsHandled = [];
+    readonly Dictionary<string, string> keptShots = [];
+    internal long KeepShotsSince { get; set; } = DateTimeOffset.UtcNow.ToUnixTimeSeconds() - 5;
+    DateTime purgedAt = DateTime.MinValue;
 
     // Events that went to at least one webhook (Home marks them Posted). A new set after each sync, so
     // the UI thread reads it without the gate.
@@ -74,6 +82,7 @@ sealed class Tracker : IDisposable
         statePath = Path.Combine(Config.Dir, $"posted-{flavor.Key}.json");
         firstRun = !File.Exists(statePath);
 
+        EventShots.Register(flavorDir);
         shots = new ScreenshotChannel(flavorDir, () => settings().GridCorner);
         shots.EntryReceived += OnLiveEntry;
         shots.Unreadable += file => Log.Warn($"{Tag}A live event screenshot couldn't be read ({Path.GetFileName(file)}). It gets posted on your next /reload or logout instead.");
@@ -248,6 +257,8 @@ sealed class Tracker : IDisposable
                 sent = await PostPendingAsync(pending, data.Events, settings());
             }
 
+            KeepShots(data.Events, settings());
+
             // Shot times of live events handled without a post (Timing removes the posted ones).
             foreach (var id in sentAt.Keys.Where(posted.Contains).ToList()) sentAt.TryRemove(id, out _);
 
@@ -310,9 +321,9 @@ sealed class Tracker : IDisposable
             else if (e.Kind == "boss" && s.PostBosses && s.IsRepeatKill(e, history))
                 Log.Info($"{Tag}Not posting {e.Boss}: {e.Char} has killed it before (only first kills are posted).");
             posted!.Add(e.Id);
-            // Only posted highlights keep their screenshot. (The addon normally doesn't take one for
-            // these, unless the settings changed since the game last loaded them.)
-            if (e.Shot && !NearWantedShot(e, history, s) && ScreenshotFileFor(e, within: 20) is { } unwantedShot)
+            // Without keeping, only posted highlights keep their screenshot. (The addon normally doesn't
+            // take one for these, unless the settings changed since the game last loaded them.)
+            if (!s.KeepShots && e.Shot && !NearWantedShot(e, history, s) && ScreenshotFileFor(e, within: 20) is { } unwantedShot)
                 Files.TryDelete(unwantedShot);
         }
 
@@ -379,11 +390,50 @@ sealed class Tracker : IDisposable
     static bool NearWantedShot(Entry e, List<Entry> history, FlavorSettings s) =>
         history.Any(w => w.Id != e.Id && w.Shot && Math.Abs(w.At - e.At) <= 92 && s.Wants(w, history));
 
+    // Keeps the picture of every event that has one, posted or not (EventShots), once nothing can
+    // still claim it: the event's 90 s window has passed and the picture is older than any window it
+    // could fall in, so a boss and the loot sharing its picture are kept together. Posting found
+    // its picture long before. Each event is looked at once. Then the cleanup, at most hourly.
+    void KeepShots(List<Entry> events, FlavorSettings s)
+    {
+        if (s.KeepShots) KeepNewShots(events);
+        if (DateTime.UtcNow - purgedAt < TimeSpan.FromHours(1)) return;
+        purgedAt = DateTime.UtcNow;
+        if (EventShots.Purge(flavorDir, s.KeepShotsDays, s.KeepShotsGb) is var gone and > 0)
+            Log.Info($"{Tag}Removed {Format.Count(gone, "old screenshot")} from Screenshots\\{EventShots.FolderName}, as set under Sharing, Advanced.");
+    }
+
+    void KeepNewShots(List<Entry> events)
+    {
+        var now = DateTimeOffset.UtcNow.ToUnixTimeSeconds();
+        var due = events.Where(e => e.Shot && !e.IsAsk && e.At >= KeepShotsSince && now - e.At > 92 && !shotsHandled.Contains(e.Id)).OrderBy(e => e.At).ToList();
+        if (due.Count == 0) return;
+        var byPicture = new Dictionary<string, List<Entry>>(StringComparer.OrdinalIgnoreCase);
+        foreach (var e in due)
+        {
+            if (ScreenshotFileFor(e) is not { } picture) { shotsHandled.Add(e.Id); continue; } // none taken, or already gone
+            if (DateTime.Now - File.GetLastWriteTime(picture) < TimeSpan.FromSeconds(95)) continue; // a later event may share it
+            if (!byPicture.TryGetValue(picture, out var list)) byPicture[picture] = list = [];
+            list.Add(e);
+        }
+        var kept = 0;
+        foreach (var (picture, list) in byPicture)
+        {
+            var paths = EventShots.Keep(flavorDir, picture, list);
+            if (paths.Count == 0) continue; // couldn't move it now: next time
+            foreach (var e in list) shotsHandled.Add(e.Id);
+            foreach (var (id, path) in paths) keptShots[id] = path;
+            kept++;
+        }
+        if (kept > 0) Log.Info($"{Tag}Kept {Format.Count(kept, "screenshot")} in Screenshots\\{EventShots.FolderName}.");
+    }
+
     // The addon takes the screenshot a second or two after the event. The game names it by time,
     // so the newest picture written just after the event is the one. For a live event the file may
     // not be there yet, so wait a little.
     async Task<string?> FindScreenshotAsync(Entry e)
     {
+        if (keptShots.TryGetValue(e.Id, out var kept) && File.Exists(kept)) return kept; // a post tried again after it was kept
         var at = DateTimeOffset.FromUnixTimeSeconds(e.At).LocalDateTime;
         var fresh = DateTime.Now - at < TimeSpan.FromSeconds(30);
 
@@ -403,18 +453,45 @@ sealed class Tracker : IDisposable
 
     // The first picture written from just before the event to 90 seconds after (a shot the game
     // refused mid-fight is taken again when combat ends, so it can come late). Data grid
-    // screenshots are deleted as soon as they're read, so they don't get picked here.
-    // (Deleting an unwanted one only looks 20 seconds out, so it never takes a picture of your own.)
+    // screenshots are deleted as soon as they're read, so they don't get picked here. Kept
+    // pictures are in a folder below, so they aren't either.
     string? ScreenshotFileFor(Entry e, int within = 90)
     {
-        var dir = Path.Combine(flavorDir, "Screenshots");
-        if (!Directory.Exists(dir)) return null;
+        var pictures = Pictures();
         var at = DateTimeOffset.FromUnixTimeSeconds(e.At).LocalDateTime;
-        return new DirectoryInfo(dir).EnumerateFiles()
-            .Where(f => f.Extension is ".jpg" or ".jpeg" or ".png")
-            .Where(f => f.LastWriteTime >= at.AddSeconds(-2) && f.LastWriteTime <= at.AddSeconds(within))
-            .OrderBy(f => f.LastWriteTime)
-            .FirstOrDefault()?.FullName;
+        var from = at.AddSeconds(-2);
+        // The first picture written at or after "from": a binary search on the sorted list.
+        int lo = 0, hi = pictures.Count;
+        while (lo < hi)
+        {
+            var mid = (lo + hi) / 2;
+            if (pictures[mid].Written < from) lo = mid + 1; else hi = mid;
+        }
+        for (; lo < pictures.Count && pictures[lo].Written <= at.AddSeconds(within); lo++)
+            if (File.Exists(pictures[lo].Path)) return pictures[lo].Path; // not moved or deleted since the listing
+        return null;
+    }
+
+    // The game's Screenshots folder (pictures only, oldest first), listed at most once a second
+    // instead of once per event: a big folder took a while for every post and every kept picture.
+    // A live event's picture that isn't in the listing yet is found on the next one, a second later.
+    (DateTime At, List<(DateTime Written, string Path)> Pictures) pictureList = (DateTime.MinValue, []);
+    List<(DateTime Written, string Path)> Pictures()
+    {
+        if (DateTime.UtcNow - pictureList.At < TimeSpan.FromSeconds(1)) return pictureList.Pictures;
+        var dir = EventShots.GameDir(flavorDir);
+        List<(DateTime, string)> list = [];
+        try
+        {
+            if (Directory.Exists(dir))
+                list = [.. new DirectoryInfo(dir).EnumerateFiles()
+                    .Where(f => f.Extension.ToLowerInvariant() is ".jpg" or ".jpeg" or ".png")
+                    .Select(f => (f.LastWriteTime, f.FullName))
+                    .OrderBy(f => f.LastWriteTime)];
+        }
+        catch (Exception ex) when (ex is IOException or UnauthorizedAccessException) { }
+        pictureList = (DateTime.UtcNow, list);
+        return list;
     }
 
     // For instant posts: how long from the moment to Discord, and where that time went.

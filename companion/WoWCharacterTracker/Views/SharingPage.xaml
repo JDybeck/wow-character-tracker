@@ -411,6 +411,38 @@
             <CheckBox IsChecked="{Binding HideUiInShots}" ToolTip="Just your character and the world: action bars, minimap, chat and frames are hidden for a split second. Nameplates stay.">
               <TextBlock Style="{StaticResource OptionTitle}" Text="Hide the whole interface in screenshots (like Alt+Z)"/>
             </CheckBox>
+            <CheckBox IsChecked="{Binding KeepShots}" Margin="0,10,0,0" ToolTip="Each event screenshot is moved to Screenshots\WoW Character Tracker, a folder per character, named by date and what happened. Off: they stay in the game's Screenshots folder, and pictures of moments that weren't posted are deleted.">
+              <TextBlock Style="{StaticResource OptionTitle}" Text="Keep every event screenshot, a folder per character"/>
+            </CheckBox>
+            <StackPanel Orientation="Horizontal" Margin="0,8,0,0">
+              <TextBlock Text="Keep them" Foreground="{StaticResource TextSoft}" FontSize="13" VerticalAlignment="Center" Width="96"/>
+              <ItemsControl ItemsSource="{Binding KeepDaysChoices}" Focusable="False" ItemsPanel="{StaticResource Row}">
+                <ItemsControl.ItemTemplate>
+                  <DataTemplate>
+                    <RadioButton Style="{StaticResource DetailTab}" Content="{Binding Label}" IsChecked="{Binding IsOn}" Margin="0,0,6,0"
+                                 GroupName="{Binding Group}" ToolTip="Kept screenshots older than this are deleted (checked hourly while the app runs)"/>
+                  </DataTemplate>
+                </ItemsControl.ItemTemplate>
+              </ItemsControl>
+            </StackPanel>
+            <StackPanel Orientation="Horizontal" Margin="0,6,0,0">
+              <TextBlock Text="At most" Foreground="{StaticResource TextSoft}" FontSize="13" VerticalAlignment="Center" Width="96"/>
+              <ItemsControl ItemsSource="{Binding KeepSizeChoices}" Focusable="False" ItemsPanel="{StaticResource Row}">
+                <ItemsControl.ItemTemplate>
+                  <DataTemplate>
+                    <RadioButton Style="{StaticResource DetailTab}" Content="{Binding Label}" IsChecked="{Binding IsOn}" Margin="0,0,6,0"
+                                 GroupName="{Binding Group}" ToolTip="Past this size the oldest kept screenshots are deleted first"/>
+                  </DataTemplate>
+                </ItemsControl.ItemTemplate>
+              </ItemsControl>
+            </StackPanel>
+            <DockPanel Margin="0,10,0,0">
+              <Button DockPanel.Dock="Left" Style="{StaticResource GhostButton}" Content="Open in Explorer" Command="{Binding OpenShotsCommand}" VerticalAlignment="Center"
+                      ToolTip="Open the folder with the kept event screenshots for this game"/>
+              <TextBlock Style="{StaticResource Hint}" Margin="10,0,0,0" VerticalAlignment="Center" TextWrapping="Wrap" Text="{Binding KeptShotsText}"/>
+            </DockPanel>
+            <TextBlock Style="{StaticResource Hint}" Margin="0,6,0,0" TextWrapping="Wrap"
+                       Text="Cleanup only ever touches Screenshots\WoW Character Tracker. Your own screenshots are never deleted."/>
 
             <TextBlock Style="{StaticResource Group}" Text="The ask box in game"/>
             <StackPanel Orientation="Horizontal">

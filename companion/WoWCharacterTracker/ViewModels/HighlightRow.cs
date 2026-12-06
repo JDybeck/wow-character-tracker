@@ -19,6 +19,19 @@ sealed class HighlightRow(string glyph, SolidColorBrush brush, string verb, stri
     // The event this row shows, so it can be posted to Discord from the details.
     public Entry? Source { get; set; }
 
+    // The event's kept screenshot (EventShots), looked up once when the row first shows it.
+    string? shot;
+    bool shotLooked;
+    public string? Shot
+    {
+        get
+        {
+            if (!shotLooked) { shotLooked = true; shot = Source is { } e ? EventShots.Find(e) : null; }
+            return shot;
+        }
+    }
+    public bool HasShot => Shot is not null;
+
     // A second, smaller line: what a death cost, who you dueled.
     public string Detail { get; set; } = "";
     public bool HasDetail => Detail.Length > 0;

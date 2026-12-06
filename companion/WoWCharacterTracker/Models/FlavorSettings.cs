@@ -192,6 +192,11 @@ class FlavorSettings
     public Dictionary<string, bool> PostScreenshot { get; set; } = [];
     public bool HideChatInShots { get; set; } = true; // chat made see-through while a screenshot is taken
     public bool HideUiInShots { get; set; } // the whole interface hidden for the shot, like Alt+Z
+    // Every event screenshot kept in Screenshots\WoW Character Tracker (EventShots), and the cleanup:
+    // days to keep (0 = forever) and the most GB to keep (0 = no limit), oldest go first.
+    public bool KeepShots { get; set; } = true;
+    public int KeepShotsDays { get; set; }
+    public int KeepShotsGb { get; set; }
     // The addon's saved history: off keeps only the newest 300 loot, duels and battlegrounds per
     // character (Shared.lua trimEvents); on keeps everything.
     public bool KeepAllHistory { get; set; }
