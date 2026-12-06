@@ -2,6 +2,26 @@
 
 The app shows the notes for a new version when it finds an update, and the newest three under **What's new**. Each release takes its notes from its section here. A section has an optional intro, then `### New` for features and `### Fixes and tweaks` for the rest, leave out the one that's empty.
 
+## v0.46.0
+
+Update the addon with the app (it does this by itself) and /reload in game.
+
+### New
+
+- **Every event screenshot is kept.** Pictures of your moments, posted or not, now go to `Screenshots\WoW Character Tracker\<character>` with a name that says what happened, like `2026-12-03 21.07.05 Aldric killed Hogger.jpg`. Choose how long to keep them and how much space they may use under Sharing, Advanced, Screenshots, or open the folder with **Open in Explorer**. Turn **Keep every event screenshot** off for the old behaviour.
+- **Show screenshot.** A moment on Home or in a character's highlights with a kept picture has a **Show screenshot** button that opens it.
+- **Level-ups one after another are one row.** On Home and in the addon's moments, a character dinging 4, 5 and 6 in a row shows as "reached levels 4 to 6", with each level and its time on hover. Share on your own run lets you post any single level.
+- **Click a friend's name in chat to whisper them.** In the addon's chat lines about friends' moments, the character's name is a link in their class color that opens a Battle.net whisper, so it reaches them on whichever character they're playing.
+- **A 6.5 MB lite exe.** Releases now also have `WoWCharacterTracker-lite.exe`, the same app without .NET inside, for PCs that have the .NET 10 Desktop Runtime. Settings, The app can check for .NET 10 and switch between the two.
+
+### Fixes and tweaks
+
+- **Smaller exe.** The standard exe goes from 63.9 MB to 58.2 MB.
+- **Switching between Forever and Retail is instant.** The game tabs no longer stall the window for up to a second and a half.
+- **The addon's character info follows the window's size.** After making the window smaller, the panel under a character no longer runs past the edge, and facts that don't fit get a row of their own instead of being cut short.
+- **Fresher Forever data.** Recipe skills now follow Forever's own numbers (many Blacksmithing plans need less skill than in Classic Era), 73 more recipes are known, and the weekly satchel counts the Silver Necklace.
+- **Retail 12.1.7.** The addon is marked as up to date for Retail patch 12.1.7.
+
 ## v0.45.1
 
 Update the addon with the app (it does this by itself) and /reload in game. No new features: this one is about less lag and smoother posting.
