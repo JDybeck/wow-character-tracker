@@ -86,8 +86,8 @@ public class WeeklySatchelTests
         Assert.Equal(1000000, e.Get("sell").Number);
         Assert.Equal("In Demand - Blackrock Legal Records", e.Get("quest").String);
         Assert.Equal("Undermine Satchel", e.Get("bag").String);
-        Assert.Equal(DataType.Nil, e.Get("extras").Type); // only the four valuables count
-        Assert.Equal("Weekly satchel: |cff1eff00|Hitem:272001::::::::|h[Gold Ring]|h|r, sells for 100g.", Assert.Single(said));
+        Assert.Equal("Thorium Bar x3", e.Get("extras").String);
+        Assert.Equal("Weekly satchel: |cff1eff00|Hitem:272001::::::::|h[Gold Ring]|h|r, sells for 100g. Bonus: |cffffffff|Hitem:12359::::::::|h[Thorium Bar]|h|rx3.", Assert.Single(said));
         // The quest is used up: the next satchel (another week) doesn't name it.
         script.DoString("bags[271994] = 1");
         Open(script, ns);
@@ -131,9 +131,9 @@ public class WeeklySatchelTests
     }
 
     // Seen in game: a Huge Quartz Gem the game hadn't priced yet, and an Arcane Crystal (20s, green)
-    // that it had. The gem is the moment with its 20g; the crystal isn't part of it.
+    // that it had. The gem is the main item with its 20g; the crystal is a bonus, with no price.
     [Fact]
-    public void The_valuable_is_the_moment_and_the_rest_is_left_out()
+    public void The_valuable_is_the_main_item_and_the_rest_is_a_bonus()
     {
         var (script, ns, recorded, said) = Load("""
             loot = { '|cff1eff00|Hitem:12363::::::::|h[Arcane Crystal]|h|r', '|cffffffff|Hitem:272015::::::::|h[Huge Quartz Gem]|h|r' }
@@ -147,14 +147,14 @@ public class WeeklySatchelTests
         Assert.Equal("Huge Quartz Gem", e.Get("item").String);
         Assert.Equal(272015, e.Get("itemId").Number);
         Assert.Equal(200000, e.Get("sell").Number);
-        Assert.Equal(DataType.Nil, e.Get("extras").Type);
-        Assert.Equal("Weekly satchel: |cffffffff|Hitem:272015::::::::|h[Huge Quartz Gem]|h|r, sells for 20g.", Assert.Single(said));
+        Assert.Equal("Arcane Crystal", e.Get("extras").String);
+        Assert.Equal("Weekly satchel: |cffffffff|Hitem:272015::::::::|h[Huge Quartz Gem]|h|r, sells for 20g. Bonus: |cff1eff00|Hitem:12363::::::::|h[Arcane Crystal]|h|r.", Assert.Single(said));
     }
 
     // A Silver Necklace with an id the list doesn't have: its name makes it the valuable (40g).
-    // Something that sells for more than it still doesn't take its place.
+    // Something fun that sells for more than it (a priced bonus) still doesn't take its place.
     [Fact]
-    public void The_necklace_counts_by_name_and_a_dearer_item_does_not_take_its_place()
+    public void The_necklace_counts_by_name_and_a_dearer_bonus_stays_a_bonus()
     {
         var (script, ns, recorded, said) = Load("""
             loot = { '|cffa335ee|Hitem:19019::::::::|h[Thunderfury]|h|r', '|cff1eff00|Hitem:272099::::::::|h[Silver Necklace]|h|r' }
@@ -167,7 +167,8 @@ public class WeeklySatchelTests
         var e = Assert.Single(recorded);
         Assert.Equal("Silver Necklace", e.Get("item").String);
         Assert.Equal(400000, e.Get("sell").Number);
-        Assert.EndsWith("[Silver Necklace]|h|r, sells for 40g.", Assert.Single(said), StringComparison.Ordinal);
+        Assert.Equal("Thunderfury", e.Get("extras").String);
+        Assert.EndsWith("sells for 40g. Bonus: |cffa335ee|Hitem:19019::::::::|h[Thunderfury]|h|r.", Assert.Single(said), StringComparison.Ordinal);
     }
 
     // No valuable seen: no moment, rather than one about a material.
@@ -196,23 +197,24 @@ public class WeeklySatchelTests
             """);
         TurnIn(script, ns);
         // LOOT_READY saw everything gone but one material; by LOOT_OPENED the satchel had left the bags.
-        script.DoString("loot = { false, '|cff1eff00|Hitem:12363::::::::|h[Arcane Crystal]|h|r' }");
+        script.DoString("loot = { false, '|cff1eff00|Hitem:12363::::::::|h[Arcane Crystal]|h|r' }; quantities = { 0, 1 }");
         script.Call(ns.Get("onWeeklyLootOpened"));
         script.DoString("bags[271994] = 0");
         script.Call(ns.Get("onWeeklyLootOpened"));
-        script.Call(ns.Get("onWeeklyChatLoot"), "You receive loot: |cff1eff00|Hitem:12363::::::::|h[Arcane Crystal]|h|r.");
+        script.Call(ns.Get("onWeeklyChatLoot"), "You receive loot: |cff1eff00|Hitem:12363::::::::|h[Arcane Crystal]|h|rx2.");
         script.Call(ns.Get("onWeeklyChatLoot"), "You receive loot: |cffffffff|Hitem:272015::::::::|h[Huge Quartz Gem]|h|r.");
         script.Call(ns.Get("checkWeeklySatchel"));
 
         var e = Assert.Single(recorded);
         Assert.Equal("Huge Quartz Gem", e.Get("item").String);
         Assert.Equal(200000, e.Get("sell").Number);
-        Assert.Equal("Weekly satchel: |cffffffff|Hitem:272015::::::::|h[Huge Quartz Gem]|h|r, sells for 20g.", Assert.Single(said));
+        Assert.Equal("Arcane Crystal x2", e.Get("extras").String); // the window said 1, the chat line 2
+        Assert.EndsWith("sells for 20g. Bonus: |cff1eff00|Hitem:12363::::::::|h[Arcane Crystal]|h|rx2.", Assert.Single(said), StringComparison.Ordinal);
     }
 
-    // The guild/party line: the valuable with its price, and nothing else (older events had extras).
+    // The guild/party line: the valuable with its price, then the bonus.
     [Fact]
-    public void The_chat_line_names_only_the_valuable()
+    public void The_chat_line_names_the_bonus()
     {
         var script = new Script();
         var ns = new Table(script);
@@ -222,7 +224,7 @@ public class WeeklySatchelTests
             "return { kind = 'weekly', item = 'Huge Quartz Gem', itemId = 272015, quality = 1, sell = 200000, bag = 'Undermine Satchel', extras = 'Arcane Crystal x2^Black Lotus' }")).String;
         Assert.StartsWith("Opened my weekly Undermine Satchel: ", line, StringComparison.Ordinal);
         Assert.Contains("Huge Quartz Gem", line, StringComparison.Ordinal);
-        Assert.EndsWith(", sells for 20g!", line, StringComparison.Ordinal);
+        Assert.EndsWith(", sells for 20g! Bonus: Arcane Crystal x2, Black Lotus.", line, StringComparison.Ordinal);
     }
 
     [Fact]
@@ -260,7 +262,7 @@ public class WeeklySatchelTests
         Assert.Contains("Out came **[Gold Ring](https://www.wowhead.com/", text);
         Assert.Contains("it sells for **100g**.", text);
         Assert.Contains("The reward for **In Demand - Blackrock Legal Records** in Booty Bay.", text);
-        Assert.DoesNotContain("Thorium Bar", text); // an older event's extras aren't shown
+        Assert.Contains("Bonus: Thorium Bar x3, Black Lotus.", text);
         Assert.Equal(("item", 272001), EventEmbeds.WowheadThing(Ring));
 
         var bare = new EventEmbeds(Flavors.Forever).Build(Ring with { Sell = 0, Quest = "", Bag = "", Extras = "" }, isTest: false, itemPicture: true);

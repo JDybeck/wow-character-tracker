@@ -1,7 +1,8 @@
 -- Forever's weekly "In Demand - <what>" quests, from Pix Xizzix in Booty Bay, pay out an Undermine
 -- Satchel. It holds one valuable (Gold Nugget 10g, Huge Quartz Gem 20g, Silver Necklace 40g, Gold Ring
 -- 100g, per Wowhead) and maybe some materials. Opening it records a "weekly" moment: the valuable,
--- what it sells for and which week's quest it was from. The materials aren't part of it.
+-- what it sells for, anything else as a bonus (no price), and which week's quest it was from. No
+-- valuable seen, no moment: a material is never the moment by itself.
 -- The ids are Wowhead's (Forever), as fan sites quoted them in November 2026: not checked in game. A
 -- quest whose title starts "In Demand" counts too, and its reward item becomes a satchel, so a new
 -- week, or a wrong id here, still works.
@@ -119,27 +120,36 @@ function ns.onWeeklyLootOpened()
   if type(source) == "string" and not source:find("^Item") then pending = nil return end -- a corpse, chest or node
   if not same then pending = { items = {}, counts = counts, ids = ids, at = time() } end
   for slot = 1, GetNumLootItems() do
-    ns.addWeeklyItem(GetLootSlotLink and plain(GetLootSlotLink(slot)))
+    local link = GetLootSlotLink and plain(GetLootSlotLink(slot))
+    if idOf(link) then
+      local _, _, quantity = GetLootSlotInfo(slot)
+      ns.addWeeklyItem(link, quantity)
+    end
   end
 end
 
--- An item that came out of the satchel (once per item id; the valuable is one of a kind).
-function ns.addWeeklyItem(link)
+-- An item that came out of the satchel. Seen in the window and in a chat line, it's one item: the
+-- larger count of the two.
+function ns.addWeeklyItem(link, count)
   local p = pending
   local id = idOf(link)
   if not (p and id) or p.ids[id] then return end
+  count = tonumber(plain(count)) or 1
   for _, it in ipairs(p.items) do
-    if idOf(it.link) == id then return end
+    if idOf(it.link) == id then
+      it.count = math.max(it.count, count)
+      return
+    end
   end
-  p.items[#p.items + 1] = { link = link }
+  p.items[#p.items + 1] = { link = link, count = count }
   if C_Item and C_Item.RequestLoadItemDataByID then pcall(C_Item.RequestLoadItemDataByID, id) end
 end
 
 -- CHAT_MSG_LOOT: "You receive loot: [Gold Ring]." while a satchel is being opened.
 function ns.onWeeklyChatLoot(text)
   local p = pending
-  if not p or time() - p.at > 10 then return end
-  ns.addWeeklyItem(ns.selfLootLink and ns.selfLootLink(plain(text)))
+  if not p or time() - p.at > 10 or not ns.selfLootLink then return end
+  ns.addWeeklyItem(ns.selfLootLink(plain(text)))
 end
 
 -- What a valuable sells for (the game's price, else the known one); nil for anything else.
@@ -154,8 +164,8 @@ local function quality(link)
   return (ns.itemQuality and ns.itemQuality(link)) or 1
 end
 
--- The valuable (the dearest, should there be two) and its price. Only the four valuables count
--- (owner's rule): whatever else came out isn't part of the moment. Nil when none came out.
+-- The valuable (the dearest, should there be two) and its price, and the rest as a bonus, without
+-- a price. Only the four valuables make a moment (owner's rule): nil when none came out.
 function ns.weeklyReward(items)
   local best, bestPrice
   for _, it in ipairs(items) do
@@ -163,11 +173,19 @@ function ns.weeklyReward(items)
     if price and (not best or price > bestPrice) then best, bestPrice = it, price end
   end
   if not best then return nil end
-  return best, quality(best.link), bestPrice
+  local extras, links = {}, {}
+  for _, it in ipairs(items) do
+    if it ~= best then
+      local name = it.link:match("%[(.-)%]") or "?"
+      extras[#extras + 1] = it.count > 1 and string.format("%s x%d", name, it.count) or name
+      links[#links + 1] = it.count > 1 and string.format("%sx%d", it.link, it.count) or it.link
+    end
+  end
+  return best, quality(best.link), bestPrice, extras, links
 end
 
 local function recordOpened(p, opened)
-  local best, q, price = ns.weeklyReward(p.items)
+  local best, q, price, extras, links = ns.weeklyReward(p.items)
   if not best then return end -- no valuable seen: nothing to tell
   local name = best.link:match("%[(.-)%]")
   if not name then return end
@@ -178,10 +196,11 @@ local function recordOpened(p, opened)
   local e = ns.record("weekly", {
     item = name, itemId = idOf(best.link), quality = q, sell = price,
     quest = w and w.quest or nil, bag = (ns.itemInfo(opened)) or (opened == SATCHEL and "Undermine Satchel") or nil,
-    at = now,
+    extras = #extras > 0 and table.concat(extras, "^") or nil, at = now,
   }, string.format("weekly:%d:%d", idOf(best.link), now))
   if e and ns.say then
-    ns.say(string.format("Weekly satchel: %s, sells for %s.", best.link, ns.goldText(price)))
+    ns.say(string.format("Weekly satchel: %s, sells for %s.%s", best.link, ns.goldText(price),
+      #links > 0 and (" Bonus: " .. table.concat(links, ", ") .. ".") or ""))
   end
 end
 
