@@ -8,6 +8,10 @@ ns.ui = ui
 -- How wide long lines get before they wrap (the window's content area, with room to spare). Hints
 -- follow the window when it's resized (ui.rewrap).
 ui.WRAP = 640
+-- The addon's windows (main, side panels, recipes, reputations) sit under Blizzard's popups, which
+-- are DIALOG: a click on one must never put it over "Delete this item?" or an invite. Only our own
+-- prompts (the ask box, a friend's request) are DIALOG.
+ui.WINDOW_STRATA = "HIGH"
 -- The space above a section's heading: one gap everywhere, so the pages read alike.
 ui.SECTION_GAP = 30
 local wrapped = setmetatable({}, { __mode = "k" }) -- [font string] = how much narrower than the page

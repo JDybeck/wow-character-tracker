@@ -531,7 +531,7 @@ local function build()
   win = CreateFrame("Frame", NAME, UIParent)
   win:SetSize(WIDTH, HEIGHT)
   win:SetPoint("CENTER")
-  win:SetFrameStrata("DIALOG")
+  win:SetFrameStrata(ns.ui.WINDOW_STRATA)
   win:SetToplevel(true) -- in front of the main window, which is toplevel too, until that's clicked
   win:SetClampedToScreen(true)
   win:EnableMouse(true)

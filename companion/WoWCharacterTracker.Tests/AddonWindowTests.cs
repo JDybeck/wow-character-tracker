@@ -28,6 +28,7 @@ public class AddonWindowTests
               if s.owner and s.owner.label == nil and t ~= "" then s.owner.label = t end
             end end
             if k == "SetWidth" then return function(s, w) s.width = w end end
+            if k == "SetFrameStrata" then return function(s, v) s.strata = v end end
             if k == "SetPoint" then return function(s, ...) s.point = { ... } end end
             if k == "SetTextColor" then return function(s, r, g, b) s.color = { r, g, b } end end
             if k == "SetTexture" then return function(s, t) s.texture = t end end
@@ -378,6 +379,24 @@ public class AddonWindowTests
         Assert.Contains("WoWCharacterTrackerWindow", c.Lua("return table.concat(UISpecialFrames, ',')").String);
         c.Call("toggleWindow");
         Assert.False(Bool(c, "ns.windowShown()"));
+    }
+
+    // Blizzard's popups ("Delete this item?", invites) are DIALOG: the window sits under them, so a
+    // click on it never covers one. Only our own prompts are DIALOG.
+    [Fact]
+    public void The_window_sits_under_blizzards_popups()
+    {
+        var c = Load();
+        foreach (var tab in new[] { "sharing", "settings" })
+            c.Call("openWindow", tab);
+        Assert.Equal("HIGH", c.Lua("return named('WoWCharacterTrackerWindow').strata").String);
+        Assert.Equal(0, Num(c, """
+            (function()
+              local n = 0
+              for _, f in ipairs(frames) do if f.strata == 'DIALOG' then n = n + 1 end end
+              return n
+            end)()
+            """));
     }
 
     // The tabs are a bar of icons down the left: the open one lit, its name over the page, and a
