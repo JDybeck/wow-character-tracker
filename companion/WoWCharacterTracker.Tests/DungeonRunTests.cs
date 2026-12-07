@@ -226,4 +226,19 @@ public class DungeonRunTests
         Assert.Contains("Tanky: [Rockslicer](https://www.wowhead.com/forever/item=872)", text);
         Assert.Contains("Zeb: [Cruel Barb](https://www.wowhead.com/forever/item=5191)", text);
     }
+
+    [Fact]
+    public void A_spec_that_only_repeats_the_class_is_left_out()
+    {
+        var e = new Entry
+        {
+            Kind = "run", Char = "Zeb", Level = 60, Race = "Human", Class = "Warrior", ClassFile = "WARRIOR", Spec = "Protection", Role = "TANK",
+            Instance = "The Deadmines", Cleared = true, Bosses = "Edwin VanCleef",
+            Group = "Leafy~60~DRUID~Druid~Night Elf~~Druid~HEALER", GroupSize = 2,
+        };
+        var text = (string)new EventEmbeds(Flavors.Forever).Build(e, isTest: false)["description"];
+        Assert.Contains("\U0001F49A Leafy, 60 Night Elf Druid", text);
+        Assert.DoesNotContain("Druid Druid", text);
+        Assert.Contains("Zeb, 60 Human Protection Warrior", text);
+    }
 }

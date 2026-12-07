@@ -349,6 +349,7 @@ getGroup = function()
       local className, classFile = UnitClass(unit)
       local raceName = UnitRace(unit)
       local spec = (name and groupSpecs[name]) or specName(unit)
+      if spec == className then spec = nil end -- a spec named after the class ("Druid") says nothing more
       local fields = { name or "?", UnitLevel(unit) or 0, classFile or "", className or "",
         raceName or "", (realm and realm ~= "") and realm or "", spec or "" }
       local role = groupRole(unit)
