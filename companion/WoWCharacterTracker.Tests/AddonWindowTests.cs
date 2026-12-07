@@ -845,6 +845,19 @@ public class AddonWindowTests
         Assert.Equal(1.1, Num(c, "WoWCharacterTrackerDB.window.scale"), 3);
         Assert.Equal(1.1, Num(c, "win.scale"), 3);
 
+        // It stays where it is on screen: its offsets shrink as it grows.
+        c.Lua("""
+            win.GetScale = function(self) return self.scale end
+            win.GetLeft = function() return 100 end
+            win.GetTop = function() return 550 end
+            click('125%')
+            """);
+        Assert.Equal(88, Num(c, "win.point[4]"), 3); // 100 at 1.1 is 110 on screen, 88 at 1.25
+        Assert.Equal(484, Num(c, "win.point[5]"), 3);
+        // The side panel's room is measured in the window's units: 1000 wide on screen is 800 at 125%.
+        c.Lua("UIParent.GetEffectiveScale = function() return 1 end; win.GetEffectiveScale = function() return 1.25 end");
+        Assert.Equal(800, Num(c, "ns.ui.inUnitsOf(win, 1000)"), 3);
+
         c.Lua("ns.ui.closeForCombat()"); // off by default
         Assert.True(Bool(c, "win.shown"));
         c.Lua("click('Close in combat')");

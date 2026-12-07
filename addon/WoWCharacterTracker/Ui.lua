@@ -96,18 +96,33 @@ function ui.windowScale()
   return 1
 end
 
--- A window just built: it takes the picked size, now and on every change.
+-- A window just built: it takes the picked size, now and on every change. f.onScaled(f), if set,
+-- runs after a change (the main window saves its position).
 function ui.addWindow(f)
   windows[#windows + 1] = f
   f:SetScale(ui.windowScale())
 end
 
--- Saves scale (one of SCALES) and sizes the windows built so far.
+-- A distance in UIParent's units (UIParent:GetRight()) in frame's own, which differ once it's scaled.
+function ui.inUnitsOf(frame, v)
+  return v * ((UIParent.GetEffectiveScale and UIParent:GetEffectiveScale()) or 1) / ((frame.GetEffectiveScale and frame:GetEffectiveScale()) or 1)
+end
+
+-- Saves scale (one of SCALES) and sizes the windows built so far, each staying where it is on screen.
 function ui.setWindowScale(scale)
   if not WoWCharacterTrackerDB then return end
   WoWCharacterTrackerDB.window = WoWCharacterTrackerDB.window or {}
   WoWCharacterTrackerDB.window.scale = scale
-  for _, f in ipairs(windows) do f:SetScale(ui.windowScale()) end
+  local new = ui.windowScale()
+  for _, f in ipairs(windows) do
+    local old, left, top = f:GetScale() or 1, f:GetLeft(), f:GetTop()
+    f:SetScale(new)
+    if left and top then
+      f:ClearAllPoints()
+      f:SetPoint("TOPLEFT", UIParent, "BOTTOMLEFT", left * old / new, top * old / new)
+    end
+    if f.onScaled then f.onScaled(f) end
+  end
 end
 
 -- PLAYER_REGEN_DISABLED: a fight starts, and the windows close if the Settings tab says so.

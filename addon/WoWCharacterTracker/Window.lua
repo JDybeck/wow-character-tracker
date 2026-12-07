@@ -576,7 +576,7 @@ local function placeBeside(panel)
   if not panel then return end
   panel:ClearAllPoints()
   local right, screen = window:GetRight(), UIParent:GetRight()
-  if right and screen and right + 4 + DETAILS_WIDTH > screen then
+  if right and screen and right + 4 + DETAILS_WIDTH > ui.inUnitsOf(window, screen) then
     panel:SetPoint("TOPRIGHT", window, "TOPLEFT", -4, 0)
   else
     panel:SetPoint("TOPLEFT", window, "TOPRIGHT", 4, 0)
@@ -2473,7 +2473,7 @@ local function resizeGrip()
     if not (left and top and screen) then return end
     window:ClearAllPoints()
     window:SetPoint("TOPLEFT", UIParent, "BOTTOMLEFT", left, top)
-    local maxW = math.max(WIDTH, math.min(MAX_WIDTH, screen - left))
+    local maxW = math.max(WIDTH, math.min(MAX_WIDTH, ui.inUnitsOf(window, screen) - left)) -- both in the window's units
     local maxH = math.max(HEIGHT, math.min(MAX_HEIGHT, top))
     setSizeBounds(maxW, maxH)
     local scale = window:GetEffectiveScale() or 1
@@ -2527,6 +2527,10 @@ local function buildVersion()
   local fs = ui.text(b, "GameFontDisableSmall")
   fs:SetPoint("LEFT", b, "LEFT", 2, 0)
   b.line = fs
+  -- The text explains itself on hover too (motion only, so the title bar still drags the window).
+  if b.SetMouseMotionEnabled then b:SetMouseMotionEnabled(true) end
+  b:SetScript("OnEnter", versionTip)
+  b:SetScript("OnLeave", hideTip)
   local check = ui.button(b, "Check", CHECK_WIDTH, function()
     if ns.findOnlineFriends then ns.findOnlineFriends() end
     fs:SetText(versionLine() .. "  ·  checking...")
@@ -2560,6 +2564,7 @@ local function build()
   window:SetToplevel(true)
   window:SetClampedToScreen(true)
   ui.addWindow(window) -- the size picked on the Settings tab
+  window.onScaled = savePosition -- kept where it is on screen, at the new size
   window:EnableMouse(true)
   window:SetMovable(true)
   window:RegisterForDrag("LeftButton")
