@@ -124,6 +124,7 @@ end
 function on.CHAT_MSG_LOOT(text)
   ns.recordLoot(text)
   ns.runLoot(text) -- the dungeon run's list, the party's loot too (Runs.lua)
+  ns.onWeeklyChatLoot(text) -- what came out of the weekly satchel, with fast auto-loot (Weekly.lua)
 end
 function on.PLAYER_DEAD() ns.recordDeath() end
 function on.CHAT_MSG_SYSTEM(text) ns.onSystemMessage(text) end -- duels and Mak'gora
@@ -251,6 +252,8 @@ function on.LOOT_OPENED()
   ns.onLootOpened()
   ns.onWeeklyLootOpened()
 end
+-- Before auto-loot addons empty the window (they loot on LOOT_READY too).
+function on.LOOT_READY() ns.onWeeklyLootOpened() end
 
 -- The weekly satchel (Weekly.lua): the reward panel, and the loot window closing.
 function on.QUEST_COMPLETE() ns.onQuestComplete() end

@@ -456,6 +456,12 @@ local function matchAny(list, text)
   return nil
 end
 
+-- The item link in one of our own "You receive loot/item: [x]." lines, else nil (Weekly.lua).
+function ns.selfLootLink(text)
+  if type(text) ~= "string" then return nil end
+  return matchAny(LOOT_PATTERNS, text) or matchAny(PUSHED_PATTERNS, text)
+end
+
 local lastItemMountAt, lastMountName, lastMountSpell, lastMountAt = 0, nil, nil, 0
 
 -- itemId when the mount came as an item, spellId when it was learned (the mount journal, or a class
