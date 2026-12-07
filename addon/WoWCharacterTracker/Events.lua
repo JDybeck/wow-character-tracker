@@ -456,6 +456,19 @@ local function matchAny(list, text)
   return nil
 end
 
+-- The item link and count (nil for one) in one of our own "You receive loot/item: [x]x2." lines,
+-- else nil (Weekly.lua).
+function ns.selfLootLink(text)
+  if type(text) ~= "string" then return nil end
+  for _, list in ipairs({ LOOT_PATTERNS, PUSHED_PATTERNS }) do
+    for _, p in ipairs(list) do
+      local link, count = text:match(p)
+      if link then return link, tonumber(count) end
+    end
+  end
+  return nil
+end
+
 local lastItemMountAt, lastMountName, lastMountSpell, lastMountAt = 0, nil, nil, 0
 
 -- itemId when the mount came as an item, spellId when it was learned (the mount journal, or a class

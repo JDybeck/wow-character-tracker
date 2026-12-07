@@ -1,7 +1,8 @@
 -- Forever's weekly "In Demand - <what>" quests, from Pix Xizzix in Booty Bay, pay out an Undermine
 -- Satchel. It holds one valuable (Gold Nugget 10g, Huge Quartz Gem 20g, Silver Necklace 40g, Gold Ring
--- 100g, per Wowhead) and maybe something else fun. Opening it records a "weekly" moment: the valuable
--- and what it sells for, anything else as a bonus (no price), and which week's quest it was from.
+-- 100g, per Wowhead) and maybe some materials. Opening it records a "weekly" moment: the valuable,
+-- what it sells for, anything else as a bonus (no price), and which week's quest it was from. No
+-- valuable seen, no moment: a material is never the moment by itself.
 -- The ids are Wowhead's (Forever), as fan sites quoted them in November 2026: not checked in game. A
 -- quest whose title starts "In Demand" counts too, and its reward item becomes a satchel, so a new
 -- week, or a wrong id here, still works.
@@ -102,26 +103,53 @@ local function held(ids)
   return counts, n
 end
 
--- A loot window is open. From an item (a container), while a satchel is in the bags: what's in it,
--- kept until the bags show one satchel fewer (then it was the satchel, not another container).
+-- A loot window is open (LOOT_READY, then LOOT_OPENED). From an item (a container), while a satchel
+-- is in the bags: what's in it, kept until the bags show one satchel fewer (then it was the satchel,
+-- not another container). Fast auto-loot addons can take the items before this reads the window,
+-- so the loot chat lines that follow count too (ns.onWeeklyChatLoot).
 local pending
 function ns.onWeeklyLootOpened()
-  pending = nil
+  -- LOOT_OPENED right after LOOT_READY is the same window (auto-loot may have emptied it, or the
+  -- satchel may already be gone): add to what LOOT_READY saw.
+  local same = pending and not pending.done and time() - pending.at <= 2
+  if not same then pending = nil end
   local ids = satchelIds()
   local counts, total = held(ids)
-  if total == 0 or not GetNumLootItems then return end
+  if not GetNumLootItems or (total == 0 and not same) then return end
   local source = GetLootSourceInfo and plain((GetLootSourceInfo(1))) or nil
-  if type(source) == "string" and not source:find("^Item") then return end -- a corpse, chest or node
-  local items = {}
+  if type(source) == "string" and not source:find("^Item") then pending = nil return end -- a corpse, chest or node
+  if not same then pending = { items = {}, counts = counts, ids = ids, at = time() } end
   for slot = 1, GetNumLootItems() do
     local link = GetLootSlotLink and plain(GetLootSlotLink(slot))
-    if idOf(link) and not ids[idOf(link)] then
+    if idOf(link) then
       local _, _, quantity = GetLootSlotInfo(slot)
-      items[#items + 1] = { link = link, count = tonumber(plain(quantity)) or 1 }
-      if C_Item and C_Item.RequestLoadItemDataByID then pcall(C_Item.RequestLoadItemDataByID, idOf(link)) end
+      ns.addWeeklyItem(link, quantity)
     end
   end
-  if #items > 0 then pending = { items = items, counts = counts, ids = ids, at = time() } end
+end
+
+-- An item that came out of the satchel. Seen in the window and in a chat line, it's one item: the
+-- larger count of the two.
+function ns.addWeeklyItem(link, count)
+  local p = pending
+  local id = idOf(link)
+  if not (p and id) or p.ids[id] then return end
+  count = tonumber(plain(count)) or 1
+  for _, it in ipairs(p.items) do
+    if idOf(it.link) == id then
+      it.count = math.max(it.count, count)
+      return
+    end
+  end
+  p.items[#p.items + 1] = { link = link, count = count }
+  if C_Item and C_Item.RequestLoadItemDataByID then pcall(C_Item.RequestLoadItemDataByID, id) end
+end
+
+-- CHAT_MSG_LOOT: "You receive loot: [Gold Ring]." while a satchel is being opened.
+function ns.onWeeklyChatLoot(text)
+  local p = pending
+  if not p or time() - p.at > 10 or not ns.selfLootLink then return end
+  ns.addWeeklyItem(ns.selfLootLink(plain(text)))
 end
 
 -- What a valuable sells for (the game's price, else the known one); nil for anything else.
@@ -136,16 +164,15 @@ local function quality(link)
   return (ns.itemQuality and ns.itemQuality(link)) or 1
 end
 
--- The main item is the valuable (the dearest, should there be two) with its price; everything else
--- is a bonus, without one. No valuable at all: the first thing is the main item, unpriced.
+-- The valuable (the dearest, should there be two) and its price, and the rest as a bonus, without
+-- a price. Only the four valuables make a moment (owner's rule): nil when none came out.
 function ns.weeklyReward(items)
-  local best
+  local best, bestPrice
   for _, it in ipairs(items) do
     local price = valuablePrice(it.link)
-    it.value = price and price * it.count or 0
-    if price and (not best or it.value > best.value) then best = it end
+    if price and (not best or price > bestPrice) then best, bestPrice = it, price end
   end
-  best = best or items[1]
+  if not best then return nil end
   local extras, links = {}, {}
   for _, it in ipairs(items) do
     if it ~= best then
@@ -154,22 +181,12 @@ function ns.weeklyReward(items)
       links[#links + 1] = it.count > 1 and string.format("%sx%d", it.link, it.count) or it.link
     end
   end
-  return best, quality(best.link), extras, links
+  return best, quality(best.link), bestPrice, extras, links
 end
 
--- After the loot window closes or the bags change: one satchel fewer means it was opened.
-function ns.checkWeeklySatchel()
-  local p = pending
-  if not p then return end
-  if time() - p.at > 60 then pending = nil return end
-  local counts = held(p.ids)
-  local opened
-  for id, before in pairs(p.counts) do
-    if (counts[id] or 0) < before then opened = id end
-  end
-  if not opened then return end
-  pending = nil
-  local best, q, extras, links = ns.weeklyReward(p.items)
+local function recordOpened(p, opened)
+  local best, q, price, extras, links = ns.weeklyReward(p.items)
+  if not best then return end -- no valuable seen: nothing to tell
   local name = best.link:match("%[(.-)%]")
   if not name then return end
   local list, w = saved(UnitGUID("player"))
@@ -177,15 +194,34 @@ function ns.checkWeeklySatchel()
   if list then list[UnitGUID("player")] = nil end
   local now = time()
   local e = ns.record("weekly", {
-    item = name, itemId = idOf(best.link), quality = q, sell = best.value > 0 and best.value or nil,
+    item = name, itemId = idOf(best.link), quality = q, sell = price,
     quest = w and w.quest or nil, bag = (ns.itemInfo(opened)) or (opened == SATCHEL and "Undermine Satchel") or nil,
     extras = #extras > 0 and table.concat(extras, "^") or nil, at = now,
   }, string.format("weekly:%d:%d", idOf(best.link), now))
   if e and ns.say then
-    ns.say(string.format("Weekly satchel: %s%s.%s", best.link,
-      best.value > 0 and (", sells for " .. ns.goldText(best.value)) or "",
+    ns.say(string.format("Weekly satchel: %s, sells for %s.%s", best.link, ns.goldText(price),
       #links > 0 and (" Bonus: " .. table.concat(links, ", ") .. ".") or ""))
   end
+end
+
+-- After the loot window closes or the bags change: one satchel fewer means it was opened. The
+-- moment is recorded a second later, so loot chat lines that come after the bags change count too.
+function ns.checkWeeklySatchel()
+  local p = pending
+  if not p or p.done then return end
+  if time() - p.at > 60 then pending = nil return end
+  local counts = held(p.ids)
+  local opened
+  for id, before in pairs(p.counts) do
+    if (counts[id] or 0) < before then opened = id end
+  end
+  if not opened then return end
+  p.done = true
+  local function finish()
+    if pending == p then pending = nil end
+    recordOpened(p, opened)
+  end
+  if C_Timer and C_Timer.After then C_Timer.After(1, finish) else finish() end
 end
 
 -- "100g", "12g 50s", "75s" from copper: what a vendor pays, in the chat line and the post.

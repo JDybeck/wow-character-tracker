@@ -171,9 +171,9 @@ public class WeeklySatchelTests
         Assert.EndsWith("sells for 40g. Bonus: |cffa335ee|Hitem:19019::::::::|h[Thunderfury]|h|r.", Assert.Single(said), StringComparison.Ordinal);
     }
 
-    // No valuable at all: the first thing is named, without a price.
+    // No valuable seen: no moment, rather than one about a material.
     [Fact]
-    public void Without_a_valuable_nothing_gets_a_price()
+    public void Without_a_valuable_nothing_is_recorded()
     {
         var (script, ns, recorded, said) = Load("""
             loot = { '|cffffffff|Hitem:12359::::::::|h[Thorium Bar]|h|r' }
@@ -182,10 +182,34 @@ public class WeeklySatchelTests
         TurnIn(script, ns);
         Open(script, ns);
 
+        Assert.Empty(recorded);
+        Assert.Empty(said);
+    }
+
+    // Seen in game: a fast auto-loot addon took the items before the window was read, so only a
+    // material was left in it. The valuable comes from the loot chat line instead.
+    [Fact]
+    public void With_fast_auto_loot_the_valuable_comes_from_the_loot_chat_line()
+    {
+        var (script, ns, recorded, said) = Load("""
+            LOOT_ITEM_SELF = 'You receive loot: %s.'
+            LOOT_ITEM_SELF_MULTIPLE = 'You receive loot: %sx%d.'
+            """);
+        TurnIn(script, ns);
+        // LOOT_READY saw everything gone but one material; by LOOT_OPENED the satchel had left the bags.
+        script.DoString("loot = { false, '|cff1eff00|Hitem:12363::::::::|h[Arcane Crystal]|h|r' }; quantities = { 0, 1 }");
+        script.Call(ns.Get("onWeeklyLootOpened"));
+        script.DoString("bags[271994] = 0");
+        script.Call(ns.Get("onWeeklyLootOpened"));
+        script.Call(ns.Get("onWeeklyChatLoot"), "You receive loot: |cff1eff00|Hitem:12363::::::::|h[Arcane Crystal]|h|rx2.");
+        script.Call(ns.Get("onWeeklyChatLoot"), "You receive loot: |cffffffff|Hitem:272015::::::::|h[Huge Quartz Gem]|h|r.");
+        script.Call(ns.Get("checkWeeklySatchel"));
+
         var e = Assert.Single(recorded);
-        Assert.Equal("Thorium Bar", e.Get("item").String);
-        Assert.Equal(DataType.Nil, e.Get("sell").Type);
-        Assert.Equal("Weekly satchel: |cffffffff|Hitem:12359::::::::|h[Thorium Bar]|h|r.", Assert.Single(said));
+        Assert.Equal("Huge Quartz Gem", e.Get("item").String);
+        Assert.Equal(200000, e.Get("sell").Number);
+        Assert.Equal("Arcane Crystal x2", e.Get("extras").String); // the window said 1, the chat line 2
+        Assert.EndsWith("sells for 20g. Bonus: |cff1eff00|Hitem:12363::::::::|h[Arcane Crystal]|h|rx2.", Assert.Single(said), StringComparison.Ordinal);
     }
 
     // The guild/party line: the valuable with its price, then the bonus.
@@ -225,7 +249,7 @@ public class WeeklySatchelTests
 
     static readonly Entry Ring = new()
     {
-        Kind = "weekly", Char = "Zeb", Item = "Gold Ring", ItemId = 272001, Quality = 2, Sell = 1_000_000,
+        Kind = "weekly", Char = "Aldric", Item = "Gold Ring", ItemId = 272001, Quality = 2, Sell = 1_000_000,
         Quest = "In Demand - Blackrock Legal Records", Bag = "Undermine Satchel", Extras = "Thorium Bar x3^Black Lotus", At = 1,
     };
 
@@ -233,7 +257,7 @@ public class WeeklySatchelTests
     public void The_discord_post_names_the_item_its_price_and_the_quest()
     {
         var post = new EventEmbeds(Flavors.Forever).Build(Ring, isTest: false);
-        Assert.Equal("\U0001F4B0 Zeb opened the Undermine Satchel: Gold Ring (100g)!", post["title"]);
+        Assert.Equal("\U0001F4B0 Aldric opened the Undermine Satchel: Gold Ring (100g)!", post["title"]);
         var text = (string)post["description"];
         Assert.Contains("Out came **[Gold Ring](https://www.wowhead.com/", text);
         Assert.Contains("it sells for **100g**.", text);
@@ -242,7 +266,7 @@ public class WeeklySatchelTests
         Assert.Equal(("item", 272001), EventEmbeds.WowheadThing(Ring));
 
         var bare = new EventEmbeds(Flavors.Forever).Build(Ring with { Sell = 0, Quest = "", Bag = "", Extras = "" }, isTest: false, itemPicture: true);
-        Assert.Equal("\U0001F4B0 Zeb opened the weekly satchel: Gold Ring!", bare["title"]);
+        Assert.Equal("\U0001F4B0 Aldric opened the weekly satchel: Gold Ring!", bare["title"]);
         Assert.Equal("The reward for this week's In Demand quest in Booty Bay.", bare["description"]);
     }
 
