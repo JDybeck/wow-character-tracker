@@ -152,6 +152,45 @@ public class AddonWindowTests
         Assert.True(Bool(c, "WoWCharacterTrackerDB.window.homeHistory == true"));
     }
 
+    // Home redraws every 2 s for the XP bar and times, but the card's top (portrait, colors, fitted
+    // name) only when something in it changed.
+    [Fact]
+    public void Home_redraws_the_portrait_only_when_the_character_changes()
+    {
+        var c = Load("{ chars = { ['Player-1-0000000A'] = { char = 'Zeb' } }, items = {}, events = {} }");
+        c.Lua("""
+            function UnitName() return 'Zeb' end
+            level = 45
+            function UnitLevel() return level end
+            function UnitClass() return 'Warrior', 'WARRIOR' end
+            function UnitXP() return 1000 end
+            function UnitXPMax() return 4000 end
+            function GetMaxPlayerLevel() return 60 end
+            function date() return { year = 2026, month = 11, day = 9 } end
+            ns.playedNow = function() return 100000 end
+            ns.levelTimeNow = function() return 1200 end
+            portraits = 0
+            local setPortrait = ns.ui.setPortrait
+            ns.ui.setPortrait = function(...) portraits = portraits + 1; return setPortrait(...) end
+            """);
+        c.Lua("SlashCmdList.CHARACTERTRACKER('')");
+        c.Lua("""
+            home = find('PLAYING NOW')
+            while home and not (home.scripts and home.scripts.OnUpdate) do home = home.parent end
+            function tick() home.scripts.OnUpdate(home, 2) end
+            portraits = 0
+            """);
+        c.Lua("tick(); tick(); tick()");
+        Assert.Equal(0, Num(c, "portraits"));
+        c.Lua("level = 46; tick()"); // a ding
+        Assert.Equal(1, Num(c, "portraits"));
+        Assert.True(Bool(c, "shownText(46) ~= nil"));
+        c.Lua("tick()");
+        Assert.Equal(1, Num(c, "portraits"));
+        c.Lua("ns.ui.refresh(home)"); // a theme change or resize draws it all again
+        Assert.Equal(2, Num(c, "portraits"));
+    }
+
     const string TooltipStub = """
         GameTooltip = {
           SetOwner = function(self, owner, anchor) self.owner, self.anchor, self.link, self.text = owner, anchor, nil, nil end,
@@ -386,7 +425,7 @@ public class AddonWindowTests
     public void The_tab_bar_lights_the_open_tab_and_counts_friend_requests()
     {
         var c = Load();
-        c.Lua("ns.pendingRequests = function() return { {}, {} } end");
+        c.Lua("ns.pendingRequests = function() return { {}, {} } end; ns.pendingRequestCount = function() return 2 end");
         c.Call("openWindow", "sharing");
         Assert.True(Bool(c, "find('Sharing').bg.shown and not find('Home').bg.shown"));
         Assert.Contains("INV_Misc_Gear_01", c.Lua("return find('Settings').icon.texture").String);
@@ -889,6 +928,7 @@ public class AddonWindowTests
         ns.inviteFriend = function(tag) call('invite ' .. tag) return true, 'Invited ' .. tag .. '.' end
         ns.unblockFriend = function(tag) call('unblock ' .. tag) online[6].blocked = nil return tag .. ' can ask again.' end
         ns.pendingRequests = function() return requests end
+        ns.pendingRequestCount = function() return #requests end
         ns.answerFriendRequest = function(f, choice) call(f.tag .. ' ' .. choice) end
         ns.sharedWithYou = function() return shared end
         -- Find online friends, also while it says Checking...

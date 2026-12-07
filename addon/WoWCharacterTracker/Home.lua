@@ -478,6 +478,7 @@ function ns.buildHomeTab(p)
   sub:SetPoint("TOPLEFT", name, "BOTTOMLEFT", 0, -4)
   local zone = bigText(card, "GameFontDisableSmall")
   local headerWidth = 200 -- name, race and class, zone: beside the portrait (fit)
+  local headerTexts = { name, sub, zone }
   zone:SetPoint("TOPLEFT", sub, "BOTTOMLEFT", 0, -3)
 
   -- XP to the next level, with this level's time; the time to the top at your pace on the right.
@@ -627,7 +628,7 @@ function ns.buildHomeTab(p)
     momentsCard:SetWidth(w - left - GAP)
     listWidth = w - left - GAP - 2 * PAD
     headerWidth = inner - PORTRAIT - 18
-    for _, fs in ipairs({ name, sub, zone }) do ui.fitText(fs, headerWidth, fs == name and 14 or 10) end
+    for _, fs in ipairs(headerTexts) do ui.fitText(fs, headerWidth, fs == name and 14 or 10) end
     xpBar:SetWidth(inner)
     -- XP on the left, the time to max on the right: each its own half, cut short before they meet.
     xpText:SetWidth(math.floor(inner * 0.55) - 4)
@@ -798,8 +799,14 @@ function ns.buildHomeTab(p)
   end
   hint.onHide = layout
 
-  -- The parts that change while you play: portrait, name, XP and the numbers.
-  local function drawLive(me)
+  -- The card's top (colors, portrait, name, race and class, zone) as last drawn: redrawn only when one
+  -- of them changes, or after a refresh (theme, resize), not on every 2 s redraw.
+  local headerKey
+  local function drawHeader(me)
+    local key = tostring(me.guid) .. "~" .. tostring(me.classFile) .. "~" .. tostring(me.level) .. "~" .. (me.name or "")
+      .. "~" .. (me.race or "") .. "~" .. (me.class or "") .. "~" .. (me.zone or "") -- a new width refits in the layout
+    if key == headerKey then return end
+    headerKey = key
     local r, g, b = ui.classRgb(me.classFile)
     ui.gradient(tint, r, g, b, 0.28, 0.02)
     ring:SetVertexColor(r, g, b)
@@ -811,7 +818,12 @@ function ns.buildHomeTab(p)
     name:SetTextColor(r, g, b)
     sub:SetText(string.format("%s %s", me.race or "", me.class or ""))
     zone:SetText(me.zone or "")
-    for _, fs in ipairs({ name, sub, zone }) do ui.fitText(fs, headerWidth, fs == name and 14 or 10) end
+    for _, fs in ipairs(headerTexts) do ui.fitText(fs, headerWidth, fs == name and 14 or 10) end
+  end
+
+  -- The parts that change while you play: portrait, name, XP and the numbers.
+  local function drawLive(me)
+    drawHeader(me)
     local atMax = me.maxLevel and me.level and me.level >= me.maxLevel
 
     local hasXp = not atMax and me.level ~= nil and (me.xpMax or 0) > 0
@@ -933,7 +945,10 @@ function ns.buildHomeTab(p)
     layout()
   end
 
-  ui.onRefresh(p, function() draw(true) end)
+  ui.onRefresh(p, function()
+    headerKey = nil
+    draw(true)
+  end)
   local waited, redraws = 0, 0
   p:SetScript("OnUpdate", function(_, elapsed)
     waited = waited + elapsed

@@ -88,6 +88,7 @@ function on.PLAYER_ENTERING_WORLD(isInitialLogin)
   local inInstance = IsInInstance and IsInInstance() or false
   if ns.wasInInstance and not inInstance then remindSoon() end
   ns.wasInInstance = inInstance
+  ns.watchLayer(not inInstance) -- the layer's events, only out in the world (Layer.lua)
   ns.checkRun() -- into or out of a dungeon (Runs.lua)
   ns.checkBattleground() -- out of a battleground: ready for the next one
 end

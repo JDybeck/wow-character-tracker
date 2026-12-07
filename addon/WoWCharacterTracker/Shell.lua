@@ -117,7 +117,7 @@ local function newIncognitoChip(head)
 end
 
 local function drawBadge(badge)
-  local n = ns.pendingRequests and #ns.pendingRequests() or 0
+  local n = ns.pendingRequestCount and ns.pendingRequestCount() or 0
   badge:SetShown(n > 0)
   if n > 0 then
     badge.text:SetText(n > 9 and "9+" or tostring(n))
