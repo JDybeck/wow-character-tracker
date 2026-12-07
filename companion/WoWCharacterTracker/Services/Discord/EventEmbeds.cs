@@ -76,7 +76,7 @@ sealed class EventEmbeds(Flavor flavor)
             embed["url"] = url;
 
         // "Human Fury Warrior", leaving out whatever we don't know.
-        var who = string.Join(" ", new[] { e.Race, e.Spec, e.Class }.Where(s => s.Length > 0));
+        var who = string.Join(" ", new[] { e.Race, SpecOf(e.Spec, e.Class), e.Class }.Where(s => s.Length > 0));
         if (who.Length > 0)
         {
             var author = new Dictionary<string, object> { ["name"] = who };
@@ -188,7 +188,11 @@ sealed class EventEmbeds(Flavor flavor)
     }
 
     static string Who(string name, int level, string race, string spec, string cls) =>
-        $"{name}, {level} {race} {spec} {cls}".Replace("  ", " ").TrimEnd();
+        $"{name}, {level} {race} {SpecOf(spec, cls)} {cls}".Replace("  ", " ").TrimEnd();
+
+    // The spec, unless it only repeats the class: the game can name a spec after its class (a druid's
+    // spec seen as "Druid"), and "Druid Druid" says nothing more.
+    static string SpecOf(string spec, string cls) => spec.Equals(cls, StringComparison.OrdinalIgnoreCase) ? "" : spec;
 
     static string? RoleEmoji(string role) => role switch
     {
@@ -216,8 +220,8 @@ sealed class EventEmbeds(Flavor flavor)
         {
             lines.Add("");
             lines.Add("**Group:**");
-            lines.Add($"{e.Char}, {e.Level} {e.Race} {e.Spec} {e.Class}".Replace("  ", " ").TrimEnd());
-            lines.AddRange(members.Select(m => $"{m.Name}, {m.Level} {m.Race} {m.Spec} {m.Class}".Replace("  ", " ").TrimEnd()));
+            lines.Add(Who(e.Char, e.Level, e.Race, e.Spec, e.Class));
+            lines.AddRange(members.Select(m => Who(m.Name, m.Level, m.Race, m.Spec, m.Class)));
         }
         else if (e.GroupSize > 5)
         {
