@@ -2291,8 +2291,14 @@ local function buildSettings(p)
       return (unit == "meters" or unit == "yards") and unit or "auto"
     end,
     function(key) ns.editSettings(function(s) s.distanceUnit = key end) end)
+  -- The addon's windows (this one, recipes, reputations) bigger or smaller, and closed when a fight starts.
+  local sizeLabel = ui.labeledChoice(p, distanceLabel, 0, -16, "Window size", ui.SCALES, ui.windowScale, ui.setWindowScale, 56)
+  local combat = ui.checkbox(p, "Close in combat", "The addon's windows close when a fight starts.",
+    function() return saved().closeInCombat == true end,
+    function(on) saved().closeInCombat = on or nil end)
+  combat:SetPoint("TOPLEFT", sizeLabel, "BOTTOMLEFT", -6, -12)
 
-  local note = buildNote(p, distanceLabel, -(ui.SECTION_GAP + 6))
+  local note = buildNote(p, combat, ui.gapAfter(combat))
 
   local thisTitle = ui.heading(p, "This character", note, -(ui.SECTION_GAP + 4))
   local ignore = ui.checkbox(p, "Ignore this character",
@@ -2490,8 +2496,8 @@ local function resizeGrip()
 end
 
 -- The version beside the title: ours, and what's newer when something is (the app's update from
--- Settings.lua, a newer addon a friend's addon has). A click asks online friends' addons for theirs
--- (invisible, Friends.lua's PING), its tooltip says what's known.
+-- Settings.lua, a newer addon a friend's addon has). Its Check button asks online friends' addons for
+-- theirs (invisible, Friends.lua's PING), its tooltip says what's known.
 local function versionLine()
   local text = ui.version()
   local app, addon = ns.appUpdateVersion and ns.appUpdateVersion(), ns.newerAddonSeen and ns.newerAddonSeen()
@@ -2515,21 +2521,24 @@ local function versionTip(self)
 end
 
 local function buildVersion()
-  local b = CreateFrame("Button", nil, window)
-  b:SetHeight(18)
+  local CHECK_WIDTH = 52
+  local b = CreateFrame("Frame", nil, window)
+  b:SetHeight(22)
   local fs = ui.text(b, "GameFontDisableSmall")
   fs:SetPoint("LEFT", b, "LEFT", 2, 0)
   b.line = fs
-  b:SetScript("OnEnter", versionTip)
-  b:SetScript("OnLeave", hideTip)
-  b:SetScript("OnClick", function(self)
+  local check = ui.button(b, "Check", CHECK_WIDTH, function()
     if ns.findOnlineFriends then ns.findOnlineFriends() end
-    self.line:SetText(versionLine() .. "  ·  checking...")
+    fs:SetText(versionLine() .. "  ·  checking...")
     C_Timer.After(6, function() if ns.versionChanged then ns.versionChanged() end end)
   end)
+  check:SetPoint("LEFT", fs, "RIGHT", 8, 0)
+  check:SetScript("OnEnter", versionTip)
+  check:SetScript("OnLeave", hideTip)
+  b.check = check
   function b:Refresh()
     fs:SetText(versionLine())
-    self:SetWidth((fs:GetStringWidth() or 60) + 6)
+    self:SetWidth((fs:GetStringWidth() or 60) + 8 + CHECK_WIDTH + 4)
   end
   return b
 end
@@ -2550,6 +2559,7 @@ local function build()
   window:SetFrameStrata("DIALOG")
   window:SetToplevel(true)
   window:SetClampedToScreen(true)
+  ui.addWindow(window) -- the size picked on the Settings tab
   window:EnableMouse(true)
   window:SetMovable(true)
   window:RegisterForDrag("LeftButton")

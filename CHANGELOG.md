@@ -2,6 +2,17 @@
 
 The app shows the notes for a new version when it finds an update, and the newest three under **What's new**. Each release takes its notes from its section here. A section has an optional intro, then `### New` for features and `### Fixes and tweaks` for the rest, leave out the one that's empty.
 
+## v0.46.2
+
+### New
+
+- **Pick the addon window's size.** Settings, Look, Window size: 80% to 125%. It also applies to the recipes and reputations windows.
+- **Close in combat.** Also under Settings, Look (off by default): the addon's windows close when a fight starts.
+
+### Fixes and tweaks
+
+- **A Check button for new versions.** Asking your friends' addons for a newer version is now a **Check** button next to the version in the window's title, instead of clicking the version text.
+
 ## v0.46.1
 
 ### Fixes and tweaks

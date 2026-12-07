@@ -28,6 +28,7 @@ public class AddonWindowTests
               if s.owner and s.owner.label == nil and t ~= "" then s.owner.label = t end
             end end
             if k == "SetWidth" then return function(s, w) s.width = w end end
+            if k == "SetScale" then return function(s, v) s.scale = v end end
             if k == "SetPoint" then return function(s, ...) s.point = { ... } end end
             if k == "SetTextColor" then return function(s, r, g, b) s.color = { r, g, b } end end
             if k == "SetTexture" then return function(s, t) s.texture = t end end
@@ -816,9 +817,9 @@ public class AddonWindowTests
         Assert.True(Bool(withApp, $"shownText('{hint}') == nil"));
     }
 
-    // The window's version says what's newer, and a click asks friends' addons for theirs.
+    // The window's version says what's newer, and its Check button asks friends' addons for theirs.
     [Fact]
-    public void The_version_says_whats_newer_and_a_click_checks()
+    public void The_version_says_whats_newer_and_check_asks()
     {
         var c = Load(settings: "{ post = {}, appUpdate = '0.40.0' }");
         c.Lua("pinged = 0; ns.findOnlineFriends = function() pinged = pinged + 1 end");
@@ -826,8 +827,30 @@ public class AddonWindowTests
         Assert.True(Bool(c, "shownText('v0.33.0  ·  |cffffd100app v0.40.0 is out|r') ~= nil"));
         c.Lua("ns.noteAddonVersion('0.41.2')");
         Assert.True(Bool(c, "shownText('v0.33.0  ·  |cffffd100app v0.40.0 is out|r  ·  |cffffd100addon v0.41.2 seen|r') ~= nil"));
-        c.Lua("local b = shownText('v0.33.0  ·  |cffffd100app v0.40.0 is out|r  ·  |cffffd100addon v0.41.2 seen|r').owner; b.scripts.OnClick(b)");
+        c.Lua("version = shownText('v0.33.0  ·  |cffffd100app v0.40.0 is out|r  ·  |cffffd100addon v0.41.2 seen|r').owner");
+        Assert.True(Bool(c, "version.scripts.OnClick == nil")); // the text itself does nothing
+        c.Lua("version.check.scripts.OnClick(version.check)");
         Assert.Equal(1, Num(c, "pinged"));
+    }
+
+    // Settings, Look: the addon's windows bigger or smaller, and closed when a fight starts.
+    [Fact]
+    public void The_windows_take_the_picked_size_and_can_close_in_combat()
+    {
+        var c = Load();
+        c.Call("openWindow", "settings");
+        c.Lua("win = named('WoWCharacterTrackerWindow')");
+        Assert.Equal(1, Num(c, "win.scale"));
+        c.Lua("click('110%')");
+        Assert.Equal(1.1, Num(c, "WoWCharacterTrackerDB.window.scale"), 3);
+        Assert.Equal(1.1, Num(c, "win.scale"), 3);
+
+        c.Lua("ns.ui.closeForCombat()"); // off by default
+        Assert.True(Bool(c, "win.shown"));
+        c.Lua("click('Close in combat')");
+        Assert.True(Bool(c, "WoWCharacterTrackerDB.window.closeInCombat == true"));
+        c.Lua("ns.ui.closeForCombat()");
+        Assert.False(Bool(c, "win.shown"));
     }
 
     [Fact]
