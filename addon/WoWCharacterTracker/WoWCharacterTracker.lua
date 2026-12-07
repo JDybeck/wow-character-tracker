@@ -67,10 +67,12 @@ end
 
 local enteredWorld = false
 function on.PLAYER_ENTERING_WORLD(isInitialLogin)
+  local inInstance = IsInInstance and IsInInstance() or false
+  ns.forgetLayer()
+  ns.watchLayer(not inInstance) -- the layer's events, only out in the world (Layer.lua)
   C_Timer.After(2, ns.applyGameSettings)
   ns.sayAppUpdate(isInitialLogin)
   ns.remindSharing(isInitialLogin)
-  ns.forgetLayer()
   -- Once per login or /reload, not on every loading screen (bags, gear and professions don't change
   -- by zoning; their own events keep them current). Gear and spec info can take a few seconds.
   if not enteredWorld then
@@ -85,10 +87,8 @@ function on.PLAYER_ENTERING_WORLD(isInitialLogin)
   end
   if not ns.snapshotTicker and C_Timer.NewTicker then ns.snapshotTicker = C_Timer.NewTicker(300, snapshotTick) end
   -- The rare /reload line in chat (Events.lua remindReload) when leaving a dungeon.
-  local inInstance = IsInInstance and IsInInstance() or false
   if ns.wasInInstance and not inInstance then remindSoon() end
   ns.wasInInstance = inInstance
-  ns.watchLayer(not inInstance) -- the layer's events, only out in the world (Layer.lua)
   ns.checkRun() -- into or out of a dungeon (Runs.lua)
   ns.checkBattleground() -- out of a battleground: ready for the next one
 end

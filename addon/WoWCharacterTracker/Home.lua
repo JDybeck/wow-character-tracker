@@ -799,8 +799,8 @@ function ns.buildHomeTab(p)
   end
   hint.onHide = layout
 
-  -- The card's top (colors, portrait, name, race and class, zone) as last drawn: redrawn only when one
-  -- of them changes, or after a refresh (theme, resize), not on every 2 s redraw.
+  -- The card's top (colors, portrait, name, race and class, zone) as last drawn: redrawn when one of
+  -- them changes and on every full draw (refresh, slow redraw), not on every 2 s redraw.
   local headerKey
   local function drawHeader(me)
     local key = tostring(me.guid) .. "~" .. tostring(me.classFile) .. "~" .. tostring(me.level) .. "~" .. (me.name or "")
@@ -940,15 +940,15 @@ function ns.buildHomeTab(p)
         fs:SetText(s and string.format("%s |cff9a9a9a%s|r", ns.todayValue(s), s.name) or "")
       end
     end
-    if all then drawFriends() end
+    if all then
+      drawFriends()
+      headerKey = nil -- the live portrait can come late after a login, or change (barber, shapeshift)
+    end
     drawLive(me)
     layout()
   end
 
-  ui.onRefresh(p, function()
-    headerKey = nil
-    draw(true)
-  end)
+  ui.onRefresh(p, function() draw(true) end)
   local waited, redraws = 0, 0
   p:SetScript("OnUpdate", function(_, elapsed)
     waited = waited + elapsed

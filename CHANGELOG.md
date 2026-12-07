@@ -2,12 +2,6 @@
 
 The app shows the notes for a new version when it finds an update, and the newest three under **What's new**. Each release takes its notes from its section here. A section has an optional intro, then `### New` for features and `### Fixes and tweaks` for the rest, leave out the one that's empty.
 
-## v0.46.2
-
-### Fixes and tweaks
-
-- **The addon does less while you play.** Home no longer redraws your portrait and name every two seconds, only when something on them changes. The Friends count on the tab bar no longer builds the whole request list every second. And the addon stops listening to nameplates on Retail and inside dungeons and raids, where it never used them.
-
 ## v0.46.1
 
 ### Fixes and tweaks
