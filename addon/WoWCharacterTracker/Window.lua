@@ -592,7 +592,7 @@ end
 -- A side panel: the window's look, a close button, Esc closes it.
 local function sidePanel(name)
   local p = CreateFrame("Frame", name, window)
-  p:SetFrameStrata(ns.ui.WINDOW_STRATA)
+  p:SetFrameStrata(ui.WINDOW_STRATA)
   p:SetClampedToScreen(true)
   p:EnableMouse(true)
   p:SetWidth(DETAILS_WIDTH)
@@ -2547,7 +2547,7 @@ local function build()
   window:SetResizable(true)
   setSizeBounds(MAX_WIDTH, MAX_HEIGHT)
   window:SetScript("OnSizeChanged", fitPages)
-  window:SetFrameStrata(ns.ui.WINDOW_STRATA)
+  window:SetFrameStrata(ui.WINDOW_STRATA)
   window:SetToplevel(true)
   window:SetClampedToScreen(true)
   window:EnableMouse(true)
@@ -2584,6 +2584,7 @@ function ns.openWindow(tab)
   version:Refresh()
   selectTab(tab or current or saved().tab)
   window:Show()
+  window:Raise() -- in front of other HIGH frames (the game's settings panel) until something else is clicked
 end
 
 function ns.windowShown() return window ~= nil and window:IsShown() end

@@ -2,12 +2,6 @@
 
 The app shows the notes for a new version when it finds an update, and the newest three under **What's new**. Each release takes its notes from its section here. A section has an optional intro, then `### New` for features and `### Fixes and tweaks` for the rest, leave out the one that's empty.
 
-## v0.46.2
-
-### Fixes and tweaks
-
-- **The addon window no longer covers the game's own popups.** Clicking the window, its side panels, or the recipes or reputations window could put it over a "Delete this item?" box or a group invite. They now always stay under them. The addon's own prompts (the post box, a friend's request) still show on top.
-
 ## v0.46.1
 
 ### Fixes and tweaks
