@@ -140,7 +140,8 @@ public class FilesAndProcessesTests
         finally { dir.Delete(recursive: true); }
     }
 
-    [Fact]
+    // The test host stands in for the game: found by its exe name (Toolhelp32 gives "testhost.exe").
+    [WindowsFact]
     public void GameProcesses_sees_running_processes_by_name()
     {
         using var me = System.Diagnostics.Process.GetCurrentProcess();
@@ -150,7 +151,7 @@ public class FilesAndProcessesTests
     }
 
     // Retail and Forever both run Wow.exe: only the one from the asked folder counts.
-    [Fact]
+    [WindowsFact]
     public void GameProcesses_tells_the_same_exe_name_apart_by_folder()
     {
         using var me = System.Diagnostics.Process.GetCurrentProcess();
@@ -159,5 +160,36 @@ public class FilesAndProcessesTests
         Assert.True(GameProcesses.IsRunningFrom(me.ProcessName, folder + Path.DirectorySeparatorChar));
         Assert.False(GameProcesses.IsRunningFrom(me.ProcessName, Path.Combine(Path.GetTempPath(), "_forever_")));
         Assert.False(GameProcesses.IsRunningFrom("NoSuchProcess-" + Guid.NewGuid(), folder));
+    }
+
+    // A process that starts or ends is seen within a look or two (the look is shared for 3 s). Windows
+    // names this one "PING.EXE", so the ".exe" goes whatever its letter case.
+    [WindowsFact]
+    public async Task GameProcesses_notices_a_process_start_and_end()
+    {
+        Assert.False(GameProcesses.IsRunning("ping"), "another ping is running, so its start can't be told apart");
+        using var p = System.Diagnostics.Process.Start(new System.Diagnostics.ProcessStartInfo("cmd.exe", "/c ping -n 30 127.0.0.1")
+        {
+            CreateNoWindow = true,
+            UseShellExecute = false,
+            RedirectStandardOutput = true,
+        })!;
+        try
+        {
+            Assert.True(await Within(TimeSpan.FromSeconds(8), () => GameProcesses.IsRunning("ping")));
+        }
+        finally { p.Kill(entireProcessTree: true); }
+        Assert.True(await Within(TimeSpan.FromSeconds(8), () => !GameProcesses.IsRunning("ping")));
+    }
+
+    static async Task<bool> Within(TimeSpan time, Func<bool> done)
+    {
+        var until = DateTime.UtcNow + time;
+        while (!done())
+        {
+            if (DateTime.UtcNow > until) return false;
+            await Task.Delay(100);
+        }
+        return true;
     }
 }
