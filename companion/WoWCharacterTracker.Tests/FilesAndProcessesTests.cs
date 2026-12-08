@@ -105,39 +105,67 @@ public class FilesAndProcessesTests
         finally { dir.Delete(recursive: true); }
     }
 
-    // A portrait file rewritten at a check-in shows the new picture, not the one WPF saw at that
-    // address before (it caches pictures by address).
-    [Fact]
-    public void ImageCache_shows_a_rewritten_portrait()
+    static byte[] Png(byte gray, int size = 8)
     {
-        var dir = Directory.CreateTempSubdirectory("wct-portrait-");
+        var png = new System.Windows.Media.Imaging.PngBitmapEncoder();
+        png.Frames.Add(System.Windows.Media.Imaging.BitmapFrame.Create(
+            System.Windows.Media.Imaging.BitmapSource.Create(size, size, 96, 96, System.Windows.Media.PixelFormats.Gray8, null, Enumerable.Repeat(gray, size * size).ToArray(), size)));
+        using var ms = new MemoryStream();
+        png.Save(ms);
+        return ms.ToArray();
+    }
+
+    static byte Shade(System.Windows.Media.ImageSource? img)
+    {
+        var px = new byte[4];
+        new System.Windows.Media.Imaging.FormatConvertedBitmap((System.Windows.Media.Imaging.BitmapSource)img!, System.Windows.Media.PixelFormats.Bgra32, null, 0)
+            .CopyPixels(new System.Windows.Int32Rect(0, 0, 1, 1), px, 4, 0);
+        return px[0];
+    }
+
+    // Rows are rebuilt on every live event: a portrait already shown is known without the disk (here
+    // the file is even gone), and a new one saved at a check-in shows instead of the old one (not the
+    // one WPF saw at that address before: it caches pictures by address).
+    [Fact]
+    public async Task ImageCache_knows_a_shown_portrait_until_a_new_one_is_saved()
+    {
+        var guid = "Player-1-" + Guid.NewGuid().ToString("N")[..8].ToUpperInvariant();
+        var file = CharacterArt.PortraitPath(guid);
         try
         {
-            static byte[] Png(byte gray)
-            {
-                var png = new System.Windows.Media.Imaging.PngBitmapEncoder();
-                png.Frames.Add(System.Windows.Media.Imaging.BitmapFrame.Create(
-                    System.Windows.Media.Imaging.BitmapSource.Create(8, 8, 96, 96, System.Windows.Media.PixelFormats.Gray8, null, Enumerable.Repeat(gray, 64).ToArray(), 8)));
-                using var ms = new MemoryStream();
-                png.Save(ms);
-                return ms.ToArray();
-            }
-            static byte Shade(System.Windows.Media.ImageSource? img)
-            {
-                var px = new byte[4];
-                new System.Windows.Media.Imaging.FormatConvertedBitmap((System.Windows.Media.Imaging.BitmapSource)img!, System.Windows.Media.PixelFormats.Bgra32, null, 0)
-                    .CopyPixels(new System.Windows.Int32Rect(0, 0, 1, 1), px, 4, 0);
-                return px[0];
-            }
-            var file = Path.Combine(dir.FullName, "Player-1-ABC.png");
-            Files.WriteAtomic(file, Png(0));
-            File.SetLastWriteTimeUtc(file, DateTime.UtcNow.AddMinutes(-5));
+            CharacterArt.SavePortrait(guid, Png(0));
+            Assert.NotNull(WoWCharacterTracker.Ui.ImageCache.Get(file)); // the picture, or a stand-in that becomes it
+            Assert.Equal(0, Shade(await WoWCharacterTracker.Ui.ImageCache.PortraitAsync(file)));
             Assert.Equal(0, Shade(WoWCharacterTracker.Ui.ImageCache.Get(file)));
 
-            Files.WriteAtomic(file, Png(255));
+            File.Delete(file); // a second binding mustn't look at the disk
+            Assert.Equal(0, Shade(WoWCharacterTracker.Ui.ImageCache.Get(file)));
+
+            CharacterArt.SavePortrait(guid, Png(255));
+            Assert.Equal(255, Shade(await WoWCharacterTracker.Ui.ImageCache.PortraitAsync(file)));
             Assert.Equal(255, Shade(WoWCharacterTracker.Ui.ImageCache.Get(file)));
+
+            CharacterArt.DeletePortrait(guid);
+            Assert.Null(await WoWCharacterTracker.Ui.ImageCache.PortraitAsync(file));
         }
-        finally { dir.Delete(recursive: true); }
+        finally { Files.TryDelete(file); }
+    }
+
+    // Portraits are shown small: a big one is decoded no wider than needed, a small one as it is.
+    [Fact]
+    public async Task ImageCache_decodes_portraits_no_wider_than_shown()
+    {
+        var big = CharacterArt.PortraitPath("Player-1-BIG" + Guid.NewGuid().ToString("N")[..6].ToUpperInvariant());
+        var small = CharacterArt.PortraitPath("Player-1-SMALL" + Guid.NewGuid().ToString("N")[..6].ToUpperInvariant());
+        try
+        {
+            Directory.CreateDirectory(Path.GetDirectoryName(big)!);
+            Files.WriteAtomic(big, Png(10, 400));
+            Files.WriteAtomic(small, Png(10, 64));
+            Assert.Equal(160, (await WoWCharacterTracker.Ui.ImageCache.PortraitAsync(big))!.PixelWidth);
+            Assert.Equal(64, (await WoWCharacterTracker.Ui.ImageCache.PortraitAsync(small))!.PixelWidth);
+        }
+        finally { Files.TryDelete(big); Files.TryDelete(small); }
     }
 
     [Fact]

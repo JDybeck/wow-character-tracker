@@ -1184,7 +1184,7 @@ sealed class FlavorViewModel : Observable
     {
         if (Flavor.StressTestBefore <= 0 || Settings.StressTestCleaned || data.Characters.Count == 0) return;
         var old = StressTestCleanup.OldCharacters(data, Flavor.StressTestBefore);
-        StressTestCleanup.Apply(main.Config, Settings, old, Flavor.StressTestBefore, guid => Files.TryDelete(CharacterArt.PortraitPath(guid)));
+        StressTestCleanup.Apply(main.Config, Settings, old, Flavor.StressTestBefore, CharacterArt.DeletePortrait);
         main.Config.Save();
         WriteAddonSettings();
         if (old.Count > 0) Log.Info($"[{Name}] Removed {Format.Count(old.Count, "character")} left from the stress test (before November 4).");
@@ -1252,7 +1252,7 @@ sealed class FlavorViewModel : Observable
     public void Clean(CleanupOrder order)
     {
         var friendGuids = ShownData.Friends.SelectMany(f => f.Characters).Where(c => DataCleanup.RemovesFriend(order, c)).Select(c => c.Guid).ToHashSet();
-        DataCleanup.Forget(main.Config, Settings, order.Chars, order.At, guid => Files.TryDelete(CharacterArt.PortraitPath(guid)));
+        DataCleanup.Forget(main.Config, Settings, order.Chars, order.At, CharacterArt.DeletePortrait);
         DayHistory.Remove(d => DataCleanup.Removes(order, d) || friendGuids.Contains(d.Guid));
         Settings.Cleanups = [.. Settings.Cleanups, order];
         main.Config.Save();
