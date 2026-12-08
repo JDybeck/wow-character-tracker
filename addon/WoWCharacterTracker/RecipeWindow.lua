@@ -652,7 +652,6 @@ local function show(book, text, picked, overview)
   win.search:SetText((book or overview) and "" or (text or ""))
   win:Show()
   win:Raise()
-  win:Raise()
   draw()
 end
 
