@@ -798,6 +798,16 @@ public class IntroTests
         Assert.Equal("discord", main.Intro.Step.Key);
         Assert.Equal(["done", "done", "open", "", ""], main.Intro.Progress);
     }
+
+    // A binding that reads a command again (every Raise("")) gets the same one, not a new command
+    // with a new RequerySuggested subscription each time.
+    // (Not on MainViewModel: one built in a test sends every later log line to the UI, which fails on Linux.)
+    [Fact]
+    public void Commands_are_built_once()
+    {
+        var today = new TodaySection("Today");
+        Assert.Same(today.ToggleCommand, today.ToggleCommand);
+    }
 }
 
 // The Leveling tab's time-to-max estimate (Forever) from the saved XP bar.

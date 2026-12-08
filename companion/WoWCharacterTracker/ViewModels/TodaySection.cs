@@ -17,7 +17,8 @@ sealed class TodaySection(string title) : Observable
     public bool IsEmpty => all.Count == 0;
     public string ToggleText => open ? "Less" : $"+{all.Count - TodayStats.Shown} more";
 
-    public ICommand ToggleCommand => new RelayCommand(_ =>
+    ICommand? toggle;
+    public ICommand ToggleCommand => toggle ??= new RelayCommand(_ =>
     {
         open = !open;
         Refresh();

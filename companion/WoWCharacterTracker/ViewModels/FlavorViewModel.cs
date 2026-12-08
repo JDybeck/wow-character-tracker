@@ -75,7 +75,8 @@ sealed class FlavorViewModel : Observable
     bool reloadNeeded;
     public bool ReloadNeeded { get => reloadNeeded; set => Set(ref reloadNeeded, value); }
     DateTime settingsWrittenAt;
-    public ICommand DismissReloadCommand => new RelayCommand(_ => ReloadNeeded = false);
+    ICommand? dismissReload;
+    public ICommand DismissReloadCommand => dismissReload ??= new RelayCommand(_ => ReloadNeeded = false);
 
     void HintReload()
     {
@@ -326,8 +327,9 @@ sealed class FlavorViewModel : Observable
 
     string? pendingPreset;
     public bool ConfirmPreset => pendingPreset is not null;
-    public ICommand ConfirmPresetCommand => new RelayCommand(_ => { if (pendingPreset is { } key) ApplyPreset(key); });
-    public ICommand CancelPresetCommand => new RelayCommand(_ => { pendingPreset = null; PresetChanged(); });
+    ICommand? confirmPreset, cancelPreset;
+    public ICommand ConfirmPresetCommand => confirmPreset ??= new RelayCommand(_ => { if (pendingPreset is { } key) ApplyPreset(key); });
+    public ICommand CancelPresetCommand => cancelPreset ??= new RelayCommand(_ => { pendingPreset = null; PresetChanged(); });
 
     void PickPreset(string key)
     {
@@ -371,15 +373,18 @@ sealed class FlavorViewModel : Observable
     }
     public bool DiscordOpen => openPlace == "discord";
     public bool StreamOpen => openPlace == "stream";
-    public ICommand TogglePlaceCommand => new RelayCommand(p => OpenPlace = OpenPlace == (string)p! ? "" : (string)p!);
+    ICommand? togglePlace;
+    public ICommand TogglePlaceCommand => togglePlace ??= new RelayCommand(p => OpenPlace = OpenPlace == (string)p! ? "" : (string)p!);
 
     // The Sharing page's fold: the table opens by itself when the choices are custom (Advanced is always open).
     bool? showCustomize;
     public bool ShowCustomize { get => showCustomize ??= IsCustom; set { showCustomize = value; Raise(nameof(ShowCustomize)); } }
-    public ICommand ToggleCustomizeCommand => new RelayCommand(_ => ShowCustomize = !ShowCustomize);
+    ICommand? toggleCustomize;
+    public ICommand ToggleCustomizeCommand => toggleCustomize ??= new RelayCommand(_ => ShowCustomize = !ShowCustomize);
 
     // Opens the kept event screenshots (EventShots) in Explorer, made first if none are kept yet.
-    public ICommand OpenShotsCommand => new RelayCommand(_ =>
+    ICommand? openShots;
+    public ICommand OpenShotsCommand => openShots ??= new RelayCommand(_ =>
     {
         if (flavorDir is null) return;
         var dir = EventShots.Dir(flavorDir);
@@ -716,8 +721,9 @@ sealed class FlavorViewModel : Observable
     public bool TrackThis { get => IsOn; set { if (value) TurnOn(); else TurnOff(); } }
     public bool CanToggle => IsOff || main.FlavorTabs.Any(t => t != this && t.IsOn);
 
-    public ICommand TurnOnCommand => new RelayCommand(_ => TurnOn());
-    public ICommand RemoveAddonCommand => new RelayCommand(_ => RemoveAddon());
+    ICommand? turnOn, removeAddon;
+    public ICommand TurnOnCommand => turnOn ??= new RelayCommand(_ => TurnOn());
+    public ICommand RemoveAddonCommand => removeAddon ??= new RelayCommand(_ => RemoveAddon());
 
     // The game is off but the addon is still in its AddOns folder (from before), so it still saves
     // data and takes instant-post shots in game. Only checked where the folder is already known.
