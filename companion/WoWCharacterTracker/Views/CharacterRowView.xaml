@@ -22,7 +22,7 @@
                 <DockPanel>
                   <Grid DockPanel.Dock="Left" Width="42" Height="42" Margin="0,0,12,0">
                     <Ellipse Fill="{Binding ClassSoftBrush}" Stroke="{StaticResource Glint}"/>
-                    <TextBlock Text="{Binding Initial}" Foreground="{Binding ClassBrush}" FontSize="17" FontWeight="Bold"
+                    <TextBlock Text="{Binding Initial}" Foreground="{Binding ClassBrush}" FontSize="{StaticResource FontHeading}" FontWeight="Bold"
                                HorizontalAlignment="Center" VerticalAlignment="Center"/>
                     <Image Source="{Binding PictureUrl, Converter={StaticResource WebImage}}" Stretch="UniformToFill">
                       <Image.Clip>
@@ -49,22 +49,22 @@
                               ToolTip="{Binding MainTagTip}" Visibility="{Binding ShowsMainTag, Converter={StaticResource Visible}}">
                         <Image Source="{StaticResource Crown}" Width="15" Height="12" AutomationProperties.Name="Main character"/>
                       </Border>
-                      <TextBlock Style="{StaticResource TrimmedText}" Text="{Binding FullName}" Foreground="{Binding ClassBrush}" FontSize="15" FontWeight="SemiBold"/>
+                      <TextBlock Style="{StaticResource TrimmedText}" Text="{Binding FullName}" Foreground="{Binding ClassBrush}" FontSize="{StaticResource FontHeading}" FontWeight="SemiBold"/>
                     </DockPanel>
                     <!-- On a narrow window the tag wraps under the realm, and the realm trims when even alone it doesn't fit. -->
                     <WrapPanel Margin="0,2,0,0">
                       <DockPanel Margin="0,0,8,0">
-                        <TextBlock Style="{StaticResource Icon}" Text="&#xE774;" Foreground="{StaticResource Dim}" FontSize="11" Margin="0,0,5,0"/>
-                        <TextBlock Style="{StaticResource TrimmedText}" Text="{Binding RealmText}" Foreground="{StaticResource Dim}" FontSize="12"/>
+                        <TextBlock Style="{StaticResource Icon}" Text="&#xE774;" Foreground="{StaticResource Dim}" FontSize="{StaticResource FontCaption}" Margin="0,0,5,0"/>
+                        <TextBlock Style="{StaticResource TrimmedText}" Text="{Binding RealmText}" Foreground="{StaticResource Dim}" FontSize="{StaticResource FontSmall}"/>
                       </DockPanel>
-                      <Border Padding="6,1" CornerRadius="4" VerticalAlignment="Center"
+                      <Border Padding="6,1" CornerRadius="{StaticResource RadiusS}" VerticalAlignment="Center"
                               Background="{StaticResource RedSoft}" Visibility="{Binding Tag, Converter={StaticResource VisibleIfSet}}">
-                        <TextBlock Text="{Binding Tag}" FontSize="11" FontWeight="Bold" Foreground="{StaticResource Red}"/>
+                        <TextBlock Text="{Binding Tag}" FontSize="{StaticResource FontCaption}" FontWeight="Bold" Foreground="{StaticResource Red}"/>
                       </Border>
                       <!-- A friend's character (Friends page): whose it is. -->
                       <DockPanel Visibility="{Binding IsFriend, Converter={StaticResource Visible}}">
-                        <TextBlock Style="{StaticResource Icon}" Text="&#xE716;" Foreground="{StaticResource Dim}" FontSize="11" Margin="0,0,5,0"/>
-                        <TextBlock Style="{StaticResource TrimmedText}" Text="{Binding FriendName}" Foreground="{StaticResource Dim}" FontSize="12"/>
+                        <TextBlock Style="{StaticResource Icon}" Text="&#xE716;" Foreground="{StaticResource Dim}" FontSize="{StaticResource FontCaption}" Margin="0,0,5,0"/>
+                        <TextBlock Style="{StaticResource TrimmedText}" Text="{Binding FriendName}" Foreground="{StaticResource Dim}" FontSize="{StaticResource FontSmall}"/>
                       </DockPanel>
                     </WrapPanel>
                   </StackPanel>
@@ -72,31 +72,31 @@
 
                 <!-- DockPanel, not a horizontal StackPanel: it keeps the texts inside the column (long ones trim) instead of running into the level. -->
                 <DockPanel Grid.Column="1" VerticalAlignment="Center" Margin="0,0,6,0">
-                  <Border Width="22" Height="22" CornerRadius="4" ClipToBounds="True" Margin="0,0,8,0" VerticalAlignment="Center" ToolTip="{Binding SpecIconTip}"
+                  <Border Width="22" Height="22" CornerRadius="{StaticResource RadiusS}" ClipToBounds="True" Margin="0,0,8,0" VerticalAlignment="Center" ToolTip="{Binding SpecIconTip}"
                           Visibility="{Binding SpecIconUrl, Converter={StaticResource VisibleIfSet}}">
                     <Image Source="{Binding SpecIconUrl, Converter={StaticResource WebImage}}" RenderOptions.BitmapScalingMode="HighQuality"/>
                   </Border>
                   <StackPanel VerticalAlignment="Center">
-                    <TextBlock Text="{Binding ClassName}" Foreground="{Binding ClassBrush}" FontWeight="Medium" FontSize="13" TextTrimming="CharacterEllipsis"/>
-                    <TextBlock Text="{Binding Spec}" Foreground="{StaticResource Dim}" FontSize="11" TextTrimming="CharacterEllipsis"
+                    <TextBlock Text="{Binding ClassName}" Foreground="{Binding ClassBrush}" FontWeight="Medium" FontSize="{StaticResource FontBody}" TextTrimming="CharacterEllipsis"/>
+                    <TextBlock Text="{Binding Spec}" Foreground="{StaticResource Dim}" FontSize="{StaticResource FontCaption}" TextTrimming="CharacterEllipsis"
                                Visibility="{Binding Spec, Converter={StaticResource VisibleIfSet}}"/>
                   </StackPanel>
                 </DockPanel>
 
                 <StackPanel Grid.Column="2" VerticalAlignment="Center" HorizontalAlignment="Left" ToolTip="{Binding LevelPercentTip}">
                   <Border Style="{StaticResource Pill}">
-                    <TextBlock Text="{Binding Level}" FontFamily="{StaticResource Mono}" FontSize="13" Foreground="{StaticResource TextSoft}"/>
+                    <TextBlock Text="{Binding Level}" FontFamily="{StaticResource Mono}" FontSize="{StaticResource FontBody}" Foreground="{StaticResource TextSoft}"/>
                   </Border>
-                  <TextBlock Text="{Binding LevelPercentText}" Foreground="{StaticResource Dim}" FontSize="11" Margin="0,2,0,0" HorizontalAlignment="Center"
+                  <TextBlock Text="{Binding LevelPercentText}" Foreground="{StaticResource Dim}" FontSize="{StaticResource FontCaption}" Margin="0,2,0,0" HorizontalAlignment="Center"
                              Visibility="{Binding LevelPercentText, Converter={StaticResource VisibleIfSet}}"/>
                 </StackPanel>
 
                 <!-- The item level, and a pin right of it on your pinned characters. -->
                 <StackPanel Grid.Column="3" Orientation="Horizontal" VerticalAlignment="Center">
                   <Border Style="{StaticResource Pill}" Background="{DynamicResource BlueBadge}" BorderBrush="{DynamicResource BlueBadgeLine}">
-                    <TextBlock Text="{Binding ItemLevelText}" FontFamily="{StaticResource Mono}" FontSize="13" Foreground="{DynamicResource BlueText}"/>
+                    <TextBlock Text="{Binding ItemLevelText}" FontFamily="{StaticResource Mono}" FontSize="{StaticResource FontBody}" Foreground="{DynamicResource BlueText}"/>
                   </Border>
-                  <TextBlock Style="{StaticResource Icon}" Text="&#xE718;" FontSize="12" Foreground="{StaticResource Dim}" Margin="6,0,0,0" VerticalAlignment="Center"
+                  <TextBlock Style="{StaticResource Icon}" Text="&#xE718;" FontSize="{StaticResource FontSmall}" Foreground="{StaticResource Dim}" Margin="6,0,0,0" VerticalAlignment="Center"
                              ToolTip="Pinned: it stays at the top of your list" Visibility="{Binding IsPinned, Converter={StaticResource Visible}}"/>
                 </StackPanel>
 
@@ -106,8 +106,8 @@
                   <TextBlock Text="-" Foreground="{StaticResource Dim}" Visibility="{Binding HasMoney, Converter={StaticResource Hidden}}"/>
                 </Grid>
                 <StackPanel Grid.Column="5" VerticalAlignment="Center">
-                  <TextBlock Text="{Binding LastSeenText}" Foreground="{StaticResource Muted}" FontSize="13"/>
-                  <TextBlock Text="{Binding PlayedLine}" Foreground="{StaticResource Dim}" FontSize="11" Margin="0,2,0,0"
+                  <TextBlock Text="{Binding LastSeenText}" Foreground="{StaticResource Muted}" FontSize="{StaticResource FontBody}"/>
+                  <TextBlock Text="{Binding PlayedLine}" Foreground="{StaticResource Dim}" FontSize="{StaticResource FontCaption}" Margin="0,2,0,0"
                              Visibility="{Binding PlayedLine, Converter={StaticResource VisibleIfSet}}"/>
                 </StackPanel>
               </Grid>

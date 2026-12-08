@@ -11,7 +11,7 @@
         <RowDefinition Height="*"/>
       </Grid.RowDefinitions>
       <Border Background="{DynamicResource CardHeader}" BorderBrush="{DynamicResource Line}" BorderThickness="0,0,0,1" CornerRadius="12,12,0,0" Padding="24,12">
-        <TextBlock FontSize="12" Foreground="{StaticResource Muted}" TextWrapping="Wrap"
+        <TextBlock FontSize="{StaticResource FontSmall}" Foreground="{StaticResource Muted}" TextWrapping="Wrap"
                    Text="Who has which profession, yours and your friends', and how far along. Skill updates on /reload, logout and when a character checks in. Open a profession once in game, then click the character for its recipes."/>
       </Border>
       <views:ProfessionsView Grid.Row="1" DataContext="{Binding Professions}"/>

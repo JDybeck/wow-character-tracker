@@ -4,7 +4,7 @@
              xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
              xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml">
   <StackPanel Margin="0,12,0,0">
-    <TextBlock Text="NOTES, ALSO SHOWN IN GAME" Foreground="{StaticResource Muted}" FontSize="11" FontWeight="SemiBold"/>
+    <TextBlock Text="NOTES, ALSO SHOWN IN GAME" Foreground="{StaticResource Muted}" FontSize="{StaticResource FontCaption}" FontWeight="SemiBold"/>
     <TextBlock Style="{StaticResource Hint}" Margin="0,4,0,10" TextWrapping="Wrap">
       <Run Text="Anything you want to keep track of for this character: gear to farm, quests, plans. Saved as you type."/>
       <LineBreak/>

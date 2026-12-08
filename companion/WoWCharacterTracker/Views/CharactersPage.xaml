@@ -10,10 +10,10 @@
   <UserControl.Resources>
     <!-- The open character's details: the tab strip, then only the open tab's view. -->
     <DataTemplate x:Key="CharacterDetails" DataType="{x:Type vm:CharacterRow}">
-      <Border Margin="24,0,24,16" Padding="18,2,18,16" CornerRadius="10" Background="{DynamicResource HeaderSoft}" BorderBrush="{DynamicResource Line}" BorderThickness="1" ui:Motion.Reveal="True">
+      <Border Margin="24,0,24,16" Padding="18,2,18,16" CornerRadius="{StaticResource RadiusL}" Background="{DynamicResource HeaderSoft}" BorderBrush="{DynamicResource Line}" BorderThickness="1" ui:Motion.Reveal="True">
         <Grid>
         <!-- A faint faction glow along the top, out to the frame (the negative margin undoes the padding). -->
-        <Border Height="70" Margin="-18,-2,-18,0" VerticalAlignment="Top" CornerRadius="9,9,0,0" Background="{Binding FactionGlow}" IsHitTestVisible="False"/>
+        <Border Height="70" Margin="-18,-2,-18,0" VerticalAlignment="Top" CornerRadius="10,10,0,0" Background="{Binding FactionGlow}" IsHitTestVisible="False"/>
         <StackPanel>
           <Border Margin="0,2,0,2">
             <StackPanel Orientation="Horizontal">
@@ -93,11 +93,11 @@
               Padding="24,10" Visibility="{Binding ShowsFooter, Converter={StaticResource Visible}}">
         <StackPanel Orientation="Horizontal">
           <Image Source="{StaticResource GoldBag}" Width="22" Height="22" Margin="0,0,8,0" VerticalAlignment="Center"/>
-          <TextBlock Text="{Binding TotalGoldText}" Foreground="{StaticResource TextSoft}" FontSize="13" Margin="0,0,10,0" VerticalAlignment="Center"/>
+          <TextBlock Text="{Binding TotalGoldText}" Foreground="{StaticResource TextSoft}" FontSize="{StaticResource FontBody}" Margin="0,0,10,0" VerticalAlignment="Center"/>
           <ItemsControl ItemsSource="{Binding TotalCoins}" ItemTemplate="{StaticResource CoinTemplate}" ItemsPanel="{StaticResource Row}" VerticalAlignment="Center"/>
-          <TextBlock Style="{StaticResource Icon}" Text="&#xE823;" Foreground="{StaticResource Dim}" FontSize="13" Margin="18,0,8,0"
+          <TextBlock Style="{StaticResource Icon}" Text="&#xE823;" Foreground="{StaticResource Dim}" FontSize="{StaticResource FontBody}" Margin="18,0,8,0"
                      Visibility="{Binding TotalPlayedText, Converter={StaticResource VisibleIfSet}}"/>
-          <TextBlock Text="{Binding TotalPlayedText}" Foreground="{StaticResource TextSoft}" FontSize="13" VerticalAlignment="Center"/>
+          <TextBlock Text="{Binding TotalPlayedText}" Foreground="{StaticResource TextSoft}" FontSize="{StaticResource FontBody}" VerticalAlignment="Center"/>
           <!-- Characters with Ignore tracking on; only there while there are some. -->
           <ToggleButton x:Name="IgnoredButton" AutomationProperties.Name="{Binding IgnoredText}" IsChecked="{Binding ShowIgnored}" Cursor="Hand" FocusVisualStyle="{x:Null}" Margin="18,0,0,0" VerticalAlignment="Center"
                         ToolTip="Characters you stopped tracking. They're not in the list or the totals, and nothing is posted for them."
@@ -105,13 +105,13 @@
             <ToggleButton.Template>
               <ControlTemplate TargetType="ToggleButton">
                 <Grid>
-                  <Border x:Name="Bd" Padding="9,3" CornerRadius="7" BorderThickness="1" BorderBrush="{DynamicResource Line}" Background="Transparent">
+                  <Border x:Name="Bd" Padding="9,3" CornerRadius="{StaticResource RadiusM}" BorderThickness="1" BorderBrush="{DynamicResource Line}" Background="Transparent">
                     <StackPanel Orientation="Horizontal">
-                      <TextBlock Style="{StaticResource Icon}" Text="&#xE8F8;" FontSize="12" Foreground="{StaticResource Dim}" Margin="0,0,6,0" VerticalAlignment="Center"/>
-                      <TextBlock Text="{Binding IgnoredText}" FontSize="12" Foreground="{StaticResource TextSoft}" VerticalAlignment="Center"/>
+                      <TextBlock Style="{StaticResource Icon}" Text="&#xE8F8;" FontSize="{StaticResource FontSmall}" Foreground="{StaticResource Dim}" Margin="0,0,6,0" VerticalAlignment="Center"/>
+                      <TextBlock Text="{Binding IgnoredText}" FontSize="{StaticResource FontSmall}" Foreground="{StaticResource TextSoft}" VerticalAlignment="Center"/>
                     </StackPanel>
                   </Border>
-                  <Border x:Name="Ring" Style="{StaticResource FocusRingBorder}" CornerRadius="7"/>
+                  <Border x:Name="Ring" Style="{StaticResource FocusRingBorder}" CornerRadius="{StaticResource RadiusM}"/>
                 </Grid>
                 <ControlTemplate.Triggers>
                   <Trigger Property="IsMouseOver" Value="True"><Setter TargetName="Bd" Property="Background" Value="{DynamicResource Hover}"/></Trigger>
@@ -125,7 +125,7 @@
           </ToggleButton>
           <Popup x:Name="IgnoredPopup" IsOpen="{Binding ShowIgnored}" StaysOpen="False" PlacementTarget="{Binding ElementName=IgnoredButton}" Placement="Top"
                  VerticalOffset="-6" AllowsTransparency="True" PopupAnimation="Fade">
-            <Border Width="320" Padding="14,12" Background="{DynamicResource Card}" BorderBrush="{DynamicResource Line}" BorderThickness="1" CornerRadius="10">
+            <Border Width="320" Padding="14,12" Background="{DynamicResource Card}" BorderBrush="{DynamicResource Line}" BorderThickness="1" CornerRadius="{StaticResource RadiusL}">
               <StackPanel>
                 <TextBlock Text="Ignored characters" FontWeight="SemiBold" Foreground="White"/>
                 <TextBlock Style="{StaticResource Hint}" Margin="0,2,0,8" Text="Not tracked: nothing is posted, announced or shared for them."/>
@@ -135,11 +135,11 @@
                       <DockPanel Margin="0,4">
                         <Button DockPanel.Dock="Right" Style="{StaticResource GhostButton}" Padding="10,3" ToolTip="Track this character again"
                                 Command="{Binding DataContext.TrackAgainCommand, RelativeSource={RelativeSource AncestorType=ItemsControl}}" CommandParameter="{Binding}">
-                          <TextBlock Text="Track again" FontSize="12" Foreground="{DynamicResource BlueText}"/>
+                          <TextBlock Text="Track again" FontSize="{StaticResource FontSmall}" Foreground="{DynamicResource BlueText}"/>
                         </Button>
                         <StackPanel VerticalAlignment="Center">
-                          <TextBlock Text="{Binding FullName}" Foreground="{Binding ClassBrush}" FontSize="13" FontWeight="SemiBold"/>
-                          <TextBlock FontSize="11" Foreground="{StaticResource Dim}"><Run Text="Level "/><Run Text="{Binding Level, Mode=OneWay}"/><Run Text=" "/><Run Text="{Binding ClassName, Mode=OneWay}"/></TextBlock>
+                          <TextBlock Text="{Binding FullName}" Foreground="{Binding ClassBrush}" FontSize="{StaticResource FontBody}" FontWeight="SemiBold"/>
+                          <TextBlock FontSize="{StaticResource FontCaption}" Foreground="{StaticResource Dim}"><Run Text="Level "/><Run Text="{Binding Level, Mode=OneWay}"/><Run Text=" "/><Run Text="{Binding ClassName, Mode=OneWay}"/></TextBlock>
                         </StackPanel>
                       </DockPanel>
                     </DataTemplate>
@@ -216,9 +216,9 @@
       <!-- Empty state -->
       <StackPanel Grid.Row="1" VerticalAlignment="Center" HorizontalAlignment="Center" MaxWidth="420"
                   Visibility="{Binding HasCharacters, Converter={StaticResource Hidden}}">
-        <TextBlock Style="{StaticResource Icon}" Text="&#xE77B;" FontSize="34" Foreground="{StaticResource Faint}" HorizontalAlignment="Center"/>
-        <TextBlock Text="No characters yet" FontSize="16" FontWeight="SemiBold" HorizontalAlignment="Center" Margin="0,10,0,4"/>
-        <TextBlock Foreground="{StaticResource Muted}" FontSize="13" TextWrapping="Wrap" TextAlignment="Center"
+        <TextBlock Style="{StaticResource Icon}" Text="&#xE77B;" FontSize="{StaticResource FontHero}" Foreground="{StaticResource Faint}" HorizontalAlignment="Center"/>
+        <TextBlock Text="No characters yet" FontSize="{StaticResource FontHeading}" FontWeight="SemiBold" HorizontalAlignment="Center" Margin="0,10,0,4"/>
+        <TextBlock Foreground="{StaticResource Muted}" FontSize="{StaticResource FontBody}" TextWrapping="Wrap" TextAlignment="Center"
                    Text="Log in to a character in this game version and type /reload (or log out). Your characters show up here after that."/>
       </StackPanel>
     </Grid>

@@ -26,7 +26,7 @@
       <StackPanel Margin="26,22" MaxWidth="900" HorizontalAlignment="Left">
         <DockPanel>
           <Button DockPanel.Dock="Right" Style="{StaticResource GhostButton}" Content="Back" Command="{Binding BackCommand}" ToolTip="Back to Settings" VerticalAlignment="Top"/>
-          <TextBlock Text="{Binding Title}" FontSize="18" FontWeight="SemiBold" Foreground="White"/>
+          <TextBlock Text="{Binding Title}" FontSize="{StaticResource FontTitle}" FontWeight="SemiBold" Foreground="White"/>
         </DockPanel>
         <TextBlock Style="{StaticResource Hint}" Margin="0,4,0,18" TextWrapping="Wrap" Text="{Binding HowText}"/>
 
@@ -40,14 +40,14 @@
                 <DataTemplate DataType="{x:Type vm:DataCharacter}">
                   <CheckBox IsChecked="{Binding IsOn}" AutomationProperties.Name="{Binding Name}" Margin="0,0,0,8" ToolTip="Ticked gets removed">
                     <StackPanel>
-                      <TextBlock Text="{Binding Name}" FontWeight="SemiBold" FontSize="13" Foreground="{StaticResource Text}"/>
+                      <TextBlock Text="{Binding Name}" FontWeight="SemiBold" FontSize="{StaticResource FontBody}" Foreground="{StaticResource Text}"/>
                       <TextBlock Style="{StaticResource Hint}" Text="{Binding Detail}"/>
                     </StackPanel>
                   </CheckBox>
                 </DataTemplate>
               </ItemsControl.ItemTemplate>
             </ItemsControl>
-            <TextBlock Text="{Binding CharactersText}" FontSize="12" Foreground="{StaticResource TextSoft}" TextWrapping="Wrap" Margin="0,4,0,10"/>
+            <TextBlock Text="{Binding CharactersText}" FontSize="{StaticResource FontSmall}" Foreground="{StaticResource TextSoft}" TextWrapping="Wrap" Margin="0,4,0,10"/>
             <Button Style="{StaticResource ButtonBase}" Padding="12,5" HorizontalAlignment="Left" Content="Remove characters..." Command="{Binding AskCommand}" CommandParameter="chars"
                     ToolTip="Asks first" IsEnabled="{Binding HasPickedCharacters}"
                     Visibility="{Binding Confirming, Converter={StaticResource PageIs}, ConverterParameter=|history|friends}"/>
@@ -78,7 +78,7 @@
               </StackPanel>
             </DockPanel>
             <ItemsControl ItemsSource="{Binding HistoryKinds}" ItemsPanel="{StaticResource Wrap}" ItemTemplate="{StaticResource ChipTemplate}"/>
-            <TextBlock Text="{Binding HistoryText}" FontSize="12" Foreground="{StaticResource TextSoft}" TextWrapping="Wrap" Margin="0,4,0,10"/>
+            <TextBlock Text="{Binding HistoryText}" FontSize="{StaticResource FontSmall}" Foreground="{StaticResource TextSoft}" TextWrapping="Wrap" Margin="0,4,0,10"/>
             <Button Style="{StaticResource ButtonBase}" Padding="12,5" HorizontalAlignment="Left" Content="Remove old history..." Command="{Binding AskCommand}" CommandParameter="history"
                     ToolTip="Asks first" Visibility="{Binding Confirming, Converter={StaticResource PageIs}, ConverterParameter=|chars|friends}"/>
             <StackPanel Orientation="Horizontal" Visibility="{Binding Confirming, Converter={StaticResource PageIs}, ConverterParameter=history}">
@@ -106,7 +106,7 @@
                 <TextBlock Style="{StaticResource Hint}" Text="Their characters you haven't heard from in that long, or all of them. Your friends list and sharing choices stay."/>
               </StackPanel>
             </DockPanel>
-            <TextBlock Text="{Binding FriendsText}" FontSize="12" Foreground="{StaticResource TextSoft}" TextWrapping="Wrap" Margin="0,0,0,10"/>
+            <TextBlock Text="{Binding FriendsText}" FontSize="{StaticResource FontSmall}" Foreground="{StaticResource TextSoft}" TextWrapping="Wrap" Margin="0,0,0,10"/>
             <Button Style="{StaticResource ButtonBase}" Padding="12,5" HorizontalAlignment="Left" Content="Remove friends' data..." Command="{Binding AskCommand}" CommandParameter="friends"
                     ToolTip="Asks first" IsEnabled="{Binding HasFriendsToRemove}" Visibility="{Binding Confirming, Converter={StaticResource PageIs}, ConverterParameter=|chars|history}"/>
             <StackPanel Orientation="Horizontal" Visibility="{Binding Confirming, Converter={StaticResource PageIs}, ConverterParameter=friends}">
