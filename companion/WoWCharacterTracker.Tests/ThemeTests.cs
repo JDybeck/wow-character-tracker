@@ -179,6 +179,192 @@ public class ThemeTests
         }
     }
 
+    // ---- Design tokens: colors, the type scale and corner radii come from Palette.xaml ----
+
+    // Brush properties a color literal could be typed into.
+    static readonly string[] ColorProperties = ["Foreground", "Background", "BorderBrush", "TextElement.Foreground", "Fill", "Stroke", "CaretBrush"];
+
+    // The game's own colors and brands look the same on every theme, as they do in the game and on
+    // the web, so they stay literal (with a comment where they're used).
+    static readonly Dictionary<string, string> LiteralColors = new(StringComparer.OrdinalIgnoreCase)
+    {
+        ["#1EFF00"] = "WoW's uncommon green (enchants, set bonuses, equipped)",
+        ["#FFD100"] = "WoW's gold (a currency's name)",
+        ["#9146FF"] = "Twitch's purple (the maker's channel link)",
+    };
+
+    // A hex color in a view or style can't follow the game's theme (Ui/Theme recolors Palette.xaml's
+    // brushes only) and drifts from the tokens; use a Palette.xaml brush instead.
+    [Fact]
+    public void Views_and_styles_take_colors_from_the_palette()
+    {
+        var found = new List<string>();
+        foreach (var (file, doc) in AppXaml.All().Where(x => x.File != "Themes/Palette.xaml"))
+            foreach (var (e, property, value) in AppXaml.PropertyValues(doc, ColorProperties))
+                if (value.StartsWith('#') && !LiteralColors.ContainsKey(value))
+                    found.Add($"{file}:{AppXaml.Line(e)} {property}=\"{value}\" is a literal color: use a Palette.xaml brush");
+        Assert.True(found.Count == 0, string.Join(Environment.NewLine, found));
+    }
+
+    // The type scale (Palette.xaml): 11 is the smallest text (PR 153), 24 and 34 are for display.
+    static readonly double[] TypeScale = [11, 12, 13, 15, 20, 24, 34];
+    static readonly double[] RadiusSet = [4, 8, 10, 12];
+
+    static Dictionary<string, double> PaletteNumbers(string localName, string prefix) =>
+        AppXaml.Load("Themes/Palette.xaml").Doc.Root!.Elements()
+            .Where(e => e.Name.LocalName == localName && ((string?)e.Attribute(AppXaml.X + "Key"))?.StartsWith(prefix, StringComparison.Ordinal) == true)
+            .ToDictionary(e => (string)e.Attribute(AppXaml.X + "Key")!, e => double.Parse(e.Value, System.Globalization.CultureInfo.InvariantCulture));
+
+    [Fact]
+    public void Palette_defines_the_type_scale_and_the_radii()
+    {
+        var fonts = PaletteNumbers("Double", "Font");
+        Assert.True(fonts.Values.Order().SequenceEqual(TypeScale), $"Palette.xaml's Font* sizes are [{string.Join(", ", fonts.Values.Order())}], expected [{string.Join(", ", TypeScale)}]");
+        var radii = PaletteNumbers("CornerRadius", "Radius");
+        Assert.True(radii.Values.Order().SequenceEqual(RadiusSet), $"Palette.xaml's Radius* values are [{string.Join(", ", radii.Values.Order())}], expected [{string.Join(", ", RadiusSet)}]");
+    }
+
+    // Every text size is a step on the type scale. Icon glyphs keep their own sizes (picked to sit
+    // with the text beside them); so may a text glyph (the sort arrow) with a comment saying so.
+    [Fact]
+    public void Font_sizes_come_from_the_type_scale()
+    {
+        var keys = PaletteNumbers("Double", "Font").Keys.ToHashSet();
+        var found = new List<string>();
+        foreach (var (file, doc) in AppXaml.All())
+            foreach (var (e, property, value) in AppXaml.PropertyValues(doc, ["FontSize", "TextElement.FontSize"]))
+            {
+                if (AppXaml.ResourceKey(value) is { } key)
+                {
+                    if (!keys.Contains(key)) found.Add($"{file}:{AppXaml.Line(e)} {property} uses {key}, which isn't on the type scale");
+                }
+                else if (!AppXaml.IsGlyphTarget(e) && !AppXaml.HasCommentSaying(e, "glyph"))
+                    found.Add($"{file}:{AppXaml.Line(e)} {property}=\"{value}\" is a raw size: use a Font* size from Palette.xaml");
+            }
+        Assert.True(found.Count == 0, string.Join(Environment.NewLine, found));
+    }
+
+    // Corners are 4, 8, 10 or 12 (Radius* in Palette.xaml). Literals are fine for a circle (half its
+    // size) and for corners rounded on some sides only, from the same set ("12,12,0,0").
+    [Fact]
+    public void Corner_radii_come_from_the_radius_set()
+    {
+        var keys = PaletteNumbers("CornerRadius", "Radius").Keys.ToHashSet();
+        var found = new List<string>();
+        foreach (var (file, doc) in AppXaml.All())
+            foreach (var (e, property, value) in AppXaml.PropertyValues(doc, ["CornerRadius"]))
+            {
+                if (AppXaml.ResourceKey(value) is { } key)
+                {
+                    if (!keys.Contains(key)) found.Add($"{file}:{AppXaml.Line(e)} CornerRadius uses {key}, which isn't a Radius* token");
+                    continue;
+                }
+                if (value.StartsWith('{')) continue; // a binding
+                var parts = value.Split(',').Select(v => double.Parse(v, System.Globalization.CultureInfo.InvariantCulture)).ToArray();
+                var circle = parts.Length == 1 && (string?)e.Attribute("Width") == (string?)e.Attribute("Height")
+                    && double.TryParse((string?)e.Attribute("Width"), System.Globalization.CultureInfo.InvariantCulture, out var size) && size == 2 * parts[0];
+                var sides = parts.Length == 4 && parts.All(v => v == 0 || RadiusSet.Contains(v));
+                if (!circle && !sides) found.Add($"{file}:{AppXaml.Line(e)} CornerRadius=\"{value}\" is a raw radius: use a Radius* token from Palette.xaml");
+            }
+        Assert.True(found.Count == 0, string.Join(Environment.NewLine, found));
+    }
+
+    // A StaticResource or DynamicResource key that's defined nowhere only fails when the window opens,
+    // on Windows: this finds it at test time (and on Linux, where WPF can't load the XAML).
+    [Fact]
+    public void Every_resource_key_the_xaml_uses_is_defined()
+    {
+        var all = AppXaml.All().ToList();
+        var defined = all.SelectMany(x => x.Doc.Descendants()).Select(e => (string?)e.Attribute(AppXaml.X + "Key")).OfType<string>().ToHashSet();
+        var missing = new List<string>();
+        foreach (var (file, doc) in all)
+            foreach (var e in doc.Descendants())
+                foreach (var a in e.Attributes())
+                    foreach (System.Text.RegularExpressions.Match m in System.Text.RegularExpressions.Regex.Matches(a.Value, @"\{(?:Static|Dynamic)Resource ([A-Za-z0-9_.]+)\}"))
+                        if (!defined.Contains(m.Groups[1].Value)) missing.Add($"{file}:{AppXaml.Line(e)} {a.Name.LocalName} uses {m.Groups[1].Value}, which no XAML file defines");
+        Assert.True(missing.Count == 0, string.Join(Environment.NewLine, missing));
+    }
+
+    // What Ui/Theme sets per game is what Palette.xaml defines, so a theme reaches every use.
+    [Fact]
+    public void Themes_set_only_palette_brushes()
+    {
+        var palette = PaletteBrushes();
+        foreach (var o in Theme.OptionsFor(Flavors.Retail))
+            foreach (var (key, hex, _) in Theme.Brushes(o.Colors))
+            {
+                Assert.True(palette.ContainsKey(key), $"{o.Key} sets {key}, which Palette.xaml doesn't define");
+                Assert.Matches("^#[0-9A-F]{6}$", hex);
+            }
+    }
+
+    // Colors text is set in. Each needs 4.5:1 on the cards, their headers and the page, on every theme
+    // (WCAG AA; large text could go to 3:1, but none of these needs to).
+    static readonly string[] TextTokens =
+        ["Text", "TextSoft", "Muted", "Dim", "InfoText", "Green", "Amber", "Red", "RedText", "Orange",
+         "BlueText", "BlueTextBright", "IndigoText", "IndigoTextBright", "Indigo"];
+
+    static Dictionary<string, string> PaletteBrushes() =>
+        AppXaml.Load("Themes/Palette.xaml").Doc.Root!.Elements(AppXaml.Wpf + "SolidColorBrush")
+            .ToDictionary(b => (string)b.Attribute(AppXaml.X + "Key")!, b => (string)b.Attribute("Color")!);
+
+    [Fact]
+    public void Text_colors_are_readable_on_every_theme()
+    {
+        var palette = PaletteBrushes();
+        var low = new List<string>();
+        void Check(string where, string token, string text, string background, string backgroundName)
+        {
+            Assert.True(text.Length == 7, $"{where}: {token} is {text}: text needs an opaque color");
+            if (Contrast(text, background) is var ratio and < 4.5) low.Add($"{where}: {token} {text} on {backgroundName} {background} is {ratio:0.00}:1, text needs 4.5:1");
+        }
+        foreach (var token in TextTokens)
+        {
+            Assert.True(palette.ContainsKey(token), $"{token} isn't in Palette.xaml");
+            foreach (var bg in new[] { "Card", "CardHeader", "Bg" }) Check("Palette.xaml", token, palette[token], palette[bg], bg);
+        }
+        foreach (var o in Theme.OptionsFor(Flavors.Retail))
+        {
+            var themed = Theme.Brushes(o.Colors).ToDictionary(b => b.Key, b => b.Hex);
+            foreach (var token in TextTokens)
+                foreach (var (bg, hex) in new[] { ("Card", o.Colors.Card), ("CardHeader", o.Colors.CardHeader), ("Bg", o.Colors.Bg) })
+                    Check(o.Key, token, themed.GetValueOrDefault(token) ?? palette[token], hex, bg);
+        }
+        Assert.True(low.Count == 0, string.Join(Environment.NewLine, low));
+    }
+
+    // Text is set in a text color, so the contrast check above covers it. Faint and Ghost are for
+    // icons and edges (3:1 is enough there), not words.
+    [Fact]
+    public void Text_uses_text_colors()
+    {
+        var found = new List<string>();
+        foreach (var (file, doc) in AppXaml.All())
+            foreach (var (e, property, value) in AppXaml.PropertyValues(doc, ["Foreground", "TextElement.Foreground"]))
+                if (AppXaml.ResourceKey(value) is { } key && !TextTokens.Contains(key) && !AppXaml.IsGlyphTarget(e))
+                    found.Add($"{file}:{AppXaml.Line(e)} {property} uses {key} for text: use a text color ({string.Join(", ", TextTokens)})");
+        Assert.True(found.Count == 0, string.Join(Environment.NewLine, found));
+    }
+
+    // WoW's rare and Shaman blue (#0070DD) is 3.9:1 on the cards. Words in a class or quality color
+    // bind the text brush (ClassTextBrush, TextBrush), which swaps in a readable blue; icon frames,
+    // rings and fills keep the game's color.
+    [Fact]
+    public void Class_and_quality_colored_text_uses_the_text_brush()
+    {
+        var found = new List<string>();
+        foreach (var (file, doc) in AppXaml.All())
+            foreach (var (e, property, value) in AppXaml.PropertyValues(doc, ["Foreground", "TextElement.Foreground"]))
+            {
+                var path = System.Text.RegularExpressions.Regex.Match(value, @"^\{Binding (?:Path=)?([A-Za-z.\[\]0-9]+)").Groups[1].Value;
+                var last = path.Split('.')[^1];
+                if (last is "ClassBrush" || path is "Brush" or "Info.Brush" or "Item.Brush" or "Row.Brush")
+                    if (!AppXaml.IsGlyphTarget(e) && AppXaml.DataType(e) is not "vm:ReputationRow" and not "vm:Coin")
+                        found.Add($"{file}:{AppXaml.Line(e)} {property} binds {path} for text: bind the text brush, which keeps the rare blue readable");
+            }
+        Assert.True(found.Count == 0, string.Join(Environment.NewLine, found));
+    }
+
     // WCAG contrast ratio of two #RRGGBB colors (parsed here, so it runs without WPF).
     static double Contrast(string a, string b)
     {
@@ -223,6 +409,56 @@ static class AppXaml
     }
 
     internal static int Line(XElement e) => ((IXmlLineInfo)e).LineNumber;
+
+    // Every place a property gets a value: an attribute on an element, or a style or trigger Setter
+    // (then the Setter is returned; IsGlyphTarget finds what it sets).
+    internal static IEnumerable<(XElement Element, string Property, string Value)> PropertyValues(XDocument doc, string[] properties)
+    {
+        foreach (var e in doc.Descendants())
+        {
+            if (e.Name == Wpf + "Setter")
+            {
+                if ((string?)e.Attribute("Property") is { } p && properties.Contains(p) && (string?)e.Attribute("Value") is { } v) yield return (e, p, v);
+                continue;
+            }
+            foreach (var a in e.Attributes())
+                if (a.Name.Namespace == XNamespace.None && properties.Contains(a.Name.LocalName)) yield return (e, a.Name.LocalName, a.Value);
+        }
+    }
+
+    // "Muted" for "{StaticResource Muted}" or "{DynamicResource Muted}", else null.
+    internal static string? ResourceKey(string value) =>
+        System.Text.RegularExpressions.Regex.Match(value, @"^\{(?:Static|Dynamic)Resource ([A-Za-z0-9_.]+)\}$") is { Success: true } m ? m.Groups[1].Value : null;
+
+    // An icon glyph: a TextBlock in the icon font, or a Setter on one (by TargetName, or in its style).
+    internal static bool IsGlyphTarget(XElement e)
+    {
+        if (e.Name == Wpf + "TextBlock") return IsIconText(e);
+        if (e.Name != Wpf + "Setter") return false;
+        if ((string?)e.Attribute("TargetName") is { } target)
+        {
+            var template = e.Ancestors().FirstOrDefault(a => a.Name.LocalName is "ControlTemplate" or "DataTemplate");
+            var named = template?.Descendants().FirstOrDefault(d => (string?)d.Attribute(X + "Name") == target);
+            return named is not null && IsGlyphTarget(named);
+        }
+        var style = e.Ancestors(Wpf + "Style").FirstOrDefault();
+        if (style is null) return false;
+        if (style.Parent is { Name.LocalName: "TextBlock.Style" } && style.Parent.Parent is { } owner) return IsIconText(owner);
+        if ((string?)style.Attribute("TargetType") is not "TextBlock") return false;
+        var names = ((string?)style.Attribute(X + "Key") ?? "") + ((string?)style.Attribute("BasedOn") ?? "");
+        return names.Contains("Icon", StringComparison.Ordinal) || names.Contains("Glyph", StringComparison.Ordinal)
+            || style.Elements(Wpf + "Setter").Any(s => (string?)s.Attribute("Property") == "FontFamily" && ((string?)s.Attribute("Value") ?? "").Contains("Icons", StringComparison.Ordinal));
+    }
+
+    // The XML comment right before an element says so (a literal kept on purpose, with its reason).
+    internal static bool HasCommentSaying(XElement e, string word) =>
+        e.NodesBeforeSelf().LastOrDefault(n => n is not XText t || !string.IsNullOrWhiteSpace(t.Value)) is XComment c
+        && c.Value.Contains(word, StringComparison.OrdinalIgnoreCase);
+
+    // The DataType of the DataTemplate an element is in ("vm:HighlightRow"), if any.
+    internal static string? DataType(XElement e) =>
+        (string?)e.Ancestors(Wpf + "DataTemplate").FirstOrDefault()?.Attribute("DataType") is { } t
+            ? t.Replace("{x:Type ", "").TrimEnd('}') : null;
 
     // The control or style a template belongs to: past property elements (Button.Template,
     // Setter.Value) and setters up to the Style, or to the control the template is set on.
@@ -279,7 +515,7 @@ static class AppXaml
         return false;
     }
 
-    static bool IsIconText(XElement text)
+    internal static bool IsIconText(XElement text)
     {
         var ownStyle = text.Element(Wpf + "TextBlock.Style")?.Element(Wpf + "Style");
         var style = (string?)text.Attribute("Style") ?? (string?)ownStyle?.Attribute("BasedOn") ?? "";
