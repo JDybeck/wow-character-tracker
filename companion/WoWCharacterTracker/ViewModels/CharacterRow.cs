@@ -193,7 +193,9 @@ sealed class CharacterRow : Observable
     public bool HasStats => Stats.Length > 0;
     public string FullName => Surname.Length > 0 ? $"{Name} {Surname}" : Name;
 
-    public string MoneyText => Money > 0 ? Format.Money(Money) : "-";
+    // What isn't known is left out (its cell or line hidden), never shown as "-" or "?": the no
+    // meaningless data rule. Sorting uses the numbers, not these texts.
+    public string? MoneyText => Money > 0 ? Format.Money(Money) : null; // the gold cell's tooltip
     public bool HasMoney => Money > 0;
     public IReadOnlyList<Coin> MoneyCoins => Coin.Full(Money);
     public IReadOnlyList<Coin> ShortCoins => Coin.Short(Money);
@@ -338,8 +340,8 @@ sealed class CharacterRow : Observable
     bool confirmRemove;
     public bool ConfirmRemove { get => confirmRemove; set => Set(ref confirmRemove, value); }
 
-    public string Initial => Name.Length > 0 ? Name[..1].ToUpperInvariant() : "?";
-    public string ItemLevelText => ItemLevel > 0 ? ItemLevel.ToString("0") : "-";
+    public string Initial => Name.Length > 0 ? Name[..1].ToUpperInvariant() : "";
+    public string ItemLevelText => ItemLevel > 0 ? ItemLevel.ToString("0") : "";
     public bool HasItemLevel => ItemLevel > 0;
     // The Overview's item level tile: opens the Gear and bags tab (a friend's Gear tab only when they
     // share gear; friends always share their item level).
@@ -354,11 +356,17 @@ sealed class CharacterRow : Observable
     public long LevelPercentAt { get; init; }
     public string LevelPercentText => LevelPercent is { } p ? $"{p}%" : "";
     public string? LevelPercentTip => LevelPercent is { } p ? $"{p}% into level {Level}, updated {Format.Ago(LevelPercentAt)}" : null;
-    public string PlayedText => Played > 0 ? Format.Played(Played) : "-";
+    public string PlayedText => Played > 0 ? Format.Played(Played) : "";
+    public bool ShowsPlayed => IsOwn && Played > 0;
     public string PlayedLine => Played > 0 ? $"{Format.Played(Played)} played" : "";
-    public string LastSeenText => Format.Ago(LastSeen) is { Length: > 0 } s ? s : "-";
-    public string TalentsText => Talents.Length > 0 ? Talents : "-";
-    public string ZoneText => Zone.Length > 0 ? Zone : "-";
+    public string LastSeenText => Format.Ago(LastSeen);
+    public string TalentsText => Talents;
+    public string ZoneText => Zone;
+    public bool HasZone => Zone.Length > 0;
+    // "Level 12 Warrior · Elwynn Forest", the zone only when known (Home's friends list).
+    public string LevelLine => $"Level {Level} {ClassName}".TrimEnd() + (HasZone ? $" · {Zone}" : "");
+    // A friend's group header: "last seen 2h ago  ·  updated 5m ago".
+    public string FriendSeenLine => LastSeenText.Length > 0 ? $"last seen {LastSeenText}  ·  {FriendSyncedText}" : FriendSyncedText;
     public string ZoneType { get; init; } = "";       // dungeon, raid, pvp, rest, zone (Places)
     Places.Kind? ZoneKind => Places.Of(Zone, ZoneType);
     public string? ZoneIconUrl => ZoneKind is { } k ? Wowhead.IconUrl(k.Icon, "small") : null;
@@ -515,7 +523,7 @@ sealed class CharacterRow : Observable
             var row = new CharacterRow
             {
                 Guid = guid,
-                Name = s?.Char is { Length: > 0 } n ? n : last?.Char ?? "?",
+                Name = Pick(s?.Char, last?.Char),
                 Realm = Realms.Of(guid, Pick(s?.Realm, last?.Realm)),
                 Level = level,
                 AtMaxLevel = atMax,
@@ -555,7 +563,8 @@ sealed class CharacterRow : Observable
                 Reputations = Newest(guid, c => c.Reputations),
                 Levels = levels
                     .OrderByDescending(e => e.Level)
-                    .Select(e => new LevelRow($"{e.Level - 1} to {e.Level}", e.Seconds > 0 ? Format.Duration(e.Seconds) : "?", e.Zone, When(e.At)))
+                    // A ding the addon couldn't time keeps its row (when and where), without a time.
+                    .Select(e => new LevelRow($"{e.Level - 1} to {e.Level}", e.Seconds > 0 ? Format.Duration(e.Seconds) : "", e.Zone, When(e.At)))
                     .ToList(),
                 Highlights = all
                     .Where(e => EventKinds.Highlights.Contains(e.Kind))

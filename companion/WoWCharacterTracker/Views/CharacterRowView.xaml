@@ -93,7 +93,7 @@
 
                 <!-- The item level, and a pin right of it on your pinned characters. -->
                 <StackPanel Grid.Column="3" Orientation="Horizontal" VerticalAlignment="Center">
-                  <Border Style="{StaticResource Pill}" Background="#4D1E3A8A" BorderBrush="#801D4ED8">
+                  <Border Style="{StaticResource Pill}" Background="#4D1E3A8A" BorderBrush="#801D4ED8" Visibility="{Binding HasItemLevel, Converter={StaticResource Visible}}">
                     <TextBlock Text="{Binding ItemLevelText}" FontFamily="{StaticResource Mono}" FontSize="13" Foreground="{DynamicResource BlueText}"/>
                   </Border>
                   <TextBlock Style="{StaticResource Icon}" Text="&#xE718;" FontSize="12" Foreground="{StaticResource Dim}" Margin="6,0,0,0" VerticalAlignment="Center"
@@ -103,7 +103,6 @@
                 <Grid Grid.Column="4" VerticalAlignment="Center" ToolTip="{Binding MoneyText}">
                   <ItemsControl ItemsSource="{Binding ShortCoins}" ItemTemplate="{StaticResource CoinTemplate}" ItemsPanel="{StaticResource Row}"
                                 Visibility="{Binding HasMoney, Converter={StaticResource Visible}}"/>
-                  <TextBlock Text="-" Foreground="{StaticResource Dim}" Visibility="{Binding HasMoney, Converter={StaticResource Hidden}}"/>
                 </Grid>
                 <StackPanel Grid.Column="5" VerticalAlignment="Center">
                   <TextBlock Text="{Binding LastSeenText}" Foreground="{StaticResource Muted}" FontSize="13"/>

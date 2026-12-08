@@ -871,3 +871,36 @@ public class DotNetRuntimeTests
         Assert.Empty(DotNetRuntime.Parse(""));
     }
 }
+
+// No meaningless data: what isn't known is left out (its cell or line hidden), never shown as "?" or "-".
+public class UnknownValuesTests
+{
+    static CharacterRow Row(TrackerData data) =>
+        CharacterRow.Build(data, Flavors.Forever, new GameLookup(Flavors.Forever, () => { })).Single();
+
+    static void NoPlaceholders(CharacterRow row)
+    {
+        string[] texts = [row.Name, row.Initial, row.ItemLevelText, row.MoneyText ?? "", row.PlayedText, row.LastSeenText,
+            row.TalentsText, row.ZoneText, row.LevelLine, .. row.Levels.SelectMany(l => new[] { l.LevelText, l.Took, l.Zone, l.When })];
+        Assert.All(texts, t => Assert.False(t.Trim() is "?" or "-" || t.EndsWith(" · ", StringComparison.Ordinal), $"\"{t}\""));
+    }
+
+    // Known only from a ding the addon couldn't time: no zone, gold, played, item level or talents.
+    [Fact]
+    public void An_unknown_time_gold_or_zone_shows_no_placeholder()
+    {
+        var ding = new Entry { Id = "d", Kind = "level", Guid = "Player-1-0000000A", Char = "Character A", Level = 12, At = 1_700_000_000 };
+        var row = Row(new TrackerData([ding], []));
+
+        NoPlaceholders(row);
+        Assert.Equal("", row.Levels.Single().Took); // the level row stays: it still says when
+        Assert.False(row.HasItemLevel);
+        Assert.False(row.HasZone);
+    }
+
+    // A saved character with nothing filled in, not even a name or when it was seen.
+    [Fact]
+    public void A_character_with_no_name_or_last_seen_shows_no_placeholder() =>
+        NoPlaceholders(Row(new TrackerData([], [new Snapshot("Player-1-0000000B", "", "Realm", 10, "Warrior", "WARRIOR", "Orc", "Orc", "male",
+            "", "", 0, 0, "", "", "", 0, false, "Normal")])));
+}

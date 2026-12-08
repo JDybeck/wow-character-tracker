@@ -233,7 +233,8 @@
               <TextBlock FontSize="13" Foreground="{StaticResource TextSoft}" Margin="0,2,0,0" TextTrimming="CharacterEllipsis">
                 <Run Text="Level"/> <Run Text="{Binding Level, Mode=OneWay}"/> <Run Text="{Binding Race, Mode=OneWay}"/> <Run Text="{Binding ClassName, Mode=OneWay}"/>
               </TextBlock>
-              <TextBlock Text="{Binding ZoneText}" FontSize="12" Foreground="{StaticResource Dim}" Margin="0,2,0,0" TextTrimming="CharacterEllipsis"/>
+              <TextBlock Text="{Binding ZoneText}" FontSize="12" Foreground="{StaticResource Dim}" Margin="0,2,0,0" TextTrimming="CharacterEllipsis"
+                         Visibility="{Binding HasZone, Converter={StaticResource Visible}}"/>
             </StackPanel>
           </DockPanel>
           </Button>
@@ -374,9 +375,7 @@
                     </StackPanel>
                     <StackPanel VerticalAlignment="Center">
                       <TextBlock Text="{Binding FullName}" Foreground="{Binding ClassBrush}" FontSize="13" FontWeight="SemiBold" TextTrimming="CharacterEllipsis"/>
-                      <TextBlock FontSize="11" Foreground="{StaticResource Dim}" TextTrimming="CharacterEllipsis">
-                        <Run Text="Level"/> <Run Text="{Binding Level, Mode=OneWay}"/> <Run Text="{Binding ClassName, Mode=OneWay}"/><Run Text=" · "/><Run Text="{Binding ZoneText, Mode=OneWay}"/>
-                      </TextBlock>
+                      <TextBlock Text="{Binding LevelLine}" FontSize="11" Foreground="{StaticResource Dim}" TextTrimming="CharacterEllipsis"/>
                     </StackPanel>
                   </DockPanel>
                 </Button>

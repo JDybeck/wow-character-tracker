@@ -532,7 +532,7 @@ sealed class FriendContactRow(string tag, FriendContact? got, FriendsViewModel o
 sealed record FriendCard(string Tag, string Name, CharacterRow Current, int Count, bool IsSelected)
 {
     public string CountText => Format.Count(Count, "character");
-    public string SeenText => $"seen {Current.LastSeenText} · {Current.FriendSyncedText}";
+    public string SeenText => Current.LastSeenText is { Length: > 0 } seen ? $"seen {seen} · {Current.FriendSyncedText}" : Current.FriendSyncedText;
     // When they last played any of their characters (the main can be an older one): "seen 18h ago" on the card.
     public long LastSeen { get; init; }
     public string LastSeenText => Format.Ago(LastSeen) is { Length: > 0 } s ? $"seen {s}" : "";
