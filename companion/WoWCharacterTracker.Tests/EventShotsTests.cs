@@ -80,6 +80,31 @@ public sealed class EventShotsTests : IDisposable
         Assert.Null(EventShots.Find(e with { Shot = false }));
     }
 
+    // Show screenshot asks for every bound row on each live event (Home alone has up to 60), so an
+    // event's answer is remembered: Keep tells it at once, a second lookup is a dictionary hit (it
+    // still answers after the file went behind the app's back, which proves no disk probe), and a
+    // cleanup that removed pictures makes the next lookup look again.
+    [Fact]
+    public void A_lookup_is_remembered_until_a_cleanup_removes_pictures()
+    {
+        EventShots.Register(dir);
+        var e = Level("Character A", DateTimeOffset.UtcNow.ToUnixTimeSeconds()) with { Id = "remember-" + Guid.NewGuid().ToString("N") };
+        var byName = EventShots.PathFor(dir, e, "x.jpg");
+        Directory.CreateDirectory(Path.GetDirectoryName(byName)!);
+        File.WriteAllBytes(byName, [1]);
+
+        var kept = EventShots.Keep(dir, Picture("k.jpg", DateTime.Now), [e])[e.Id]; // " (2).jpg": the name is taken
+        Assert.Equal(kept, EventShots.Find(e));
+        File.Delete(kept);
+        Assert.Equal(kept, EventShots.Find(e));
+
+        var old = Path.Combine(EventShots.Dir(dir), "Character A", "old.jpg");
+        File.WriteAllBytes(old, [1]);
+        File.SetLastWriteTimeUtc(old, DateTime.UtcNow.AddDays(-40));
+        Assert.Equal(1, EventShots.Purge(dir, days: 30, maxGb: 0));
+        Assert.Equal(byName, EventShots.Find(e)); // looked again: found by its name
+    }
+
     [Fact]
     public void Two_moments_with_the_same_name_dont_overwrite_each_other()
     {
