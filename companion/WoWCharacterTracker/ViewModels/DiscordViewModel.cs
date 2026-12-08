@@ -70,39 +70,30 @@ sealed class DiscordViewModel : Observable
             })).ToList();
             var rulesets = WebhookInfo.AllRulesets.Select(r => new ToggleOption(r, w.ForeverRulesets?.Contains(r) ?? true, on =>
             {
-                w.ForeverRulesets ??= [.. WebhookInfo.AllRulesets];
-                w.ForeverRulesets.Remove(r);
-                if (on) w.ForeverRulesets.Add(r);
-                if (w.ForeverRulesets.Count == WebhookInfo.AllRulesets.Length) w.ForeverRulesets = null; // all again
+                var picked = Config.Toggled(w.ForeverRulesets ?? WebhookInfo.AllRulesets, r, on);
+                w.ForeverRulesets = picked.Count == WebhookInfo.AllRulesets.Length ? null : picked; // all again
                 OptionsChanged();
             })).ToList();
             var tags = Config.Tags.Select(tag => new ToggleOption(tag, w.Tags?.Contains(tag) ?? false, on =>
             {
-                w.Tags ??= [];
-                w.Tags.Remove(tag);
-                if (on) w.Tags.Add(tag);
-                if (w.Tags.Count == 0) w.Tags = null; // back to every character
+                var picked = Config.Toggled(w.Tags, tag, on);
+                w.Tags = picked.Count == 0 ? null : picked; // none: back to every character
                 OptionsChanged();
             })).ToList();
             // The moments the tracked games have (and the weekly recap); none picked = all of them.
             var offered = main.FlavorTabs.SelectMany(t => Moments.For(t.Flavor)).Select(m => m.Key).Append(Moments.Recap).ToHashSet();
             var moments = Moments.WebhookChoices.Where(c => offered.Contains(c.Key)).Select(c => new ToggleOption(c.Name, w.Moments?.Contains(c.Key) ?? false, on =>
             {
-                w.Moments ??= [];
-                w.Moments.Remove(c.Key);
-                if (on) w.Moments.Add(c.Key);
-                if (w.Moments.Count == 0)
-                {
-                    w.Moments = null; // back to every moment
-                    Log.Warn($"\"{w.Name}\" has no moments picked now, so it posts every moment again.");
-                }
+                var picked = Config.Toggled(w.Moments, c.Key, on);
+                w.Moments = picked.Count == 0 ? null : picked; // none: back to every moment
+                if (w.Moments is null) Log.Warn($"\"{w.Name}\" has no moments picked now, so it posts every moment again.");
                 OptionsChanged();
             }) { Key = c.Key }).ToList();
             // Presets set the chips in one click (keys no tracked game has are left out).
             var presets = Moments.WebhookPresets.Select(p => new WebhookPreset(p.Name, new RelayCommand(_ =>
             {
-                w.Moments = p.Keys is null ? null : [.. p.Keys.Where(offered.Contains)];
-                if (w.Moments is { Count: 0 }) w.Moments = null;
+                List<string>? picked = p.Keys is null ? null : [.. p.Keys.Where(offered.Contains)];
+                w.Moments = picked is { Count: > 0 } ? picked : null;
                 OptionsChanged();
             }), p.Keys is null ? w.Moments is not { Count: > 0 } : w.Moments is { } m && m.ToHashSet().SetEquals(p.Keys.Where(offered.Contains)))).ToList();
             var active = main.SelectedFlavor is { } tab && Config.IsActive(tab.Flavor, w);
@@ -116,7 +107,7 @@ sealed class DiscordViewModel : Observable
 
     void OptionsChanged()
     {
-        Config.Save();
+        main.SaveConfig();
         // Rebuild after the click has finished, so the chip being clicked isn't replaced mid-click.
         Application.Current.Dispatcher.BeginInvoke(() =>
         {
@@ -143,12 +134,12 @@ sealed class DiscordViewModel : Observable
         }
 
         var info = new WebhookInfo { Name = NewWebhookName.Trim() is { Length: > 0 } n ? n : discordName, Url = url };
-        Config.Webhooks.Add(info);
+        Config.AddWebhook(info);
         // On for this tab, and for any tab that has nothing to post to yet.
         foreach (var tab in main.FlavorTabs)
             if (tab == main.SelectedFlavor || Config.ActiveWebhooks(tab.Flavor).Count == 0)
                 Config.SetActive(tab.Flavor, info, true);
-        Config.Save();
+        main.SaveConfig();
         Refresh();
         foreach (var tab in main.FlavorTabs) tab.NotesChanged(hint: false); // Settings.lua says whether there's a webhook
 
@@ -167,7 +158,7 @@ sealed class DiscordViewModel : Observable
         if (main.SelectedFlavor is not { } tab || row.IsEditing) return;
         var on = !row.IsActive;
         Config.SetActive(tab.Flavor, row.Info, on);
-        Config.Save();
+        main.SaveConfig();
         Refresh();
         tab.NotesChanged(hint: false); // Settings.lua says whether there's a webhook
         Log.Info($"[{tab.Name}] " + (on ? $"Now also posting to \"{row.Name}\"." : $"Stopped posting to \"{row.Name}\"."));
@@ -188,7 +179,7 @@ sealed class DiscordViewModel : Observable
         if (name.Length == 0 || name == row.Info.Name) return;
         var old = row.Info.Name;
         row.Info.Name = name;
-        Config.Save();
+        main.SaveConfig();
         row.NameChanged();
         Log.Info($"Renamed webhook \"{old}\" to \"{name}\".");
         main.CheckDiscordAll(); // the Discord card shows the name
@@ -196,9 +187,8 @@ sealed class DiscordViewModel : Observable
 
     void RemoveWebhook(WebhookRow row)
     {
-        Config.Webhooks.Remove(row.Info);
-        foreach (var tab in main.FlavorTabs) Config.For(tab.Flavor).ActiveWebhookIds?.Remove(row.Info.Id);
-        Config.Save();
+        Config.RemoveWebhook(row.Info);
+        main.SaveConfig();
         Refresh();
         Log.Info($"Removed webhook \"{row.Name}\".");
         main.CheckDiscordAll();

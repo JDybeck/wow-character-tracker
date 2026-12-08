@@ -7,7 +7,7 @@ namespace WoWCharacterTracker;
 public partial class App : Application
 {
     // Test runs get their own names, so they never talk to (or give way to) the copy you use.
-    static readonly string InstanceName = @"Local\WoWCharacterTracker" + (Config.IsTest ? ".Test" : "");
+    static readonly string InstanceName = @"Local\WoWCharacterTracker" + (ConfigStore.IsTest ? ".Test" : "");
     static readonly string ShowSignalName = InstanceName + ".Show";
 
     Mutex? singleInstance;
@@ -41,8 +41,6 @@ public partial class App : Application
 
         base.OnStartup(e);
         Updater.CleanUp();
-        StartMenu.Apply();
-        if (e.Args.Contains("--updated") || e.Args.Contains("--switched")) StartMenu.RefreshIcon();
 
         vm = new MainViewModel(backfill: e.Args.Contains("--backfill"), justUpdated: e.Args.Contains("--updated"));
         vm.Updates.UpdateStarted += QuitForUpdate;
@@ -53,7 +51,7 @@ public partial class App : Application
         window.Closing += (_, args) =>
         {
             // With "Open with World of Warcraft" on, closing hides to the tray and tracking keeps going.
-            if (!quitting && vm.OpenWithWow && !Config.IsTest)
+            if (!quitting && vm.OpenWithWow && !ConfigStore.IsTest)
             {
                 args.Cancel = true;
                 window.Hide();
@@ -73,7 +71,19 @@ public partial class App : Application
 
         // Started at login: only the tray icon until a game starts.
         // ("--minimized" is what older versions put in the startup entry; the app rewrites it on start.)
-        if (!e.Args.Contains("--background") && !e.Args.Contains("--minimized")) window.Show();
+        var shown = !e.Args.Contains("--background") && !e.Args.Contains("--minimized");
+        var refreshIcon = e.Args.Contains("--updated") || e.Args.Contains("--switched");
+        if (shown)
+        {
+            window.ContentRendered += AfterFirstPaint;
+            void AfterFirstPaint(object? sender, EventArgs args)
+            {
+                window.ContentRendered -= AfterFirstPaint;
+                UpdateStartMenu(refreshIcon);
+            }
+            window.Show();
+        }
+        else UpdateStartMenu(refreshIcon); // nothing to paint
         _ = vm.StartAsync();
 
         // Open the window when WoW starts, put it back in the tray when the last WoW closes.
@@ -86,6 +96,21 @@ public partial class App : Application
                 _ = vm.Updates.AfterGameClosedAsync(); // an update that waited for the game
             }),
             changed: () => Dispatcher.BeginInvoke(() => vm.GameStartedOrStopped()));
+    }
+
+    // The Start menu shortcut (a COM ShellLink load, and a save when the exe moved) and, after an
+    // update, the shell's icon refresh: done once the window has painted, on a thread of their own,
+    // instead of before the window existed. The shell's objects want a single-threaded apartment,
+    // which pool threads aren't.
+    static void UpdateStartMenu(bool refreshIcon)
+    {
+        var thread = new Thread(() =>
+        {
+            StartMenu.Apply();
+            if (refreshIcon) StartMenu.RefreshIcon();
+        }) { IsBackground = true, Name = "Start menu" };
+        thread.SetApartmentState(ApartmentState.STA);
+        thread.Start();
     }
 
     void ShowWindow()
@@ -109,6 +134,7 @@ public partial class App : Application
 
     // The exe this runs from was just renamed to .old, and a single-file app reads parts of itself
     // from that file as it goes, so a normal shutdown can fail. Save, drop the tray icon, and go.
+    // (Shutdown waits for the settings to be on disk: Environment.Exit would drop a write still queued.)
     void QuitForUpdate()
     {
         quitting = true;
@@ -118,11 +144,14 @@ public partial class App : Application
     }
 
     // After an uninstall: the exe is removed once this process has gone (if that was picked).
+    // A setting changed since (kept data only) is written first; with the data folder removed, the
+    // store writes nothing, so the folder stays gone.
     void QuitAfterUninstall()
     {
         if (vm?.Uninstall.RemovesApp == true) Uninstaller.RemoveAppAfterExit();
         quitting = true;
         tray?.Dispose();
+        vm?.Store.Flush();
         Environment.Exit(0);
     }
 
@@ -135,6 +164,7 @@ public partial class App : Application
 
     protected override void OnExit(ExitEventArgs e)
     {
+        vm?.Store.Flush(); // also when Windows ends the session without Quit
         tray?.Dispose();
         singleInstance?.Dispose();
         base.OnExit(e);

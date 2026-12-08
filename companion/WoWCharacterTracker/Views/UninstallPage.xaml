@@ -1,12 +1,12 @@
 <!-- Uninstall: everything the app and the addon created, picked part by part (with presets), every path
-     shown, and afterwards what was removed. Opened from the settings gear. -->
+     shown, and afterwards what was removed. Opened from the settings gear. Built on its first show and
+     shown by its ui:LazyPage in MainWindow. -->
 <UserControl x:Class="WoWCharacterTracker.Views.UninstallPage"
              xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
              xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
              xmlns:ui="clr-namespace:WoWCharacterTracker.Ui"
              xmlns:vm="clr-namespace:WoWCharacterTracker.ViewModels">
-  <Border Style="{StaticResource CardBorder}" ui:Motion.SlideGroup="page" ui:Motion.SlideIndex="11" DataContext="{Binding Uninstall}"
-          Visibility="{Binding DataContext.Page, RelativeSource={RelativeSource AncestorType=Window}, Converter={StaticResource PageIs}, ConverterParameter=uninstall}">
+  <Border Style="{StaticResource CardBorder}" DataContext="{Binding Uninstall}">
     <ScrollViewer VerticalScrollBarVisibility="Auto">
       <StackPanel Margin="26,22">
         <TextBlock Text="Uninstall Character Tracker" FontSize="18" FontWeight="SemiBold" Foreground="White"/>

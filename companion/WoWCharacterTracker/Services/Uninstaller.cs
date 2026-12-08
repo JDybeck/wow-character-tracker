@@ -16,7 +16,7 @@ static class Uninstaller
         if (CanRemoveApp && Environment.ProcessPath is { } exe)
         {
             // Test runs never make the Start menu shortcut, so they leave the real one alone.
-            var shortcut = Config.IsTest ? "" : StartMenu.ShortcutPath;
+            var shortcut = ConfigStore.IsTest ? "" : StartMenu.ShortcutPath;
             var files = new[] { exe, exe + ".old", exe + ".new", shortcut }.Where(File.Exists).ToList();
             // The parts .NET unpacked into %TEMP% (ExtractedFiles), gone with the exe.
             var unpacked = ExtractedFiles.BaseDir();
@@ -41,10 +41,10 @@ static class Uninstaller
                     "What the addon saved for each WoW account: level history, gear, bags and bank, highlights. Keep it and a reinstall shows it all again.",
                     saved, saved.Sum(f => new FileInfo(f).Length), flavor, dir));
         }
-        if (Directory.Exists(Config.Dir))
+        if (Directory.Exists(ConfigStore.Dir))
             parts.Add(new Part(Kind.Settings, "App settings and caches",
                 "Your webhooks and settings, what has been posted, the Wowhead cache, icons, portraits and tab logos.",
-                [Config.Dir], Files.Size(Config.Dir)));
+                [ConfigStore.Dir], Files.Size(ConfigStore.Dir)));
         return parts;
     }
 

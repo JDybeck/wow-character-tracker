@@ -166,10 +166,21 @@
           </DataTemplate>
         </ItemsControl.ItemTemplate>
       </ItemsControl>
-      <views:SharingPage x:Name="SharingView" Grid.Row="2"/>
-      <views:SettingsPage Grid.Row="2"/>
-      <views:UninstallPage Grid.Row="2"/>
-      <views:DataPage Grid.Row="2"/>
+      <!-- Sharing and the pages under the settings gear are built the first time they're shown too: built
+           while hidden, their ~1,500 lines of XAML (the Discord and Stream panels with them) held up every
+           start. Their slide sits on the LazyPage, since the page inside only exists from its first show. -->
+      <ui:LazyPage Grid.Row="2" ui:Motion.SlideGroup="page" ui:Motion.SlideIndex="9" Visibility="{Binding Page, Converter={StaticResource PageIs}, ConverterParameter=sharing}">
+        <ui:LazyPage.Page><DataTemplate><views:SharingPage/></DataTemplate></ui:LazyPage.Page>
+      </ui:LazyPage>
+      <ui:LazyPage Grid.Row="2" ui:Motion.SlideGroup="page" ui:Motion.SlideIndex="10" Visibility="{Binding Page, Converter={StaticResource PageIs}, ConverterParameter=settings}">
+        <ui:LazyPage.Page><DataTemplate><views:SettingsPage/></DataTemplate></ui:LazyPage.Page>
+      </ui:LazyPage>
+      <ui:LazyPage Grid.Row="2" ui:Motion.SlideGroup="page" ui:Motion.SlideIndex="11" Visibility="{Binding Page, Converter={StaticResource PageIs}, ConverterParameter=uninstall}">
+        <ui:LazyPage.Page><DataTemplate><views:UninstallPage/></DataTemplate></ui:LazyPage.Page>
+      </ui:LazyPage>
+      <ui:LazyPage Grid.Row="2" ui:Motion.SlideGroup="page" ui:Motion.SlideIndex="12" Visibility="{Binding Page, Converter={StaticResource PageIs}, ConverterParameter=data}">
+        <ui:LazyPage.Page><DataTemplate><views:DataPage/></DataTemplate></ui:LazyPage.Page>
+      </ui:LazyPage>
       <!-- A turned-off game: covers the page tabs and pages (opaque card) with a way back on. -->
       <views:GameOffPage Grid.Row="0" Grid.RowSpan="3"/>
     </Grid>
@@ -210,7 +221,8 @@
     <views:ConsolePanel x:Name="ConsoleView"/>
   </Border>
   <views:Rail x:Name="RailView" Grid.Column="1"/>
-  <!-- The first-run tour, over everything (MainWindow.TourTarget says where each step points). -->
+  <!-- The first-run tour, over everything. It carries its own setup controls (folders, addon, Discord,
+       presets), so it works before any page has been built. -->
   <views:SetupHelper Grid.ColumnSpan="2" DataContext="{Binding Intro}"/>
   </Grid>
 </Window>

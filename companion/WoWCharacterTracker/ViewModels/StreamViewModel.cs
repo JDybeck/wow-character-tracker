@@ -80,7 +80,7 @@ sealed class StreamViewModel : Observable
         {
             if (main.Config.StreamAllowLan == value) return;
             main.Config.StreamAllowLan = value;
-            main.Config.Save();
+            main.SaveConfig();
             Restart();
         }
     }
@@ -102,7 +102,7 @@ sealed class StreamViewModel : Observable
         {
             if (main.Config.StreamEnabled == value) return;
             main.Config.StreamEnabled = value;
-            main.Config.Save();
+            main.SaveConfig();
             Apply();
             Raise(nameof(Enabled));
         }
@@ -111,7 +111,7 @@ sealed class StreamViewModel : Observable
     public bool PanelOpen
     {
         get => Options.PanelOpen;
-        set { Options.PanelOpen = value; main.Config.Save(); Raise(nameof(PanelOpen)); }
+        set { Options.PanelOpen = value; main.SaveConfig(); Raise(nameof(PanelOpen)); }
     }
 
     // --- how it looks and what it shows ---

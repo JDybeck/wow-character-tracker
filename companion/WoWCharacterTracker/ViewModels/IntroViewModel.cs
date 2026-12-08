@@ -66,7 +66,7 @@ sealed class IntroViewModel(MainViewModel main) : Observable
         var finished = IsLast;
         IsOpen = false;
         main.Config.IntroDone = true;
-        main.Config.Save();
+        main.SaveConfig();
         if (finished) main.Page = "home";
     }
 }

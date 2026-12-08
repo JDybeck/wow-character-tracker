@@ -7,7 +7,7 @@ namespace WoWCharacterTracker.Services.Streaming;
 // when its text changes, so the stream software doesn't redraw for nothing.
 static class StreamFiles
 {
-    public static string Dir => Path.Combine(Config.Dir, "stream");
+    public static string Dir => Path.Combine(ConfigStore.Dir, "stream");
 
     // File name -> what it holds, for the snapshot.
     public static IReadOnlyList<(string File, string Text)> Contents(StreamSnapshot s) =>

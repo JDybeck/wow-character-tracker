@@ -69,7 +69,7 @@ static class DataCleanup
     {
         foreach (var guid in guids)
         {
-            config.CharacterTags.Remove(guid);
+            config.ForgetTags(guid);
             config.CharacterNotes.Remove(guid);
             config.CharacterNotesAt.Remove(guid);
             config.StandardPortraits.Remove(guid);
