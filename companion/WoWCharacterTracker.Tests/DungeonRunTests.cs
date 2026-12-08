@@ -67,8 +67,8 @@ public class DungeonRunTests
         script.Call(ns.Get("runLoot"), loot);
         Assert.DoesNotContain(recorded, e => e.Get("kind").String == "run");
 
-        script.DoString("now = 7200");
-        script.DoString("timers[#timers]()"); // a few minutes after the end boss
+        script.DoString("where = nil now = 7200");
+        script.Call(ns.Get("checkRun")); // out after the end boss: done
 
         var run = RunOf(recorded);
         Assert.Equal("The Deadmines", run.Get("instance").String);
@@ -115,8 +115,8 @@ public class DungeonRunTests
         script.Call(ns.Get("runLoot"), head);
         script.DoString("now = 7000");
         script.Call(ns.Get("recordBoss"), "Edwin VanCleef");
-        script.DoString("now = 7200");
-        script.DoString("timers[#timers]()");
+        script.DoString("where = nil now = 7200");
+        script.Call(ns.Get("checkRun"));
 
         Assert.Equal("Tanky~872~3~Rockslicer", RunOf(recorded).Get("drops").String);
         Assert.DoesNotContain(recorded, e => e.Get("kind").String == "loot");
@@ -137,6 +137,92 @@ public class DungeonRunTests
         script.Call(ns.Get("checkRun")); // out after the end boss: done
 
         Assert.Equal("Rhahk'Zor^Edwin VanCleef", RunOf(recorded).Get("bosses").String);
+    }
+
+    // Sunken Temple: the party kills the end boss (Shade of Eranikus) and then goes on to the Avatar
+    // of Hakkar and Atal'alarion. That's still one run, posted once on leaving, not a cleared run a
+    // few minutes after the end boss and then a second run for the rest.
+    [Fact]
+    public void Bosses_after_the_end_boss_are_the_same_run()
+    {
+        var (script, ns, recorded) = Load("where = 'Sunken Temple'");
+        script.Call(ns.Get("checkRun"));
+        script.DoString("now = 6000");
+        script.Call(ns.Get("recordBoss"), "Shade of Eranikus");
+        script.DoString("now = 6400");
+        foreach (var t in script.DoString("local copy = {} for i, t in ipairs(timers) do copy[i] = t end return copy").Table.Values)
+            script.Call(t); // every timer due so far
+        script.DoString("now = 7000");
+        script.Call(ns.Get("recordBoss"), "Avatar of Hakkar");
+        script.Call(ns.Get("runLoot"), "Tanky receives loot: |cnIQ3:|Hitem:10843::::::::|h[Featherskin Cape]|h|r.");
+        script.DoString("now = 7600");
+        script.Call(ns.Get("recordBoss"), "Atal'alarion");
+        Assert.DoesNotContain(recorded, e => e.Get("kind").String == "run");
+
+        script.DoString("where = nil now = 7700");
+        script.Call(ns.Get("checkRun")); // out: posted right away
+
+        var run = RunOf(recorded);
+        Assert.Equal("Shade of Eranikus^Avatar of Hakkar^Atal'alarion", run.Get("bosses").String);
+        Assert.Equal("Tanky~10843~3~Featherskin Cape", run.Get("drops").String);
+        Assert.True(run.Get("cleared").Boolean);
+        Assert.Equal(1000, run.Get("seconds").Number); // in to the end boss
+    }
+
+    [Fact]
+    public void A_quiet_while_inside_after_the_end_boss_ends_the_run_without_starting_another()
+    {
+        var (script, ns, recorded) = Load();
+        script.Call(ns.Get("checkRun"));
+        script.Call(ns.Get("recordBoss"), "Edwin VanCleef");
+        script.DoString("now = 5600");
+        script.Call(ns.Get("checkRun")); // a loading screen-free check, still inside: not yet
+        Assert.DoesNotContain(recorded, e => e.Get("kind").String == "run");
+
+        script.DoString("now = 5901");
+        script.DoString("timers[#timers]()");
+        Assert.Single(recorded, e => e.Get("kind").String == "run");
+        Assert.True(script.DoString("return WoWCharacterTrackerDB.runs['Player-1'] == nil").Boolean);
+
+        script.Call(ns.Get("checkRun")); // a /reload, still inside: no second run for this visit
+        Assert.True(script.DoString("return WoWCharacterTrackerDB.runs['Player-1'] == nil").Boolean);
+        script.DoString("where = nil");
+        script.Call(ns.Get("checkRun"));
+        script.DoString("where = 'The Deadmines' now = 9000");
+        script.Call(ns.Get("checkRun")); // the next visit is a new run
+        Assert.False(script.DoString("return WoWCharacterTrackerDB.runs['Player-1'] == nil").Boolean);
+    }
+
+    [Fact]
+    public void Logging_out_inside_ends_a_cleared_run_once_its_loot_is_done()
+    {
+        var (script, ns, recorded) = Load();
+        script.Call(ns.Get("checkRun"));
+        script.Call(ns.Get("recordBoss"), "Edwin VanCleef");
+        script.DoString("now = 5060");
+        script.Call(ns.Get("checkRun"), true); // a /reload right after the kill: goes on
+        Assert.DoesNotContain(recorded, e => e.Get("kind").String == "run");
+        script.DoString("now = 5200");
+        script.Call(ns.Get("checkRun"), true);
+        Assert.Single(recorded, e => e.Get("kind").String == "run");
+    }
+
+    [Fact]
+    public void Dying_after_the_end_boss_and_running_back_is_the_same_run()
+    {
+        var (script, ns, recorded) = Load("dead = false function UnitIsDeadOrGhost() return dead end where = 'Sunken Temple'");
+        script.Call(ns.Get("checkRun"));
+        script.Call(ns.Get("recordBoss"), "Shade of Eranikus");
+        script.DoString("where = nil dead = true now = 5300");
+        script.Call(ns.Get("checkRun")); // released: a ghost outside
+        Assert.DoesNotContain(recorded, e => e.Get("kind").String == "run");
+        script.DoString("where = 'Sunken Temple' dead = false now = 5500");
+        script.Call(ns.Get("checkRun"));
+        script.Call(ns.Get("recordBoss"), "Avatar of Hakkar");
+        script.DoString("where = nil now = 5600");
+        script.Call(ns.Get("checkRun"));
+
+        Assert.Equal("Shade of Eranikus^Avatar of Hakkar", RunOf(recorded).Get("bosses").String);
     }
 
     [Fact]
