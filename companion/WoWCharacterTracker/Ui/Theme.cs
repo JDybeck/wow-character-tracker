@@ -17,7 +17,13 @@ static class Theme
     // its light and lightest text, then the second accent (chips, webhook list) from strong to lightest.
     public sealed record Palette(string Bg, string Card, string CardHeader, string Line,
         string Accent, string AccentHover, string AccentText, string AccentTextBright,
-        string Second, string SecondMid, string SecondLight, string SecondText, string SecondTextBright, string SecondDeep);
+        string Second, string SecondMid, string SecondLight, string SecondText, string SecondTextBright, string SecondDeep)
+    {
+        // The keyboard focus ring: the accent's lightest tint, so it belongs to the theme and still
+        // stands out: 14:1 or more on every theme's page and cards, 4:1 or more next to its filled
+        // accent (an open page's tab). WCAG asks 3:1 (ThemeTests).
+        public string FocusRing => AccentTextBright;
+    }
 
     public sealed record Option(string Key, string Name, string Description, Palette Colors);
 
