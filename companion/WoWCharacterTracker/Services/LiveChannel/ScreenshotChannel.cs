@@ -168,7 +168,10 @@ sealed class ScreenshotChannel(string flavorDir, Func<string> corner, Func<bool>
             {
                 var startedAt = DateTime.UtcNow;
                 var oldestWaiting = startedAt;
-                foreach (var (file, written) in Pictures(dir, since))
+                // Never later than a minute ago: after the clock was set back (a time sync after sleep),
+                // new pictures carry times from before the last poll.
+                var from = since < startedAt - LookBack ? since : startedAt - LookBack;
+                foreach (var (file, written) in Pictures(dir, from))
                 {
                     if (seen.ContainsKey(file) || Read(file)) continue;
                     // Still being written: once more in a moment, and in the next listing whatever its time.
