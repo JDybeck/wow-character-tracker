@@ -99,27 +99,65 @@ static partial class AddonPortraits
         return Tga(pixels, Size);
     }
 
-    // Converted pictures by source (a file with its write time, or an address), so a sync that
-    // changes nothing reads and converts nothing.
-    static readonly ConcurrentDictionary<string, byte[]> Converted = new();
+    // Converted pictures by source (a file or an address), with the file's write time, so a sync that
+    // changes nothing reads and converts nothing. One per source: a portrait file rewritten at every
+    // check-in replaces its old conversion instead of adding one (16 KB each) for the whole session.
+    static readonly ConcurrentDictionary<string, (long Stamp, byte[] Tga)> Converted = new();
+    internal static int ConvertedCount => Converted.Count;
+
+    // The source's version: a file's write time (null when it's gone), 0 for an address. One disk
+    // stat, where converting reads and decodes the file.
+    public static long? StampOf(string source)
+    {
+        if (source.StartsWith("http", StringComparison.OrdinalIgnoreCase)) return 0;
+        var file = new FileInfo(source);
+        return file.Exists ? file.LastWriteTimeUtc.Ticks : null;
+    }
 
     public static async Task<byte[]?> ConvertAsync(string source)
     {
-        var isFile = !source.StartsWith("http", StringComparison.OrdinalIgnoreCase);
-        if (isFile && !File.Exists(source)) return null;
-        var key = isFile ? $"{source}|{File.GetLastWriteTimeUtc(source).Ticks}" : source;
-        if (Converted.TryGetValue(key, out var done)) return done;
+        if (StampOf(source) is not { } stamp) return null;
+        if (Converted.TryGetValue(source, out var done) && done.Stamp == stamp) return done.Tga;
         if (await ImageCache.LoadAsync(source).ConfigureAwait(false) is not { } picture) return null;
-        try { return Converted[key] = FromPicture(picture); }
+        try
+        {
+            var tga = FromPicture(picture);
+            Converted[source] = (stamp, tga);
+            return tga;
+        }
         catch (Exception ex) when (ex is ArgumentException or InvalidOperationException or NotSupportedException) { return null; }
     }
+
+    // What the last run per game folder did. Input: who, in order, with each picture's source and
+    // version; the same again means nothing to do at all (Unchanged), as long as the index the run
+    // wrote is still there as it left it (not removed with the addon). Slots: the bytes each slot file
+    // holds, so a run with a change writes only the slots that differ without reading all 128 files
+    // to compare (about 2 MB per sync before). They're the arrays Converted keeps anyway, and Blank,
+    // so remembering them costs no extra memory. One run per game at a time (FlavorViewModel).
+    sealed class LastRun
+    {
+        public string Input = "";
+        public DateTime IndexWrittenAt;
+        public readonly byte[]?[] Slots = new byte[]?[SlotCount + 1];
+    }
+    static readonly ConcurrentDictionary<string, LastRun> Runs = new(StringComparer.OrdinalIgnoreCase);
+
+    public static string InputOf(IEnumerable<(string Guid, string Source, long Stamp)> pictures) =>
+        string.Join("\n", pictures.Select(p => $"{p.Guid}|{p.Source}|{p.Stamp}"));
+
+    public static bool Unchanged(string flavorDir, string input) =>
+        Runs.TryGetValue(flavorDir, out var run) && run.Input.Length > 0 && run.Input == input
+        && File.GetLastWriteTimeUtc(IndexPath(flavorDir)) == run.IndexWrittenAt;
 
     // Writes the pictures (in order of who matters most) into the addon folder, if the addon is
     // installed: every slot file (blank when unused, only rewritten when it changes) and the index.
     // True when it had to make slot files, which a running game only finds after a restart.
-    public static bool Write(string flavorDir, IReadOnlyList<(string Guid, byte[] Tga)> pictures)
+    // input: InputOf what the pictures came from, for the next run's Unchanged.
+    public static bool Write(string flavorDir, IReadOnlyList<(string Guid, byte[] Tga)> pictures, string input = "")
     {
         if (!Directory.Exists(AddonInstaller.TargetDir(flavorDir))) return false;
+        var run = Runs.GetOrAdd(flavorDir, _ => new LastRun());
+        run.Input = ""; // until this run is through
         Directory.CreateDirectory(Dir(flavorDir));
         var indexPath = IndexPath(flavorDir);
         var oldIndex = File.Exists(indexPath) ? File.ReadAllText(indexPath) : "";
@@ -134,10 +172,14 @@ static partial class AddonPortraits
             var path = SlotPath(flavorDir, s);
             var exists = File.Exists(path);
             made |= !exists;
-            if (!exists || !File.ReadAllBytes(path).AsSpan().SequenceEqual(bytes)) Files.WriteAtomic(path, bytes);
+            var known = run.Slots[s] ?? (exists ? File.ReadAllBytes(path) : null); // read only on the first run
+            if (!exists || known is null || !ReferenceEquals(known, bytes) && !known.AsSpan().SequenceEqual(bytes)) Files.WriteAtomic(path, bytes);
+            run.Slots[s] = bytes;
         }
         var index = IndexLua(slots);
         if (oldIndex != index) Files.WriteAtomic(indexPath, index);
+        run.IndexWrittenAt = File.GetLastWriteTimeUtc(indexPath);
+        run.Input = input;
         return made;
     }
 }

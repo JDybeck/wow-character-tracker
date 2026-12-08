@@ -149,12 +149,19 @@ sealed class FlavorViewModel : Observable
                 .Take(AddonPortraits.SlotCount)
                 .Select(r => (r.Picture, r.IsFriend, Standard: standard.Contains(r.Guid), r.ArmorySd))
                 .ToList();
-            var pictures = new List<(string Guid, byte[] Tga)>();
+            var sources = new List<(string Guid, string Source, long Stamp)>();
             foreach (var c in who)
                 if (await CharacterPicture.ShownAsync(Flavor, c.Picture, c.IsFriend, c.Standard, c.ArmorySd) is { } source
-                    && await AddonPortraits.ConvertAsync(source) is { } tga)
-                    pictures.Add((c.Picture.Guid, tga));
-            var made = await Task.Run(() => AddonPortraits.Write(dir, pictures));
+                    && AddonPortraits.StampOf(source) is { } stamp)
+                    sources.Add((c.Picture.Guid, source, stamp));
+            // The same characters with the same pictures as last time (most syncs): nothing to convert or write.
+            var input = AddonPortraits.InputOf(sources);
+            if (AddonPortraits.Unchanged(dir, input)) return;
+            var pictures = new List<(string Guid, byte[] Tga)>();
+            foreach (var (guid, source, _) in sources)
+                if (await AddonPortraits.ConvertAsync(source) is { } tga) pictures.Add((guid, tga));
+            // A picture that couldn't be had (a download that failed) is tried again next time.
+            var made = await Task.Run(() => AddonPortraits.Write(dir, pictures, pictures.Count == sources.Count ? input : ""));
             if (made && Wow.IsRunning(dir))
                 Log.Info($"[{Name}] Characters' portraits are ready for the addon window. Exit the game fully and start it again once to see them (after that, new ones show on /reload).");
         }
