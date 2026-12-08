@@ -100,6 +100,22 @@ static class Theme
         return c;
     }
 
+    // Every brush a palette sets (Palette.xaml's key, the color, its alpha), RowBg's gradient aside.
+    // Plain strings, so tests can check every theme's colors without WPF.
+    public static IEnumerable<(string Key, string Hex, byte Alpha)> Brushes(Palette p) =>
+    [
+        ("Bg", p.Bg, 0xFF), ("Card", p.Card, 0xFF), ("CardHeader", p.CardHeader, 0xFF),
+        ("Line", p.Line, 0xFF), ("LineSoft", p.Line, 0x80), ("Hover", p.Line, 0x4D), ("Selected", p.Line, 0x99),
+        ("Blue", p.Accent, 0xFF), ("BlueHover", p.AccentHover, 0xFF), ("BlueSoft", p.Accent, 0x33), ("BlueLine", p.AccentHover, 0x80),
+        ("BlueText", p.AccentText, 0xFF), ("BlueTextBright", p.AccentTextBright, 0xFF), ("FocusRing", p.FocusRing, 0xFF),
+        ("IndigoStrong", p.Second, 0xFF), ("IndigoMid", p.SecondMid, 0xFF), ("Indigo", p.SecondLight, 0xFF),
+        ("IndigoChip", p.SecondMid, 0x33), ("IndigoLine", p.SecondMid, 0x80), ("IndigoLineSoft", p.SecondMid, 0x4D),
+        ("IndigoText", p.SecondText, 0xFF), ("IndigoTextBright", p.SecondTextBright, 0xFF),
+        ("IndigoSoft", p.SecondDeep, 0x33), ("IndigoPanel", p.SecondDeep, 0x33),
+        // The framed character rows: an accent edge, stronger on hover and when open.
+        ("Frame", p.Accent, 0x8C), ("FrameStrong", p.AccentHover, 0xE6),
+    ];
+
     static ResourceDictionary? current;
 
     public static void Apply(Flavor flavor, string? key)
@@ -109,17 +125,8 @@ static class Theme
         // change): then a fresh dictionary goes in whole, one walk as before.
         var recolor = current is not null && current.Values.Cast<object>().All(v => v is Freezable { IsFrozen: false });
         var dict = recolor ? current! : new ResourceDictionary();
-        Set("Bg", p.Bg); Set("Card", p.Card); Set("CardHeader", p.CardHeader);
-        Set("Line", p.Line); Set("LineSoft", p.Line, 0x80); Set("Hover", p.Line, 0x4D); Set("Selected", p.Line, 0x99);
-        Set("Blue", p.Accent); Set("BlueHover", p.AccentHover); Set("BlueSoft", p.Accent, 0x33); Set("BlueLine", p.AccentHover, 0x80);
-        Set("BlueText", p.AccentText); Set("BlueTextBright", p.AccentTextBright); Set("FocusRing", p.FocusRing);
-        Set("IndigoStrong", p.Second); Set("IndigoMid", p.SecondMid); Set("Indigo", p.SecondLight);
-        Set("IndigoChip", p.SecondMid, 0x33); Set("IndigoLine", p.SecondMid, 0x80); Set("IndigoLineSoft", p.SecondMid, 0x4D);
-        Set("IndigoText", p.SecondText); Set("IndigoTextBright", p.SecondTextBright);
-        Set("IndigoSoft", p.SecondDeep, 0x33); Set("IndigoPanel", p.SecondDeep, 0x33);
-        // The framed character rows: an accent edge, stronger on hover and when open, over a soft
-        // top-to-bottom shade of the card colors.
-        Set("Frame", p.Accent, 0x8C); Set("FrameStrong", p.AccentHover, 0xE6);
+        foreach (var (name, hex, alpha) in Brushes(p)) Set(name, hex, alpha);
+        // The framed character rows: over a soft top-to-bottom shade of the card colors.
         Color top = ColorOf(p.CardHeader), bottom = ColorOf(p.Card);
         if (recolor && dict["RowBg"] is LinearGradientBrush { GradientStops: [{ IsFrozen: false } a, { IsFrozen: false } b] })
         {
