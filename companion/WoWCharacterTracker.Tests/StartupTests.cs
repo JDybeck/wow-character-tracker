@@ -44,4 +44,24 @@ public class StartupTests
         Assert.False(Source($"Views/{page}.xaml").Contains("ui:Motion.SlideGroup", StringComparison.Ordinal),
             $"{page}.xaml's root should leave the slide to its LazyPage, or it skips the first one");
     }
+
+    // The Start menu shortcut (a COM ShellLink load and save) waits until the window has painted, and
+    // runs on a thread of its own with the single-threaded apartment the shell's objects want.
+    [Fact]
+    public void The_start_menu_shortcut_waits_for_the_first_paint()
+    {
+        var app = Source("App.xaml.cs");
+        var start = app.IndexOf("void OnStartup(", StringComparison.Ordinal);
+        var startup = app[start..app.IndexOf("\n    }", start, StringComparison.Ordinal)];
+        Assert.False(startup.Contains("StartMenu.", StringComparison.Ordinal),
+            "OnStartup should leave the Start menu shortcut to UpdateStartMenu, not make it before the window has painted");
+        Assert.True(Regex.IsMatch(startup, @"ContentRendered \+= AfterFirstPaint[\s\S]*void AfterFirstPaint[\s\S]*UpdateStartMenu\(refreshIcon\)"),
+            "OnStartup should call UpdateStartMenu from the window's ContentRendered (its first paint)");
+
+        var update = app[app.IndexOf("static void UpdateStartMenu(", StringComparison.Ordinal)..];
+        update = update[..update.IndexOf("\n    }", StringComparison.Ordinal)];
+        Assert.True(update.Contains("StartMenu.Apply();", StringComparison.Ordinal), "UpdateStartMenu should make the shortcut");
+        Assert.True(update.Contains("SetApartmentState(ApartmentState.STA)", StringComparison.Ordinal),
+            "UpdateStartMenu should use its own STA thread: the shell's ShellLink object isn't meant for pool (MTA) threads");
+    }
 }

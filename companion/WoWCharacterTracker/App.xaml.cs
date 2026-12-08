@@ -41,8 +41,6 @@ public partial class App : Application
 
         base.OnStartup(e);
         Updater.CleanUp();
-        StartMenu.Apply();
-        if (e.Args.Contains("--updated") || e.Args.Contains("--switched")) StartMenu.RefreshIcon();
 
         vm = new MainViewModel(backfill: e.Args.Contains("--backfill"), justUpdated: e.Args.Contains("--updated"));
         vm.Updates.UpdateStarted += QuitForUpdate;
@@ -73,7 +71,19 @@ public partial class App : Application
 
         // Started at login: only the tray icon until a game starts.
         // ("--minimized" is what older versions put in the startup entry; the app rewrites it on start.)
-        if (!e.Args.Contains("--background") && !e.Args.Contains("--minimized")) window.Show();
+        var shown = !e.Args.Contains("--background") && !e.Args.Contains("--minimized");
+        var refreshIcon = e.Args.Contains("--updated") || e.Args.Contains("--switched");
+        if (shown)
+        {
+            window.ContentRendered += AfterFirstPaint;
+            void AfterFirstPaint(object? sender, EventArgs args)
+            {
+                window.ContentRendered -= AfterFirstPaint;
+                UpdateStartMenu(refreshIcon);
+            }
+            window.Show();
+        }
+        else UpdateStartMenu(refreshIcon); // nothing to paint
         _ = vm.StartAsync();
 
         // Open the window when WoW starts, put it back in the tray when the last WoW closes.
@@ -85,6 +95,21 @@ public partial class App : Application
                 if (vm.OpenWithWow && vm.HideWhenGameCloses && window.IsVisible) window.Hide();
                 _ = vm.Updates.AfterGameClosedAsync(); // an update that waited for the game
             }));
+    }
+
+    // The Start menu shortcut (a COM ShellLink load, and a save when the exe moved) and, after an
+    // update, the shell's icon refresh: done once the window has painted, on a thread of their own,
+    // instead of before the window existed. The shell's objects want a single-threaded apartment,
+    // which pool threads aren't.
+    static void UpdateStartMenu(bool refreshIcon)
+    {
+        var thread = new Thread(() =>
+        {
+            StartMenu.Apply();
+            if (refreshIcon) StartMenu.RefreshIcon();
+        }) { IsBackground = true, Name = "Start menu" };
+        thread.SetApartmentState(ApartmentState.STA);
+        thread.Start();
     }
 
     void ShowWindow()
