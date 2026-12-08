@@ -82,18 +82,21 @@ public class ThemeTests
         Assert.True(missing.Count == 0, string.Join(Environment.NewLine, missing));
     }
 
-    // A button that is only a glyph says nothing to a screen reader (its name would be the icon
-    // font's private character) and nothing to a sighted user until hovered: it needs both.
+    // WPF names a button or checkbox for UI Automation from its content only when that is text (a
+    // string or one TextBlock). A glyph would be read as the icon font's private character, and a
+    // panel (icon and label, a card) gives no name at all, so Narrator says just "button". Those
+    // need a name; a glyph-only one also needs a tooltip, as a sighted user can't read it either.
     [Fact]
-    public void Icon_only_buttons_have_a_name_and_a_tooltip()
+    public void Buttons_have_a_screen_reader_name_and_icon_buttons_a_tooltip()
     {
         var missing = new List<string>();
         foreach (var (file, doc) in AppXaml.All())
-            foreach (var button in doc.Descendants().Where(e => e.Name.Namespace == AppXaml.Wpf && e.Name.LocalName is "Button" or "ToggleButton" or "RadioButton"))
+            foreach (var button in doc.Descendants().Where(e => e.Name.Namespace == AppXaml.Wpf && e.Name.LocalName is "Button" or "ToggleButton" or "RadioButton" or "CheckBox"))
             {
-                if (!AppXaml.IsIconOnly(button)) continue;
-                if (button.Attribute("AutomationProperties.Name") is null) missing.Add($"{file}:{AppXaml.Line(button)} has no AutomationProperties.Name");
-                if (button.Attribute("ToolTip") is null && button.Element(AppXaml.Wpf + button.Name.LocalName + ".ToolTip") is null)
+                if (AppXaml.ContentIsText(button)) continue;
+                if (button.Attribute("AutomationProperties.Name") is null && button.Attribute("AutomationProperties.LabeledBy") is null)
+                    missing.Add($"{file}:{AppXaml.Line(button)} has no AutomationProperties.Name");
+                if (AppXaml.IsIconOnly(button) && button.Attribute("ToolTip") is null && button.Element(AppXaml.Wpf + button.Name.LocalName + ".ToolTip") is null)
                     missing.Add($"{file}:{AppXaml.Line(button)} has no ToolTip");
             }
         Assert.True(missing.Count == 0, string.Join(Environment.NewLine, missing));
@@ -176,14 +179,14 @@ public class ThemeTests
         }
     }
 
-    // WCAG contrast ratio of two #RRGGBB colors.
+    // WCAG contrast ratio of two #RRGGBB colors (parsed here, so it runs without WPF).
     static double Contrast(string a, string b)
     {
         static double Luminance(string hex)
         {
-            var c = Theme.ColorOf(hex);
-            static double Channel(byte v) => v / 255.0 is var s && s <= 0.03928 ? s / 12.92 : Math.Pow((s + 0.055) / 1.055, 2.4);
-            return 0.2126 * Channel(c.R) + 0.7152 * Channel(c.G) + 0.0722 * Channel(c.B);
+            static double Channel(string hex, int at) =>
+                Convert.ToInt32(hex.Substring(at, 2), 16) / 255.0 is var s && s <= 0.03928 ? s / 12.92 : Math.Pow((s + 0.055) / 1.055, 2.4);
+            return 0.2126 * Channel(hex, 1) + 0.7152 * Channel(hex, 3) + 0.0722 * Channel(hex, 5);
         }
         var (la, lb) = (Luminance(a), Luminance(b));
         return (Math.Max(la, lb) + 0.05) / (Math.Min(la, lb) + 0.05);
@@ -231,17 +234,37 @@ static class AppXaml
         return null;
     }
 
-    // A style's setter, or an attribute on a control.
-    internal static bool Sets(XElement owner, string property, string value) =>
-        owner.Name.LocalName == "Style"
-            ? owner.Elements(Wpf + "Setter").Any(s => (string?)s.Attribute("Property") == property && (string?)s.Attribute("Value") == value)
-            : (string?)owner.Attribute(property) == value;
+    // A style's setter (its own or one it's BasedOn), or an attribute on a control.
+    internal static bool Sets(XElement owner, string property, string value)
+    {
+        if (owner.Name.LocalName != "Style") return (string?)owner.Attribute(property) == value;
+        if (owner.Elements(Wpf + "Setter").FirstOrDefault(s => (string?)s.Attribute("Property") == property) is { } setter)
+            return (string?)setter.Attribute("Value") == value;
+        return (string?)owner.Attribute("BasedOn") is { } basedOn && basedOn.StartsWith("{StaticResource ", StringComparison.Ordinal)
+            && KeyedStyles.Value.TryGetValue(basedOn["{StaticResource ".Length..^1], out var parent) && Sets(parent, property, value);
+    }
+
+    static readonly Lazy<Dictionary<string, XElement>> KeyedStyles = new(() => All()
+        .SelectMany(x => x.Doc.Descendants(Wpf + "Style"))
+        .Where(s => s.Attribute(X + "Key") is not null)
+        .GroupBy(s => (string)s.Attribute(X + "Key")!)
+        .ToDictionary(g => g.Key, g => g.First()));
+
+    // UI Automation can name it from its content: words in Content, or a single TextBlock of words.
+    // No content at all (the template draws it from the data) gives no name either.
+    internal static bool ContentIsText(XElement button)
+    {
+        if (button.Attribute("Content") is { } content) return !IsGlyph(content.Value);
+        return Parts(button) is [{ Name.LocalName: "TextBlock" } text] && !IsIconText(text);
+    }
+
+    static List<XElement> Parts(XElement button) => [.. button.Elements().Where(e => !e.Name.LocalName.Contains('.'))];
 
     // Its content is only glyphs and pictures: no words a screen reader could say.
     internal static bool IsIconOnly(XElement button)
     {
         if (button.Attribute("Content") is { } content) return IsGlyph(content.Value);
-        var parts = button.Elements().Where(e => !e.Name.LocalName.Contains('.')).ToList();
+        var parts = Parts(button);
         if (parts.Count == 0) return false; // content comes from a binding or the style
         var all = parts.SelectMany(p => p.DescendantsAndSelf()).Where(e => !IsInPropertyElement(e, parts)).ToList();
         if (all.Any(e => e.Name.LocalName is "ContentPresenter" or "ContentControl" or "ItemsControl" or "TextBox" or "Label" or "AccessText")) return false;
@@ -258,11 +281,15 @@ static class AppXaml
 
     static bool IsIconText(XElement text)
     {
-        var style = (string?)text.Attribute("Style") ?? (string?)text.Element(Wpf + "TextBlock.Style")?.Element(Wpf + "Style")?.Attribute("BasedOn") ?? "";
+        var ownStyle = text.Element(Wpf + "TextBlock.Style")?.Element(Wpf + "Style");
+        var style = (string?)text.Attribute("Style") ?? (string?)ownStyle?.Attribute("BasedOn") ?? "";
         var font = (string?)text.Attribute("FontFamily") ?? "";
         if (style.Contains("Icon", StringComparison.Ordinal) || style.Contains("Glyph", StringComparison.Ordinal)
             || font.Contains("Icons", StringComparison.Ordinal) || font.Contains("MDL2", StringComparison.Ordinal)) return true;
         if (text.Attribute("Text") is { } t) return IsGlyph(t.Value);
+        // Text set by its own style (and its triggers): words unless every value is a glyph.
+        var styled = ownStyle?.Descendants(Wpf + "Setter").Where(st => (string?)st.Attribute("Property") == "Text").Select(st => (string?)st.Attribute("Value") ?? "").ToList();
+        if (styled is { Count: > 0 }) return styled.All(IsGlyph);
         var inline = string.Concat(text.Nodes().OfType<XText>().Select(n => n.Value)).Trim();
         return !text.Elements().Any(e => !e.Name.LocalName.Contains('.')) && (inline.Length == 0 || IsGlyph(inline));
     }
