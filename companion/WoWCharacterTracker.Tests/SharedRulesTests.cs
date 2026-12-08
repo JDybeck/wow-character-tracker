@@ -363,7 +363,7 @@ public class SharedRulesTests
         var e = new Entry { Group = "Dreadus~90~DEMONHUNTER~Demon Hunter~Night Elf~ArgentDawn~Havoc,Renniz~90~PRIEST~Priest~Troll~Stormscale" };
         var parts = GroupPart.Of(e.Members);
         Assert.Equal(["With Dreadus (90 Havoc),", "Renniz (90 Priest)"], parts.Select(p => p.Lead + p.Name + p.Rest));
-        Assert.Equal(Color.FromRgb(0xA3, 0x30, 0xC9), parts[0].Brush.Color);
+        Assert.Equal(Color.FromRgb(0xA3, 0x30, 0xC9), parts[0].TextBrush.Color);
     }
 
     [Fact]

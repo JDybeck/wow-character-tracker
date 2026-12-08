@@ -9,7 +9,7 @@
   <UserControl.Resources>
     <!-- A friend's open character: Overview (read-only) and Gear, like your own. -->
     <DataTemplate x:Key="FriendDetails" DataType="{x:Type vm:CharacterRow}">
-      <Border Margin="24,0,24,16" Padding="18,2,18,16" CornerRadius="10" Background="#660F172A" BorderBrush="{DynamicResource Line}" BorderThickness="1" ui:Motion.Reveal="True">
+      <Border Margin="24,0,24,16" Padding="18,2,18,16" CornerRadius="{StaticResource RadiusL}" Background="{DynamicResource HeaderSoft}" BorderBrush="{DynamicResource Line}" BorderThickness="1" ui:Motion.Reveal="True">
         <StackPanel>
           <StackPanel Orientation="Horizontal" Margin="0,2,0,2">
             <RadioButton Style="{StaticResource DetailTab}" Content="Overview" ToolTip="Who the character is and what your friend shares" IsChecked="{Binding IsOverviewTab}" GroupName="{Binding Guid}"/>
@@ -75,11 +75,11 @@
 
       <Border Background="{DynamicResource CardHeader}" BorderBrush="{DynamicResource Line}" BorderThickness="0,0,0,1" CornerRadius="12,12,0,0" Padding="35,12,35,12">
         <DockPanel>
-          <Button DockPanel.Dock="Right" Style="{StaticResource ButtonBase}" Padding="12,6" VerticalAlignment="Top" Command="{Binding ToggleSettingsCommand}"
+          <Button AutomationProperties.LabeledBy="{Binding ElementName=SettingsLabel}" DockPanel.Dock="Right" Style="{StaticResource ButtonBase}" Padding="12,6" VerticalAlignment="Top" Command="{Binding ToggleSettingsCommand}"
                   ToolTip="Who you share with, what they get, and which of your characters">
             <StackPanel Orientation="Horizontal">
-              <TextBlock Style="{StaticResource Icon}" Text="&#xE713;" FontSize="12" Foreground="{StaticResource TextSoft}" Margin="0,0,7,0"/>
-              <TextBlock FontSize="12" Foreground="{StaticResource TextSoft}">
+              <TextBlock Style="{StaticResource Icon}" Text="&#xE713;" FontSize="{StaticResource FontSmall}" Foreground="{StaticResource TextSoft}" Margin="0,0,7,0"/>
+              <TextBlock x:Name="SettingsLabel" FontSize="{StaticResource FontSmall}" Foreground="{StaticResource TextSoft}">
                 <TextBlock.Style>
                   <Style TargetType="TextBlock">
                     <Setter Property="Text" Value="Sharing settings"/>
@@ -102,7 +102,7 @@
               <ItemsControl.ItemTemplate>
                 <DataTemplate DataType="{x:Type vm:FriendCard}">
                   <!-- Compact: name and when they last played, then their main or the character played last; the rest is in the tooltip. -->
-                  <Button Width="200" Margin="0,0,6,6" Cursor="Hand" AllowDrop="True"
+                  <Button AutomationProperties.Name="{Binding Name}" Width="200" Margin="0,0,6,6" Cursor="Hand" AllowDrop="True" FocusVisualStyle="{x:Null}"
                           Command="{Binding DataContext.SelectFriendCommand, ElementName=FriendGrid}" CommandParameter="{Binding}"
                           PreviewMouseLeftButtonDown="Card_MouseDown" PreviewMouseLeftButtonUp="Card_MouseUp" PreviewMouseMove="Card_MouseMove" DragOver="Card_DragOver" Drop="Card_Drop">
                     <Button.ToolTip>
@@ -116,9 +116,12 @@
                     </Button.ToolTip>
                     <Button.Template>
                       <ControlTemplate TargetType="Button">
-                        <Border x:Name="Bd" CornerRadius="8" Padding="8,5" Background="{DynamicResource CardHeader}" BorderBrush="{DynamicResource Line}" BorderThickness="1">
-                          <ContentPresenter/>
-                        </Border>
+                        <Grid>
+                          <Border x:Name="Bd" CornerRadius="{StaticResource RadiusM}" Padding="8,5" Background="{DynamicResource CardHeader}" BorderBrush="{DynamicResource Line}" BorderThickness="1">
+                            <ContentPresenter/>
+                          </Border>
+                          <Border x:Name="Ring" Style="{StaticResource FocusRingBorder}" CornerRadius="{StaticResource RadiusM}"/>
+                        </Grid>
                         <ControlTemplate.Triggers>
                           <Trigger Property="IsMouseOver" Value="True">
                             <Setter TargetName="Bd" Property="Background" Value="{DynamicResource Hover}"/>
@@ -126,13 +129,16 @@
                           <DataTrigger Binding="{Binding IsSelected}" Value="True">
                             <Setter TargetName="Bd" Property="BorderBrush" Value="{DynamicResource BlueText}"/>
                           </DataTrigger>
+                          <Trigger Property="ui:FocusCue.Shown" Value="True">
+                            <Setter TargetName="Ring" Property="Visibility" Value="Visible"/>
+                          </Trigger>
                         </ControlTemplate.Triggers>
                       </ControlTemplate>
                     </Button.Template>
                     <DockPanel>
                       <Grid DockPanel.Dock="Left" Width="28" Height="28" Margin="0,0,8,0" VerticalAlignment="Center">
-                        <Ellipse Fill="{Binding Current.ClassSoftBrush}" Stroke="#1AFFFFFF"/>
-                        <TextBlock Text="{Binding Current.Initial}" Foreground="{Binding Current.ClassBrush}" FontSize="12" FontWeight="Bold" HorizontalAlignment="Center" VerticalAlignment="Center"/>
+                        <Ellipse Fill="{Binding Current.ClassSoftBrush}" Stroke="{StaticResource Glint}"/>
+                        <TextBlock Text="{Binding Current.Initial}" Foreground="{Binding Current.ClassTextBrush}" FontSize="{StaticResource FontSmall}" FontWeight="Bold" HorizontalAlignment="Center" VerticalAlignment="Center"/>
                         <Image Source="{Binding Current.PictureUrl, Converter={StaticResource WebImage}}" Stretch="UniformToFill">
                           <Image.Clip>
                             <EllipseGeometry Center="14,14" RadiusX="14" RadiusY="14"/>
@@ -142,12 +148,12 @@
                       </Grid>
                       <StackPanel VerticalAlignment="Center">
                         <DockPanel>
-                          <TextBlock DockPanel.Dock="Right" Text="{Binding LastSeenText}" FontSize="11" Foreground="{StaticResource Dim}" Margin="6,1,0,0"
+                          <TextBlock DockPanel.Dock="Right" Text="{Binding LastSeenText}" FontSize="{StaticResource FontCaption}" Foreground="{StaticResource Dim}" Margin="6,1,0,0"
                                      VerticalAlignment="Center" ToolTip="When they last played"/>
-                          <TextBlock Text="{Binding Name}" FontSize="12" FontWeight="SemiBold" Foreground="White" TextTrimming="CharacterEllipsis"/>
+                          <TextBlock Text="{Binding Name}" FontSize="{StaticResource FontSmall}" FontWeight="SemiBold" Foreground="White" TextTrimming="CharacterEllipsis"/>
                         </DockPanel>
-                        <TextBlock FontSize="11" TextTrimming="CharacterEllipsis">
-                          <Run Text="{Binding Current.FullName, Mode=OneWay}" Foreground="{Binding Current.ClassBrush, Mode=OneWay}"/>
+                        <TextBlock FontSize="{StaticResource FontCaption}" TextTrimming="CharacterEllipsis">
+                          <Run Text="{Binding Current.FullName, Mode=OneWay}" Foreground="{Binding Current.ClassTextBrush, Mode=OneWay}"/>
                           <Run Text="{Binding Current.Level, Mode=OneWay}" Foreground="{StaticResource Dim}"/>
                         </TextBlock>
                       </StackPanel>
@@ -156,7 +162,7 @@
                 </DataTemplate>
               </ItemsControl.ItemTemplate>
             </ItemsControl>
-            <TextBlock Margin="0,0,0,0" FontSize="11" Foreground="{StaticResource Dim}" TextWrapping="Wrap"
+            <TextBlock Margin="0,0,0,0" FontSize="{StaticResource FontCaption}" Foreground="{StaticResource Dim}" TextWrapping="Wrap"
                        Text="What friends share reaches the app on your next /reload or logout. To get it fresh, type /wct friends ask &lt;BattleTag&gt; in game."/>
           </StackPanel>
         </DockPanel>
@@ -175,14 +181,14 @@
           <WrapPanel>
             <StackPanel Orientation="Horizontal" Margin="0,0,18,0" Visibility="{Binding HasTotalGold, Converter={StaticResource Visible}}">
               <Image Source="{StaticResource GoldBag}" Width="22" Height="22" Margin="0,0,8,0" VerticalAlignment="Center"/>
-              <TextBlock Text="{Binding TotalGoldText}" Foreground="{StaticResource TextSoft}" FontSize="13" Margin="0,0,10,0" VerticalAlignment="Center"/>
+              <TextBlock Text="{Binding TotalGoldText}" Foreground="{StaticResource TextSoft}" FontSize="{StaticResource FontBody}" Margin="0,0,10,0" VerticalAlignment="Center"/>
               <ItemsControl ItemsSource="{Binding TotalCoins}" ItemTemplate="{StaticResource CoinTemplate}" ItemsPanel="{StaticResource Row}" VerticalAlignment="Center"/>
             </StackPanel>
             <StackPanel Orientation="Horizontal" Margin="0,0,18,0" Visibility="{Binding TotalPlayedText, Converter={StaticResource VisibleIfSet}}">
-              <TextBlock Style="{StaticResource Icon}" Text="&#xE823;" Foreground="{StaticResource Dim}" FontSize="13" Margin="0,0,8,0" VerticalAlignment="Center"/>
-              <TextBlock Text="{Binding TotalPlayedText}" Foreground="{StaticResource TextSoft}" FontSize="13" VerticalAlignment="Center"/>
+              <TextBlock Style="{StaticResource Icon}" Text="&#xE823;" Foreground="{StaticResource Dim}" FontSize="{StaticResource FontBody}" Margin="0,0,8,0" VerticalAlignment="Center"/>
+              <TextBlock Text="{Binding TotalPlayedText}" Foreground="{StaticResource TextSoft}" FontSize="{StaticResource FontBody}" VerticalAlignment="Center"/>
             </StackPanel>
-            <TextBlock Text="{Binding NotSharedText}" Foreground="{StaticResource Dim}" FontSize="12" VerticalAlignment="Center"
+            <TextBlock Text="{Binding NotSharedText}" Foreground="{StaticResource Dim}" FontSize="{StaticResource FontSmall}" VerticalAlignment="Center"
                        Visibility="{Binding NotSharedText, Converter={StaticResource VisibleIfSet}}"/>
           </WrapPanel>
         </Border>
@@ -198,12 +204,12 @@
                 <DataTemplate DataType="{x:Type CollectionViewGroup}">
                   <Border Margin="23,12,23,4" Padding="0,0,0,6" BorderBrush="{DynamicResource Line}" BorderThickness="0,0,0,1">
                     <StackPanel>
-                      <TextBlock FontSize="13">
-                        <Run Text="{Binding Items[0].FriendName, Mode=OneWay}" FontSize="15" FontWeight="SemiBold" Foreground="White"/>
+                      <TextBlock FontSize="{StaticResource FontBody}">
+                        <Run Text="{Binding Items[0].FriendName, Mode=OneWay}" FontSize="{StaticResource FontHeading}" FontWeight="SemiBold" Foreground="White"/>
                         <Run Text="   "/>
                         <Run Text="{Binding Items[0].FriendSeenLine, Mode=OneWay}" Foreground="{StaticResource Dim}"/>
                       </TextBlock>
-                      <TextBlock Text="{Binding Items[0].FriendSharesText, Mode=OneWay}" FontSize="12" Foreground="{StaticResource Muted}" Margin="0,2,0,0" TextWrapping="Wrap"/>
+                      <TextBlock Text="{Binding Items[0].FriendSharesText, Mode=OneWay}" FontSize="{StaticResource FontSmall}" Foreground="{StaticResource Muted}" Margin="0,2,0,0" TextWrapping="Wrap"/>
                     </StackPanel>
                   </Border>
                 </DataTemplate>
@@ -233,15 +239,15 @@
         </ListBox>
         <Button Grid.Row="1" Style="{StaticResource GhostButton}" Padding="12,6" Margin="23,0,0,10" HorizontalAlignment="Left"
                 Command="{Binding ToggleHiddenCommand}" Visibility="{Binding HasHidden, Converter={StaticResource Visible}}">
-          <TextBlock Text="{Binding HiddenText}" FontSize="12" Foreground="{StaticResource Dim}"/>
+          <TextBlock Text="{Binding HiddenText}" FontSize="{StaticResource FontSmall}" Foreground="{StaticResource Dim}"/>
         </Button>
         <!-- Empty state -->
         <StackPanel VerticalAlignment="Center" HorizontalAlignment="Center" MaxWidth="460" Visibility="{Binding HasFriends, Converter={StaticResource Hidden}}">
-          <TextBlock Style="{StaticResource Icon}" Text="&#xE716;" FontSize="34" Foreground="{StaticResource Faint}" HorizontalAlignment="Center"/>
-          <TextBlock Text="Nothing from friends yet" FontSize="16" FontWeight="SemiBold" HorizontalAlignment="Center" Margin="0,10,0,4"/>
-          <TextBlock Foreground="{StaticResource Muted}" FontSize="13" TextWrapping="Wrap" TextAlignment="Center"
+          <TextBlock Style="{StaticResource Icon}" Text="&#xE716;" FontSize="{StaticResource FontHero}" Foreground="{StaticResource Faint}" HorizontalAlignment="Center"/>
+          <TextBlock Text="Nothing from friends yet" FontSize="{StaticResource FontHeading}" FontWeight="SemiBold" HorizontalAlignment="Center" Margin="0,10,0,4"/>
+          <TextBlock Foreground="{StaticResource Muted}" FontSize="{StaticResource FontBody}" TextWrapping="Wrap" TextAlignment="Center"
                      Text="Battle.net friends who have the addon can share their characters with you. In game, type /wct, open the Friends tab, click Find online friends and then Ask on a friend who has the addon: they get a popup, and once they allow it their characters show up here."/>
-          <TextBlock Foreground="{StaticResource Dim}" FontSize="12" TextWrapping="Wrap" TextAlignment="Center" Margin="0,10,0,0"
+          <TextBlock Foreground="{StaticResource Dim}" FontSize="{StaticResource FontSmall}" TextWrapping="Wrap" TextAlignment="Center" Margin="0,10,0,0"
                      Text="Your friends only need the addon, not this app. What you share back is under Sharing settings."/>
         </StackPanel>
       </Grid>
@@ -254,7 +260,7 @@
       <!-- Sharing settings -->
       <ScrollViewer Grid.Row="1" VerticalScrollBarVisibility="Auto" Visibility="{Binding ShowSettings, Converter={StaticResource Visible}}">
         <StackPanel Margin="35,10,35,20">
-          <TextBlock FontSize="12" Foreground="{StaticResource Muted}" TextWrapping="Wrap" Margin="0,4,0,0"
+          <TextBlock FontSize="{StaticResource FontSmall}" Foreground="{StaticResource Muted}" TextWrapping="Wrap" Margin="0,4,0,0"
                      Text="These are the same settings as in game. Changes here reach the game on your next /reload. If you also change something in game before that, the newest change wins as a whole."/>
           <TextBlock Style="{StaticResource FactLabel}" Text="SHARING"/>
           <WrapPanel>
@@ -265,7 +271,7 @@
           </WrapPanel>
 
           <TextBlock Style="{StaticResource FactLabel}" Text="WHAT FRIENDS GET"/>
-          <TextBlock FontSize="12" Foreground="{StaticResource Muted}" Margin="0,0,0,6" TextWrapping="Wrap"
+          <TextBlock FontSize="{StaticResource FontSmall}" Foreground="{StaticResource Muted}" Margin="0,0,0,6" TextWrapping="Wrap"
                      Text="Name, level, class, spec and item level always. The rest for all friends, unless you set it for one of them below."/>
           <WrapPanel>
             <CheckBox Style="{StaticResource OptionChip}" Content="Gear" IsChecked="{Binding ShareGear}" Margin="0,0,6,6"/>
@@ -284,7 +290,7 @@
           </WrapPanel>
 
           <TextBlock Style="{StaticResource FactLabel}" Text="MAP POSITION"/>
-          <TextBlock FontSize="12" Foreground="{StaticResource Muted}" Margin="0,0,0,6" TextWrapping="Wrap"
+          <TextBlock FontSize="{StaticResource FontSmall}" Foreground="{StaticResource Muted}" Margin="0,0,0,6" TextWrapping="Wrap"
                      Text="Only for friends who get Map position. It goes out only while a friend has their world map open, and never from a dungeon, raid or battleground."/>
           <WrapPanel>
             <CheckBox Style="{StaticResource OptionChip}" Content="Show to the other faction" IsChecked="{Binding ShareOtherFaction}" Margin="0,0,6,6"
@@ -301,7 +307,7 @@
           </WrapPanel>
 
           <TextBlock Style="{StaticResource FactLabel}" Text="FRIENDS"/>
-          <TextBlock FontSize="12" Foreground="{StaticResource Muted}" Margin="0,0,0,6" TextWrapping="Wrap"
+          <TextBlock FontSize="{StaticResource FontSmall}" Foreground="{StaticResource Muted}" Margin="0,0,0,6" TextWrapping="Wrap"
                      Text="Each friend gets what all friends get, unless you click a chip to set it just for them. Add friends in game: /wct friends share or ask &lt;BattleTag&gt;."/>
           <ItemsControl ItemsSource="{Binding ContactRows}">
             <ItemsControl.ItemTemplate>
@@ -314,10 +320,10 @@
                     </Grid.ColumnDefinitions>
                     <StackPanel>
                       <TextBlock Text="{Binding Tag}" FontWeight="SemiBold" Foreground="{StaticResource Text}"/>
-                      <TextBlock Text="{Binding SeenText}" FontSize="11" Foreground="{StaticResource Dim}" Margin="0,2,0,0"/>
-                      <TextBlock Text="{Binding TheirsText}" FontSize="11" Foreground="{StaticResource Dim}" Margin="0,1,0,0" TextWrapping="Wrap"
+                      <TextBlock Text="{Binding SeenText}" FontSize="{StaticResource FontCaption}" Foreground="{StaticResource Dim}" Margin="0,2,0,0"/>
+                      <TextBlock Text="{Binding TheirsText}" FontSize="{StaticResource FontCaption}" Foreground="{StaticResource Dim}" Margin="0,1,0,0" TextWrapping="Wrap"
                                  Visibility="{Binding TheirsText, Converter={StaticResource VisibleIfSet}}"/>
-                      <TextBlock Text="{Binding VersionText}" FontSize="11" Margin="0,1,0,0" Visibility="{Binding VersionText, Converter={StaticResource VisibleIfSet}}">
+                      <TextBlock Text="{Binding VersionText}" FontSize="{StaticResource FontCaption}" Margin="0,1,0,0" Visibility="{Binding VersionText, Converter={StaticResource VisibleIfSet}}">
                         <TextBlock.Style>
                           <Style TargetType="TextBlock">
                             <Setter Property="Foreground" Value="{StaticResource Dim}"/>
@@ -328,8 +334,8 @@
                         </TextBlock.Style>
                       </TextBlock>
                       <Grid Width="200" HorizontalAlignment="Left" Margin="0,6,0,0">
-                        <TextBox x:Name="NicknameBox" Text="{Binding Nickname, UpdateSourceTrigger=LostFocus}" Padding="8,3" FontSize="12" ToolTip="A name of your own for this friend, shown here and in game"/>
-                        <TextBlock Text="Nickname" Foreground="{StaticResource Dim}" FontSize="12" Margin="10,0,0,0" VerticalAlignment="Center" IsHitTestVisible="False"
+                        <TextBox x:Name="NicknameBox" AutomationProperties.Name="Nickname" Text="{Binding Nickname, UpdateSourceTrigger=LostFocus}" Padding="8,3" FontSize="{StaticResource FontSmall}" ToolTip="A name of your own for this friend, shown here and in game"/>
+                        <TextBlock Text="Nickname" Foreground="{StaticResource Dim}" FontSize="{StaticResource FontSmall}" Margin="10,0,0,0" VerticalAlignment="Center" IsHitTestVisible="False"
                                    Visibility="{Binding Text, ElementName=NicknameBox, Converter={StaticResource HiddenIfSet}}"/> <!-- follows what is typed, not the saved name (saved when you leave the box) -->
                       </Grid>
                     </StackPanel>
@@ -376,11 +382,11 @@
             <ItemsControl ItemsSource="{Binding Blocked}" ItemsPanel="{StaticResource Wrap}">
               <ItemsControl.ItemTemplate>
                 <DataTemplate>
-                  <Button Style="{StaticResource GhostButton}" Padding="10,4" Margin="0,0,6,6" ToolTip="Let them ask again"
+                  <Button AutomationProperties.Name="{Binding StringFormat='Unblock {0}'}" Style="{StaticResource GhostButton}" Padding="10,4" Margin="0,0,6,6" ToolTip="Let them ask again"
                           Command="{Binding DataContext.UnblockCommand, RelativeSource={RelativeSource AncestorType=ItemsControl}}" CommandParameter="{Binding}">
                     <StackPanel Orientation="Horizontal">
-                      <TextBlock Text="{Binding}" FontSize="12" Foreground="{StaticResource TextSoft}" Margin="0,0,8,0"/>
-                      <TextBlock Text="Unblock" FontSize="12" Foreground="{DynamicResource BlueText}"/>
+                      <TextBlock Text="{Binding}" FontSize="{StaticResource FontSmall}" Foreground="{StaticResource TextSoft}" Margin="0,0,8,0"/>
+                      <TextBlock Text="Unblock" FontSize="{StaticResource FontSmall}" Foreground="{DynamicResource BlueText}"/>
                     </StackPanel>
                   </Button>
                 </DataTemplate>

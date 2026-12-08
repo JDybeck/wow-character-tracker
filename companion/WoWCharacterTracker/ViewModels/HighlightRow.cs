@@ -9,7 +9,8 @@ sealed class HighlightRow(string glyph, SolidColorBrush brush, string verb, stri
 {
     public string Glyph { get; } = glyph;
     SolidColorBrush brush = brush;
-    public SolidColorBrush Brush { get => brush; set => Set(ref brush, value); }
+    public SolidColorBrush Brush { get => brush; set { if (Set(ref brush, value)) Raise(nameof(TextBrush)); } } // the glyph
+    public SolidColorBrush TextBrush => ClassColors.Text(brush); // the subject's words
     public string Verb { get; } = verb;
     public string Subject { get; } = subject;
     public string Text => Verb + Subject;
@@ -81,7 +82,7 @@ sealed class HighlightRow(string glyph, SolidColorBrush brush, string verb, stri
             "weekly" => ("", GameColors.Gold), // the loot bag, in gold
             _ => ("", 0xF87171), // Mak'gora wins, deaths
         };
-        var brush = e.Kind == "loot" ? QualityBrush(e.Quality) ?? ClassColors.Hex(0x0070DD) : ClassColors.Hex(color);
+        var brush = e.Kind == "loot" ? QualityBrush(e.Quality) ?? ClassColors.Hex(GameColors.RareBlue) : ClassColors.Hex(color);
         return new(glyph, brush, verb, subject, Stamp(e.At), e.Kind is "loot" or "mount" or "weekly" ? e.ItemId : 0);
     }
 
@@ -110,12 +111,12 @@ sealed class HighlightRow(string glyph, SolidColorBrush brush, string verb, stri
 
 // One group member on a highlight's second line: "With " (Lead, first only), the name in its class
 // color, then " (90 Havoc)," (Rest). Kept together so a line never breaks between name and spec.
-sealed record GroupPart(string Lead, string Name, SolidColorBrush Brush, string Rest)
+sealed record GroupPart(string Lead, string Name, SolidColorBrush TextBrush, string Rest)
 {
     public static IReadOnlyList<GroupPart> Of(IReadOnlyList<GroupMember> members) => [.. members.Select((m, i) =>
     {
         var who = string.Join(" ", new[] { m.Level > 0 ? m.Level.ToString() : "", m.SpecOrClass }.Where(s => s.Length > 0));
         var rest = (who.Length > 0 ? $" ({who})" : "") + (i < members.Count - 1 ? "," : "");
-        return new GroupPart(i == 0 ? "With " : "", m.Name, ClassColors.Brush(ClassColors.For(m.ClassFile)), rest);
+        return new GroupPart(i == 0 ? "With " : "", m.Name, ClassColors.Text(ClassColors.Brush(ClassColors.For(m.ClassFile))), rest);
     })];
 }

@@ -13,7 +13,7 @@
 
     <StackPanel>
       <TextBlock Text="No timed levels yet. Ding once with the addon running and the numbers show up here." Foreground="{StaticResource Dim}"
-                 FontSize="13" TextWrapping="Wrap" Margin="0,10,0,0" Visibility="{Binding Leveling.HasStats, Converter={StaticResource Hidden}}"/>
+                 FontSize="{StaticResource FontBody}" TextWrapping="Wrap" Margin="0,10,0,0" Visibility="{Binding Leveling.HasStats, Converter={StaticResource Hidden}}"/>
       <StackPanel Visibility="{Binding Leveling.HasStats, Converter={StaticResource Visible}}">
         <TextBlock Style="{StaticResource FactLabel}" Text="AVERAGE LEVEL"/>
         <TextBlock Style="{StaticResource FactValue}" Text="{Binding Leveling.AverageText}"/>
@@ -26,7 +26,7 @@
       <!-- A friend's character only: raced against one of yours. -->
       <StackPanel Visibility="{Binding HasRival, Converter={StaticResource Visible}}">
         <TextBlock Style="{StaticResource FactLabel}" Text="RACE"/>
-        <TextBlock Text="{Binding Rival.Against}" FontSize="12" Foreground="{StaticResource Muted}" Margin="0,0,0,2"/>
+        <TextBlock Text="{Binding Rival.Against}" FontSize="{StaticResource FontSmall}" Foreground="{StaticResource Muted}" Margin="0,0,0,2"/>
         <ItemsControl ItemsSource="{Binding Rival.Lines}">
           <ItemsControl.ItemTemplate>
             <DataTemplate>
@@ -73,7 +73,7 @@
       </StackPanel>
 
       <TextBlock Style="{StaticResource FactLabel}" Text="LEVEL HISTORY"/>
-      <TextBlock Text="No level-ups recorded yet. Ding once and it shows up here." Foreground="{StaticResource Dim}" FontSize="13"
+      <TextBlock Text="No level-ups recorded yet. Ding once and it shows up here." Foreground="{StaticResource Dim}" FontSize="{StaticResource FontBody}"
                  Visibility="{Binding HasLevels, Converter={StaticResource Hidden}}" TextWrapping="Wrap"/>
       <ItemsControl ItemsSource="{Binding Levels}" MaxHeight="300">
         <ItemsControl.Template>
@@ -92,10 +92,10 @@
                 <ColumnDefinition Width="*"/>
                 <ColumnDefinition Width="Auto"/>
               </Grid.ColumnDefinitions>
-              <TextBlock Text="{Binding LevelText}" FontFamily="{StaticResource Mono}" FontSize="12" Foreground="{StaticResource TextSoft}"/>
-              <TextBlock Grid.Column="1" Text="{Binding Took}" FontFamily="{StaticResource Mono}" FontSize="12" Foreground="{StaticResource Green}"/>
-              <TextBlock Grid.Column="2" Style="{StaticResource TrimmedText}" Text="{Binding Zone}" FontSize="12" Foreground="{StaticResource Muted}"/>
-              <TextBlock Grid.Column="3" Text="{Binding When}" FontSize="12" Foreground="{StaticResource Dim}" Margin="8,0,0,0"/>
+              <TextBlock Text="{Binding LevelText}" FontFamily="{StaticResource Mono}" FontSize="{StaticResource FontSmall}" Foreground="{StaticResource TextSoft}"/>
+              <TextBlock Grid.Column="1" Text="{Binding Took}" FontFamily="{StaticResource Mono}" FontSize="{StaticResource FontSmall}" Foreground="{StaticResource Green}"/>
+              <TextBlock Grid.Column="2" Style="{StaticResource TrimmedText}" Text="{Binding Zone}" FontSize="{StaticResource FontSmall}" Foreground="{StaticResource Muted}"/>
+              <TextBlock Grid.Column="3" Text="{Binding When}" FontSize="{StaticResource FontSmall}" Foreground="{StaticResource Dim}" Margin="8,0,0,0"/>
             </Grid>
           </DataTemplate>
         </ItemsControl.ItemTemplate>

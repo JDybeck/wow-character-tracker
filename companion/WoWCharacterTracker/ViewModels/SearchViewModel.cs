@@ -183,7 +183,7 @@ sealed class SearchResult : Observable
         Group = group,
         Title = c.FullName,
         Detail = string.Join(" · ", new[] { $"Level {c.Level} {c.ClassName}", where }.Where(s => s.Length > 0)),
-        TitleBrush = c.ClassBrush,
+        TitleBrush = c.ClassTextBrush,
         Character = c,
     };
 
@@ -192,7 +192,7 @@ sealed class SearchResult : Observable
         Group = "Items",
         Title = info.Name,
         Detail = who,
-        TitleBrush = info.Brush,
+        TitleBrush = info.TextBrush,
         Info = info,
         ItemSearch = info.Name,
     };

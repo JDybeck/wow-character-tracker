@@ -15,8 +15,8 @@
         <Button DockPanel.Dock="Right" Style="{StaticResource SmallButton}" Padding="12,5" VerticalAlignment="Center" Margin="10,0,0,0"
                 Content="{Binding ActionText}" Command="{Binding ActionCommand}" ToolTip="{Binding ActionTooltip}"
                 Visibility="{Binding ActionText, Converter={StaticResource VisibleIfSet}}"/>
-        <TextBlock x:Name="Mark" DockPanel.Dock="Left" Style="{StaticResource Icon}" Text="&#xE73E;" Foreground="{StaticResource Green}" FontSize="13" Margin="0,0,10,0"/>
-        <TextBlock Text="{Binding Detail}" FontSize="12" Foreground="{StaticResource TextSoft}" TextWrapping="Wrap" VerticalAlignment="Center"/>
+        <TextBlock x:Name="Mark" DockPanel.Dock="Left" Style="{StaticResource Icon}" Text="&#xE73E;" Foreground="{StaticResource Green}" FontSize="{StaticResource FontBody}" Margin="0,0,10,0"/>
+        <TextBlock Text="{Binding Detail}" FontSize="{StaticResource FontSmall}" Foreground="{StaticResource TextSoft}" TextWrapping="Wrap" VerticalAlignment="Center"/>
       </DockPanel>
       <DataTemplate.Triggers>
         <DataTrigger Binding="{Binding Ok}" Value="False">
@@ -28,13 +28,13 @@
   </UserControl.Resources>
 
   <Grid>
-    <Border Background="#B3000000"/>
+    <Border Background="{StaticResource Scrim}"/>
     <Border Style="{StaticResource CardBorder}" Width="640" Padding="26,22" BorderBrush="{DynamicResource BlueLine}"
             HorizontalAlignment="Center" VerticalAlignment="Center" Margin="0,40">
       <DockPanel>
         <!-- Progress and close -->
         <DockPanel DockPanel.Dock="Top" Margin="0,0,0,14">
-          <Button DockPanel.Dock="Right" Style="{StaticResource GhostButton}" Padding="6,3" Margin="12,-4,-10,0" Command="{Binding CloseCommand}" ToolTip="Close (it's in the ? menu any time)">
+          <Button DockPanel.Dock="Right" Style="{StaticResource GhostButton}" Padding="6,3" Margin="12,-4,-10,0" Command="{Binding CloseCommand}" ToolTip="Close (it's in the ? menu any time)" AutomationProperties.Name="Close">
             <TextBlock Style="{StaticResource Icon}" Text="&#xE711;" FontSize="10" Foreground="{StaticResource Muted}"/>
           </Button>
           <ItemsControl ItemsSource="{Binding Progress}" Focusable="False" VerticalAlignment="Center">
@@ -43,7 +43,7 @@
             </ItemsControl.ItemsPanel>
             <ItemsControl.ItemTemplate>
               <DataTemplate>
-                <Border x:Name="Bar" Height="4" CornerRadius="2" Margin="0,0,6,0" Background="{DynamicResource Line}"/>
+                <Border x:Name="Bar" Height="4" CornerRadius="{StaticResource RadiusS}" Margin="0,0,6,0" Background="{DynamicResource Line}"/>
                 <DataTemplate.Triggers>
                   <DataTrigger Binding="{Binding}" Value="done"><Setter TargetName="Bar" Property="Background" Value="{DynamicResource Blue}"/></DataTrigger>
                   <DataTrigger Binding="{Binding}" Value="open"><Setter TargetName="Bar" Property="Background" Value="{DynamicResource BlueTextBright}"/></DataTrigger>
@@ -66,9 +66,9 @@
         </DockPanel>
 
         <StackPanel>
-          <TextBlock Text="{Binding Counter}" FontSize="11" Foreground="{StaticResource Dim}"/>
-          <TextBlock Text="{Binding Step.Title}" FontSize="22" FontWeight="SemiBold" Foreground="White" Margin="0,4,0,6"/>
-          <TextBlock Text="{Binding Step.Text}" FontSize="13" Foreground="{StaticResource TextSoft}" TextWrapping="Wrap" LineHeight="19" Margin="0,0,0,16"/>
+          <TextBlock Text="{Binding Counter}" FontSize="{StaticResource FontCaption}" Foreground="{StaticResource Dim}"/>
+          <TextBlock Text="{Binding Step.Title}" FontSize="{StaticResource FontTitle}" FontWeight="SemiBold" Foreground="White" Margin="0,4,0,6"/>
+          <TextBlock Text="{Binding Step.Text}" FontSize="{StaticResource FontBody}" Foreground="{StaticResource TextSoft}" TextWrapping="Wrap" LineHeight="19" Margin="0,0,0,16"/>
 
           <!-- Games: each game's folder, and whether to track it. -->
           <ItemsControl ItemsSource="{Binding DataContext.FlavorTabs, RelativeSource={RelativeSource AncestorType=Window}}" Focusable="False"
@@ -79,10 +79,10 @@
                   <DockPanel>
                     <CheckBox DockPanel.Dock="Right" IsChecked="{Binding TrackThis}" IsEnabled="{Binding CanToggle}" VerticalAlignment="Center" Margin="12,0,0,0"
                               ToolTip="Off: the app doesn't look for this game. At least one game stays on.">
-                      <TextBlock Text="Track" FontSize="12" Foreground="{StaticResource TextSoft}"/>
+                      <TextBlock Text="Track" FontSize="{StaticResource FontSmall}" Foreground="{StaticResource TextSoft}"/>
                     </CheckBox>
                     <StackPanel>
-                      <TextBlock Text="{Binding Name}" FontSize="14" FontWeight="SemiBold" Foreground="White" Margin="0,0,0,4"/>
+                      <TextBlock Text="{Binding Name}" FontSize="{StaticResource FontBody}" FontWeight="SemiBold" Foreground="White" Margin="0,0,0,4"/>
                       <ContentPresenter Content="{Binding FolderStep}" ContentTemplate="{StaticResource CheckRow}" IsEnabled="{Binding IsOn}"/>
                     </StackPanel>
                   </DockPanel>
@@ -98,7 +98,7 @@
               <DataTemplate DataType="{x:Type vm:FlavorViewModel}">
                 <Border Style="{StaticResource PanelBorder}" Padding="14,10" Margin="0,0,0,8" Visibility="{Binding IsOn, Converter={StaticResource Visible}}">
                   <StackPanel>
-                    <TextBlock Text="{Binding Name}" FontSize="14" FontWeight="SemiBold" Foreground="White" Margin="0,0,0,4"/>
+                    <TextBlock Text="{Binding Name}" FontSize="{StaticResource FontBody}" FontWeight="SemiBold" Foreground="White" Margin="0,0,0,4"/>
                     <ContentPresenter Content="{Binding AddonStep}" ContentTemplate="{StaticResource CheckRow}"/>
                   </StackPanel>
                 </Border>
@@ -116,21 +116,21 @@
           <StackPanel DataContext="{Binding DataContext.SelectedFlavor, RelativeSource={RelativeSource AncestorType=Window}}"
                       Visibility="{Binding DataContext.Step.Key, RelativeSource={RelativeSource AncestorType=UserControl}, Converter={StaticResource PageIs}, ConverterParameter=sharing}">
             <UniformGrid Columns="3" Margin="-5,0">
-              <RadioButton Style="{StaticResource PresetCard}" Margin="5,0" IsChecked="{Binding PresetQuiet}" GroupName="{Binding Name, StringFormat=setup-preset-{0}}">
+              <RadioButton AutomationProperties.Name="Quiet" Style="{StaticResource PresetCard}" Margin="5,0" IsChecked="{Binding PresetQuiet}" GroupName="{Binding Name, StringFormat=setup-preset-{0}}">
                 <StackPanel>
-                  <TextBlock Text="Quiet" FontSize="15" FontWeight="SemiBold" Foreground="White"/>
+                  <TextBlock Text="Quiet" FontSize="{StaticResource FontHeading}" FontWeight="SemiBold" Foreground="White"/>
                   <TextBlock Style="{StaticResource Hint}" Margin="0,4,0,0" Text="Every 10th level, max level, epic loot and followed items."/>
                 </StackPanel>
               </RadioButton>
-              <RadioButton Style="{StaticResource PresetCard}" Margin="5,0" IsChecked="{Binding PresetNormal}" GroupName="{Binding Name, StringFormat=setup-preset-{0}}">
+              <RadioButton AutomationProperties.Name="Normal" Style="{StaticResource PresetCard}" Margin="5,0" IsChecked="{Binding PresetNormal}" GroupName="{Binding Name, StringFormat=setup-preset-{0}}">
                 <StackPanel>
-                  <TextBlock Text="Normal" FontSize="15" FontWeight="SemiBold" Foreground="White"/>
+                  <TextBlock Text="Normal" FontSize="{StaticResource FontHeading}" FontWeight="SemiBold" Foreground="White"/>
                   <TextBlock Style="{StaticResource Hint}" Margin="0,4,0,0" Text="The big moments, with screenshots for the best ones."/>
                 </StackPanel>
               </RadioButton>
-              <RadioButton Style="{StaticResource PresetCard}" Margin="5,0" IsChecked="{Binding PresetEverything}" GroupName="{Binding Name, StringFormat=setup-preset-{0}}">
+              <RadioButton AutomationProperties.Name="Everything" Style="{StaticResource PresetCard}" Margin="5,0" IsChecked="{Binding PresetEverything}" GroupName="{Binding Name, StringFormat=setup-preset-{0}}">
                 <StackPanel>
-                  <TextBlock Text="Everything" FontSize="15" FontWeight="SemiBold" Foreground="White"/>
+                  <TextBlock Text="Everything" FontSize="{StaticResource FontHeading}" FontWeight="SemiBold" Foreground="White"/>
                   <TextBlock Style="{StaticResource Hint}" Margin="0,4,0,0" Text="Every moment and every level, with screenshots."/>
                 </StackPanel>
               </RadioButton>
@@ -143,13 +143,13 @@
                   <Button Style="{StaticResource PrimaryButton}" Content="Replace" Command="{Binding ConfirmPresetCommand}" Margin="0,0,8,0"/>
                   <Button Style="{StaticResource GhostButton}" Content="Keep mine" Command="{Binding CancelPresetCommand}"/>
                 </StackPanel>
-                <TextBlock FontWeight="SemiBold" FontSize="13" Foreground="{StaticResource Text}" VerticalAlignment="Center" Text="Replace your custom choices?"/>
+                <TextBlock FontWeight="SemiBold" FontSize="{StaticResource FontBody}" Foreground="{StaticResource Text}" VerticalAlignment="Center" Text="Replace your custom choices?"/>
               </DockPanel>
             </Border>
-            <CheckBox IsChecked="{Binding AnnounceGuild}" Margin="0,16,0,0" ToolTip="A line in guild chat as you, out of combat"
+            <CheckBox IsChecked="{Binding AnnounceGuild}" AutomationProperties.Name="Tell my guild too" Margin="0,16,0,0" ToolTip="A line in guild chat as you, out of combat"
                       Visibility="{Binding ShowGuildChat, Converter={StaticResource Visible}}">
               <StackPanel>
-                <TextBlock Text="Tell my guild too" FontSize="13" FontWeight="SemiBold" Foreground="{StaticResource Text}"/>
+                <TextBlock Text="Tell my guild too" FontSize="{StaticResource FontBody}" FontWeight="SemiBold" Foreground="{StaticResource Text}"/>
                 <TextBlock Style="{StaticResource Hint}" Text="A short line in guild chat when something happens. Reaches the game on your next /reload."/>
               </StackPanel>
             </CheckBox>
@@ -159,15 +159,15 @@
           <StackPanel Visibility="{Binding Step.Key, Converter={StaticResource PageIs}, ConverterParameter=done}">
             <DockPanel Margin="0,0,0,10">
               <TextBlock DockPanel.Dock="Left" Style="{StaticResource Icon}" Text="&#xE80F;" FontSize="16" Foreground="{DynamicResource BlueText}" Width="28"/>
-              <TextBlock Style="{StaticResource Hint}" FontSize="13" TextWrapping="Wrap" Text="Home: your character and the newest moments, with Share."/>
+              <TextBlock Style="{StaticResource Hint}" FontSize="{StaticResource FontBody}" TextWrapping="Wrap" Text="Home: your character and the newest moments, with Share."/>
             </DockPanel>
             <DockPanel Margin="0,0,0,10">
               <TextBlock DockPanel.Dock="Left" Style="{StaticResource Icon}" Text="&#xE8BD;" FontSize="16" Foreground="{DynamicResource BlueText}" Width="28"/>
-              <TextBlock Style="{StaticResource Hint}" FontSize="13" TextWrapping="Wrap" Text="The right edge: quick switches for Discord, group chat and the stream, and the console."/>
+              <TextBlock Style="{StaticResource Hint}" FontSize="{StaticResource FontBody}" TextWrapping="Wrap" Text="The right edge: quick switches for Discord, group chat and the stream, and the console."/>
             </DockPanel>
             <DockPanel>
               <TextBlock DockPanel.Dock="Left" Style="{StaticResource Icon}" Text="&#xE9CE;" FontSize="16" Foreground="{DynamicResource BlueText}" Width="28"/>
-              <TextBlock Style="{StaticResource Hint}" FontSize="13" TextWrapping="Wrap" Text="The ? at the top: this helper again, what's new and the in game commands."/>
+              <TextBlock Style="{StaticResource Hint}" FontSize="{StaticResource FontBody}" TextWrapping="Wrap" Text="The ? at the top: this helper again, what's new and the in game commands."/>
             </DockPanel>
           </StackPanel>
         </StackPanel>

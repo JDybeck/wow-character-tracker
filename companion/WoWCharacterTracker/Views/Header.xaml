@@ -10,14 +10,18 @@
          its menu or page is open (Tag "active"). -->
     <Style x:Key="HeaderIcon" TargetType="ButtonBase">
       <Setter Property="Cursor" Value="Hand"/>
+      <Setter Property="FocusVisualStyle" Value="{x:Null}"/>
       <Setter Property="Margin" Value="4,0,0,0"/>
       <Setter Property="Foreground" Value="{StaticResource Muted}"/>
       <Setter Property="Template">
         <Setter.Value>
           <ControlTemplate TargetType="ButtonBase">
-            <Border x:Name="Bd" Width="36" Height="36" CornerRadius="8" Background="Transparent">
-              <ContentPresenter HorizontalAlignment="Center" VerticalAlignment="Center" TextElement.Foreground="{TemplateBinding Foreground}"/>
-            </Border>
+            <Grid Width="36" Height="36">
+              <Border x:Name="Bd" CornerRadius="{StaticResource RadiusM}" Background="Transparent">
+                <ContentPresenter HorizontalAlignment="Center" VerticalAlignment="Center" TextElement.Foreground="{TemplateBinding Foreground}"/>
+              </Border>
+              <Border x:Name="Ring" Style="{StaticResource FocusRingBorder}" CornerRadius="{StaticResource RadiusM}"/>
+            </Grid>
             <ControlTemplate.Triggers>
               <Trigger Property="IsMouseOver" Value="True">
                 <Setter TargetName="Bd" Property="Background" Value="{DynamicResource Hover}"/>
@@ -27,6 +31,9 @@
                 <Setter TargetName="Bd" Property="Background" Value="{DynamicResource Hover}"/>
                 <Setter Property="Foreground" Value="White"/>
               </Trigger>
+              <Trigger Property="ui:FocusCue.Shown" Value="True">
+                <Setter TargetName="Ring" Property="Visibility" Value="Visible"/>
+              </Trigger>
             </ControlTemplate.Triggers>
           </ControlTemplate>
         </Setter.Value>
@@ -35,15 +42,22 @@
     <!-- A line in the ? menu: icon and text. -->
     <Style x:Key="MenuLine" TargetType="Button">
       <Setter Property="Cursor" Value="Hand"/>
+      <Setter Property="FocusVisualStyle" Value="{x:Null}"/>
       <Setter Property="Template">
         <Setter.Value>
           <ControlTemplate TargetType="Button">
-            <Border x:Name="Bd" Padding="10,7" CornerRadius="6" Background="Transparent">
-              <ContentPresenter HorizontalAlignment="Left"/>
-            </Border>
+            <Grid>
+              <Border x:Name="Bd" Padding="10,7" CornerRadius="{StaticResource RadiusM}" Background="Transparent">
+                <ContentPresenter HorizontalAlignment="Left"/>
+              </Border>
+              <Border x:Name="Ring" Style="{StaticResource FocusRingBorder}" CornerRadius="{StaticResource RadiusM}"/>
+            </Grid>
             <ControlTemplate.Triggers>
               <Trigger Property="IsMouseOver" Value="True">
                 <Setter TargetName="Bd" Property="Background" Value="{DynamicResource Hover}"/>
+              </Trigger>
+              <Trigger Property="ui:FocusCue.Shown" Value="True">
+                <Setter TargetName="Ring" Property="Visibility" Value="Visible"/>
               </Trigger>
             </ControlTemplate.Triggers>
           </ControlTemplate>
@@ -66,21 +80,21 @@
          which shortens ("...") first when the column runs out of room. -->
     <DockPanel>
       <Image DockPanel.Dock="Left" Source="/Assets/wordmark.png" Height="40" Margin="0,0,12,0" RenderOptions.BitmapScalingMode="HighQuality"/>
-      <TextBlock DockPanel.Dock="Left" Text="Character Tracker" FontSize="20" FontWeight="Bold" Foreground="White" VerticalAlignment="Center"/>
+      <TextBlock DockPanel.Dock="Left" Text="Character Tracker" FontSize="{StaticResource FontTitle}" FontWeight="Bold" Foreground="White" VerticalAlignment="Center"/>
       <!-- The version and whether it's the newest; a click checks now. -->
       <Button DockPanel.Dock="Left" Style="{StaticResource GhostButton}" Padding="4,1" Margin="8,3,0,0" VerticalAlignment="Center" Cursor="Hand"
               Command="{Binding Updates.CheckUpdatesCommand}" ToolTip="{Binding Updates.VersionTip}">
-        <TextBlock Text="{Binding Updates.VersionLine}" FontSize="12" Foreground="{StaticResource Dim}"/>
+        <TextBlock Text="{Binding Updates.VersionLine}" FontSize="{StaticResource FontSmall}" Foreground="{StaticResource Dim}"/>
       </Button>
       <DockPanel Margin="10,3,0,0" HorizontalAlignment="Left" VerticalAlignment="Center">
-        <TextBlock DockPanel.Dock="Left" Style="{StaticResource Icon}" Text="&#xE823;" Foreground="{StaticResource Muted}" FontSize="13" Margin="0,0,6,0"/>
-        <TextBlock Text="{Binding SelectedFlavor.StatusText}" Foreground="{StaticResource Muted}" FontSize="13"
+        <TextBlock DockPanel.Dock="Left" Style="{StaticResource Icon}" Text="&#xE823;" Foreground="{StaticResource Muted}" FontSize="{StaticResource FontBody}" Margin="0,0,6,0"/>
+        <TextBlock Text="{Binding SelectedFlavor.StatusText}" Foreground="{StaticResource Muted}" FontSize="{StaticResource FontBody}"
                    MaxWidth="240" TextTrimming="CharacterEllipsis" ToolTip="{Binding SelectedFlavor.StatusText}"/>
       </DockPanel>
     </DockPanel>
 
     <Border x:Name="GameTabs" Grid.Column="1" Background="{DynamicResource CardHeader}" BorderBrush="{DynamicResource Line}" BorderThickness="1"
-            CornerRadius="10" VerticalAlignment="Center" HorizontalAlignment="Center" Margin="16,0">
+            CornerRadius="{StaticResource RadiusL}" VerticalAlignment="Center" HorizontalAlignment="Center" Margin="16,0">
       <Grid>
         <ListBox x:Name="Tabs" ItemsSource="{Binding FlavorTabs}" SelectedItem="{Binding SelectedFlavor}" ItemContainerStyle="{StaticResource FlavorTab}"
                  Background="Transparent" BorderThickness="0" SelectionChanged="Tabs_SelectionChanged">
@@ -101,12 +115,12 @@
 
       <!-- A new version: a filled button that can't be missed, one click installs it. Here at the right
            the search box gives way to it, so it's never cut off. -->
-      <Button Style="{StaticResource IndigoButton}" Padding="10,3" Margin="0,0,6,0" FontSize="12" Command="{Binding Updates.InstallUpdateCommand}"
+      <Button AutomationProperties.Name="{Binding Updates.UpdateButtonText}" Style="{StaticResource IndigoButton}" Padding="10,3" Margin="0,0,6,0" FontSize="{StaticResource FontSmall}" Command="{Binding Updates.InstallUpdateCommand}"
               ToolTip="Download and install the new version now. The app restarts by itself in a few seconds; your settings stay."
               VerticalAlignment="Center" Visibility="{Binding Updates.HasUpdate, Converter={StaticResource Visible}}">
         <StackPanel Orientation="Horizontal">
-          <TextBlock Style="{StaticResource Icon}" Text="&#xE896;" FontSize="11" Foreground="White" Margin="0,0,6,0"/>
-          <TextBlock Text="{Binding Updates.UpdateButtonText}" FontSize="12" Foreground="White" VerticalAlignment="Center"/>
+          <TextBlock Style="{StaticResource Icon}" Text="&#xE896;" FontSize="{StaticResource FontCaption}" Foreground="White" Margin="0,0,6,0"/>
+          <TextBlock Text="{Binding Updates.UpdateButtonText}" FontSize="{StaticResource FontSmall}" Foreground="White" VerticalAlignment="Center"/>
         </StackPanel>
       </Button>
       <!-- Help: the tour, what's new, the in game commands, feedback and the update check, in one menu.
@@ -117,24 +131,24 @@
       </ToggleButton>
       <Popup x:Name="HelpMenu" IsOpen="{Binding ShowHelp}" StaysOpen="False" PlacementTarget="{Binding ElementName=HelpButton}"
              Placement="Bottom" HorizontalOffset="-220" VerticalOffset="6" AllowsTransparency="True" PopupAnimation="Fade">
-        <Border Width="260" Padding="6" Background="{DynamicResource Card}" BorderBrush="{DynamicResource Line}" BorderThickness="1" CornerRadius="10">
+        <Border Width="260" Padding="6" Background="{DynamicResource Card}" BorderBrush="{DynamicResource Line}" BorderThickness="1" CornerRadius="{StaticResource RadiusL}">
           <StackPanel>
-            <Button Style="{StaticResource MenuLine}" Command="{Binding Intro.OpenCommand}" ToolTip="Game folders, the addon, Discord and how much gets shared, one step at a time">
+            <Button AutomationProperties.Name="Help me set it up" Style="{StaticResource MenuLine}" Command="{Binding Intro.OpenCommand}" ToolTip="Game folders, the addon, Discord and how much gets shared, one step at a time">
               <StackPanel Orientation="Horizontal">
-                <TextBlock Style="{StaticResource Icon}" Text="&#xE7C3;" FontSize="13" Width="22" Foreground="{StaticResource Muted}"/>
-                <TextBlock Text="Help me set it up" FontSize="13" Foreground="{StaticResource Text}"/>
+                <TextBlock Style="{StaticResource Icon}" Text="&#xE7C3;" FontSize="{StaticResource FontBody}" Width="22" Foreground="{StaticResource Muted}"/>
+                <TextBlock Text="Help me set it up" FontSize="{StaticResource FontBody}" Foreground="{StaticResource Text}"/>
               </StackPanel>
             </Button>
-            <Button Style="{StaticResource MenuLine}" Command="{Binding OpenChangelogCommand}" ToolTip="What changed in the last three versions">
+            <Button AutomationProperties.Name="What's new" Style="{StaticResource MenuLine}" Command="{Binding OpenChangelogCommand}" ToolTip="What changed in the last three versions">
               <StackPanel Orientation="Horizontal">
-                <TextBlock Style="{StaticResource Icon}" Text="&#xE734;" FontSize="13" Width="22" Foreground="{StaticResource Muted}"/>
-                <TextBlock Text="What's new" FontSize="13" Foreground="{StaticResource Text}"/>
+                <TextBlock Style="{StaticResource Icon}" Text="&#xE734;" FontSize="{StaticResource FontBody}" Width="22" Foreground="{StaticResource Muted}"/>
+                <TextBlock Text="What's new" FontSize="{StaticResource FontBody}" Foreground="{StaticResource Text}"/>
               </StackPanel>
             </Button>
-            <Button Style="{StaticResource MenuLine}" Cursor="Help" ToolTipService.InitialShowDelay="100" ToolTipService.ShowDuration="60000" ToolTipService.Placement="Left">
+            <Button AutomationProperties.Name="In game commands" Style="{StaticResource MenuLine}" Cursor="Help" ToolTipService.InitialShowDelay="100" ToolTipService.ShowDuration="60000" ToolTipService.Placement="Left">
               <StackPanel Orientation="Horizontal">
-                <TextBlock Style="{StaticResource Icon}" Text="&#xE756;" FontSize="13" Width="22" Foreground="{StaticResource Muted}"/>
-                <TextBlock Text="In game commands" FontSize="13" Foreground="{StaticResource Text}"/>
+                <TextBlock Style="{StaticResource Icon}" Text="&#xE756;" FontSize="{StaticResource FontBody}" Width="22" Foreground="{StaticResource Muted}"/>
+                <TextBlock Text="In game commands" FontSize="{StaticResource FontBody}" Foreground="{StaticResource Text}"/>
               </StackPanel>
               <Button.ToolTip>
                 <StackPanel>
@@ -142,12 +156,12 @@
                   <!-- Two columns with the same line height, so each command lines up with what it does
                        (the addon's /wct help, Commands.lua, has the same list). -->
                   <StackPanel Orientation="Horizontal">
-                    <TextBlock FontFamily="{StaticResource Mono}" FontSize="12" LineHeight="20" Margin="0,0,16,0">
+                    <TextBlock FontFamily="{StaticResource Mono}" FontSize="{StaticResource FontSmall}" LineHeight="20" Margin="0,0,16,0">
                       /wct<LineBreak/>/wct times<LineBreak/>/wct test<LineBreak/>/wct live<LineBreak/>/wct popup<LineBreak/>
                       /wct note<LineBreak/>/wct note lock<LineBreak/>/wct friends<LineBreak/>/wct friends help<LineBreak/>
                       /wct options<LineBreak/>/wct debug<LineBreak/>/wct help
                     </TextBlock>
-                    <TextBlock FontSize="12" LineHeight="20">
+                    <TextBlock FontSize="{StaticResource FontSmall}" LineHeight="20">
                       the addon window, with every option<LineBreak/>
                       your last 10 level times<LineBreak/>
                       check that instant posting works<LineBreak/>
@@ -164,7 +178,7 @@
                   </StackPanel>
                   <!-- What reaches the app right away, and what waits for the game to write its saved file. -->
                   <TextBlock Text="What updates when" FontWeight="SemiBold" Margin="0,14,0,6"/>
-                  <TextBlock FontSize="12" LineHeight="19" MaxWidth="440" TextWrapping="Wrap">
+                  <TextBlock FontSize="{StaticResource FontSmall}" LineHeight="19" MaxWidth="440" TextWrapping="Wrap">
                     <Run Text="Right away (live):" FontWeight="SemiBold"/>
                     <Run Text="level-ups, boss kills, posted loot, mounts, hardcore deaths, duels, Mak'gora and rating steps, and a check-in about 15 seconds after you log in (level, gear level, zone, gold, talents, the Forever portrait)."/>
                     <LineBreak/><LineBreak/>
@@ -176,18 +190,18 @@
                 </StackPanel>
               </Button.ToolTip>
             </Button>
-            <Button Style="{StaticResource MenuLine}" Command="{Binding OpenUrlCommand}" CommandParameter="https://github.com/JDybeck/wow-character-tracker/discussions"
+            <Button AutomationProperties.Name="Feedback" Style="{StaticResource MenuLine}" Command="{Binding OpenUrlCommand}" CommandParameter="https://github.com/JDybeck/wow-character-tracker/discussions"
                     ToolTip="Ideas, questions or something not working? Tell us on the Discussions page (opens GitHub)">
               <StackPanel Orientation="Horizontal">
-                <TextBlock Style="{StaticResource Icon}" Text="&#xED15;" FontSize="13" Width="22" Foreground="{StaticResource Muted}"/>
-                <TextBlock Text="Feedback" FontSize="13" Foreground="{StaticResource Text}"/>
+                <TextBlock Style="{StaticResource Icon}" Text="&#xED15;" FontSize="{StaticResource FontBody}" Width="22" Foreground="{StaticResource Muted}"/>
+                <TextBlock Text="Feedback" FontSize="{StaticResource FontBody}" Foreground="{StaticResource Text}"/>
               </StackPanel>
             </Button>
-            <Button Style="{StaticResource MenuLine}" Command="{Binding Updates.CheckUpdatesCommand}" ToolTip="Look for a new version on GitHub"
+            <Button AutomationProperties.Name="{Binding Updates.UpdateButtonText}" Style="{StaticResource MenuLine}" Command="{Binding Updates.CheckUpdatesCommand}" ToolTip="Look for a new version on GitHub"
                     Visibility="{Binding Updates.HasUpdate, Converter={StaticResource Hidden}}">
               <StackPanel Orientation="Horizontal">
-                <TextBlock Style="{StaticResource Icon}" Text="&#xE896;" FontSize="13" Width="22" Foreground="{StaticResource Muted}"/>
-                <TextBlock Text="{Binding Updates.UpdateButtonText}" FontSize="13" Foreground="{StaticResource Text}"/>
+                <TextBlock Style="{StaticResource Icon}" Text="&#xE896;" FontSize="{StaticResource FontBody}" Width="22" Foreground="{StaticResource Muted}"/>
+                <TextBlock Text="{Binding Updates.UpdateButtonText}" FontSize="{StaticResource FontBody}" Foreground="{StaticResource Text}"/>
               </StackPanel>
             </Button>
           </StackPanel>
@@ -209,14 +223,14 @@
            The list is drawn in the window over the page (MainWindow puts the header on top), not in a Popup:
            a popup's first open stalls the window about a second while Windows sets up its own surface. -->
       <Grid x:Name="SearchArea" Width="200" HorizontalAlignment="Right">
-        <TextBox x:Name="SearchBox" ToolTip="Search characters, friends, items and settings" Padding="14,7,5,7"
+        <TextBox x:Name="SearchBox" AutomationProperties.Name="Search" ToolTip="Search characters, friends, items and settings" Padding="14,7,5,7"
                  Text="{Binding Search.Query, UpdateSourceTrigger=PropertyChanged, Delay=150}"
                  PreviewKeyDown="Search_PreviewKeyDown" GotKeyboardFocus="Search_GotKeyboardFocus"/>
-        <TextBlock Style="{StaticResource Icon}" Text="&#xE721;" Foreground="{StaticResource Dim}" FontSize="13" Margin="11,0,0,0" IsHitTestVisible="False"/>
-        <TextBlock Text="Search characters, items..." Foreground="{StaticResource Dim}" FontSize="13" Margin="31,0,0,0" VerticalAlignment="Center" IsHitTestVisible="False"
+        <TextBlock Style="{StaticResource Icon}" Text="&#xE721;" Foreground="{StaticResource Dim}" FontSize="{StaticResource FontBody}" Margin="11,0,0,0" IsHitTestVisible="False"/>
+        <TextBlock Text="Search characters, items..." Foreground="{StaticResource Dim}" FontSize="{StaticResource FontBody}" Margin="31,0,0,0" VerticalAlignment="Center" IsHitTestVisible="False"
                    TextTrimming="CharacterEllipsis" Visibility="{Binding Text, ElementName=SearchBox, Converter={StaticResource HiddenIfSet}}"/>
         <Canvas x:Name="SearchDrop" VerticalAlignment="Bottom" HorizontalAlignment="Right" Visibility="{Binding Search.IsOpen, Converter={StaticResource Visible}}">
-          <Border Canvas.Top="6" Canvas.Right="0" Width="380" Padding="6" Background="{DynamicResource Card}" BorderBrush="{DynamicResource Line}" BorderThickness="1" CornerRadius="10">
+          <Border Canvas.Top="6" Canvas.Right="0" Width="380" Padding="6" Background="{DynamicResource Card}" BorderBrush="{DynamicResource Line}" BorderThickness="1" CornerRadius="{StaticResource RadiusL}">
             <Grid>
               <TextBlock Text="{Binding Search.EmptyText}" Style="{StaticResource Hint}" Margin="10,8"
                          Visibility="{Binding Search.HasResults, Converter={StaticResource Hidden}}"/>
@@ -227,11 +241,11 @@
                       <StackPanel>
                         <TextBlock Style="{StaticResource FactLabel}" Text="{Binding Group}" Margin="10,8,0,4"
                                    Visibility="{Binding ShowsGroup, Converter={StaticResource Visible}}"/>
-                        <Button Command="{Binding DataContext.Search.OpenCommand, RelativeSource={RelativeSource AncestorType=ItemsControl}}" CommandParameter="{Binding}"
+                        <Button AutomationProperties.Name="{Binding Title}" Command="{Binding DataContext.Search.OpenCommand, RelativeSource={RelativeSource AncestorType=ItemsControl}}" CommandParameter="{Binding}"
                                 Cursor="Hand" Focusable="False">
                           <Button.Template>
                             <ControlTemplate TargetType="Button">
-                              <Border x:Name="Bd" Padding="8,5" CornerRadius="6" Background="Transparent">
+                              <Border x:Name="Bd" Padding="8,5" CornerRadius="{StaticResource RadiusM}" Background="Transparent">
                                 <ContentPresenter/>
                               </Border>
                               <ControlTemplate.Triggers>
@@ -247,11 +261,11 @@
                           <DockPanel>
                             <!-- A character's initial in its class color, an item's icon (with its tooltip), or an icon for a place. -->
                             <Grid DockPanel.Dock="Left" Width="28" Height="28" Margin="0,0,10,0">
-                              <Border CornerRadius="14" Background="{Binding Character.ClassSoftBrush}" Visibility="{Binding Character, Converter={StaticResource VisibleIfSet}}">
-                                <TextBlock Text="{Binding Character.Initial}" Foreground="{Binding Character.ClassBrush}" FontWeight="SemiBold" FontSize="13"
+                              <Border Width="28" Height="28" CornerRadius="14" Background="{Binding Character.ClassSoftBrush}" Visibility="{Binding Character, Converter={StaticResource VisibleIfSet}}">
+                                <TextBlock Text="{Binding Character.Initial}" Foreground="{Binding Character.ClassTextBrush}" FontWeight="SemiBold" FontSize="{StaticResource FontBody}"
                                            HorizontalAlignment="Center" VerticalAlignment="Center"/>
                               </Border>
-                              <Border CornerRadius="4" BorderThickness="1" BorderBrush="{Binding Info.Brush}" Background="#33000000" ui:ItemTip.Info="{Binding Info}"
+                              <Border CornerRadius="{StaticResource RadiusS}" BorderThickness="1" BorderBrush="{Binding Info.Brush}" Background="{StaticResource Shade}" ui:ItemTip.Info="{Binding Info}"
                                       Visibility="{Binding Info, Converter={StaticResource VisibleIfSet}}">
                                 <Image Source="{Binding Info.IconUrl, Converter={StaticResource WebImage}}" Margin="1"/>
                               </Border>
@@ -259,7 +273,7 @@
                                          HorizontalAlignment="Center" VerticalAlignment="Center"/>
                             </Grid>
                             <StackPanel VerticalAlignment="Center">
-                              <TextBlock Text="{Binding Title}" FontSize="13" TextTrimming="CharacterEllipsis">
+                              <TextBlock Text="{Binding Title}" FontSize="{StaticResource FontBody}" TextTrimming="CharacterEllipsis">
                                 <TextBlock.Style>
                                   <Style TargetType="TextBlock">
                                     <Setter Property="Foreground" Value="{Binding TitleBrush}"/>
@@ -271,7 +285,7 @@
                                   </Style>
                                 </TextBlock.Style>
                               </TextBlock>
-                              <TextBlock Text="{Binding Detail}" FontSize="11" Foreground="{StaticResource Muted}" TextTrimming="CharacterEllipsis"
+                              <TextBlock Text="{Binding Detail}" FontSize="{StaticResource FontCaption}" Foreground="{StaticResource Muted}" TextTrimming="CharacterEllipsis"
                                          Visibility="{Binding Detail, Converter={StaticResource VisibleIfSet}}"/>
                             </StackPanel>
                           </DockPanel>

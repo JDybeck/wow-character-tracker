@@ -8,7 +8,7 @@
     <StackPanel VerticalAlignment="Center" HorizontalAlignment="Center" MaxWidth="480" Margin="24">
       <Image Source="{Binding Logo}" Height="72" Opacity="0.5" Margin="0,0,0,12" RenderOptions.BitmapScalingMode="HighQuality"
              Visibility="{Binding HasLogo, Converter={StaticResource Visible}}"/>
-      <TextBlock HorizontalAlignment="Center" FontSize="18" FontWeight="SemiBold" Foreground="White">
+      <TextBlock HorizontalAlignment="Center" FontSize="{StaticResource FontTitle}" FontWeight="SemiBold" Foreground="White">
         <Run Text="{Binding Name, Mode=OneWay}"/><Run Text=" is turned off"/>
       </TextBlock>
       <TextBlock Style="{StaticResource Hint}" TextAlignment="Center" TextWrapping="Wrap" Margin="0,8,0,16" LineHeight="18"
@@ -18,13 +18,13 @@
       </Button>
 
       <!-- The addon is still in this game's AddOns folder from before. -->
-      <Border Margin="0,22,0,0" Padding="16,12" CornerRadius="10" BorderThickness="1" BorderBrush="{DynamicResource Line}"
+      <Border Margin="0,22,0,0" Padding="16,12" CornerRadius="{StaticResource RadiusL}" BorderThickness="1" BorderBrush="{DynamicResource Line}"
               Visibility="{Binding AddonLeftInstalled, Converter={StaticResource Visible}}">
         <StackPanel>
-          <TextBlock Text="The addon is still installed in this game" FontWeight="SemiBold" FontSize="13" Foreground="{StaticResource TextSoft}"/>
+          <TextBlock Text="The addon is still installed in this game" FontWeight="SemiBold" FontSize="{StaticResource FontBody}" Foreground="{StaticResource TextSoft}"/>
           <TextBlock Style="{StaticResource Hint}" TextWrapping="Wrap" Margin="0,4,0,8"
                      Text="While you play it, it keeps saving data and taking the small instant-post screenshots. Remove it if you don't play this game with the tracker. The data it saved stays."/>
-          <TextBlock Text="{Binding AddonLeftPath}" FontFamily="{StaticResource Mono}" FontSize="11" Foreground="{StaticResource Dim}" TextWrapping="Wrap" Margin="0,0,0,10"/>
+          <TextBlock Text="{Binding AddonLeftPath}" FontFamily="{StaticResource Mono}" FontSize="{StaticResource FontCaption}" Foreground="{StaticResource Dim}" TextWrapping="Wrap" Margin="0,0,0,10"/>
           <Button Style="{StaticResource ButtonBase}" HorizontalAlignment="Left" Padding="12,5" ToolTip="Delete the addon from this game's AddOns folder" Command="{Binding RemoveAddonCommand}">
             <TextBlock Text="Remove the addon from this game"/>
           </Button>

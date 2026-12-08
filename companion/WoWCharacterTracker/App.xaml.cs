@@ -38,6 +38,7 @@ public partial class App : Application
         ToolTipService.InitialShowDelayProperty.OverrideMetadata(typeof(FrameworkElement), new FrameworkPropertyMetadata(300));
         ToolTipService.ShowDurationProperty.OverrideMetadata(typeof(FrameworkElement), new FrameworkPropertyMetadata(20000));
         ScrollChaining.Register(); // the wheel over a list inside a page scrolls the page once the list can't
+        FocusCue.Register(); // the focus ring shows for keyboard focus, not after a click
 
         base.OnStartup(e);
         Updater.CleanUp();
