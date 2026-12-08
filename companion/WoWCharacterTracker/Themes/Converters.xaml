@@ -12,6 +12,7 @@
   <ui:NullToVisibility x:Key="HiddenIfSet" Invert="True"/>
   <ui:EqualsToVisibility x:Key="PageIs"/>
   <ui:ActiveIf x:Key="ActiveIf"/>
+  <ui:CheckedIf x:Key="CheckedIf"/>
   <BooleanToVisibilityConverter x:Key="BoolVis"/>
   <ui:Not x:Key="Not"/>
   <ui:Times x:Key="Times"/>

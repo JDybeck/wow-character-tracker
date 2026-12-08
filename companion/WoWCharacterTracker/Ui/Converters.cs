@@ -49,6 +49,18 @@ sealed class ActiveIf : IValueConverter
         throw new NotSupportedException();
 }
 
+// True when the bound value is one of the ConverterParameter's names: a page tab's or a segment's
+// IsChecked (the open page, the picked view). Bind it Mode=OneWay: the click runs the command, which
+// changes the value, and the radio buttons follow it.
+sealed class CheckedIf : IValueConverter
+{
+    public object Convert(object? value, Type targetType, object parameter, CultureInfo culture) =>
+        PageMatch.Matches(value, parameter);
+
+    public object ConvertBack(object value, Type targetType, object parameter, CultureInfo culture) =>
+        throw new NotSupportedException();
+}
+
 // A number times the ConverterParameter, e.g. half of a panel's height for a MaxHeight.
 sealed class Times : IValueConverter
 {

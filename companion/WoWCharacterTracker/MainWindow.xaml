@@ -41,9 +41,9 @@
         <Border x:Name="ItemViews" DockPanel.Dock="Right" Style="{StaticResource SegmentBox}" Margin="8,0,0,0" HorizontalAlignment="Right" VerticalAlignment="Center"
                 Visibility="{Binding Page, Converter={StaticResource PageIs}, ConverterParameter=items|followed}">
           <StackPanel Orientation="Horizontal">
-            <Button Style="{StaticResource SegmentButton}" Content="All items" Tag="{Binding Page, Converter={StaticResource ActiveIf}, ConverterParameter=items}"
+            <RadioButton Style="{StaticResource SegmentButton}" Content="All items" IsChecked="{Binding Page, Mode=OneWay, Converter={StaticResource CheckedIf}, ConverterParameter=items}"
                     Command="{Binding ShowPageCommand}" CommandParameter="items" ToolTip="Everything your characters carry, wear and keep in the bank"/>
-            <Button x:Name="FollowedTab" Style="{StaticResource SegmentButton}" Content="Followed" Tag="{Binding Page, Converter={StaticResource ActiveIf}, ConverterParameter=followed}"
+            <RadioButton x:Name="FollowedTab" Style="{StaticResource SegmentButton}" Content="Followed" IsChecked="{Binding Page, Mode=OneWay, Converter={StaticResource CheckedIf}, ConverterParameter=followed}"
                     Command="{Binding ShowPageCommand}" CommandParameter="followed" ToolTip="Your wish list: items to watch for"/>
           </StackPanel>
         </Border>
@@ -53,11 +53,11 @@
         <Border Style="{StaticResource SegmentBox}" DataContext="{Binding SelectedFlavor.Professions}"
                 Visibility="{Binding HasBoth, Converter={StaticResource Visible}}">
           <StackPanel Orientation="Horizontal">
-            <Button Style="{StaticResource SegmentButton}" Content="Everyone" Tag="{Binding Who, Converter={StaticResource ActiveIf}, ConverterParameter=all}"
+            <RadioButton Style="{StaticResource SegmentButton}" Content="Everyone" IsChecked="{Binding Who, Mode=OneWay, Converter={StaticResource CheckedIf}, ConverterParameter=all}"
                     Command="{Binding ShowWhoCommand}" CommandParameter="all" ToolTip="Your characters' professions and your friends'"/>
-            <Button Style="{StaticResource SegmentButton}" Content="Yours" Tag="{Binding Who, Converter={StaticResource ActiveIf}, ConverterParameter=you}"
+            <RadioButton Style="{StaticResource SegmentButton}" Content="Yours" IsChecked="{Binding Who, Mode=OneWay, Converter={StaticResource CheckedIf}, ConverterParameter=you}"
                     Command="{Binding ShowWhoCommand}" CommandParameter="you" ToolTip="Only your characters"/>
-            <Button Style="{StaticResource SegmentButton}" Content="Friends" Tag="{Binding Who, Converter={StaticResource ActiveIf}, ConverterParameter=friends}"
+            <RadioButton Style="{StaticResource SegmentButton}" Content="Friends" IsChecked="{Binding Who, Mode=OneWay, Converter={StaticResource CheckedIf}, ConverterParameter=friends}"
                     Command="{Binding ShowWhoCommand}" CommandParameter="friends" ToolTip="Only what friends share with you"/>
           </StackPanel>
         </Border>
@@ -69,17 +69,17 @@
                     Visibility="{Binding DataContext.Page, RelativeSource={RelativeSource AncestorType=Window}, Converter={StaticResource PageIs}, ConverterParameter=friends}">
           <Border Style="{StaticResource SegmentBox}" Margin="0,0,8,0" Visibility="{Binding HasArmory, Converter={StaticResource Visible}}">
             <StackPanel Orientation="Horizontal">
-              <Button Style="{StaticResource SegmentButton}" Content="HD" Tag="{Binding ArmoryModel, Converter={StaticResource ActiveIf}, ConverterParameter=hd}"
+              <RadioButton Style="{StaticResource SegmentButton}" Content="HD" IsChecked="{Binding ArmoryModel, Mode=OneWay, Converter={StaticResource CheckedIf}, ConverterParameter=hd}"
                       Command="{Binding ShowArmoryModelCommand}" CommandParameter="hd" ToolTip="Friends' armory pictures with the new character models. A character's own choice under Portrait wins"/>
-              <Button Style="{StaticResource SegmentButton}" Content="SD" Tag="{Binding ArmoryModel, Converter={StaticResource ActiveIf}, ConverterParameter=sd}"
+              <RadioButton Style="{StaticResource SegmentButton}" Content="SD" IsChecked="{Binding ArmoryModel, Mode=OneWay, Converter={StaticResource CheckedIf}, ConverterParameter=sd}"
                       Command="{Binding ShowArmoryModelCommand}" CommandParameter="sd" ToolTip="Friends' armory pictures with the old character models. A character's own choice under Portrait wins"/>
             </StackPanel>
           </Border>
           <Border Style="{StaticResource SegmentBox}">
             <StackPanel Orientation="Horizontal">
-              <Button Style="{StaticResource SegmentButton}" Content="Friends" Tag="{Binding View, Converter={StaticResource ActiveIf}, ConverterParameter=list}"
+              <RadioButton Style="{StaticResource SegmentButton}" Content="Friends" IsChecked="{Binding View, Mode=OneWay, Converter={StaticResource CheckedIf}, ConverterParameter=list}"
                       Command="{Binding ShowViewCommand}" CommandParameter="list" ToolTip="Your friends and their characters"/>
-              <Button Style="{StaticResource SegmentButton}" Content="Professions" Tag="{Binding View, Converter={StaticResource ActiveIf}, ConverterParameter=professions}"
+              <RadioButton Style="{StaticResource SegmentButton}" Content="Professions" IsChecked="{Binding View, Mode=OneWay, Converter={StaticResource CheckedIf}, ConverterParameter=professions}"
                       Command="{Binding ShowViewCommand}" CommandParameter="professions" ToolTip="Friends' professions and recipes, and who can craft what"/>
             </StackPanel>
           </Border>
@@ -88,34 +88,34 @@
              switches at the right leave, and wraps to a second row in a narrow window instead of
              running under them. -->
         <WrapPanel x:Name="PageTabs">
-          <Button x:Name="HomeTab" Style="{StaticResource PageTab}" Tag="{Binding Page, Converter={StaticResource ActiveIf}, ConverterParameter=home}"
+          <RadioButton x:Name="HomeTab" AutomationProperties.Name="Home" Style="{StaticResource PageTab}" IsChecked="{Binding Page, Mode=OneWay, Converter={StaticResource CheckedIf}, ConverterParameter=home}"
                   Command="{Binding ShowPageCommand}" CommandParameter="home">
             <StackPanel Orientation="Horizontal"><TextBlock Style="{StaticResource Icon}" Text="&#xE80F;" FontSize="13" Margin="0,0,8,0"/><TextBlock Text="Home"/></StackPanel>
-          </Button>
-          <Button x:Name="CharacterTabs" Style="{StaticResource PageTab}" Tag="{Binding Page, Converter={StaticResource ActiveIf}, ConverterParameter=characters}"
+          </RadioButton>
+          <RadioButton x:Name="CharacterTabs" AutomationProperties.Name="Characters" Style="{StaticResource PageTab}" IsChecked="{Binding Page, Mode=OneWay, Converter={StaticResource CheckedIf}, ConverterParameter=characters}"
                   Command="{Binding ShowPageCommand}" CommandParameter="characters" ToolTip="Your characters, click one for its details">
             <StackPanel Orientation="Horizontal"><TextBlock Style="{StaticResource Icon}" Text="&#xE77B;" FontSize="13" Margin="0,0,8,0"/><TextBlock Text="Characters"/></StackPanel>
-          </Button>
-          <Button x:Name="ItemsTab" Style="{StaticResource PageTab}" Tag="{Binding Page, Converter={StaticResource ActiveIf}, ConverterParameter=items|followed}"
+          </RadioButton>
+          <RadioButton x:Name="ItemsTab" AutomationProperties.Name="Items" Style="{StaticResource PageTab}" IsChecked="{Binding Page, Mode=OneWay, Converter={StaticResource CheckedIf}, ConverterParameter=items|followed}"
                   Command="{Binding ShowPageCommand}" CommandParameter="items" ToolTip="Everything your characters carry, wear and keep in the bank, and your wish list">
             <StackPanel Orientation="Horizontal"><TextBlock Style="{StaticResource Icon}" Text="&#xE7B8;" FontSize="13" Margin="0,0,8,0"/><TextBlock Text="Items"/></StackPanel>
-          </Button>
-          <Button x:Name="FriendsTab" Style="{StaticResource PageTab}" Tag="{Binding Page, Converter={StaticResource ActiveIf}, ConverterParameter=friends}"
+          </RadioButton>
+          <RadioButton x:Name="FriendsTab" AutomationProperties.Name="Friends" Style="{StaticResource PageTab}" IsChecked="{Binding Page, Mode=OneWay, Converter={StaticResource CheckedIf}, ConverterParameter=friends}"
                   Command="{Binding ShowPageCommand}" CommandParameter="friends">
             <StackPanel Orientation="Horizontal"><TextBlock Style="{StaticResource Icon}" Text="&#xE716;" FontSize="13" Margin="0,0,8,0"/><TextBlock Text="Friends"/></StackPanel>
-          </Button>
-          <Button x:Name="ProfessionsTab" Style="{StaticResource PageTab}" Tag="{Binding Page, Converter={StaticResource ActiveIf}, ConverterParameter=professions}"
+          </RadioButton>
+          <RadioButton x:Name="ProfessionsTab" AutomationProperties.Name="Professions" Style="{StaticResource PageTab}" IsChecked="{Binding Page, Mode=OneWay, Converter={StaticResource CheckedIf}, ConverterParameter=professions}"
                   Command="{Binding ShowPageCommand}" CommandParameter="professions" ToolTip="Who can craft what">
             <StackPanel Orientation="Horizontal"><TextBlock Style="{StaticResource Icon}" Text="&#xE90F;" FontSize="13" Margin="0,0,8,0"/><TextBlock Text="Professions"/></StackPanel>
-          </Button>
-          <Button x:Name="StatsTab" Style="{StaticResource PageTab}" Tag="{Binding Page, Converter={StaticResource ActiveIf}, ConverterParameter=stats}"
+          </RadioButton>
+          <RadioButton x:Name="StatsTab" AutomationProperties.Name="Stats" Style="{StaticResource PageTab}" IsChecked="{Binding Page, Mode=OneWay, Converter={StaticResource CheckedIf}, ConverterParameter=stats}"
                   Command="{Binding ShowPageCommand}" CommandParameter="stats">
             <StackPanel Orientation="Horizontal"><TextBlock Style="{StaticResource Icon}" Text="&#xE9D2;" FontSize="13" Margin="0,0,8,0"/><TextBlock Text="Stats"/></StackPanel>
-          </Button>
-          <Button x:Name="SharingTab" Style="{StaticResource PageTab}" Tag="{Binding Page, Converter={StaticResource ActiveIf}, ConverterParameter=sharing}"
+          </RadioButton>
+          <RadioButton x:Name="SharingTab" AutomationProperties.Name="Sharing" Style="{StaticResource PageTab}" IsChecked="{Binding Page, Mode=OneWay, Converter={StaticResource CheckedIf}, ConverterParameter=sharing}"
                   Command="{Binding ShowPageCommand}" CommandParameter="sharing">
             <StackPanel Orientation="Horizontal"><TextBlock Style="{StaticResource Icon}" Text="&#xE724;" FontSize="13" Margin="0,0,8,0"/><TextBlock Text="Sharing"/></StackPanel>
-          </Button>
+          </RadioButton>
         </WrapPanel>
       </DockPanel>
 
@@ -177,26 +177,38 @@
 
   <!-- The maker and a tip link, faint in the page's bottom margin so it never covers a page. -->
   <StackPanel x:Name="Credit" Orientation="Horizontal" HorizontalAlignment="Right" VerticalAlignment="Bottom" Margin="0,0,24,4">
-    <Button Cursor="Hand" ToolTip="twitch.tv/zebdryg" Command="{Binding OpenUrlCommand}" CommandParameter="https://www.twitch.tv/zebdryg">
+    <Button FocusVisualStyle="{x:Null}" Cursor="Hand" ToolTip="twitch.tv/zebdryg" AutomationProperties.Name="The maker's Twitch channel" Command="{Binding OpenUrlCommand}" CommandParameter="https://www.twitch.tv/zebdryg">
       <Button.Template>
         <ControlTemplate TargetType="Button">
-          <TextBlock x:Name="Maker" Text="made by JDybeck · twitch" FontSize="11" Foreground="{StaticResource Dim}"/>
+          <Grid>
+            <TextBlock x:Name="Maker" Text="made by JDybeck · twitch" FontSize="11" Foreground="{StaticResource Dim}"/>
+            <Border x:Name="Ring" Style="{StaticResource FocusRingBorder}" CornerRadius="4" Margin="-4,-2"/>
+          </Grid>
           <ControlTemplate.Triggers>
             <Trigger Property="IsMouseOver" Value="True">
               <Setter TargetName="Maker" Property="Foreground" Value="#9146FF"/>
+            </Trigger>
+            <Trigger Property="ui:FocusCue.Shown" Value="True">
+              <Setter TargetName="Ring" Property="Visibility" Value="Visible"/>
             </Trigger>
           </ControlTemplate.Triggers>
         </ControlTemplate>
       </Button.Template>
     </Button>
     <TextBlock Text="·" FontSize="11" Foreground="{StaticResource Dim}" Margin="6,0"/>
-    <Button Cursor="Hand" ToolTip="Like the app? Tips are welcome on Ko-fi (ko-fi.com/jdybeck)" Command="{Binding OpenUrlCommand}" CommandParameter="https://ko-fi.com/jdybeck">
+    <Button FocusVisualStyle="{x:Null}" Cursor="Hand" AutomationProperties.Name="Tip on Ko-fi" ToolTip="Like the app? Tips are welcome on Ko-fi (ko-fi.com/jdybeck)" Command="{Binding OpenUrlCommand}" CommandParameter="https://ko-fi.com/jdybeck">
       <Button.Template>
         <ControlTemplate TargetType="Button">
-          <TextBlock x:Name="Tip" Text="tip ♥" FontSize="11" Foreground="{StaticResource Dim}"/>
+          <Grid>
+            <TextBlock x:Name="Tip" Text="tip ♥" FontSize="11" Foreground="{StaticResource Dim}"/>
+            <Border x:Name="Ring" Style="{StaticResource FocusRingBorder}" CornerRadius="4" Margin="-4,-2"/>
+          </Grid>
           <ControlTemplate.Triggers>
             <Trigger Property="IsMouseOver" Value="True">
               <Setter TargetName="Tip" Property="Foreground" Value="#F87171"/>
+            </Trigger>
+            <Trigger Property="ui:FocusCue.Shown" Value="True">
+              <Setter TargetName="Ring" Property="Visibility" Value="Visible"/>
             </Trigger>
           </ControlTemplate.Triggers>
         </ControlTemplate>

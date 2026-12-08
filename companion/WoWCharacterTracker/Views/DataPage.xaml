@@ -66,10 +66,10 @@
             <DockPanel Margin="0,0,0,10">
               <Border DockPanel.Dock="Right" Style="{StaticResource SegmentBox}" VerticalAlignment="Top">
                 <StackPanel Orientation="Horizontal">
-                  <Button Style="{StaticResource SegmentButton}" Content="30 days" Tag="{Binding HistoryAge, Converter={StaticResource ActiveIf}, ConverterParameter=30}" Command="{Binding PickHistoryAgeCommand}" CommandParameter="30"/>
-                  <Button Style="{StaticResource SegmentButton}" Content="90 days" Tag="{Binding HistoryAge, Converter={StaticResource ActiveIf}, ConverterParameter=90}" Command="{Binding PickHistoryAgeCommand}" CommandParameter="90"/>
-                  <Button Style="{StaticResource SegmentButton}" Content="6 months" Tag="{Binding HistoryAge, Converter={StaticResource ActiveIf}, ConverterParameter=180}" Command="{Binding PickHistoryAgeCommand}" CommandParameter="180"/>
-                  <Button Style="{StaticResource SegmentButton}" Content="1 year" Tag="{Binding HistoryAge, Converter={StaticResource ActiveIf}, ConverterParameter=365}" Command="{Binding PickHistoryAgeCommand}" CommandParameter="365"/>
+                  <RadioButton Style="{StaticResource SegmentButton}" Content="30 days" IsChecked="{Binding HistoryAge, Mode=OneWay, Converter={StaticResource CheckedIf}, ConverterParameter=30}" Command="{Binding PickHistoryAgeCommand}" CommandParameter="30"/>
+                  <RadioButton Style="{StaticResource SegmentButton}" Content="90 days" IsChecked="{Binding HistoryAge, Mode=OneWay, Converter={StaticResource CheckedIf}, ConverterParameter=90}" Command="{Binding PickHistoryAgeCommand}" CommandParameter="90"/>
+                  <RadioButton Style="{StaticResource SegmentButton}" Content="6 months" IsChecked="{Binding HistoryAge, Mode=OneWay, Converter={StaticResource CheckedIf}, ConverterParameter=180}" Command="{Binding PickHistoryAgeCommand}" CommandParameter="180"/>
+                  <RadioButton Style="{StaticResource SegmentButton}" Content="1 year" IsChecked="{Binding HistoryAge, Mode=OneWay, Converter={StaticResource CheckedIf}, ConverterParameter=365}" Command="{Binding PickHistoryAgeCommand}" CommandParameter="365"/>
                 </StackPanel>
               </Border>
               <StackPanel>
@@ -96,9 +96,9 @@
             <DockPanel Margin="0,0,0,10">
               <Border DockPanel.Dock="Right" Style="{StaticResource SegmentBox}" VerticalAlignment="Top">
                 <StackPanel Orientation="Horizontal">
-                  <Button Style="{StaticResource SegmentButton}" Content="30 days" Tag="{Binding FriendsAge, Converter={StaticResource ActiveIf}, ConverterParameter=30}" Command="{Binding PickFriendsAgeCommand}" CommandParameter="30"/>
-                  <Button Style="{StaticResource SegmentButton}" Content="90 days" Tag="{Binding FriendsAge, Converter={StaticResource ActiveIf}, ConverterParameter=90}" Command="{Binding PickFriendsAgeCommand}" CommandParameter="90"/>
-                  <Button Style="{StaticResource SegmentButton}" Content="All" Tag="{Binding FriendsAge, Converter={StaticResource ActiveIf}, ConverterParameter=0}" Command="{Binding PickFriendsAgeCommand}" CommandParameter="0"/>
+                  <RadioButton Style="{StaticResource SegmentButton}" Content="30 days" IsChecked="{Binding FriendsAge, Mode=OneWay, Converter={StaticResource CheckedIf}, ConverterParameter=30}" Command="{Binding PickFriendsAgeCommand}" CommandParameter="30"/>
+                  <RadioButton Style="{StaticResource SegmentButton}" Content="90 days" IsChecked="{Binding FriendsAge, Mode=OneWay, Converter={StaticResource CheckedIf}, ConverterParameter=90}" Command="{Binding PickFriendsAgeCommand}" CommandParameter="90"/>
+                  <RadioButton Style="{StaticResource SegmentButton}" Content="All" IsChecked="{Binding FriendsAge, Mode=OneWay, Converter={StaticResource CheckedIf}, ConverterParameter=0}" Command="{Binding PickFriendsAgeCommand}" CommandParameter="0"/>
                 </StackPanel>
               </Border>
               <StackPanel>
