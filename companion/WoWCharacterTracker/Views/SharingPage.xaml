@@ -32,18 +32,25 @@
     <!-- Under a place's name: opens its own settings below the row ("Webhooks v"); Tag is whether it's open. -->
     <Style x:Key="PlaceMore" TargetType="Button">
       <Setter Property="Cursor" Value="Hand"/>
+      <Setter Property="FocusVisualStyle" Value="{x:Null}"/>
       <Setter Property="HorizontalAlignment" Value="Left"/>
       <Setter Property="Margin" Value="0,6,0,0"/>
       <Setter Property="Template">
         <Setter.Value>
           <ControlTemplate TargetType="Button">
-            <StackPanel Orientation="Horizontal" Background="Transparent">
-              <TextBlock x:Name="Label" Text="{TemplateBinding Content}" FontSize="12" Foreground="{DynamicResource BlueText}"/>
-              <TextBlock x:Name="Arrow" Style="{StaticResource Icon}" Text="&#xE70D;" FontSize="9" Margin="6,1,0,0" Foreground="{DynamicResource BlueText}"/>
-            </StackPanel>
+            <Grid>
+              <StackPanel Orientation="Horizontal" Background="Transparent">
+                <TextBlock x:Name="Label" Text="{TemplateBinding Content}" FontSize="12" Foreground="{DynamicResource BlueText}"/>
+                <TextBlock x:Name="Arrow" Style="{StaticResource Icon}" Text="&#xE70D;" FontSize="9" Margin="6,1,0,0" Foreground="{DynamicResource BlueText}"/>
+              </StackPanel>
+              <Border x:Name="Ring" Style="{StaticResource FocusRingBorder}" CornerRadius="4" Margin="-4,-2"/>
+            </Grid>
             <ControlTemplate.Triggers>
               <Trigger Property="IsMouseOver" Value="True"><Setter TargetName="Label" Property="TextDecorations" Value="Underline"/></Trigger>
               <DataTrigger Binding="{Binding Tag, RelativeSource={RelativeSource Self}}" Value="True"><Setter TargetName="Arrow" Property="Text" Value="&#xE70E;"/></DataTrigger>
+              <Trigger Property="ui:FocusCue.Shown" Value="True">
+                <Setter TargetName="Ring" Property="Visibility" Value="Visible"/>
+              </Trigger>
             </ControlTemplate.Triggers>
           </ControlTemplate>
         </Setter.Value>
@@ -218,12 +225,18 @@
                       <StackPanel VerticalAlignment="Center" ToolTip="{Binding Tip}">
                         <TextBlock Style="{StaticResource OptionTitle}" Text="{Binding Name}"/>
                         <!-- The rule is a link to where it's set, under Advanced. -->
-                        <Button Click="Rule_Click" Cursor="Hand" HorizontalAlignment="Left" ToolTip="Change it under Advanced" Visibility="{Binding HasRule, Converter={StaticResource Visible}}">
+                        <Button Click="Rule_Click" Cursor="Hand" FocusVisualStyle="{x:Null}" AutomationProperties.Name="{Binding Rule}" HorizontalAlignment="Left" ToolTip="Change it under Advanced" Visibility="{Binding HasRule, Converter={StaticResource Visible}}">
                           <Button.Template>
                             <ControlTemplate TargetType="Button">
-                              <TextBlock x:Name="Text" Text="{Binding Rule}" FontSize="11" Foreground="{DynamicResource BlueText}"/>
+                              <Grid>
+                                <TextBlock x:Name="Text" Text="{Binding Rule}" FontSize="11" Foreground="{DynamicResource BlueText}"/>
+                                <Border x:Name="Ring" Style="{StaticResource FocusRingBorder}" CornerRadius="4" Margin="-4,-2"/>
+                              </Grid>
                               <ControlTemplate.Triggers>
                                 <Trigger Property="IsMouseOver" Value="True"><Setter TargetName="Text" Property="TextDecorations" Value="Underline"/></Trigger>
+                                <Trigger Property="ui:FocusCue.Shown" Value="True">
+                                  <Setter TargetName="Ring" Property="Visibility" Value="Visible"/>
+                                </Trigger>
                               </ControlTemplate.Triggers>
                             </ControlTemplate>
                           </Button.Template>

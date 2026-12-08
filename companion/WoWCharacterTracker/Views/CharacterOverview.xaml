@@ -24,25 +24,28 @@
               Visibility="{Binding HasItemLevel, Converter={StaticResource Visible}}">
         <Button.Template>
           <ControlTemplate TargetType="Button">
-            <Border x:Name="Bd" Background="{DynamicResource Hover}" BorderBrush="{DynamicResource Line}" BorderThickness="1" CornerRadius="10" Padding="14,8,14,9" MinWidth="104">
-              <StackPanel>
-                <TextBlock Text="{Binding ItemLevelText}" FontSize="24" FontWeight="SemiBold" Foreground="{DynamicResource BlueText}" FontFamily="{StaticResource Mono}"/>
-                <TextBlock Text="Item level" FontSize="12" Foreground="{StaticResource TextSoft}"/>
-                <TextBlock x:Name="Go" Text="{Binding GearLinkText, StringFormat='{}{0} &#x203A;'}" FontSize="11" Foreground="{StaticResource Dim}" Margin="0,2,0,0"/>
-              </StackPanel>
-            </Border>
+            <Grid MinWidth="104">
+              <Border x:Name="Bd" Background="{DynamicResource Hover}" BorderBrush="{DynamicResource Line}" BorderThickness="1" CornerRadius="10" Padding="14,8,14,9">
+                <StackPanel>
+                  <TextBlock Text="{Binding ItemLevelText}" FontSize="24" FontWeight="SemiBold" Foreground="{DynamicResource BlueText}" FontFamily="{StaticResource Mono}"/>
+                  <TextBlock Text="Item level" FontSize="12" Foreground="{StaticResource TextSoft}"/>
+                  <TextBlock x:Name="Go" Text="{Binding GearLinkText, StringFormat='{}{0} &#x203A;'}" FontSize="11" Foreground="{StaticResource Dim}" Margin="0,2,0,0"/>
+                </StackPanel>
+              </Border>
+              <Border x:Name="Ring" Style="{StaticResource FocusRingBorder}" CornerRadius="10"/>
+            </Grid>
             <ControlTemplate.Triggers>
               <Trigger Property="IsMouseOver" Value="True">
                 <Setter Property="Cursor" Value="Hand"/>
                 <Setter TargetName="Bd" Property="BorderBrush" Value="{DynamicResource BlueLine}"/>
                 <Setter TargetName="Go" Property="Foreground" Value="{DynamicResource BlueText}"/>
               </Trigger>
-              <Trigger Property="IsKeyboardFocused" Value="True">
-                <Setter TargetName="Bd" Property="BorderBrush" Value="{DynamicResource BlueLine}"/>
-              </Trigger>
               <!-- A friend who doesn't share gear: just the number. -->
               <Trigger Property="IsEnabled" Value="False">
                 <Setter TargetName="Go" Property="Visibility" Value="Collapsed"/>
+              </Trigger>
+              <Trigger Property="ui:FocusCue.Shown" Value="True">
+                <Setter TargetName="Ring" Property="Visibility" Value="Visible"/>
               </Trigger>
             </ControlTemplate.Triggers>
           </ControlTemplate>

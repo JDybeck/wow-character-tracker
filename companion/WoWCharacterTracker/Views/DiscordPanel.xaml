@@ -50,7 +50,8 @@
                     <ColumnDefinition Width="Auto"/>
                   </Grid.ColumnDefinitions>
 
-                  <!-- Name and summary (click to turn on/off for this tab), or the rename box -->
+                  <!-- Name and summary (click to turn on/off for this tab, like the box at the end, which
+                       is the keyboard's way to it), or the rename box -->
                   <StackPanel Background="Transparent" Cursor="Hand" VerticalAlignment="Center"
                               Visibility="{Binding IsEditing, Converter={StaticResource Hidden}}">
                     <StackPanel.InputBindings>
@@ -100,16 +101,29 @@
                           CommandParameter="{Binding}">
                     <TextBlock Style="{StaticResource Icon}" Text="&#xE74D;" FontSize="13" Foreground="{StaticResource Dim}"/>
                   </Button>
-                  <Border x:Name="Radio" Grid.Column="5" Width="20" Height="20" CornerRadius="5" BorderThickness="1" BorderBrush="#475569"
-                          Background="Transparent" Cursor="Hand" VerticalAlignment="Center" ToolTip="Turn this webhook on or off for this game tab">
-                    <Border.InputBindings>
-                      <MouseBinding MouseAction="LeftClick"
-                                    Command="{Binding DataContext.SelectWebhookCommand, RelativeSource={RelativeSource AncestorType=UserControl}}"
-                                    CommandParameter="{Binding}"/>
-                    </Border.InputBindings>
-                    <TextBlock x:Name="RadioCheck" Style="{StaticResource Icon}" Text="&#xE73E;" FontSize="11" Foreground="{DynamicResource Indigo}"
-                               HorizontalAlignment="Center" Visibility="Collapsed"/>
-                  </Border>
+                  <!-- A toggle, so Tab reaches it and a screen reader says whether it's on. The look is the
+                       box inside (Radio, set by this row's triggers); the template only adds the focus ring. -->
+                  <ToggleButton Grid.Column="5" Cursor="Hand" VerticalAlignment="Center" FocusVisualStyle="{x:Null}" IsChecked="{Binding IsActive, Mode=OneWay}"
+                                ToolTip="Turn this webhook on or off for this game tab" AutomationProperties.Name="{Binding Name, StringFormat='Post {0} for this game tab'}"
+                                Command="{Binding DataContext.SelectWebhookCommand, RelativeSource={RelativeSource AncestorType=UserControl}}" CommandParameter="{Binding}">
+                    <ToggleButton.Template>
+                      <ControlTemplate TargetType="ToggleButton">
+                        <Grid>
+                          <ContentPresenter/>
+                          <Border x:Name="Ring" Style="{StaticResource FocusRingBorder}" CornerRadius="5"/>
+                        </Grid>
+                        <ControlTemplate.Triggers>
+                          <Trigger Property="ui:FocusCue.Shown" Value="True">
+                            <Setter TargetName="Ring" Property="Visibility" Value="Visible"/>
+                          </Trigger>
+                        </ControlTemplate.Triggers>
+                      </ControlTemplate>
+                    </ToggleButton.Template>
+                    <Border x:Name="Radio" Width="20" Height="20" CornerRadius="5" BorderThickness="1" BorderBrush="#475569" Background="Transparent">
+                      <TextBlock x:Name="RadioCheck" Style="{StaticResource Icon}" Text="&#xE73E;" FontSize="11" Foreground="{DynamicResource Indigo}"
+                                 HorizontalAlignment="Center" Visibility="Collapsed"/>
+                    </Border>
+                  </ToggleButton>
                 </Grid>
 
                 <!-- Remove asks here instead of a Windows dialog. -->
@@ -232,15 +246,18 @@
           <TextBlock DockPanel.Dock="Left" Foreground="{StaticResource Muted}" FontSize="13" TextWrapping="Wrap" Margin="0,0,8,0" VerticalAlignment="Center"
                      Text="A webhook is the link the app posts through."/>
           <!-- A small round "?" right after the line; lights up while the steps are open. -->
-          <ToggleButton x:Name="HowTo" Cursor="Hand" HorizontalAlignment="Left" VerticalAlignment="Center"
+          <ToggleButton x:Name="HowTo" Cursor="Hand" FocusVisualStyle="{x:Null}" AutomationProperties.Name="How to make a webhook" HorizontalAlignment="Left" VerticalAlignment="Center"
                         ToolTip="How do I make one? Shows the steps for making a webhook in Discord.">
             <ToggleButton.Template>
               <ControlTemplate TargetType="ToggleButton">
-                <Border x:Name="Bd" Width="20" Height="20" CornerRadius="10" BorderThickness="1"
-                        BorderBrush="{StaticResource Dim}" Background="Transparent">
-                  <TextBlock x:Name="Mark" Text="?" FontSize="14" FontWeight="Bold" Foreground="{StaticResource Muted}"
-                             HorizontalAlignment="Center" VerticalAlignment="Center" Margin="0,0,0,1"/>
-                </Border>
+                <Grid Width="20" Height="20">
+                  <Border x:Name="Bd" CornerRadius="10" BorderThickness="1"
+                          BorderBrush="{StaticResource Dim}" Background="Transparent">
+                    <TextBlock x:Name="Mark" Text="?" FontSize="14" FontWeight="Bold" Foreground="{StaticResource Muted}"
+                               HorizontalAlignment="Center" VerticalAlignment="Center" Margin="0,0,0,1"/>
+                  </Border>
+                  <Border x:Name="Ring" Style="{StaticResource FocusRingBorder}" CornerRadius="10"/>
+                </Grid>
                 <ControlTemplate.Triggers>
                   <Trigger Property="IsMouseOver" Value="True">
                     <Setter TargetName="Bd" Property="BorderBrush" Value="{DynamicResource BlueText}"/>
@@ -250,6 +267,9 @@
                     <Setter TargetName="Bd" Property="BorderBrush" Value="{DynamicResource Indigo}"/>
                     <Setter TargetName="Bd" Property="Background" Value="{DynamicResource IndigoSoft}"/>
                     <Setter TargetName="Mark" Property="Foreground" Value="{DynamicResource IndigoText}"/>
+                  </Trigger>
+                  <Trigger Property="ui:FocusCue.Shown" Value="True">
+                    <Setter TargetName="Ring" Property="Visibility" Value="Visible"/>
                   </Trigger>
                 </ControlTemplate.Triggers>
               </ControlTemplate>

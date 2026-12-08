@@ -91,17 +91,21 @@
 
               <!-- Color themes for the open game tab (AppearanceViewModel). -->
               <TextBlock Style="{StaticResource FactLabel}" Text="{Binding Appearance.Title}" Margin="0,8,0,8"/>
-              <Button Command="{Binding Appearance.ToggleCommand}" Cursor="Hand" ToolTip="{Binding Appearance.Current.Tip}" HorizontalAlignment="Left" MinWidth="260">
+              <Button Command="{Binding Appearance.ToggleCommand}" Cursor="Hand" FocusVisualStyle="{x:Null}" ToolTip="{Binding Appearance.Current.Tip}" HorizontalAlignment="Left" MinWidth="260"
+                      AutomationProperties.Name="{Binding Appearance.Current.Name, StringFormat='Color theme: {0}'}">
                 <Button.Template>
                   <ControlTemplate TargetType="Button">
-                    <Border x:Name="Bd" Padding="6,5" CornerRadius="7" BorderThickness="1" BorderBrush="{DynamicResource BlueLine}" Background="Transparent">
-                      <DockPanel>
-                        <ContentPresenter DockPanel.Dock="Left" Content="{Binding Appearance.Current}" ContentTemplate="{StaticResource ThemeSwatch}" Margin="0,0,10,0"/>
-                        <TextBlock x:Name="Chevron" DockPanel.Dock="Right" Style="{StaticResource Icon}" Text="&#xE70D;" FontSize="11"
-                                   Foreground="{StaticResource Muted}" VerticalAlignment="Center"/>
-                        <TextBlock Text="{Binding Appearance.Current.Name}" FontSize="13" Foreground="{StaticResource TextSoft}" VerticalAlignment="Center"/>
-                      </DockPanel>
-                    </Border>
+                    <Grid>
+                      <Border x:Name="Bd" Padding="6,5" CornerRadius="7" BorderThickness="1" BorderBrush="{DynamicResource BlueLine}" Background="Transparent">
+                        <DockPanel>
+                          <ContentPresenter DockPanel.Dock="Left" Content="{Binding Appearance.Current}" ContentTemplate="{StaticResource ThemeSwatch}" Margin="0,0,10,0"/>
+                          <TextBlock x:Name="Chevron" DockPanel.Dock="Right" Style="{StaticResource Icon}" Text="&#xE70D;" FontSize="11"
+                                     Foreground="{StaticResource Muted}" VerticalAlignment="Center"/>
+                          <TextBlock Text="{Binding Appearance.Current.Name}" FontSize="13" Foreground="{StaticResource TextSoft}" VerticalAlignment="Center"/>
+                        </DockPanel>
+                      </Border>
+                      <Border x:Name="Ring" Style="{StaticResource FocusRingBorder}" CornerRadius="7"/>
+                    </Grid>
                     <ControlTemplate.Triggers>
                       <Trigger Property="IsMouseOver" Value="True">
                         <Setter TargetName="Bd" Property="Background" Value="{DynamicResource Hover}"/>
@@ -109,6 +113,9 @@
                       <DataTrigger Binding="{Binding Appearance.ShowAll}" Value="True">
                         <Setter TargetName="Chevron" Property="Text" Value="&#xE70E;"/>
                       </DataTrigger>
+                      <Trigger Property="ui:FocusCue.Shown" Value="True">
+                        <Setter TargetName="Ring" Property="Visibility" Value="Visible"/>
+                      </Trigger>
                     </ControlTemplate.Triggers>
                   </ControlTemplate>
                 </Button.Template>
@@ -123,12 +130,15 @@
                         <ItemsControl.ItemTemplate>
                           <DataTemplate DataType="{x:Type vm:ThemeChoice}">
                             <Button Command="{Binding DataContext.Appearance.PickCommand, RelativeSource={RelativeSource AncestorType=ItemsControl, AncestorLevel=2}}"
-                                    CommandParameter="{Binding Key}" Cursor="Hand" ToolTip="{Binding Tip}" Margin="0,0,4,4">
+                                    CommandParameter="{Binding Key}" Cursor="Hand" ToolTip="{Binding Tip}" Margin="0,0,4,4" FocusVisualStyle="{x:Null}" AutomationProperties.Name="{Binding Name}">
                               <Button.Template>
                                 <ControlTemplate TargetType="Button">
-                                  <Border x:Name="Bd" Padding="1" CornerRadius="7" BorderThickness="1" BorderBrush="Transparent">
-                                    <ContentPresenter Content="{Binding}" ContentTemplate="{StaticResource ThemeSwatch}"/>
-                                  </Border>
+                                  <Grid>
+                                    <Border x:Name="Bd" Padding="1" CornerRadius="7" BorderThickness="1" BorderBrush="Transparent">
+                                      <ContentPresenter Content="{Binding}" ContentTemplate="{StaticResource ThemeSwatch}"/>
+                                    </Border>
+                                    <Border x:Name="Ring" Style="{StaticResource FocusRingBorder}" CornerRadius="7"/>
+                                  </Grid>
                                   <ControlTemplate.Triggers>
                                     <Trigger Property="IsMouseOver" Value="True">
                                       <Setter TargetName="Bd" Property="BorderBrush" Value="{DynamicResource Line}"/>
@@ -136,6 +146,9 @@
                                     <DataTrigger Binding="{Binding IsSelected}" Value="True">
                                       <Setter TargetName="Bd" Property="BorderBrush" Value="{DynamicResource BlueText}"/>
                                     </DataTrigger>
+                                    <Trigger Property="ui:FocusCue.Shown" Value="True">
+                                      <Setter TargetName="Ring" Property="Visibility" Value="Visible"/>
+                                    </Trigger>
                                   </ControlTemplate.Triggers>
                                 </ControlTemplate>
                               </Button.Template>
