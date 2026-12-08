@@ -77,14 +77,15 @@ public partial class App : Application
         _ = vm.StartAsync();
 
         // Open the window when WoW starts, put it back in the tray when the last WoW closes.
+        // changed comes first, so the tabs know before the window shows.
         watcher = new GameWatcher(
-            started: () => Dispatcher.BeginInvoke(() => { vm.GameStartedOrStopped(); if (vm.OpenWithWow) ShowWindow(); }),
+            started: () => Dispatcher.BeginInvoke(() => { if (vm.OpenWithWow) ShowWindow(); }),
             stopped: () => Dispatcher.BeginInvoke(() =>
             {
-                vm.GameStartedOrStopped();
                 if (vm.OpenWithWow && vm.HideWhenGameCloses && window.IsVisible) window.Hide();
                 _ = vm.Updates.AfterGameClosedAsync(); // an update that waited for the game
-            }));
+            }),
+            changed: () => Dispatcher.BeginInvoke(() => vm.GameStartedOrStopped()));
     }
 
     void ShowWindow()
