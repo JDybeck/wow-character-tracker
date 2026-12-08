@@ -277,7 +277,7 @@
               </ItemsPanelTemplate>
             </ItemsControl.ItemsPanel>
           </ItemsControl>
-          <Button Style="{StaticResource GhostButton}" HorizontalAlignment="Left" Margin="-12,10,0,0" Padding="12,4" ToolTip="Post this character's card to Discord"
+          <Button AutomationProperties.Name="Share this character" Style="{StaticResource GhostButton}" HorizontalAlignment="Left" Margin="-12,10,0,0" Padding="12,4" ToolTip="Post this character's card to Discord"
                   Command="{Binding DataContext.PostCharacterCommand, RelativeSource={RelativeSource AncestorType=Window}}" CommandParameter="{Binding}">
             <StackPanel Orientation="Horizontal">
               <TextBlock Style="{StaticResource Icon}" Text="&#xE724;" FontSize="12" Foreground="{DynamicResource BlueText}" Margin="0,0,7,0"/>

@@ -174,7 +174,7 @@
             </ItemsControl.ItemsPanel>
             <ItemsControl.ItemTemplate>
               <DataTemplate DataType="{x:Type vm:GearChoice}">
-                <RadioButton Style="{StaticResource ChoiceChip}" Margin="0,0,6,6" IsChecked="{Binding IsSelected, Mode=OneWay}"
+                <RadioButton AutomationProperties.Name="{Binding Name}" Style="{StaticResource ChoiceChip}" Margin="0,0,6,6" IsChecked="{Binding IsSelected, Mode=OneWay}"
                              Command="{Binding DataContext.Gear.ShowCommand, RelativeSource={RelativeSource AncestorType=ItemsControl}}" CommandParameter="{Binding}">
                   <StackPanel Orientation="Horizontal">
                     <TextBlock Text="{Binding Name}"/>

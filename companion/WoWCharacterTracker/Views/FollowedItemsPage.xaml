@@ -57,7 +57,7 @@
             <StackPanel DockPanel.Dock="Top" Margin="0,0,0,8">
               <TextBlock Style="{StaticResource SectionTitle}" Text="Find on Wowhead" Margin="0,0,0,8"/>
               <Grid>
-                <TextBox x:Name="QueryBox" Text="{Binding Query, UpdateSourceTrigger=PropertyChanged, Delay=350}" Padding="10,7" ToolTip="An item's name, its Wowhead address or its id. Searches as you type.">
+                <TextBox x:Name="QueryBox" AutomationProperties.Name="Find on Wowhead" Text="{Binding Query, UpdateSourceTrigger=PropertyChanged, Delay=350}" Padding="10,7" ToolTip="An item's name, its Wowhead address or its id. Searches as you type.">
                   <TextBox.InputBindings>
                     <KeyBinding Key="Return" Command="{Binding SearchCommand}"/>
                   </TextBox.InputBindings>
@@ -92,7 +92,7 @@
             <ItemsControl DockPanel.Dock="Top" ItemsSource="{Binding ReadyMadeLists}" Focusable="False">
               <ItemsControl.ItemTemplate>
                 <DataTemplate>
-                  <CheckBox IsChecked="{Binding IsOn}" ToolTip="Also follow this ready-made list. Legendary gear isn't on it, that's always posted." Margin="0,0,0,8">
+                  <CheckBox IsChecked="{Binding IsOn}" AutomationProperties.Name="{Binding Name}" ToolTip="Also follow this ready-made list. Legendary gear isn't on it, that's always posted." Margin="0,0,0,8">
                     <StackPanel>
                       <TextBlock Text="{Binding Name}" FontWeight="SemiBold" FontSize="13" Foreground="{StaticResource Text}"/>
                       <TextBlock Style="{StaticResource Hint}" Text="{Binding Tip}"/>

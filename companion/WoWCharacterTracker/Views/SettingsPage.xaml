@@ -170,7 +170,7 @@
                 <Run Text="In game for"/> <Run Text="{Binding Name, Mode=OneWay}"/>
               </TextBlock>
               <TextBlock Style="{StaticResource Hint}" Margin="0,0,0,14" Text="Reaches the game on your next /reload. You can change these in game too (/wct), the newest change wins."/>
-              <CheckBox Style="{StaticResource Option}" ToolTip="Keep every loot, duel and battleground in the addon's saved file" IsChecked="{Binding KeepAllHistory}">
+              <CheckBox Style="{StaticResource Option}" AutomationProperties.Name="Keep all history" ToolTip="Keep every loot, duel and battleground in the addon's saved file" IsChecked="{Binding KeepAllHistory}">
                 <StackPanel>
                   <TextBlock Style="{StaticResource OptionTitle}" Text="Keep all history"/>
                   <TextBlock Style="{StaticResource Hint}" Text="Off keeps the newest 300 loot, duels and battlegrounds per character, so /reload stays quick."/>
@@ -202,14 +202,14 @@
         </Grid>
 
         <DockPanel Margin="0,18,0,0" LastChildFill="False">
-          <Button DockPanel.Dock="Left" Style="{StaticResource GhostButton}" Margin="-12,0,0,0" Padding="12,4"
+          <Button AutomationProperties.Name="Uninstall" DockPanel.Dock="Left" Style="{StaticResource GhostButton}" Margin="-12,0,0,0" Padding="12,4"
                   Command="{Binding ShowUninstallCommand}" ToolTip="Pick what to remove: the app, the addon, your data, settings">
             <StackPanel Orientation="Horizontal">
               <TextBlock Style="{StaticResource Icon}" Text="&#xE74D;" FontSize="12" Foreground="{StaticResource Muted}" Margin="0,0,7,0"/>
               <TextBlock Text="Uninstall..." FontSize="13" Foreground="{StaticResource TextSoft}"/>
             </StackPanel>
           </Button>
-          <Button DockPanel.Dock="Left" Style="{StaticResource GhostButton}" Margin="4,0,0,0" Padding="12,4"
+          <Button AutomationProperties.Name="Manage data" DockPanel.Dock="Left" Style="{StaticResource GhostButton}" Margin="4,0,0,0" Padding="12,4"
                   Command="{Binding ShowDataCommand}" ToolTip="Remove characters, old history, what friends shared, or the app's caches">
             <StackPanel Orientation="Horizontal">
               <TextBlock Style="{StaticResource Icon}" Text="&#xE8B7;" FontSize="12" Foreground="{StaticResource Muted}" Margin="0,0,7,0"/>
@@ -217,7 +217,7 @@
             </StackPanel>
           </Button>
           <!-- Reads the open game's saved data again; it also happens by itself. The icon spins while it runs. -->
-          <Button DockPanel.Dock="Left" Style="{StaticResource GhostButton}" Margin="4,0,0,0" Padding="12,4" Command="{Binding SyncCommand}"
+          <Button AutomationProperties.Name="Sync now" DockPanel.Dock="Left" Style="{StaticResource GhostButton}" Margin="4,0,0,0" Padding="12,4" Command="{Binding SyncCommand}"
                   ToolTip="Read the game's saved data again and post anything new. It also happens by itself, the console says what it found.">
             <StackPanel Orientation="Horizontal">
               <TextBlock Text="&#xE72C;" FontSize="12" Foreground="{StaticResource Muted}" Margin="0,0,7,0" RenderTransformOrigin="0.5,0.5">

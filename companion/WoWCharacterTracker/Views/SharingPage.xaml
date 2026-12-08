@@ -144,19 +144,19 @@
         <!-- How much: the presets. -->
         <TextBlock Style="{StaticResource Group}" Text="How much gets shared"/>
         <UniformGrid Columns="3" Margin="-5,0,-5,0">
-          <RadioButton Style="{StaticResource PresetCard}" Margin="5,0" IsChecked="{Binding PresetQuiet}" GroupName="{Binding Name, StringFormat=preset-{0}}">
+          <RadioButton AutomationProperties.Name="Quiet" Style="{StaticResource PresetCard}" Margin="5,0" IsChecked="{Binding PresetQuiet}" GroupName="{Binding Name, StringFormat=preset-{0}}">
             <StackPanel>
               <TextBlock Text="Quiet" FontSize="15" FontWeight="SemiBold" Foreground="White"/>
               <TextBlock Style="{StaticResource Hint}" Margin="0,4,0,0" Text="Every 10th level, max level, epic loot and followed items."/>
             </StackPanel>
           </RadioButton>
-          <RadioButton Style="{StaticResource PresetCard}" Margin="5,0" IsChecked="{Binding PresetNormal}" GroupName="{Binding Name, StringFormat=preset-{0}}">
+          <RadioButton AutomationProperties.Name="Normal" Style="{StaticResource PresetCard}" Margin="5,0" IsChecked="{Binding PresetNormal}" GroupName="{Binding Name, StringFormat=preset-{0}}">
             <StackPanel>
               <TextBlock Text="Normal" FontSize="15" FontWeight="SemiBold" Foreground="White"/>
               <TextBlock Style="{StaticResource Hint}" Margin="0,4,0,0" Text="What new players start with: the big moments, with screenshots for the best ones."/>
             </StackPanel>
           </RadioButton>
-          <RadioButton Style="{StaticResource PresetCard}" Margin="5,0" IsChecked="{Binding PresetEverything}" GroupName="{Binding Name, StringFormat=preset-{0}}">
+          <RadioButton AutomationProperties.Name="Everything" Style="{StaticResource PresetCard}" Margin="5,0" IsChecked="{Binding PresetEverything}" GroupName="{Binding Name, StringFormat=preset-{0}}">
             <StackPanel>
               <TextBlock Text="Everything" FontSize="15" FontWeight="SemiBold" Foreground="White"/>
               <TextBlock Style="{StaticResource Hint}" Margin="0,4,0,0" Text="Every moment and every level, with screenshots."/>
@@ -176,7 +176,7 @@
         </Border>
 
         <!-- Customize: a row per moment, a box per place. Test shows on the row under the mouse. -->
-        <Button Style="{StaticResource GhostButton}" Padding="0" Margin="0,18,0,8" HorizontalAlignment="Left" Command="{Binding ToggleCustomizeCommand}">
+        <Button AutomationProperties.Name="Customize" Style="{StaticResource GhostButton}" Padding="0" Margin="0,18,0,8" HorizontalAlignment="Left" Command="{Binding ToggleCustomizeCommand}">
           <StackPanel Orientation="Horizontal">
             <TextBlock FontSize="11" Foreground="{StaticResource Muted}" Margin="0,0,8,0">
               <TextBlock.Style>
@@ -320,12 +320,12 @@
               </Grid.ColumnDefinitions>
               <Grid.RowDefinitions><RowDefinition/><RowDefinition/><RowDefinition/></Grid.RowDefinitions>
               <TextBlock Text="Up to level" Foreground="{StaticResource TextSoft}" FontSize="12" VerticalAlignment="Center" Margin="0,0,10,0"/>
-              <TextBox x:Name="LevelSplitBox" Grid.Column="1" Style="{StaticResource GridNumberBox}" ToolTip="The level where the first rule stops and the second one starts" Text="{Binding LevelSplit, UpdateSourceTrigger=PropertyChanged}"/>
+              <TextBox x:Name="LevelSplitBox" AutomationProperties.Name="Up to level" Grid.Column="1" Style="{StaticResource GridNumberBox}" ToolTip="The level where the first rule stops and the second one starts" Text="{Binding LevelSplit, UpdateSourceTrigger=PropertyChanged}"/>
               <TextBlock Grid.Row="1" Text="post every" Foreground="{StaticResource TextSoft}" FontSize="12" VerticalAlignment="Center" Margin="0,0,10,0"/>
-              <TextBox Grid.Row="1" Grid.Column="1" Style="{StaticResource GridNumberBox}" ToolTip="Post every this many levels up to that level" Text="{Binding LevelEveryBefore, UpdateSourceTrigger=PropertyChanged}"/>
+              <TextBox AutomationProperties.Name="Levels between posts up to that level" Grid.Row="1" Grid.Column="1" Style="{StaticResource GridNumberBox}" ToolTip="Post every this many levels up to that level" Text="{Binding LevelEveryBefore, UpdateSourceTrigger=PropertyChanged}"/>
               <TextBlock Grid.Row="1" Grid.Column="2" Text="levels" Foreground="{StaticResource TextSoft}" FontSize="12" VerticalAlignment="Center"/>
               <TextBlock Grid.Row="2" Text="then every" Foreground="{StaticResource TextSoft}" FontSize="12" VerticalAlignment="Center" Margin="0,0,10,0"/>
-              <TextBox Grid.Row="2" Grid.Column="1" Style="{StaticResource GridNumberBox}" ToolTip="Post every this many levels after that level" Text="{Binding LevelEveryAfter, UpdateSourceTrigger=PropertyChanged}"/>
+              <TextBox AutomationProperties.Name="Levels between posts after that level" Grid.Row="2" Grid.Column="1" Style="{StaticResource GridNumberBox}" ToolTip="Post every this many levels after that level" Text="{Binding LevelEveryAfter, UpdateSourceTrigger=PropertyChanged}"/>
               <TextBlock Grid.Row="2" Grid.Column="2" Text="level(s)" Foreground="{StaticResource TextSoft}" FontSize="12" VerticalAlignment="Center"/>
             </Grid>
             <TextBlock Text="{Binding LevelPreview}" Foreground="{StaticResource Green}" FontSize="12" Margin="0,8,0,0" TextWrapping="Wrap"/>
@@ -342,13 +342,13 @@
             <Grid Margin="0,10,0,0" HorizontalAlignment="Left" Visibility="{Binding IsRetail, Converter={StaticResource Visible}}">
               <Grid.ColumnDefinitions><ColumnDefinition Width="Auto"/><ColumnDefinition Width="Auto"/><ColumnDefinition Width="*"/></Grid.ColumnDefinitions>
               <TextBlock Text="Mythic+ from key level" Foreground="{StaticResource TextSoft}" FontSize="12" VerticalAlignment="Center" Margin="0,0,10,0"/>
-              <TextBox x:Name="KeyRunMinBox" Grid.Column="1" Style="{StaticResource GridNumberBox}" ToolTip="Keys below this level aren't posted (2 or less = every key)" Text="{Binding KeyRunMinLevel, UpdateSourceTrigger=PropertyChanged}"/>
+              <TextBox x:Name="KeyRunMinBox" AutomationProperties.Name="Mythic+ from key level" Grid.Column="1" Style="{StaticResource GridNumberBox}" ToolTip="Keys below this level aren't posted (2 or less = every key)" Text="{Binding KeyRunMinLevel, UpdateSourceTrigger=PropertyChanged}"/>
               <TextBlock Grid.Column="2" Text="and up" Foreground="{StaticResource TextSoft}" FontSize="12" VerticalAlignment="Center"/>
             </Grid>
             <StackPanel Margin="0,12,0,0" Visibility="{Binding IsRetail, Converter={StaticResource Hidden}}">
               <TextBlock Text="Skip a boss kill when someone in the group matches (regex)" Foreground="{StaticResource TextSoft}" FontSize="12" Margin="0,0,0,4"/>
               <Grid MaxWidth="420" HorizontalAlignment="Left">
-                <TextBox Width="420" ToolTip="Skip the kill post when a group member's name matches this regex" Text="{Binding SkipBossGroupRegex, UpdateSourceTrigger=PropertyChanged}" FontFamily="{StaticResource Mono}" Padding="8,4" FontSize="12"/>
+                <TextBox AutomationProperties.Name="Skip boss kills when a group member matches (regex)" Width="420" ToolTip="Skip the kill post when a group member's name matches this regex" Text="{Binding SkipBossGroupRegex, UpdateSourceTrigger=PropertyChanged}" FontFamily="{StaticResource Mono}" Padding="8,4" FontSize="12"/>
                 <TextBlock Text="e.g. ^(Grimtusk|Pellia)$" Foreground="{StaticResource Dim}" FontSize="12" Margin="10,0,0,0" FontFamily="{StaticResource Mono}"
                            VerticalAlignment="Center" IsHitTestVisible="False" Visibility="{Binding SkipBossGroupRegex, Converter={StaticResource HiddenIfSet}}"/>
               </Grid>
@@ -361,12 +361,12 @@
               <Grid.ColumnDefinitions><ColumnDefinition Width="130"/><ColumnDefinition Width="*"/></Grid.ColumnDefinitions>
               <Grid.RowDefinitions><RowDefinition/><RowDefinition/><RowDefinition/></Grid.RowDefinitions>
               <TextBlock Text="Profession skill" Foreground="{StaticResource TextSoft}" FontSize="12" VerticalAlignment="Center"/>
-              <TextBox x:Name="ProfessionStepsBox" Grid.Column="1" Margin="0,0,0,6" ToolTip="Skill levels that trigger a post, separated by commas" Text="{Binding ProfessionStepsText, UpdateSourceTrigger=LostFocus}" FontFamily="{StaticResource Mono}" Padding="8,4" FontSize="12"/>
+              <TextBox x:Name="ProfessionStepsBox" AutomationProperties.Name="Profession skill steps" Grid.Column="1" Margin="0,0,0,6" ToolTip="Skill levels that trigger a post, separated by commas" Text="{Binding ProfessionStepsText, UpdateSourceTrigger=LostFocus}" FontFamily="{StaticResource Mono}" Padding="8,4" FontSize="12"/>
               <TextBlock Grid.Row="1" Text="Mythic+ rating" Foreground="{StaticResource TextSoft}" FontSize="12" VerticalAlignment="Center" Visibility="{Binding IsRetail, Converter={StaticResource Visible}}"/>
-              <TextBox Grid.Row="1" Grid.Column="1" Margin="0,0,0,6" ToolTip="Ratings that trigger a post, separated by commas" Text="{Binding MPlusStepsText, UpdateSourceTrigger=LostFocus}" FontFamily="{StaticResource Mono}" Padding="8,4" FontSize="12"
+              <TextBox AutomationProperties.Name="Mythic+ rating steps" Grid.Row="1" Grid.Column="1" Margin="0,0,0,6" ToolTip="Ratings that trigger a post, separated by commas" Text="{Binding MPlusStepsText, UpdateSourceTrigger=LostFocus}" FontFamily="{StaticResource Mono}" Padding="8,4" FontSize="12"
                        Visibility="{Binding IsRetail, Converter={StaticResource Visible}}"/>
               <TextBlock Grid.Row="2" Text="PvP rating" Foreground="{StaticResource TextSoft}" FontSize="12" VerticalAlignment="Center" Visibility="{Binding IsRetail, Converter={StaticResource Visible}}"/>
-              <TextBox Grid.Row="2" Grid.Column="1" ToolTip="Ratings that trigger a post, separated by commas" Text="{Binding PvpStepsText, UpdateSourceTrigger=LostFocus}" FontFamily="{StaticResource Mono}" Padding="8,4" FontSize="12"
+              <TextBox AutomationProperties.Name="PvP rating steps" Grid.Row="2" Grid.Column="1" ToolTip="Ratings that trigger a post, separated by commas" Text="{Binding PvpStepsText, UpdateSourceTrigger=LostFocus}" FontFamily="{StaticResource Mono}" Padding="8,4" FontSize="12"
                        Visibility="{Binding IsRetail, Converter={StaticResource Visible}}"/>
             </Grid>
             <StackPanel x:Name="ReputationFromRow" Orientation="Horizontal" Margin="0,6,0,0">
@@ -406,7 +406,7 @@
                   </ItemsControl.ItemTemplate>
                 </ItemsControl>
                 <TextBlock Text="at" Foreground="{StaticResource TextSoft}" FontSize="13" VerticalAlignment="Center" Margin="4,0,10,0"/>
-                <TextBox Style="{StaticResource GridNumberBox}" Margin="0,3,2,3" ToolTip="The hour it's posted, 0 to 23, your time" Text="{Binding RecapHour, UpdateSourceTrigger=PropertyChanged}"/>
+                <TextBox AutomationProperties.Name="Recap hour" Style="{StaticResource GridNumberBox}" Margin="0,3,2,3" ToolTip="The hour it's posted, 0 to 23, your time" Text="{Binding RecapHour, UpdateSourceTrigger=PropertyChanged}"/>
                 <TextBlock Text=":00" Foreground="{StaticResource TextSoft}" FontSize="13" VerticalAlignment="Center" Margin="0,0,10,0"/>
                 <Button Style="{StaticResource GhostButton}" Content="Post now" ToolTip="Post the last seven days' recap right away"
                         Command="{Binding PostRecapNowCommand}"/>

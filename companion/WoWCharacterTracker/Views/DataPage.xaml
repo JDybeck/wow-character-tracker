@@ -38,7 +38,7 @@
             <ItemsControl ItemsSource="{Binding Characters}">
               <ItemsControl.ItemTemplate>
                 <DataTemplate DataType="{x:Type vm:DataCharacter}">
-                  <CheckBox IsChecked="{Binding IsOn}" Margin="0,0,0,8" ToolTip="Ticked gets removed">
+                  <CheckBox IsChecked="{Binding IsOn}" AutomationProperties.Name="{Binding Name}" Margin="0,0,0,8" ToolTip="Ticked gets removed">
                     <StackPanel>
                       <TextBlock Text="{Binding Name}" FontWeight="SemiBold" FontSize="13" Foreground="{StaticResource Text}"/>
                       <TextBlock Style="{StaticResource Hint}" Text="{Binding Detail}"/>

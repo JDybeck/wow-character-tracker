@@ -16,7 +16,7 @@
     <StackPanel>
       <DockPanel>
         <Button DockPanel.Dock="Right" Style="{StaticResource GhostButton}" Padding="6,3" VerticalAlignment="Top" Command="{Binding Updates.CloseBannerCommand}"
-                ToolTip="Hide this banner" Visibility="{Binding Updates.IsInstalling, Converter={StaticResource Hidden}}">
+                ToolTip="Hide this banner" AutomationProperties.Name="Hide this banner" Visibility="{Binding Updates.IsInstalling, Converter={StaticResource Hidden}}">
           <TextBlock Style="{StaticResource Icon}" Text="&#xE711;" FontSize="10" Foreground="{StaticResource Muted}"/>
         </Button>
         <TextBlock DockPanel.Dock="Left" Style="{StaticResource Icon}" Text="&#xE896;" Foreground="{DynamicResource Indigo}" FontSize="15" Margin="0,1,10,0" VerticalAlignment="Top"/>
@@ -26,7 +26,7 @@
                      FontSize="11" Foreground="{StaticResource TextSoft}" TextWrapping="Wrap" Margin="0,2,0,0"
                      Visibility="{Binding Updates.HasUpdate, Converter={StaticResource Visible}}"/>
           <WrapPanel Margin="0,6,0,0" Visibility="{Binding Updates.IsInstalling, Converter={StaticResource Hidden}}">
-            <Button Style="{StaticResource IndigoButton}" Command="{Binding Updates.InstallUpdateCommand}" Margin="0,2,6,0" Padding="12,5"
+            <Button AutomationProperties.Name="Update now" Style="{StaticResource IndigoButton}" Command="{Binding Updates.InstallUpdateCommand}" Margin="0,2,6,0" Padding="12,5"
                     ToolTip="Downloads the new version, swaps it in and restarts the app (a few seconds)"
                     Visibility="{Binding Updates.HasUpdate, Converter={StaticResource Visible}}">
               <StackPanel Orientation="Horizontal">
@@ -91,7 +91,7 @@
   <Border Visibility="{Binding SelectedFlavor.ReloadNeeded, Converter={StaticResource Visible}}" Margin="0,0,0,10" Padding="12,8" CornerRadius="10"
           Background="{StaticResource AmberSoft}" BorderBrush="{StaticResource Amber}" BorderThickness="1">
     <DockPanel>
-      <Button DockPanel.Dock="Right" Style="{StaticResource GhostButton}" Padding="6,3" VerticalAlignment="Top" Command="{Binding SelectedFlavor.DismissReloadCommand}" ToolTip="Hide this reminder">
+      <Button DockPanel.Dock="Right" Style="{StaticResource GhostButton}" Padding="6,3" VerticalAlignment="Top" Command="{Binding SelectedFlavor.DismissReloadCommand}" ToolTip="Hide this reminder" AutomationProperties.Name="Hide this reminder">
         <TextBlock Style="{StaticResource Icon}" Text="&#xE711;" FontSize="10" Foreground="{StaticResource Muted}"/>
       </Button>
       <TextBlock Style="{StaticResource Icon}" Text="&#xE72C;" Foreground="{StaticResource Amber}" FontSize="13" Margin="0,2,10,0" VerticalAlignment="Top"/>
@@ -133,7 +133,7 @@
         </ItemsControl.ItemsPanel>
         <ItemsControl.ItemTemplate>
           <DataTemplate DataType="{x:Type vm:SetupItem}">
-            <Button Focusable="False" Margin="0,0,6,0">
+            <Button Focusable="False" Margin="0,0,6,0" AutomationProperties.Name="{Binding Title}">
               <Button.ToolTip>
                 <StackPanel MaxWidth="320">
                   <TextBlock Text="{Binding Title}" FontWeight="SemiBold"/>
