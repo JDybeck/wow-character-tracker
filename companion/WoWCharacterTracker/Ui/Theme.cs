@@ -112,7 +112,7 @@ static class Theme
         Set("Bg", p.Bg); Set("Card", p.Card); Set("CardHeader", p.CardHeader);
         Set("Line", p.Line); Set("LineSoft", p.Line, 0x80); Set("Hover", p.Line, 0x4D); Set("Selected", p.Line, 0x99);
         Set("Blue", p.Accent); Set("BlueHover", p.AccentHover); Set("BlueSoft", p.Accent, 0x33); Set("BlueLine", p.AccentHover, 0x80);
-        Set("BlueText", p.AccentText); Set("BlueTextBright", p.AccentTextBright);
+        Set("BlueText", p.AccentText); Set("BlueTextBright", p.AccentTextBright); Set("FocusRing", p.FocusRing);
         Set("IndigoStrong", p.Second); Set("IndigoMid", p.SecondMid); Set("Indigo", p.SecondLight);
         Set("IndigoChip", p.SecondMid, 0x33); Set("IndigoLine", p.SecondMid, 0x80); Set("IndigoLineSoft", p.SecondMid, 0x4D);
         Set("IndigoText", p.SecondText); Set("IndigoTextBright", p.SecondTextBright);

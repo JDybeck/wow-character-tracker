@@ -46,6 +46,9 @@
   <SolidColorBrush x:Key="Frame" Color="#592563EB"/>
   <SolidColorBrush x:Key="FrameStrong" Color="#B33B82F6"/>
   <SolidColorBrush x:Key="RowBg" Color="#0F172A"/>
+  <!-- The keyboard focus ring (Controls.xaml's FocusRingBorder). Theme.cs sets it to the theme's
+       lightest accent tint: 3:1 or more on the page, the cards and a filled accent (ThemeTests). -->
+  <SolidColorBrush x:Key="FocusRing" Color="#DBEAFE"/>
 
   <FontFamily x:Key="Icons">Segoe Fluent Icons, Segoe MDL2 Assets</FontFamily>
   <FontFamily x:Key="Mono">Cascadia Mono, Consolas</FontFamily>
