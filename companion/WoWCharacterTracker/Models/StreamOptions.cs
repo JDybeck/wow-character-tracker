@@ -55,11 +55,11 @@ class StreamOptions
     public bool RareAlertBoeOnly { get; set; } = true;
     public bool RareHighlightBoeOnly { get; set; }
 
-    // Followed item alerts came after 0.29.0: older configs get them switched on once (Config.Load).
+    // Followed item alerts came after 0.29.0: older configs get them switched on once (ConfigStore.Load).
     public bool HasFollowed { get; set; }
 
     // Battlegrounds came in 0.21.2, Mythic+ runs in 0.28.0, profession milestones in 0.29.0, the dungeon
-    // alert after that: older configs get them switched on once (Config.Load).
+    // alert after that: older configs get them switched on once (ConfigStore.Load).
     public bool HasBattlegrounds { get; set; }
     public bool HasKeyRuns { get; set; }
     public bool HasProfessions { get; set; }
@@ -69,7 +69,7 @@ class StreamOptions
     public bool HasWeekly { get; set; } // the weekly satchel
 
     // The highlights box used to share the card's background: older configs start with the
-    // value they already see. True when it changed something to save (Config.Load).
+    // value they already see. True when it changed something to save (ConfigStore.Load).
     public bool HasHighlightsOpacity { get; set; }
     public bool SplitHighlightsOpacity()
     {

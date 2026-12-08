@@ -79,7 +79,7 @@ sealed class Tracker : IDisposable
         this.settings = settings;
         this.backfill = backfill;
 
-        statePath = Path.Combine(Config.Dir, $"posted-{flavor.Key}.json");
+        statePath = Path.Combine(ConfigStore.Dir, $"posted-{flavor.Key}.json");
         firstRun = !File.Exists(statePath);
 
         EventShots.Register(flavorDir);

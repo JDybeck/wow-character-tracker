@@ -8,9 +8,11 @@ namespace WoWCharacterTracker.ViewModels;
 // The Discord panel has its own view model (Discord), and each game tab one of its own.
 sealed class MainViewModel : Observable
 {
-    public MainViewModel(bool backfill, bool justUpdated)
+    // store: where settings are kept (tests use a folder of their own).
+    public MainViewModel(bool backfill, bool justUpdated, ConfigStore? store = null)
     {
         Backfill = backfill;
+        Store = store ?? new ConfigStore();
         Updates = new UpdatesViewModel(justUpdated, () => Config.AutoUpdate);
         Updates.Found += () => { foreach (var tab in FlavorTabs) tab.WriteAddonSettings(); };
         Discord = new DiscordViewModel(this);
@@ -110,6 +112,11 @@ sealed class MainViewModel : Observable
 
     public bool Backfill { get; }
     public Config Config { get; private set; } = new();
+
+    // config.json and the addon's Settings.lua are written in the background (ConfigStore), so a click
+    // never waits for the disk. Every quit path flushes it (Shutdown, App).
+    public ConfigStore Store { get; }
+    public void SaveConfig() => Store.Save(Config);
     public UpdatesViewModel Updates { get; }
     public DiscordViewModel Discord { get; }
     public UninstallViewModel Uninstall { get; }
@@ -123,7 +130,7 @@ sealed class MainViewModel : Observable
     public bool Animations
     {
         get => Config.Animations;
-        set { Config.Animations = Motion.Enabled = value; Config.Save(); Raise(nameof(Animations)); }
+        set { Config.Animations = Motion.Enabled = value; SaveConfig(); Raise(nameof(Animations)); }
     }
 
     // The console slides out from the rail (hover or click) and hides again, unless it's pinned.
@@ -144,7 +151,7 @@ sealed class MainViewModel : Observable
         set
         {
             Config.ConsolePinned = value;
-            Config.Save();
+            SaveConfig();
             Raise(nameof(ConsolePinned));
             Raise(nameof(ConsoleOpen));
             if (value) ConsoleAlert = false;
@@ -221,7 +228,7 @@ sealed class MainViewModel : Observable
 
     public async Task StartAsync()
     {
-        Config = Config.Load();
+        Config = Store.Load();
         Motion.Enabled = Config.Animations;
         Raise(nameof(ConsolePinned));
         Raise(nameof(ConsoleOpen));
@@ -233,7 +240,7 @@ sealed class MainViewModel : Observable
         if (Config.OpenWithWow is null)
         {
             Config.OpenWithWow = true;
-            Config.Save();
+            SaveConfig();
         }
         Autostart.Apply(Config.OpenWithWow.Value);
         Raise(nameof(OpenWithWow));
@@ -260,7 +267,7 @@ sealed class MainViewModel : Observable
         await Task.WhenAll(FlavorTabs.Where(t => t.IsOn).Select(t => t.CheckDiscordAsync()));
 
         // Test runs stay off the network for this, unless they fake an old version to test it.
-        if (Config.IsTest && Environment.GetEnvironmentVariable("CHARACTERTRACKER_FAKE_VERSION") is null) return;
+        if (ConfigStore.IsTest && Environment.GetEnvironmentVariable("CHARACTERTRACKER_FAKE_VERSION") is null) return;
         await Updates.StartAsync();
     }
 
@@ -281,6 +288,7 @@ sealed class MainViewModel : Observable
         SaveWaiting();
         foreach (var tab in FlavorTabs) tab.Shutdown();
         Stream.Shutdown();
+        Store.Flush(); // last: what the steps above saved is on disk before the app goes
     }
 
     public static void OnUi(Action a)
@@ -305,7 +313,7 @@ sealed class MainViewModel : Observable
         set
         {
             Config.OpenWithWow = value;
-            Config.Save();
+            SaveConfig();
             Autostart.Apply(value);
             Raise(nameof(OpenWithWow));
             Log.Info(value
@@ -320,7 +328,7 @@ sealed class MainViewModel : Observable
         set
         {
             Config.HideWhenGameCloses = value;
-            Config.Save();
+            SaveConfig();
             Raise(nameof(HideWhenGameCloses));
         }
     }
@@ -332,7 +340,7 @@ sealed class MainViewModel : Observable
         set
         {
             Config.AutoUpdate = value;
-            Config.Save();
+            SaveConfig();
             Raise(nameof(AutoUpdate));
             Log.Info(value
                 ? "Updates now install by themselves when no game is running."
@@ -398,7 +406,7 @@ sealed class MainViewModel : Observable
         {
             Config.CardHidden.Remove(p.Key);
             if (!on) Config.CardHidden.Add(p.Key);
-            Config.Save();
+            SaveConfig();
         }))
         .ToList();
 
@@ -459,7 +467,7 @@ sealed class MainViewModel : Observable
     {
         var taken = notes.Where(Config.TakeNewerNote).ToList();
         if (taken.Count == 0) return;
-        Config.Save();
+        SaveConfig();
         foreach (var tab in FlavorTabs) tab.NotesChanged(hint: false);
         foreach (var n in taken) Log.Info($"Took the note for {FlavorTabs.Select(t => t.RowFor(n.Guid)?.Name).FirstOrDefault(s => s is not null) ?? "a character"} from the game.");
     }
@@ -492,7 +500,7 @@ sealed class MainViewModel : Observable
     // Friends' names or order changed: saved, every tab's Friends page redrawn, every game's Settings.lua written.
     void FriendsShownChanged()
     {
-        Config.Save();
+        SaveConfig();
         foreach (var tab in FlavorTabs)
         {
             tab.Friends.NamesChanged();
@@ -529,7 +537,7 @@ sealed class MainViewModel : Observable
     {
         if (saveTimer is not { IsEnabled: true }) return;
         saveTimer.Stop();
-        Config.Save();
+        SaveConfig();
         if (!addonSettingsWaiting) return;
         addonSettingsWaiting = false;
         foreach (var tab in FlavorTabs) tab.NotesChanged(); // writes Settings.lua (and hints a /reload)
@@ -543,7 +551,7 @@ sealed class MainViewModel : Observable
     void SetTag(string guid, string tag, bool on)
     {
         Config.SetTag(guid, tag, on);
-        Config.Save();
+        SaveConfig();
     }
 
     // Makes a new tag (if it's new) and puts it on the character.
@@ -563,7 +571,7 @@ sealed class MainViewModel : Observable
     void DeleteTag(string tag)
     {
         Config.DeleteTag(tag);
-        Config.Save();
+        SaveConfig();
         RefreshTags();
         Log.Info($"Deleted the tag \"{tag}\" from all characters and webhooks.");
     }

@@ -107,7 +107,7 @@ sealed class DiscordViewModel : Observable
 
     void OptionsChanged()
     {
-        Config.Save();
+        main.SaveConfig();
         // Rebuild after the click has finished, so the chip being clicked isn't replaced mid-click.
         Application.Current.Dispatcher.BeginInvoke(() =>
         {
@@ -139,7 +139,7 @@ sealed class DiscordViewModel : Observable
         foreach (var tab in main.FlavorTabs)
             if (tab == main.SelectedFlavor || Config.ActiveWebhooks(tab.Flavor).Count == 0)
                 Config.SetActive(tab.Flavor, info, true);
-        Config.Save();
+        main.SaveConfig();
         Refresh();
         foreach (var tab in main.FlavorTabs) tab.NotesChanged(hint: false); // Settings.lua says whether there's a webhook
 
@@ -158,7 +158,7 @@ sealed class DiscordViewModel : Observable
         if (main.SelectedFlavor is not { } tab || row.IsEditing) return;
         var on = !row.IsActive;
         Config.SetActive(tab.Flavor, row.Info, on);
-        Config.Save();
+        main.SaveConfig();
         Refresh();
         tab.NotesChanged(hint: false); // Settings.lua says whether there's a webhook
         Log.Info($"[{tab.Name}] " + (on ? $"Now also posting to \"{row.Name}\"." : $"Stopped posting to \"{row.Name}\"."));
@@ -179,7 +179,7 @@ sealed class DiscordViewModel : Observable
         if (name.Length == 0 || name == row.Info.Name) return;
         var old = row.Info.Name;
         row.Info.Name = name;
-        Config.Save();
+        main.SaveConfig();
         row.NameChanged();
         Log.Info($"Renamed webhook \"{old}\" to \"{name}\".");
         main.CheckDiscordAll(); // the Discord card shows the name
@@ -188,7 +188,7 @@ sealed class DiscordViewModel : Observable
     void RemoveWebhook(WebhookRow row)
     {
         Config.RemoveWebhook(row.Info);
-        Config.Save();
+        main.SaveConfig();
         Refresh();
         Log.Info($"Removed webhook \"{row.Name}\".");
         main.CheckDiscordAll();

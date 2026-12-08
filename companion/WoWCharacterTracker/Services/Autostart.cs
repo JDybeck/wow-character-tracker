@@ -11,7 +11,7 @@ static class Autostart
 
     public static void Apply(bool enabled)
     {
-        if (Config.IsTest) return; // tests never touch the real startup list
+        if (ConfigStore.IsTest) return; // tests never touch the real startup list
         try
         {
             using var key = Registry.CurrentUser.CreateSubKey(RunKey);

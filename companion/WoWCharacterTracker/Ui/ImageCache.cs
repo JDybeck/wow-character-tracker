@@ -107,7 +107,7 @@ static class ImageCache
     }
 
     // Where pictures are kept on disk (the Data page's Clear caches empties it; shown ones stay in memory).
-    public static string KeptDir => Path.Combine(Config.Dir, "images");
+    public static string KeptDir => Path.Combine(ConfigStore.Dir, "images");
 
     // Where a picture that never changes at its address is kept, or null for the others.
     static string? KeptFile(string url)
@@ -131,7 +131,7 @@ static class ImageCache
     // moment before the app quits mustn't bring it back.
     static void Save(string file, byte[] bytes)
     {
-        if (!Directory.Exists(Config.Dir)) return;
+        if (!Directory.Exists(ConfigStore.Dir)) return;
         try
         {
             Directory.CreateDirectory(Path.GetDirectoryName(file)!);

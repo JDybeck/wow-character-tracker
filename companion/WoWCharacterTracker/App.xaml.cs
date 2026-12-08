@@ -7,7 +7,7 @@ namespace WoWCharacterTracker;
 public partial class App : Application
 {
     // Test runs get their own names, so they never talk to (or give way to) the copy you use.
-    static readonly string InstanceName = @"Local\WoWCharacterTracker" + (Config.IsTest ? ".Test" : "");
+    static readonly string InstanceName = @"Local\WoWCharacterTracker" + (ConfigStore.IsTest ? ".Test" : "");
     static readonly string ShowSignalName = InstanceName + ".Show";
 
     Mutex? singleInstance;
@@ -53,7 +53,7 @@ public partial class App : Application
         window.Closing += (_, args) =>
         {
             // With "Open with World of Warcraft" on, closing hides to the tray and tracking keeps going.
-            if (!quitting && vm.OpenWithWow && !Config.IsTest)
+            if (!quitting && vm.OpenWithWow && !ConfigStore.IsTest)
             {
                 args.Cancel = true;
                 window.Hide();
@@ -108,6 +108,7 @@ public partial class App : Application
 
     // The exe this runs from was just renamed to .old, and a single-file app reads parts of itself
     // from that file as it goes, so a normal shutdown can fail. Save, drop the tray icon, and go.
+    // (Shutdown waits for the settings to be on disk: Environment.Exit would drop a write still queued.)
     void QuitForUpdate()
     {
         quitting = true;
@@ -117,11 +118,14 @@ public partial class App : Application
     }
 
     // After an uninstall: the exe is removed once this process has gone (if that was picked).
+    // A setting changed since (kept data only) is written first; with the data folder removed, the
+    // store writes nothing, so the folder stays gone.
     void QuitAfterUninstall()
     {
         if (vm?.Uninstall.RemovesApp == true) Uninstaller.RemoveAppAfterExit();
         quitting = true;
         tray?.Dispose();
+        vm?.Store.Flush();
         Environment.Exit(0);
     }
 
@@ -134,6 +138,7 @@ public partial class App : Application
 
     protected override void OnExit(ExitEventArgs e)
     {
+        vm?.Store.Flush(); // also when Windows ends the session without Quit
         tray?.Dispose();
         singleInstance?.Dispose();
         base.OnExit(e);

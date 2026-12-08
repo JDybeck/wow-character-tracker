@@ -10,14 +10,14 @@ public sealed class TrackerPostingTests : IDisposable
     public TrackerPostingTests()
     {
         Directory.CreateDirectory(Path.GetDirectoryName(SavedFile)!);
-        Directory.CreateDirectory(Config.Dir); // a fresh machine has none yet
-        File.Delete(Path.Combine(Config.Dir, $"posted-{flavor.Key}.json"));
+        Directory.CreateDirectory(ConfigStore.Dir); // a fresh machine has none yet
+        File.Delete(Path.Combine(ConfigStore.Dir, $"posted-{flavor.Key}.json"));
     }
 
     public void Dispose()
     {
         Directory.Delete(dir, recursive: true);
-        File.Delete(Path.Combine(Config.Dir, $"posted-{flavor.Key}.json"));
+        File.Delete(Path.Combine(ConfigStore.Dir, $"posted-{flavor.Key}.json"));
     }
 
     void Save(params string[] ids) => File.WriteAllText(SavedFile,
