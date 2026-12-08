@@ -46,7 +46,7 @@
               </StackPanel>
             </StackPanel>
             <TextBlock Grid.Column="1" Text="{Binding SkillText}" FontSize="12" Foreground="{StaticResource TextSoft}" Margin="10,0,8,0" VerticalAlignment="Center"/>
-            <Border Grid.Column="2" Height="5" CornerRadius="2.5" Background="#26FFFFFF" VerticalAlignment="Center"
+            <Border Grid.Column="2" Height="5" CornerRadius="2.5" Background="{StaticResource Track}" VerticalAlignment="Center"
                     Visibility="{Binding HasMax, Converter={StaticResource Visible}}">
               <Border CornerRadius="2.5" Background="{DynamicResource Indigo}" RenderTransformOrigin="0,0.5">
                 <Border.RenderTransform>
@@ -118,7 +118,7 @@
           <ColumnDefinition Width="Auto"/>
           <ColumnDefinition Width="*"/>
         </Grid.ColumnDefinitions>
-        <Border Width="34" Height="34" CornerRadius="4" BorderThickness="1" BorderBrush="{DynamicResource Line}" Background="#33000000" Margin="0,0,10,0"
+        <Border Width="34" Height="34" CornerRadius="4" BorderThickness="1" BorderBrush="{DynamicResource Line}" Background="{StaticResource Shade}" Margin="0,0,10,0"
                 VerticalAlignment="Top" ui:ItemTip.Info="{Binding Recipe}">
           <Image Source="{Binding Recipe.IconUrl, Converter={StaticResource WebImage}}" Margin="1"/>
         </Border>
@@ -191,7 +191,7 @@
           </StackPanel>
         </Button>
         <Grid DockPanel.Dock="Right" Width="220" VerticalAlignment="Center" Visibility="{Binding HasMax, Converter={StaticResource Visible}}">
-          <Border Height="18" CornerRadius="3" Background="#26FFFFFF">
+          <Border Height="18" CornerRadius="3" Background="{StaticResource Track}">
             <Border CornerRadius="3" Background="{DynamicResource Indigo}" HorizontalAlignment="Stretch" RenderTransformOrigin="0,0.5">
               <Border.RenderTransform>
                 <ScaleTransform ScaleX="{Binding Fraction}"/>

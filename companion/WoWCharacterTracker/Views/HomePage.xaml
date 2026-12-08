@@ -59,7 +59,7 @@
                 <Grid DockPanel.Dock="Left" Width="34" Height="34" Margin="0,0,12,0">
                   <!-- A moment without an item (level-up, boss kill, battleground...): the character's portrait. -->
                   <Grid DataContext="{Binding Character}" Visibility="{Binding DataContext.ShowsPortrait, RelativeSource={RelativeSource AncestorType=DockPanel}, Converter={StaticResource Visible}}">
-                    <Ellipse Fill="{Binding ClassSoftBrush}" Stroke="#1AFFFFFF"/>
+                    <Ellipse Fill="{Binding ClassSoftBrush}" Stroke="{StaticResource Glint}"/>
                     <TextBlock Text="{Binding Initial}" Foreground="{Binding ClassBrush}" FontSize="14" FontWeight="Bold" HorizontalAlignment="Center" VerticalAlignment="Center"/>
                     <Image Source="{Binding PictureUrl, Converter={StaticResource WebImage}}" Stretch="UniformToFill">
                       <Image.Clip>
@@ -225,7 +225,7 @@
             </Button.Template>
           <DockPanel>
             <Grid DockPanel.Dock="Left" Width="76" Height="76" Margin="0,0,16,0">
-              <Ellipse Fill="{Binding ClassSoftBrush}" Stroke="#1AFFFFFF"/>
+              <Ellipse Fill="{Binding ClassSoftBrush}" Stroke="{StaticResource Glint}"/>
               <TextBlock Text="{Binding Initial}" Foreground="{Binding ClassBrush}" FontSize="28" FontWeight="Bold" HorizontalAlignment="Center" VerticalAlignment="Center"/>
               <Image Source="{Binding PictureUrl, Converter={StaticResource WebImage}}" Stretch="UniformToFill">
                 <Image.Clip>
@@ -371,7 +371,7 @@
                   </Button.Template>
                   <DockPanel>
                     <Grid DockPanel.Dock="Left" Width="34" Height="34" Margin="0,0,12,0">
-                      <Ellipse Fill="{Binding ClassSoftBrush}" Stroke="#1AFFFFFF"/>
+                      <Ellipse Fill="{Binding ClassSoftBrush}" Stroke="{StaticResource Glint}"/>
                       <TextBlock Text="{Binding Initial}" Foreground="{Binding ClassBrush}" FontSize="14" FontWeight="Bold" HorizontalAlignment="Center" VerticalAlignment="Center"/>
                       <Image Source="{Binding PictureUrl, Converter={StaticResource WebImage}}" Stretch="UniformToFill">
                         <Image.Clip>

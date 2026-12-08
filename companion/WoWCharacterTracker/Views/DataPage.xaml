@@ -14,8 +14,8 @@
     </Style>
     <Style x:Key="DangerButton" TargetType="Button" BasedOn="{StaticResource ButtonBase}">
       <Setter Property="Padding" Value="12,5"/>
-      <Setter Property="Background" Value="#7F1D1D"/>
-      <Setter Property="BorderBrush" Value="#B91C1C"/>
+      <Setter Property="Background" Value="{StaticResource RedFill}"/>
+      <Setter Property="BorderBrush" Value="{StaticResource RedLine}"/>
       <Setter Property="Margin" Value="0,0,8,0"/>
     </Style>
   </UserControl.Resources>

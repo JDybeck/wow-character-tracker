@@ -28,7 +28,7 @@
   </UserControl.Resources>
 
   <Grid>
-    <Border Background="#B3000000"/>
+    <Border Background="{StaticResource Scrim}"/>
     <Border Style="{StaticResource CardBorder}" Width="640" Padding="26,22" BorderBrush="{DynamicResource BlueLine}"
             HorizontalAlignment="Center" VerticalAlignment="Center" Margin="0,40">
       <DockPanel>

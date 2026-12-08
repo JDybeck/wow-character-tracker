@@ -23,6 +23,17 @@ static class Theme
         // stands out: 14:1 or more on every theme's page and cards, 4:1 or more next to its filled
         // accent (an open page's tab). WCAG asks 3:1 (ThemeTests).
         public string FocusRing => AccentTextBright;
+
+        // The second line shade (chip and text box edges, a button's hover): as far past Line as Line
+        // is past Card. On the slate default that's #323F55 for Palette.xaml's #334155.
+        public string Line2 => Beyond(Card, Line);
+
+        static string Beyond(string from, string to)
+        {
+            int Channel(string hex, int at) => Convert.ToInt32(hex.Substring(at, 2), 16);
+            int Step(int at) => Math.Clamp(2 * Channel(to, at) - Channel(from, at), 0, 255);
+            return $"#{Step(1):X2}{Step(3):X2}{Step(5):X2}";
+        }
     }
 
     public sealed record Option(string Key, string Name, string Description, Palette Colors);
@@ -106,7 +117,9 @@ static class Theme
     [
         ("Bg", p.Bg, 0xFF), ("Card", p.Card, 0xFF), ("CardHeader", p.CardHeader, 0xFF),
         ("Line", p.Line, 0xFF), ("LineSoft", p.Line, 0x80), ("Hover", p.Line, 0x4D), ("Selected", p.Line, 0x99),
+        ("Line2", p.Line2, 0xFF), ("Line2Soft", p.Line2, 0x80), ("Raised", p.Line, 0xCC), ("HeaderSoft", p.CardHeader, 0x66),
         ("Blue", p.Accent, 0xFF), ("BlueHover", p.AccentHover, 0xFF), ("BlueSoft", p.Accent, 0x33), ("BlueLine", p.AccentHover, 0x80),
+        ("BlueBadge", p.Accent, 0x26), ("BlueBadgeLine", p.Accent, 0x80),
         ("BlueText", p.AccentText, 0xFF), ("BlueTextBright", p.AccentTextBright, 0xFF), ("FocusRing", p.FocusRing, 0xFF),
         ("IndigoStrong", p.Second, 0xFF), ("IndigoMid", p.SecondMid, 0xFF), ("Indigo", p.SecondLight, 0xFF),
         ("IndigoChip", p.SecondMid, 0x33), ("IndigoLine", p.SecondMid, 0x80), ("IndigoLineSoft", p.SecondMid, 0x4D),

@@ -37,8 +37,8 @@
               <ColumnDefinition Width="Auto"/>
               <ColumnDefinition Width="*"/>
             </Grid.ColumnDefinitions>
-            <Border x:Name="Box" Width="18" Height="18" CornerRadius="4" BorderThickness="1" BorderBrush="#475569"
-                    Background="#0F172A" VerticalAlignment="Top" Margin="0,2,12,0">
+            <Border x:Name="Box" Width="18" Height="18" CornerRadius="4" BorderThickness="1" BorderBrush="{StaticResource Faint}"
+                    Background="{DynamicResource CardHeader}" VerticalAlignment="Top" Margin="0,2,12,0">
               <TextBlock x:Name="Check" Text="&#xE73E;" FontFamily="Segoe Fluent Icons, Segoe MDL2 Assets" FontSize="11"
                          Foreground="White" HorizontalAlignment="Center" VerticalAlignment="Center" Visibility="Collapsed"/>
             </Border>
@@ -52,7 +52,7 @@
               <Setter TargetName="Check" Property="Visibility" Value="Visible"/>
             </Trigger>
             <Trigger Property="IsMouseOver" Value="True">
-              <Setter TargetName="Box" Property="BorderBrush" Value="#64748B"/>
+              <Setter TargetName="Box" Property="BorderBrush" Value="{StaticResource Ghost}"/>
             </Trigger>
             <Trigger Property="ui:FocusCue.Shown" Value="True">
               <Setter TargetName="Ring" Property="Visibility" Value="Visible"/>
@@ -74,11 +74,11 @@
       <Setter.Value>
         <ControlTemplate TargetType="CheckBox">
           <Grid>
-            <Border x:Name="Bd" CornerRadius="12" Padding="9,3" BorderThickness="1" BorderBrush="#334155" Background="Transparent">
+            <Border x:Name="Bd" CornerRadius="12" Padding="9,3" BorderThickness="1" BorderBrush="{DynamicResource Line2}" Background="Transparent">
               <StackPanel Orientation="Horizontal">
                 <TextBlock x:Name="Ico" Text="&#xE711;" FontFamily="Segoe Fluent Icons, Segoe MDL2 Assets" FontSize="9"
-                           Foreground="#64748B" VerticalAlignment="Center" Margin="0,0,6,0"/>
-                <ContentPresenter x:Name="Txt" TextElement.Foreground="#94A3B8" TextElement.FontSize="11" VerticalAlignment="Center"/>
+                           Foreground="{StaticResource Ghost}" VerticalAlignment="Center" Margin="0,0,6,0"/>
+                <ContentPresenter x:Name="Txt" TextElement.Foreground="{StaticResource Muted}" TextElement.FontSize="11" VerticalAlignment="Center"/>
               </StackPanel>
             </Border>
             <Border x:Name="Ring" Style="{StaticResource FocusRingBorder}" CornerRadius="12"/>
@@ -108,11 +108,11 @@
       <Setter.Value>
         <ControlTemplate TargetType="RadioButton">
           <Grid>
-            <Border x:Name="Bd" CornerRadius="12" Padding="10,4" BorderThickness="1" BorderBrush="#475569" Background="#1E293B">
+            <Border x:Name="Bd" CornerRadius="12" Padding="10,4" BorderThickness="1" BorderBrush="{StaticResource Faint}" Background="{DynamicResource Line}">
               <StackPanel Orientation="Horizontal">
                 <TextBlock x:Name="Ico" Text="&#xEA3A;" FontFamily="Segoe Fluent Icons, Segoe MDL2 Assets" FontSize="9"
-                           Foreground="#64748B" VerticalAlignment="Center" Margin="0,0,6,0"/>
-                <ContentPresenter x:Name="Txt" TextElement.Foreground="#CBD5E1" TextElement.FontSize="11" VerticalAlignment="Center"/>
+                           Foreground="{StaticResource Ghost}" VerticalAlignment="Center" Margin="0,0,6,0"/>
+                <ContentPresenter x:Name="Txt" TextElement.Foreground="{StaticResource TextSoft}" TextElement.FontSize="11" VerticalAlignment="Center"/>
               </StackPanel>
             </Border>
             <Border x:Name="Ring" Style="{StaticResource FocusRingBorder}" CornerRadius="12"/>
@@ -146,11 +146,11 @@
         <ControlTemplate TargetType="CheckBox">
           <Grid Margin="0,0,6,6">
             <Border x:Name="Bd" CornerRadius="12" Padding="10,3" BorderThickness="1"
-                    BorderBrush="#334155" Background="Transparent">
+                    BorderBrush="{DynamicResource Line2}" Background="Transparent">
               <StackPanel Orientation="Horizontal">
                 <TextBlock x:Name="Ico" Text="&#xE722;" FontFamily="Segoe Fluent Icons, Segoe MDL2 Assets" FontSize="11"
-                           Foreground="#64748B" VerticalAlignment="Center" Margin="0,0,6,0"/>
-                <ContentPresenter x:Name="Txt" TextElement.Foreground="#94A3B8" TextElement.FontSize="11" VerticalAlignment="Center"/>
+                           Foreground="{StaticResource Ghost}" VerticalAlignment="Center" Margin="0,0,6,0"/>
+                <ContentPresenter x:Name="Txt" TextElement.Foreground="{StaticResource Muted}" TextElement.FontSize="11" VerticalAlignment="Center"/>
               </StackPanel>
             </Border>
             <Border x:Name="Ring" Style="{StaticResource FocusRingBorder}" CornerRadius="12"/>
@@ -186,7 +186,7 @@
     <Setter Property="Template">
       <Setter.Value>
         <ControlTemplate TargetType="ToolTip">
-          <Border Background="#1E293B" BorderBrush="#334155" BorderThickness="1" CornerRadius="6" Padding="10,6">
+          <Border Background="{DynamicResource Line}" BorderBrush="{DynamicResource Line2}" BorderThickness="1" CornerRadius="6" Padding="10,6">
             <ContentPresenter>
               <ContentPresenter.Resources>
                 <Style TargetType="TextBlock">
@@ -261,8 +261,8 @@
   </Style>
 
   <Style x:Key="Pill" TargetType="Border">
-    <Setter Property="Background" Value="#CC1E293B"/>
-    <Setter Property="BorderBrush" Value="#80334155"/>
+    <Setter Property="Background" Value="{DynamicResource Raised}"/>
+    <Setter Property="BorderBrush" Value="{DynamicResource Line2Soft}"/>
     <Setter Property="BorderThickness" Value="1"/>
     <Setter Property="CornerRadius" Value="6"/>
     <Setter Property="Padding" Value="10,3"/>
@@ -275,8 +275,8 @@
     <Setter Property="Cursor" Value="Hand"/>
     <Setter Property="FontSize" Value="13"/>
     <Setter Property="Padding" Value="12,6"/>
-    <Setter Property="Background" Value="#1E293B"/>
-    <Setter Property="BorderBrush" Value="#334155"/>
+    <Setter Property="Background" Value="{DynamicResource Line}"/>
+    <Setter Property="BorderBrush" Value="{DynamicResource Line2}"/>
     <Setter Property="Foreground" Value="{StaticResource TextSoft}"/>
     <Setter Property="BorderThickness" Value="1"/>
     <Setter Property="FocusVisualStyle" Value="{x:Null}"/>
@@ -292,7 +292,7 @@
           </Grid>
           <ControlTemplate.Triggers>
             <Trigger Property="IsMouseOver" Value="True">
-              <Setter TargetName="Bd" Property="Background" Value="#334155"/>
+              <Setter TargetName="Bd" Property="Background" Value="{DynamicResource Line2}"/>
             </Trigger>
             <!-- Pressed: a step back from the hover fill. -->
             <Trigger Property="IsPressed" Value="True">
@@ -338,8 +338,8 @@
               <Setter TargetName="Ring" Property="Visibility" Value="Visible"/>
             </Trigger>
             <Trigger Property="IsEnabled" Value="False">
-              <Setter TargetName="Bd" Property="Background" Value="#1E293B"/>
-              <Setter TargetName="Bd" Property="BorderBrush" Value="#334155"/>
+              <Setter TargetName="Bd" Property="Background" Value="{DynamicResource Line}"/>
+              <Setter TargetName="Bd" Property="BorderBrush" Value="{DynamicResource Line2}"/>
               <Setter Property="Foreground" Value="{StaticResource Muted}"/>
             </Trigger>
           </ControlTemplate.Triggers>
@@ -365,8 +365,8 @@
     <Setter Property="FontSize" Value="12"/>
     <Setter Property="Padding" Value="10,4"/>
     <Setter Property="Margin" Value="0,0,6,6"/>
-    <Setter Property="Background" Value="#1E293B"/>
-    <Setter Property="BorderBrush" Value="#475569"/>
+    <Setter Property="Background" Value="{DynamicResource Line}"/>
+    <Setter Property="BorderBrush" Value="{StaticResource Faint}"/>
     <Setter Property="Foreground" Value="{StaticResource Text}"/>
     <Setter Property="Template">
       <Setter.Value>
@@ -404,7 +404,7 @@
     <Setter Property="Background" Value="{DynamicResource CardHeader}"/>
     <Setter Property="Foreground" Value="{StaticResource Text}"/>
     <Setter Property="CaretBrush" Value="{StaticResource Text}"/>
-    <Setter Property="BorderBrush" Value="#334155"/>
+    <Setter Property="BorderBrush" Value="{DynamicResource Line2}"/>
     <Setter Property="BorderThickness" Value="1"/>
     <Setter Property="Padding" Value="10,8"/>
     <Setter Property="FontSize" Value="13"/>
@@ -430,7 +430,7 @@
     <Setter Property="Template">
       <Setter.Value>
         <ControlTemplate TargetType="Thumb">
-          <Border Background="#334155" CornerRadius="3"/>
+          <Border Background="{DynamicResource Line2}" CornerRadius="3"/>
         </ControlTemplate>
       </Setter.Value>
     </Setter>

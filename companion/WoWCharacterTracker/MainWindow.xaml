@@ -185,6 +185,7 @@
             <Border x:Name="Ring" Style="{StaticResource FocusRingBorder}" CornerRadius="4" Margin="-4,-2"/>
           </Grid>
           <ControlTemplate.Triggers>
+            <!-- Twitch's own purple on hover (a brand color, the same on every theme). -->
             <Trigger Property="IsMouseOver" Value="True">
               <Setter TargetName="Maker" Property="Foreground" Value="#9146FF"/>
             </Trigger>
@@ -205,7 +206,7 @@
           </Grid>
           <ControlTemplate.Triggers>
             <Trigger Property="IsMouseOver" Value="True">
-              <Setter TargetName="Tip" Property="Foreground" Value="#F87171"/>
+              <Setter TargetName="Tip" Property="Foreground" Value="{StaticResource Red}"/>
             </Trigger>
             <Trigger Property="ui:FocusCue.Shown" Value="True">
               <Setter TargetName="Ring" Property="Visibility" Value="Visible"/>

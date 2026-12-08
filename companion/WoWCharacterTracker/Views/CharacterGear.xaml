@@ -8,12 +8,13 @@
   <UserControl.Resources>
     <!-- A gear slot: the item's icon, then its name in quality color (or the empty slot's name) and
          its enchant under it in the game's green. A set's piece that isn't worn is grayed out ("in bags",
-         "in bank") or tinted red ("not found"). -->
+         "in bank") or tinted red ("not found"). The game's green (#1EFF00) and gold (#FFD100) stay
+         literal on every theme, as in the game's tooltips. -->
     <DataTemplate x:Key="GearSlot" DataType="{x:Type vm:ItemCell}">
       <DockPanel Margin="0,0,0,2" Background="Transparent">
         <Grid DockPanel.Dock="Left">
           <ContentPresenter x:Name="Cell" Content="{Binding}" ContentTemplate="{StaticResource ItemCellTemplate}"/>
-          <Border x:Name="Tint" Width="34" Height="34" Margin="0,0,3,3" CornerRadius="4" Background="#66E53935" IsHitTestVisible="False" Visibility="Collapsed"/>
+          <Border x:Name="Tint" Width="34" Height="34" Margin="0,0,3,3" CornerRadius="4" Background="{StaticResource RedVeil}" IsHitTestVisible="False" Visibility="Collapsed"/>
         </Grid>
         <StackPanel Margin="6,0,0,3" VerticalAlignment="Center">
           <TextBlock x:Name="Name" Style="{StaticResource TrimmedText}" Text="{Binding Item.Name}" Foreground="{Binding Item.Brush}" FontSize="12"/>
@@ -37,7 +38,7 @@
           <Setter TargetName="Tint" Property="Visibility" Value="Visible"/>
           <Setter TargetName="Cell" Property="Opacity" Value="0.6"/>
           <Setter TargetName="Name" Property="Opacity" Value="0.6"/>
-          <Setter TargetName="Note" Property="Foreground" Value="#FF6B6B"/>
+          <Setter TargetName="Note" Property="Foreground" Value="{StaticResource Red}"/>
         </DataTrigger>
       </DataTemplate.Triggers>
     </DataTemplate>
@@ -97,6 +98,7 @@
               <ItemsControl.ItemTemplate>
                 <DataTemplate DataType="{x:Type vm:SetView}">
                   <StackPanel Margin="0,4,0,8">
+                    <!-- The set's name in the game's gold, as in its tooltips. -->
                     <TextBlock FontSize="12.5" FontWeight="SemiBold" TextWrapping="Wrap">
                       <Run Text="{Binding Name, Mode=OneWay}" Foreground="#FFD100"/> <Run Text="{Binding Count, Mode=OneWay}" Foreground="{StaticResource Muted}"/>
                     </TextBlock>
@@ -112,6 +114,7 @@
                             <TextBlock x:Name="Bonus" Grid.Column="1" Text="{Binding Text}" FontSize="12" LineHeight="17" TextWrapping="Wrap" Foreground="{StaticResource Dim}"/>
                           </Grid>
                           <DataTemplate.Triggers>
+                            <!-- A bonus the character has: the game's green. -->
                             <DataTrigger Binding="{Binding IsActive}" Value="True">
                               <Setter TargetName="Need" Property="Foreground" Value="#1EFF00"/>
                               <Setter TargetName="Bonus" Property="Foreground" Value="#1EFF00"/>
@@ -178,6 +181,7 @@
                              Command="{Binding DataContext.Gear.ShowCommand, RelativeSource={RelativeSource AncestorType=ItemsControl}}" CommandParameter="{Binding}">
                   <StackPanel Orientation="Horizontal">
                     <TextBlock Text="{Binding Name}"/>
+                    <!-- The game's green, like a worn set's bonuses. -->
                     <TextBlock Text="equipped" Foreground="#1EFF00" Margin="6,0,0,0" Visibility="{Binding IsEquipped, Converter={StaticResource Visible}}"
                                ToolTip="The game says this set is what the character wears"/>
                   </StackPanel>

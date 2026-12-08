@@ -76,7 +76,7 @@
           <ColumnDefinition Width="Auto"/>
           <ColumnDefinition Width="*"/>
         </Grid.ColumnDefinitions>
-        <Border Width="36" Height="36" CornerRadius="4" BorderThickness="1" BorderBrush="{Binding Info.Brush}" Background="#33000000" Margin="0,0,10,0">
+        <Border Width="36" Height="36" CornerRadius="4" BorderThickness="1" BorderBrush="{Binding Info.Brush}" Background="{StaticResource Shade}" Margin="0,0,10,0">
           <Grid>
             <Image Source="{Binding Info.IconUrl, Converter={StaticResource WebImage}}" Margin="1"/>
             <TextBlock Text="{Binding CountText}" FontSize="11" FontWeight="SemiBold" Foreground="White" Margin="0,0,3,1"
@@ -122,7 +122,7 @@
               <ColumnDefinition Width="Auto"/>
               <ColumnDefinition Width="*"/>
             </Grid.ColumnDefinitions>
-            <Border Width="48" Height="48" CornerRadius="24" BorderThickness="2" BorderBrush="{DynamicResource Line}" Background="#33000000" Margin="0,0,14,0" ClipToBounds="True">
+            <Border Width="48" Height="48" CornerRadius="24" BorderThickness="2" BorderBrush="{DynamicResource Line}" Background="{StaticResource Shade}" Margin="0,0,14,0" ClipToBounds="True">
               <Image Source="{Binding Info.IconUrl, Converter={StaticResource WebImage}}">
                 <Image.Clip>
                   <EllipseGeometry Center="22,22" RadiusX="22" RadiusY="22"/>

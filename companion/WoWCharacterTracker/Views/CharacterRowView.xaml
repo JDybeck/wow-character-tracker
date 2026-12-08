@@ -21,7 +21,7 @@
                 <!-- Portrait, then the name (trimmed when long) over realm and tag. -->
                 <DockPanel>
                   <Grid DockPanel.Dock="Left" Width="42" Height="42" Margin="0,0,12,0">
-                    <Ellipse Fill="{Binding ClassSoftBrush}" Stroke="#1AFFFFFF"/>
+                    <Ellipse Fill="{Binding ClassSoftBrush}" Stroke="{StaticResource Glint}"/>
                     <TextBlock Text="{Binding Initial}" Foreground="{Binding ClassBrush}" FontSize="17" FontWeight="Bold"
                                HorizontalAlignment="Center" VerticalAlignment="Center"/>
                     <Image Source="{Binding PictureUrl, Converter={StaticResource WebImage}}" Stretch="UniformToFill">
@@ -58,7 +58,7 @@
                         <TextBlock Style="{StaticResource TrimmedText}" Text="{Binding RealmText}" Foreground="{StaticResource Dim}" FontSize="12"/>
                       </DockPanel>
                       <Border Padding="6,1" CornerRadius="4" VerticalAlignment="Center"
-                              Background="#33F87171" Visibility="{Binding Tag, Converter={StaticResource VisibleIfSet}}">
+                              Background="{StaticResource RedSoft}" Visibility="{Binding Tag, Converter={StaticResource VisibleIfSet}}">
                         <TextBlock Text="{Binding Tag}" FontSize="11" FontWeight="Bold" Foreground="{StaticResource Red}"/>
                       </Border>
                       <!-- A friend's character (Friends page): whose it is. -->
@@ -93,7 +93,7 @@
 
                 <!-- The item level, and a pin right of it on your pinned characters. -->
                 <StackPanel Grid.Column="3" Orientation="Horizontal" VerticalAlignment="Center">
-                  <Border Style="{StaticResource Pill}" Background="#4D1E3A8A" BorderBrush="#801D4ED8">
+                  <Border Style="{StaticResource Pill}" Background="{DynamicResource BlueBadge}" BorderBrush="{DynamicResource BlueBadgeLine}">
                     <TextBlock Text="{Binding ItemLevelText}" FontFamily="{StaticResource Mono}" FontSize="13" Foreground="{DynamicResource BlueText}"/>
                   </Border>
                   <TextBlock Style="{StaticResource Icon}" Text="&#xE718;" FontSize="12" Foreground="{StaticResource Dim}" Margin="6,0,0,0" VerticalAlignment="Center"

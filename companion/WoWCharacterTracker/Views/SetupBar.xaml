@@ -80,7 +80,7 @@
         <DockPanel Margin="20,6,0,0" MaxWidth="380" HorizontalAlignment="Left" LastChildFill="True">
           <TextBlock DockPanel.Dock="Right" Text="{Binding Updates.DownloadText}" FontSize="11" Foreground="{StaticResource Dim}" Margin="10,0,0,0" VerticalAlignment="Center"/>
           <ProgressBar Height="6" MinWidth="120" Minimum="0" Maximum="100" Value="{Binding Updates.DownloadPercent}"
-                       Foreground="{DynamicResource Indigo}" Background="#33FFFFFF" BorderThickness="0"/>
+                       Foreground="{DynamicResource Indigo}" Background="{StaticResource Glass}" BorderThickness="0"/>
         </DockPanel>
         <TextBlock Text="After the restart, the new version updates the addon in your game folders and shows what's new here."
                    FontSize="11" Foreground="{StaticResource Dim}" Margin="20,8,0,0" TextWrapping="Wrap"/>
@@ -168,7 +168,7 @@
                     <!-- Needs something: amber all over (fill, frame, icon, text), so it can't pass for fine. -->
                     <DataTrigger Binding="{Binding Ok}" Value="False">
                       <Setter TargetName="Bd" Property="Background" Value="{StaticResource AmberSoft}"/>
-                      <Setter TargetName="Bd" Property="BorderBrush" Value="#99FBBF24"/>
+                      <Setter TargetName="Bd" Property="BorderBrush" Value="{StaticResource AmberLine}"/>
                       <Setter TargetName="Ico" Property="Text" Value="&#xE7BA;"/>
                       <Setter TargetName="Ico" Property="Foreground" Value="{StaticResource Amber}"/>
                       <Setter TargetName="Txt" Property="Foreground" Value="{StaticResource Amber}"/>

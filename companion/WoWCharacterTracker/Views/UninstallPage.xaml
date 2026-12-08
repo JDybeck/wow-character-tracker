@@ -47,7 +47,7 @@
                 </Border>
                 <DataTemplate.Triggers>
                   <DataTrigger Binding="{Binding IsOn}" Value="True">
-                    <Setter TargetName="Box" Property="BorderBrush" Value="#80F87171"/>
+                    <Setter TargetName="Box" Property="BorderBrush" Value="{StaticResource RedEdge}"/>
                   </DataTrigger>
                 </DataTemplate.Triggers>
               </DataTemplate>
@@ -66,7 +66,7 @@
           <DockPanel>
             <StackPanel DockPanel.Dock="Right" Orientation="Horizontal">
               <Button Style="{StaticResource GhostButton}" ToolTip="Go back without removing anything" Content="Cancel" Command="{Binding CancelCommand}" Margin="0,0,8,0"/>
-              <Button Style="{StaticResource ButtonBase}" Padding="16,7" Background="#7F1D1D" BorderBrush="#B91C1C" ToolTip="Remove everything ticked above" Command="{Binding UninstallCommand}">
+              <Button Style="{StaticResource ButtonBase}" Padding="16,7" Background="{StaticResource RedFill}" BorderBrush="{StaticResource RedLine}" ToolTip="Remove everything ticked above" Command="{Binding UninstallCommand}">
                 <TextBlock Text="Uninstall" Foreground="White" FontWeight="SemiBold"/>
               </Button>
             </StackPanel>

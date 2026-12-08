@@ -10,7 +10,7 @@
   <UserControl.Resources>
     <!-- The open character's details: the tab strip, then only the open tab's view. -->
     <DataTemplate x:Key="CharacterDetails" DataType="{x:Type vm:CharacterRow}">
-      <Border Margin="24,0,24,16" Padding="18,2,18,16" CornerRadius="10" Background="#660F172A" BorderBrush="{DynamicResource Line}" BorderThickness="1" ui:Motion.Reveal="True">
+      <Border Margin="24,0,24,16" Padding="18,2,18,16" CornerRadius="10" Background="{DynamicResource HeaderSoft}" BorderBrush="{DynamicResource Line}" BorderThickness="1" ui:Motion.Reveal="True">
         <Grid>
         <!-- A faint faction glow along the top, out to the frame (the negative margin undoes the padding). -->
         <Border Height="70" Margin="-18,-2,-18,0" VerticalAlignment="Top" CornerRadius="9,9,0,0" Background="{Binding FactionGlow}" IsHitTestVisible="False"/>

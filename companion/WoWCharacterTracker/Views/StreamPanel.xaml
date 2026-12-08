@@ -155,11 +155,11 @@
           </ItemsControl>
           <WrapPanel Margin="0,0,0,8">
             <TextBlock Text="Accent" FontSize="12" Foreground="{StaticResource TextSoft}" VerticalAlignment="Center" Margin="0,0,6,0"/>
-            <Border Width="14" Height="14" CornerRadius="3" Background="{Binding AccentBrush}" BorderBrush="#475569" BorderThickness="1" VerticalAlignment="Center" Margin="0,0,4,0"/>
+            <Border Width="14" Height="14" CornerRadius="3" Background="{Binding AccentBrush}" BorderBrush="{StaticResource Faint}" BorderThickness="1" VerticalAlignment="Center" Margin="0,0,4,0"/>
             <TextBox AutomationProperties.Name="Accent color" Text="{Binding Accent}" Width="76" Padding="6,3" FontSize="12" Margin="0,0,14,0" FontFamily="{StaticResource Mono}"
                      ToolTip="The edge and title color as a hex code, like #ffd100. Empty: the character's class color."/>
             <TextBlock Text="Background" FontSize="12" Foreground="{StaticResource TextSoft}" VerticalAlignment="Center" Margin="0,0,6,0"/>
-            <Border Width="14" Height="14" CornerRadius="3" Background="{Binding BackgroundBrush}" BorderBrush="#475569" BorderThickness="1" VerticalAlignment="Center" Margin="0,0,4,0"/>
+            <Border Width="14" Height="14" CornerRadius="3" Background="{Binding BackgroundBrush}" BorderBrush="{StaticResource Faint}" BorderThickness="1" VerticalAlignment="Center" Margin="0,0,4,0"/>
             <TextBox AutomationProperties.Name="Background color" Text="{Binding Background}" Width="76" Padding="6,3" FontSize="12" FontFamily="{StaticResource Mono}"
                      ToolTip="The background color as a hex code, like #0a0806 (how solid it is: Card bg and Highlights bg above). Empty: dark."/>
           </WrapPanel>

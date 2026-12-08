@@ -298,7 +298,7 @@
                 </DataTemplate>
               </ItemsControl.ItemTemplate>
             </ItemsControl>
-            <TextBlock Style="{StaticResource Hint}" Margin="8,8,8,4" Foreground="#FB923C"
+            <TextBlock Style="{StaticResource Hint}" Margin="8,8,8,4" Foreground="{StaticResource Orange}"
                        Text="Legendary gear is always posted. Things switched off are skipped, and they won't be posted later if you switch them on."/>
           </StackPanel>
         </Border>

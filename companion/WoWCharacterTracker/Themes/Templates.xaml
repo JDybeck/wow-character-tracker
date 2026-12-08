@@ -78,6 +78,8 @@
     </Grid>
   </DataTemplate>
 
+  <!-- The coin, crown and gold bag are small illustrations: their golds and browns are the drawing's
+       own and look the same on every theme, like the game's icons. -->
   <!-- A gold bag (total gold): a stylized burlap sack, open with coins showing, tied with a rope whose
        ends hang down, and a coin next to it. Drawn in a 32x32 box. -->
   <LinearGradientBrush x:Key="CoinGold" StartPoint="0,0" EndPoint="1,1">
@@ -160,7 +162,7 @@
   <!-- An icon with text (crest + count, profession + skill). Crests and talents show Wowhead's tooltip
        like items do (ui:ItemTip), the others their plain tooltip text. -->
   <DataTemplate x:Key="IconChipTemplate" DataType="{x:Type vm:IconChip}">
-    <Border Background="#4D1E293B" BorderBrush="#80334155" BorderThickness="1" CornerRadius="5" Padding="3,2,8,2" Margin="0,0,6,6"
+    <Border Background="{DynamicResource Hover}" BorderBrush="{DynamicResource Line2Soft}" BorderThickness="1" CornerRadius="5" Padding="3,2,8,2" Margin="0,0,6,6"
             ToolTip="{Binding Tooltip}" ToolTipService.InitialShowDelay="150" ui:ItemTip.Info="{Binding Info}">
       <StackPanel Orientation="Horizontal">
         <Image Source="{Binding IconUrl, Converter={StaticResource WebImage}}" Width="18" Height="18" Margin="0,0,6,0" Visibility="{Binding IconUrl, Converter={StaticResource VisibleIfSet}}"/>
@@ -189,7 +191,7 @@
                       <Run Text="{Binding Profession, Mode=OneWay}" Foreground="{StaticResource Text}"/><Run Text="{Binding RecipeCountSuffix, Mode=OneWay}" Foreground="{DynamicResource BlueText}" FontSize="11"/>
                     </TextBlock>
                   </DockPanel>
-                  <Border Height="5" Margin="0,4,0,0" CornerRadius="2.5" Background="#26FFFFFF" Visibility="{Binding HasMax, Converter={StaticResource Visible}}">
+                  <Border Height="5" Margin="0,4,0,0" CornerRadius="2.5" Background="{StaticResource Track}" Visibility="{Binding HasMax, Converter={StaticResource Visible}}">
                     <Border CornerRadius="2.5" Background="{DynamicResource Indigo}" RenderTransformOrigin="0,0.5">
                       <Border.RenderTransform><ScaleTransform ScaleX="{Binding Fraction}"/></Border.RenderTransform>
                     </Border>
@@ -222,7 +224,7 @@
       <Button.Template>
         <ControlTemplate TargetType="Button">
           <Grid>
-            <Border x:Name="Bd" Background="#4D1E293B" BorderBrush="#80334155" BorderThickness="1" CornerRadius="5" Padding="3,2,8,2">
+            <Border x:Name="Bd" Background="{DynamicResource Hover}" BorderBrush="{DynamicResource Line2Soft}" BorderThickness="1" CornerRadius="5" Padding="3,2,8,2">
               <StackPanel Orientation="Horizontal">
                 <Image Source="{Binding ProfessionIconUrl, Converter={StaticResource WebImage}}" Width="18" Height="18" Margin="0,0,6,0"
                        Visibility="{Binding ProfessionIconUrl, Converter={StaticResource VisibleIfSet}}"/>
@@ -254,7 +256,7 @@
        the corner, Wowhead's tooltip on hover and its page on click (ui:ItemTip). Empty slots are a dim square. -->
   <DataTemplate x:Key="ItemCellTemplate" DataType="{x:Type vm:ItemCell}">
     <Border x:Name="Slot" Width="34" Height="34" Margin="0,0,3,3" CornerRadius="4" BorderThickness="1"
-            Background="#33000000" BorderBrush="#26FFFFFF" ui:ItemTip.Info="{Binding Item}">
+            Background="{StaticResource Shade}" BorderBrush="{StaticResource Track}" ui:ItemTip.Info="{Binding Item}">
       <Grid>
         <Image Source="{Binding Item.IconUrl, Converter={StaticResource WebImage}}" Margin="1" RenderOptions.BitmapScalingMode="HighQuality">
           <Image.Clip>
@@ -380,7 +382,7 @@
   <!-- A color theme's swatch (ThemeChoice): the card color with the accents on it. The settings
        menu's theme row and its picker grid both use it. -->
   <DataTemplate x:Key="ThemeSwatch">
-    <Border Width="44" Height="22" CornerRadius="5" Background="{Binding Bg}" BorderBrush="#33FFFFFF" BorderThickness="1">
+    <Border Width="44" Height="22" CornerRadius="5" Background="{Binding Bg}" BorderBrush="{StaticResource Glass}" BorderThickness="1">
       <StackPanel Orientation="Horizontal" HorizontalAlignment="Center" VerticalAlignment="Center">
         <Ellipse Width="9" Height="9" Fill="{Binding Accent}" Margin="1,0"/>
         <Ellipse Width="9" Height="9" Fill="{Binding Second}" Margin="1,0"/>
@@ -438,7 +440,7 @@
       <Setter.Value>
         <ControlTemplate TargetType="ListBoxItem">
           <Grid Margin="0,2,6,2">
-            <Border x:Name="Bd" Padding="10,3" CornerRadius="12" BorderThickness="1" BorderBrush="#334155" Background="Transparent">
+            <Border x:Name="Bd" Padding="10,3" CornerRadius="12" BorderThickness="1" BorderBrush="{DynamicResource Line2}" Background="Transparent">
               <TextBlock x:Name="Txt" Text="{Binding Label}" FontSize="12" Foreground="{StaticResource Muted}"/>
             </Border>
             <Border x:Name="Ring" Style="{StaticResource FocusRingBorder}" CornerRadius="12"/>
@@ -470,7 +472,7 @@
       <Setter.Value>
         <ControlTemplate TargetType="Button">
           <Grid Margin="0,0,6,0">
-            <Border x:Name="Bd" Padding="10,3" CornerRadius="12" BorderThickness="1" BorderBrush="#334155" Background="Transparent">
+            <Border x:Name="Bd" Padding="10,3" CornerRadius="12" BorderThickness="1" BorderBrush="{DynamicResource Line2}" Background="Transparent">
               <StackPanel Orientation="Horizontal">
                 <TextBlock x:Name="Ico" FontFamily="{StaticResource Icons}" VerticalAlignment="Center" FontSize="9" Margin="0,0,6,0" Visibility="Collapsed"/>
                 <TextBlock x:Name="Txt" Text="{Binding Label}" FontSize="12" Foreground="{StaticResource Muted}"/>
@@ -481,7 +483,7 @@
           <ControlTemplate.Triggers>
             <Trigger Property="IsMouseOver" Value="True">
               <Setter TargetName="Txt" Property="Foreground" Value="{StaticResource Text}"/>
-              <Setter TargetName="Bd" Property="BorderBrush" Value="#475569"/>
+              <Setter TargetName="Bd" Property="BorderBrush" Value="{StaticResource Faint}"/>
             </Trigger>
             <Trigger Property="IsPressed" Value="True">
               <Setter TargetName="Bd" Property="Background" Value="{DynamicResource Hover}"/>
@@ -495,12 +497,12 @@
               <Setter TargetName="Ico" Property="Visibility" Value="Visible"/>
             </DataTrigger>
             <DataTrigger Binding="{Binding IsOut}" Value="True">
-              <Setter TargetName="Bd" Property="Background" Value="#33EF4444"/>
-              <Setter TargetName="Bd" Property="BorderBrush" Value="#B91C1C"/>
-              <Setter TargetName="Txt" Property="Foreground" Value="#FCA5A5"/>
+              <Setter TargetName="Bd" Property="Background" Value="{StaticResource RedSoft}"/>
+              <Setter TargetName="Bd" Property="BorderBrush" Value="{StaticResource RedLine}"/>
+              <Setter TargetName="Txt" Property="Foreground" Value="{StaticResource RedText}"/>
               <Setter TargetName="Txt" Property="TextDecorations" Value="Strikethrough"/>
               <Setter TargetName="Ico" Property="Text" Value="&#xE711;"/>
-              <Setter TargetName="Ico" Property="Foreground" Value="#FCA5A5"/>
+              <Setter TargetName="Ico" Property="Foreground" Value="{StaticResource RedText}"/>
               <Setter TargetName="Ico" Property="Visibility" Value="Visible"/>
             </DataTrigger>
             <Trigger Property="ui:FocusCue.Shown" Value="True">
@@ -684,7 +686,7 @@
       <Setter.Value>
         <ControlTemplate TargetType="Button">
           <Grid Margin="0,0,6,6">
-            <Border x:Name="Bd" CornerRadius="12" Padding="10,3" BorderThickness="1" BorderBrush="#334155" Background="Transparent">
+            <Border x:Name="Bd" CornerRadius="12" Padding="10,3" BorderThickness="1" BorderBrush="{DynamicResource Line2}" Background="Transparent">
               <StackPanel Orientation="Horizontal">
                 <!-- The send arrow, or another glyph in Tag (Show screenshot's camera). -->
                 <TextBlock x:Name="Ico" Text="{Binding Tag, RelativeSource={RelativeSource TemplatedParent}, TargetNullValue=&#xE724;}" FontFamily="{StaticResource Icons}" FontSize="10" Foreground="{StaticResource Muted}" VerticalAlignment="Center" Margin="0,0,6,0"/>

@@ -265,7 +265,7 @@
                                 <TextBlock Text="{Binding Character.Initial}" Foreground="{Binding Character.ClassBrush}" FontWeight="SemiBold" FontSize="13"
                                            HorizontalAlignment="Center" VerticalAlignment="Center"/>
                               </Border>
-                              <Border CornerRadius="4" BorderThickness="1" BorderBrush="{Binding Info.Brush}" Background="#33000000" ui:ItemTip.Info="{Binding Info}"
+                              <Border CornerRadius="4" BorderThickness="1" BorderBrush="{Binding Info.Brush}" Background="{StaticResource Shade}" ui:ItemTip.Info="{Binding Info}"
                                       Visibility="{Binding Info, Converter={StaticResource VisibleIfSet}}">
                                 <Image Source="{Binding Info.IconUrl, Converter={StaticResource WebImage}}" Margin="1"/>
                               </Border>

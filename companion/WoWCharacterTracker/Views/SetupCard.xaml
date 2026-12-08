@@ -8,7 +8,7 @@
             Margin="0,0,0,12" Padding="20,16" CornerRadius="12" BorderThickness="2"
             Background="{StaticResource AmberSoft}" BorderBrush="{StaticResource Amber}">
       <DockPanel>
-        <Border DockPanel.Dock="Left" Width="48" Height="48" CornerRadius="24" Background="#33FBBF24" Margin="0,0,16,0" VerticalAlignment="Top">
+        <Border DockPanel.Dock="Left" Width="48" Height="48" CornerRadius="24" Background="{StaticResource AmberTint}" Margin="0,0,16,0" VerticalAlignment="Top">
           <TextBlock Style="{StaticResource Icon}" Text="{Binding Icon}" FontSize="22" Foreground="{StaticResource Amber}" HorizontalAlignment="Center"/>
         </Border>
         <Button DockPanel.Dock="Right" Style="{StaticResource PrimaryButton}" Margin="16,0,0,0" Padding="22,10" VerticalAlignment="Center"
