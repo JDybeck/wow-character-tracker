@@ -33,7 +33,7 @@ jobs:
           fetch-depth: 0 # the packager writes its changelog from the history
 
       # -d: by hand, build only.
-      - uses: BigWigsMods/packager@e50a250f8705041e40f2fa1ddcb280a686d65aa0 # v2.6.1
+      - uses: BigWigsMods/packager@01e8631a69c69d7654c788d152630d5fed9e3812 # v2.7.0
         with:
           args: >-
             ${{ github.event_name == 'workflow_dispatch' && '-d' || '' }}
@@ -89,7 +89,7 @@ jobs:
 
       - name: Sign with SignPath
         if: vars.SIGNPATH_ORGANIZATION_ID != ''
-        uses: signpath/github-action-submit-signing-request@f6d04783b4569d051e0c80105fe66e82819d0092 # v3.0
+        uses: signpath/github-action-submit-signing-request@a2c5b60d9c75f073142b653c354b632eedce097b # v3.2
         with:
           api-token: ${{ secrets.SIGNPATH_API_TOKEN }}
           organization-id: ${{ vars.SIGNPATH_ORGANIZATION_ID }}
@@ -123,5 +123,6 @@ jobs:
         env:
           GH_TOKEN: ${{ github.token }}
         run: |
-          Add-Content notes.md "`n**Which file?** ``WoWCharacterTracker.exe`` runs on any Windows PC. ``WoWCharacterTracker-lite.exe`` is the same app without .NET inside (about 6 MB instead of 58 MB) and needs the [.NET 10 Desktop Runtime](https://dotnet.microsoft.com/download/dotnet/10.0); Windows offers to install it if it's missing. Each one updates to its own kind, and the app's Settings can check for .NET 10 and switch."
+          Add-Content notes.md "`n<!-- release-page: the app leaves this out of What's new -->"
+          Add-Content notes.md "**Which file?** ``WoWCharacterTracker.exe`` runs on any Windows PC. ``WoWCharacterTracker-lite.exe`` is the same app without .NET inside (about 6 MB instead of 58 MB) and needs the [.NET 10 Desktop Runtime](https://dotnet.microsoft.com/download/dotnet/10.0); Windows offers to install it if it's missing. Each one updates to its own kind, and the app's Settings can check for .NET 10 and switch."
           gh release create $env:TAG dist/WoWCharacterTracker.exe dist/WoWCharacterTracker-lite.exe --title $env:TAG --notes-file notes.md

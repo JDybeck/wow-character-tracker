@@ -531,7 +531,7 @@ local function build()
   win = CreateFrame("Frame", NAME, UIParent)
   win:SetSize(WIDTH, HEIGHT)
   win:SetPoint("CENTER")
-  win:SetFrameStrata("DIALOG")
+  win:SetFrameStrata(ui.WINDOW_STRATA)
   win:SetToplevel(true) -- in front of the main window, which is toplevel too, until that's clicked
   win:SetClampedToScreen(true)
   ui.addWindow(win) -- the size picked on the Settings tab
@@ -651,6 +651,7 @@ local function show(book, text, picked, overview)
   state.folded = {}
   win.search:SetText((book or overview) and "" or (text or ""))
   win:Show()
+  win:Raise()
   win:Raise()
   draw()
 end

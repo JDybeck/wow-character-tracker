@@ -426,6 +426,31 @@ public class FriendMapLuaTests
         Assert.Equal(layer, got.IsNil() ? null : got.String);
     }
 
+    // Nameplates fire by the dozen, so the layer's events are only registered out in the world, and
+    // never on Retail; asking twice for the same state does nothing.
+    [Fact]
+    public void Layer_events_are_registered_only_where_layers_exist()
+    {
+        var (_, b) = Pair();
+        b.Lua("""
+            calls = {}
+            ns.frame = {
+              RegisterEvent = function(_, e) calls[#calls + 1] = '+' .. e end,
+              UnregisterEvent = function(_, e) calls[#calls + 1] = '-' .. e end,
+            }
+            """);
+        string Calls() => b.Lua("local s = table.concat(calls, ','); calls = {}; return s").String;
+
+        b.Lua("ns.watchLayer(true)");
+        Assert.Equal("+NAME_PLATE_UNIT_ADDED,+PLAYER_TARGET_CHANGED,+UPDATE_MOUSEOVER_UNIT", Calls());
+        b.Lua("ns.watchLayer(true)");
+        Assert.Equal("", Calls());
+        b.Lua("ns.watchLayer(false)"); // into a dungeon
+        Assert.Equal("-NAME_PLATE_UNIT_ADDED,-PLAYER_TARGET_CHANGED,-UPDATE_MOUSEOVER_UNIT", Calls());
+        b.Lua("ns.IS_RETAIL = true; ns.watchLayer(true)");
+        Assert.Equal("", Calls());
+    }
+
     // One creature could be a fluke, and one seen twice still counts once. Pets carry where they
     // were summoned, and a dungeon's creatures are the dungeon's.
     [Fact]

@@ -60,6 +60,18 @@ function ns.observeLayer(unit)
   end
 end
 
+-- Nameplates come by the dozen in a city or a raid, so the events that feed observeLayer are only
+-- registered where layers exist: never on Retail, and not inside an instance.
+local WATCH = { "NAME_PLATE_UNIT_ADDED", "PLAYER_TARGET_CHANGED", "UPDATE_MOUSEOVER_UNIT" }
+local watching = false
+function ns.watchLayer(on)
+  on = on and not ns.IS_RETAIL
+  if on == watching or not ns.frame then return end
+  watching = on
+  local method = on and ns.frame.RegisterEvent or ns.frame.UnregisterEvent
+  for _, event in ipairs(WATCH) do pcall(method, ns.frame, event) end
+end
+
 -- PLAYER_ENTERING_WORLD: a loading screen can put us on another continent or layer.
 function ns.forgetLayer()
   current, candidate, lastGuid = nil, nil, nil

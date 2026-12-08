@@ -84,7 +84,7 @@ local function build()
   win = CreateFrame("Frame", NAME, UIParent)
   win:SetSize(WIDTH, HEIGHT)
   win:SetPoint("CENTER")
-  win:SetFrameStrata("DIALOG")
+  win:SetFrameStrata(ui.WINDOW_STRATA)
   win:SetToplevel(true)
   win:SetClampedToScreen(true)
   ui.addWindow(win) -- the size picked on the Settings tab
@@ -147,6 +147,7 @@ function ns.openReputations(c)
   win.list:SetHeight(math.max(1, #list * ROW))
   ns.ui.scrollTo(win.scroll, 0)
   win:Show()
+  win:Raise()
   win:Raise()
   -- Shell.lua's fade, called here: the window starts out shown when built, so OnShow doesn't fire
   -- on the first open.

@@ -920,6 +920,11 @@ function ns.pendingRequests()
   return out
 end
 
+-- How many requests wait, without building the list (the Friends badge asks every second).
+function ns.pendingRequestCount()
+  return (showing and 1 or 0) + #waitingRequests
+end
+
 -- The request from tag that waits for an answer (showing or queued), or nil.
 local function requestFrom(tag)
   if showing and showing.tag == tag then return showing end
