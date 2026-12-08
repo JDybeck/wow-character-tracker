@@ -5,7 +5,8 @@ using System.Windows.Media.Animation;
 
 namespace WoWCharacterTracker.Ui;
 
-// The app's animations, as attached properties, all switched off by Enabled (Settings, Animations):
+// The app's animations, as attached properties, all switched off by On (Settings, Animations, and
+// Windows' own Animation effects):
 //   Motion.Reveal="True"      unfolds the element when it appears (character details): its height
 //                             grows from 0 while it fades in. The content inside keeps its measured
 //                             size, so only the frame's height changes each frame, not the content's layout.
@@ -20,14 +21,20 @@ static class Motion
 {
     public static bool Enabled { get; set; } = true;
 
+    // Off in the app (Settings, Animations) or in Windows (Accessibility, Visual effects, Animation
+    // effects): people who turned animations off there get none here either. WPF keeps the Windows
+    // value and updates it when the setting changes, so reading it per animation is cheap.
+    public static bool On => Enabled && SystemParameters.ClientAreaAnimation;
+
     // A list refresh (a sync rebuilds the character rows) shouldn't replay the unfold and fades on
     // what's already open, so they stay still for a moment after one. Only the user's clicks animate.
     static DateTime quietUntil;
     public static void Quiet() => quietUntil = DateTime.UtcNow.AddMilliseconds(400);
-    static bool Animating => Enabled && DateTime.UtcNow >= quietUntil;
+    static bool Animating => On && DateTime.UtcNow >= quietUntil;
 
-    static readonly Duration Quick = TimeSpan.FromMilliseconds(220);
-    static readonly Duration Unfold = TimeSpan.FromMilliseconds(280);
+    // 150 ms at most: longer slides (they were 220 and 280 ms) feel like waiting for the app.
+    static readonly Duration Quick = TimeSpan.FromMilliseconds(150);
+    static readonly Duration Unfold = TimeSpan.FromMilliseconds(150);
     static IEasingFunction Ease => new CubicEase { EasingMode = EasingMode.EaseOut };
 
     // --- Reveal (unfold) ---
@@ -100,7 +107,7 @@ static class Motion
         var index = GetSlideIndex(el);
         var from = Shown.TryGetValue(group, out var last) ? Math.Sign(index - last) : 0;
         Shown[group] = index;
-        if (!Enabled || from == 0) return;
+        if (!On || from == 0) return;
         var move = Translate(el);
         move.BeginAnimation(TranslateTransform.XProperty, new DoubleAnimation(from * 40, 0, Quick) { EasingFunction = Ease });
         el.BeginAnimation(UIElement.OpacityProperty, new DoubleAnimation(0.2, 1, Quick));

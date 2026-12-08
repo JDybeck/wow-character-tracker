@@ -19,18 +19,21 @@ public partial class MainWindow : Window
         WatchConsoleHover(vm);
         vm.PageReset += () => Dispatcher.BeginInvoke(DispatcherPriority.Loaded, ScrollPagesToTop);
         if (ScreenshotMode.Target is { } shot) ScreenshotMode.Attach(this, vm, shot);
-        else if (Motion.Enabled) FadeInWhenReady();
+        else FadeInWhenReady();
     }
 
     // The window opens on its background and the content fades in once the first layout is done,
-    // so the short stall while the character list is built isn't seen as a stutter.
+    // so the short stall while the character list is built isn't seen as a stutter. With animations
+    // off it just appears then. (Decided there, not here: the window is built before the config with
+    // the app's Animations setting is loaded.)
     void FadeInWhenReady()
     {
         Page.Opacity = 0;
         ContentRendered += (_, _) => Dispatcher.BeginInvoke(DispatcherPriority.ApplicationIdle, () =>
         {
             Page.Opacity = 1; // the base value the fade ends on (it holds 0 to 1 while it runs)
-            Page.BeginAnimation(OpacityProperty, new DoubleAnimation(0, 1, TimeSpan.FromMilliseconds(300))
+            if (!Motion.On) return;
+            Page.BeginAnimation(OpacityProperty, new DoubleAnimation(0, 1, TimeSpan.FromMilliseconds(150))
             {
                 EasingFunction = new QuadraticEase { EasingMode = EasingMode.EaseOut },
                 FillBehavior = FillBehavior.Stop,
