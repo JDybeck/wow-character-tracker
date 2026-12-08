@@ -22,7 +22,7 @@ public class StreamFilesTests
     [Fact]
     public void Only_changed_files_are_rewritten()
     {
-        Directory.CreateDirectory(Config.Dir); // the writer never makes the data folder itself
+        Directory.CreateDirectory(ConfigStore.Dir); // the writer never makes the data folder itself
         var s = StreamSnapshot.Build(CharacterA, [], Now);
         StreamFiles.Write(s);
         StreamFiles.Flush();
