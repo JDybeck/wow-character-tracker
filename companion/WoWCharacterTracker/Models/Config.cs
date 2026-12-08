@@ -6,13 +6,16 @@ namespace WoWCharacterTracker.Models;
 // Settings remembered between runs, in %LOCALAPPDATA%\WoWCharacterTracker\config.json.
 class Config
 {
-    public List<WebhookInfo> Webhooks { get; set; } = [];
+    // Webhooks, CharacterTags (and each tab's ActiveWebhookIds, each webhook's own lists) are replaced,
+    // never changed in place: the tracker's posting thread picks webhooks from them (WebhooksFor) while
+    // the UI changes them, and a list changed mid-read failed that sync until the next one.
+    public IReadOnlyList<WebhookInfo> Webhooks { get; set; } = [];
     public Dictionary<string, FlavorSettings> Flavors { get; set; } = [];
     public string? SelectedFlavor { get; set; }
 
     // Tags the user made ("Main", "Alts", "Guild"...), and which characters (by GUID) have which.
     public List<string> Tags { get; set; } = [];
-    public Dictionary<string, List<string>> CharacterTags { get; set; } = [];
+    public IReadOnlyDictionary<string, IReadOnlyList<string>> CharacterTags { get; set; } = new Dictionary<string, IReadOnlyList<string>>();
 
     // The user's own notes per character (by GUID), written on the character's Notes tab or in game,
     // and when each was last written (unix seconds; kept for a cleared note too, so clearing wins).
@@ -41,6 +44,38 @@ class Config
 
     public IReadOnlyCollection<string> TagsOf(string guid) =>
         CharacterTags.TryGetValue(guid, out var t) ? t : [];
+
+    // Puts the tag on the character or takes it off (a character with no tags left is dropped).
+    public void SetTag(string guid, string tag, bool on) =>
+        CharacterTags = WithTags(CharacterTags, guid, Toggled(TagsOf(guid), tag, on));
+
+    // "Delete this tag everywhere": the tag, every character's and every webhook's.
+    public void DeleteTag(string tag)
+    {
+        Tags.Remove(tag);
+        CharacterTags = CharacterTags
+            .Select(kv => (kv.Key, Tags: (IReadOnlyList<string>)[.. kv.Value.Where(t => t != tag)]))
+            .Where(c => c.Tags.Count > 0)
+            .ToDictionary(c => c.Key, c => c.Tags);
+        foreach (var w in Webhooks.Where(w => w.Tags is not null)) w.Tags = [.. w.Tags!.Where(t => t != tag)];
+    }
+
+    // A removed character's tags are forgotten (Data page, stress test cleanup).
+    public void ForgetTags(string guid)
+    {
+        if (CharacterTags.ContainsKey(guid)) CharacterTags = WithTags(CharacterTags, guid, []);
+    }
+
+    static Dictionary<string, IReadOnlyList<string>> WithTags(IReadOnlyDictionary<string, IReadOnlyList<string>> all, string guid, IReadOnlyList<string> tags)
+    {
+        var copy = all.ToDictionary();
+        if (tags.Count == 0) copy.Remove(guid); else copy[guid] = tags;
+        return copy;
+    }
+
+    // A copy of the list without the key, and with it at the end when on (the order a click gives).
+    public static List<string> Toggled(IEnumerable<string>? list, string key, bool on) =>
+        [.. (list ?? []).Where(k => k != key), .. on ? [key] : Array.Empty<string>()];
 
     // Open with World of Warcraft: a tray icon starts at login and opens the window when WoW starts.
     // Null until the app has run once; it then turns this on.
@@ -186,9 +221,17 @@ class Config
     public void SetActive(Flavor f, WebhookInfo w, bool active)
     {
         var s = For(f);
-        s.ActiveWebhookIds ??= ActiveWebhooks(f).Select(x => x.Id).ToList();
-        s.ActiveWebhookIds.Remove(w.Id);
-        if (active) s.ActiveWebhookIds.Add(w.Id);
+        s.ActiveWebhookIds = Toggled(s.ActiveWebhookIds ?? ActiveWebhooks(f).Select(x => x.Id), w.Id, active);
+    }
+
+    public void AddWebhook(WebhookInfo w) => Webhooks = [.. Webhooks, w];
+
+    // Gone from the list and from every tab that posted to it.
+    public void RemoveWebhook(WebhookInfo w)
+    {
+        Webhooks = [.. Webhooks.Where(x => x != w)];
+        foreach (var s in Flavors.Values.Where(s => s.ActiveWebhookIds is not null))
+            s.ActiveWebhookIds = [.. s.ActiveWebhookIds!.Where(id => id != w.Id)];
     }
 
     // CHARACTERTRACKER_DATA_DIR lets tests run without touching the real settings.
@@ -225,7 +268,7 @@ class Config
         if (!string.IsNullOrWhiteSpace(config.WebhookUrl))
         {
             var moved = new WebhookInfo { Name = "Discord", Url = config.WebhookUrl };
-            config.Webhooks.Add(moved);
+            config.AddWebhook(moved);
             config.ActiveWebhookId ??= moved.Id;
             config.WebhookUrl = null;
             changed = true;

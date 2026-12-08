@@ -542,10 +542,7 @@ sealed class MainViewModel : Observable
 
     void SetTag(string guid, string tag, bool on)
     {
-        if (!Config.CharacterTags.TryGetValue(guid, out var list)) Config.CharacterTags[guid] = list = [];
-        list.Remove(tag);
-        if (on) list.Add(tag);
-        if (list.Count == 0) Config.CharacterTags.Remove(guid);
+        Config.SetTag(guid, tag, on);
         Config.Save();
     }
 
@@ -565,9 +562,7 @@ sealed class MainViewModel : Observable
     // "Delete this tag everywhere" in a tag chip's right-click menu (webhook options).
     void DeleteTag(string tag)
     {
-        Config.Tags.Remove(tag);
-        foreach (var list in Config.CharacterTags.Values) list.Remove(tag);
-        foreach (var w in Config.Webhooks) w.Tags?.Remove(tag);
+        Config.DeleteTag(tag);
         Config.Save();
         RefreshTags();
         Log.Info($"Deleted the tag \"{tag}\" from all characters and webhooks.");

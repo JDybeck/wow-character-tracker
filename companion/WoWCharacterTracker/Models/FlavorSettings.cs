@@ -8,8 +8,8 @@ class FlavorSettings
     public string? Path { get; set; }
 
     // Webhooks this tab posts to. Null means never chosen: the first webhook is used.
-    // An empty list means the user turned them all off.
-    public List<string>? ActiveWebhookIds { get; set; }
+    // An empty list means the user turned them all off. Replaced, never changed in place (Config.Webhooks).
+    public IReadOnlyList<string>? ActiveWebhookIds { get; set; }
 
     // From before several webhooks could be active. Moved into ActiveWebhookIds on load.
     [JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)]

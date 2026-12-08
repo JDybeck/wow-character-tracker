@@ -293,7 +293,7 @@ public class SharedRulesTests
         var config = new Config();
         var all = new WebhookInfo { Name = "all" };
         var deaths = new WebhookInfo { Name = "deaths", Moments = ["death", "died"] };
-        config.Webhooks.AddRange([all, deaths]);
+        config.Webhooks = [all, deaths];
         foreach (var w in config.Webhooks) config.SetActive(Flavors.Forever, w, true);
 
         Assert.Equal(["all", "deaths"], config.WebhooksFor(Flavors.Forever, "x", "Normal", false, "died").Select(w => w.Name));
@@ -320,9 +320,9 @@ public class SharedRulesTests
         var all = new WebhookInfo { Name = "all" };
         var hardcore = new WebhookInfo { Name = "hc", ForeverRulesets = ["Hardcore"] };
         var mains = new WebhookInfo { Name = "mains", Tags = ["Main"] };
-        config.Webhooks.AddRange([all, hardcore, mains]);
+        config.Webhooks = [all, hardcore, mains];
         foreach (var w in config.Webhooks) { config.SetActive(Flavors.Forever, w, true); config.SetActive(Flavors.Retail, w, true); }
-        config.CharacterTags["main"] = ["Main"];
+        config.SetTag("main", "Main", true);
 
         Assert.Equal(["all", "hc"], config.WebhooksFor(Flavors.Forever, "alt", "", hardcore: true).Select(w => w.Name));
         Assert.Equal(["all", "mains"], config.WebhooksFor(Flavors.Forever, "main", "Normal", hardcore: false).Select(w => w.Name));

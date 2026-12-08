@@ -786,7 +786,7 @@ public class IntroTests
     public void Tour_opens_for_new_installs(bool webhook, bool folder, bool done, bool expected)
     {
         var config = new Config { IntroDone = done };
-        if (webhook) config.Webhooks.Add(new WebhookInfo { Name = "Guild", Url = "https://discord.com/api/webhooks/1/x" });
+        if (webhook) config.AddWebhook(new WebhookInfo { Name = "Guild", Url = "https://discord.com/api/webhooks/1/x" });
         if (folder) config.Flavors["retail"] = new FlavorSettings { Path = @"C:\Games\World of Warcraft\_retail_" };
         Assert.Equal(expected, config.WantsIntro);
     }

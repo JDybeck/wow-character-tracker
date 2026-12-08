@@ -75,11 +75,11 @@ public class StressTestCleanupTests
     {
         var config = new Config();
         var settings = new FlavorSettings();
-        config.CharacterTags["Player-1-0000000A"] = ["Main"];
+        config.SetTag("Player-1-0000000A", "Main", true);
         config.CharacterNotes["Player-1-0000000A"] = "x";
         config.CharacterNotesAt["Player-1-0000000A"] = 5;
         config.StandardPortraits.Add("Player-1-0000000A");
-        config.CharacterTags["Player-1-0000000B"] = ["Alt"];
+        config.SetTag("Player-1-0000000B", "Alt", true);
         StressTestCleanup.Apply(config, settings, ["Player-1-0000000A"], Before, deletePortrait: _ => { });
         Assert.False(config.CharacterTags.ContainsKey("Player-1-0000000A"));
         Assert.False(config.CharacterNotes.ContainsKey("Player-1-0000000A"));
