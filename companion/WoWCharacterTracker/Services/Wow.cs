@@ -132,49 +132,50 @@ static class Wow
         }
     }
 
-    // The product name in .build.info, e.g. "wow" or "wow_classic_beta".
-    public static string? Product(string flavorDir)
+    // The game's product and client version, from .flavor.info and .build.info, each read once
+    // (start used to read .build.info twice and .flavor.info three times per game for these).
+    // readLines: tests count the reads.
+    public static GameBuild ReadBuild(string flavorDir, Func<string, string[]>? readLines = null)
+    {
+        readLines ??= File.ReadAllLines;
+        var product = Product(flavorDir, readLines);
+        var file = Path.Combine(Path.GetDirectoryName(flavorDir.TrimEnd('\\', '/'))!, ".build.info");
+        if (product is null || !File.Exists(file)) return new(product, null);
+        try { return new(product, VersionIn(readLines(file), product)); }
+        catch (IOException) { return new(product, null); }
+    }
+
+    // The product name, e.g. "wow" or "wow_classic_beta": .flavor.info's second line, else by folder name.
+    static string? Product(string flavorDir, Func<string, string[]> readLines)
     {
         var file = Path.Combine(flavorDir, ".flavor.info");
         if (File.Exists(file))
         {
-            var lines = File.ReadAllLines(file);
-            if (lines.Length >= 2 && lines[1].Trim().Length > 0) return lines[1].Trim();
+            try
+            {
+                var lines = readLines(file);
+                if (lines.Length >= 2 && lines[1].Trim().Length > 0) return lines[1].Trim();
+            }
+            catch (IOException) { }
         }
         return KnownProducts.GetValueOrDefault(Path.GetFileName(flavorDir.TrimEnd('\\', '/')));
     }
 
-    // Client version for this flavor, e.g. "12.1.5.70391", read from .build.info in the WoW folder.
-    public static string? ClientVersion(string flavorDir)
+    // The product's client version in .build.info's lines, e.g. "12.1.5.70391": a header row
+    // ("Version!STRING:0|...|Product!STRING:0"), then a row per installed product.
+    static string? VersionIn(string[] lines, string product)
     {
-        var product = Product(flavorDir);
-        var file = Path.Combine(Path.GetDirectoryName(flavorDir.TrimEnd('\\', '/'))!, ".build.info");
-        if (product is null || !File.Exists(file)) return null;
-        try
-        {
-            var lines = File.ReadAllLines(file);
-            var header = lines[0].Split('|').Select(h => h.Split('!')[0]).ToList();
-            var versionCol = header.IndexOf("Version");
-            var productCol = header.IndexOf("Product");
-            if (versionCol < 0 || productCol < 0) return null;
+        if (lines.Length == 0) return null;
+        var header = lines[0].Split('|').Select(h => h.Split('!')[0]).ToList();
+        var versionCol = header.IndexOf("Version");
+        var productCol = header.IndexOf("Product");
+        if (versionCol < 0 || productCol < 0) return null;
 
-            return lines.Skip(1)
-                .Select(l => l.Split('|'))
-                .Where(f => f.Length > Math.Max(versionCol, productCol) && f[productCol] == product)
-                .Select(f => f[versionCol])
-                .FirstOrDefault(v => v.Length > 0);
-        }
-        catch (IOException) { return null; }
-    }
-
-    // Interface number for the TOC, e.g. 12.1.5 -> 120105, 1.60.1 -> 16001.
-    public static int? InterfaceVersion(string flavorDir)
-    {
-        var v = ClientVersion(flavorDir)?.Split('.');
-        if (v is null || v.Length < 3) return null;
-        return int.TryParse(v[0], out var a) && int.TryParse(v[1], out var b) && int.TryParse(v[2], out var c)
-            ? a * 10000 + b * 100 + c
-            : null;
+        return lines.Skip(1)
+            .Select(l => l.Split('|'))
+            .Where(f => f.Length > Math.Max(versionCol, productCol) && f[productCol] == product)
+            .Select(f => f[versionCol])
+            .FirstOrDefault(v => v.Length > 0);
     }
 
     public static IEnumerable<string> Accounts(string flavorDir)
@@ -206,5 +207,22 @@ static class Wow
         var names = Directory.GetFiles(flavorDir, "Wow*.exe").Select(f => Path.GetFileNameWithoutExtension(f)).ToArray();
         Exes[flavorDir] = (DateTime.UtcNow, names);
         return names;
+    }
+}
+
+// A game folder's product (e.g. "wow") and client version (e.g. "12.1.5.70391"), as Wow.ReadBuild found them.
+sealed record GameBuild(string? Product, string? Version)
+{
+    // The interface number for the addon's .toc, e.g. 12.1.5 -> 120105, 1.60.1 -> 16001.
+    public int? InterfaceVersion
+    {
+        get
+        {
+            var v = Version?.Split('.');
+            if (v is null || v.Length < 3) return null;
+            return int.TryParse(v[0], out var a) && int.TryParse(v[1], out var b) && int.TryParse(v[2], out var c)
+                ? a * 10000 + b * 100 + c
+                : null;
+        }
     }
 }
