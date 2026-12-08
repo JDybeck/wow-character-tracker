@@ -534,6 +534,7 @@ local function build()
   win:SetFrameStrata(ui.WINDOW_STRATA)
   win:SetToplevel(true) -- in front of the main window, which is toplevel too, until that's clicked
   win:SetClampedToScreen(true)
+  ui.addWindow(win) -- the size picked on the Settings tab
   win:EnableMouse(true)
   win:SetMovable(true)
   win:RegisterForDrag("LeftButton")

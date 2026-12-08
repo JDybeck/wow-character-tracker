@@ -114,6 +114,8 @@ function on.PLAYER_REGEN_ENABLED()
   end
 end
 
+function on.PLAYER_REGEN_DISABLED() ns.ui.closeForCombat() end -- the Settings tab's "Close in combat"
+
 -- Level times
 function on.PLAYER_LEVEL_UP(level) ns.onLevelUp(level) end
 function on.TIME_PLAYED_MSG(total, thisLevel) ns.onTimePlayed(total, thisLevel) end

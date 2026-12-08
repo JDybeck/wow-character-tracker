@@ -30,6 +30,7 @@ pcall(blockedFrame.RegisterEvent, blockedFrame, "ADDON_ACTION_FORBIDDEN")
 -- from the combat log, and registering for it is itself "blocked from an action" at login.
 local EVENTS = {
   "ADDON_LOADED", "PLAYER_LOGIN", "PLAYER_LOGOUT", "PLAYER_ENTERING_WORLD", "PLAYER_REGEN_ENABLED",
+  "PLAYER_REGEN_DISABLED",                                               -- the window's "Close in combat"
   "PLAYER_LEVEL_UP", "TIME_PLAYED_MSG",                                  -- level times
   "ENCOUNTER_END", "CHAT_MSG_LOOT", "PLAYER_DEAD",                       -- bosses, loot, deaths
   "MERCHANT_SHOW", "MERCHANT_CLOSED", "NEW_MOUNT_ADDED",                 -- mounts (bought or learned)
