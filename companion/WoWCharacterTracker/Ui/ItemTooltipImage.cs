@@ -38,10 +38,13 @@ static class ItemTooltipImage
         if (info?.Html is not { Length: > 0 } html) return null;
         var icon = info.Icon.Length > 0 ? await ImageCache.LoadAsync(Wowhead.IconUrl(info.Icon, "large")) : null;
         // Below input and layout, so drawing a picture for a post never makes the window stutter.
-        return await app.Dispatcher.InvokeAsync(() => Draw(html, icon), DispatcherPriority.Background);
+        // Only the layout and drawing need the UI thread; the PNG encode of the 2x picture runs on the pool.
+        var drawn = await app.Dispatcher.InvokeAsync(() => Draw(html, icon), DispatcherPriority.Background);
+        return drawn is null ? null : await Task.Run(() => Encode(drawn));
     }
 
-    static byte[]? Draw(string html, BitmapSource? icon)
+    // On the UI thread: the tooltip laid out and drawn, frozen.
+    internal static BitmapSource? Draw(string html, BitmapSource? icon)
     {
         try
         {
@@ -59,8 +62,19 @@ static class ItemTooltipImage
             var tip = new WowTooltip { Html = html, VerticalAlignment = VerticalAlignment.Top };
             tip.Build();
             row.Children.Add(tip);
-            return ImageRender.ToPng(row, new Size(double.PositiveInfinity, double.PositiveInfinity), Scale);
+            return ImageRender.Render(row, new Size(double.PositiveInfinity, double.PositiveInfinity), Scale);
         }
+        catch (Exception ex)
+        {
+            Log.Warn("Couldn't draw the item picture, posting without it: " + ex.Message);
+            return null;
+        }
+    }
+
+    // Any thread.
+    internal static byte[]? Encode(BitmapSource drawn)
+    {
+        try { return ImageRender.Png(drawn); }
         catch (Exception ex)
         {
             Log.Warn("Couldn't draw the item picture, posting without it: " + ex.Message);
