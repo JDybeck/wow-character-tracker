@@ -83,7 +83,7 @@
                        HorizontalAlignment="Right" VerticalAlignment="Bottom"/>
           </Grid>
         </Border>
-        <TextBlock Grid.Column="1" Text="{Binding Name}" FontSize="{StaticResource FontBody}" Foreground="{Binding Info.Brush}" VerticalAlignment="Center" TextWrapping="Wrap"/>
+        <TextBlock Grid.Column="1" Text="{Binding Name}" FontSize="{StaticResource FontBody}" Foreground="{Binding Info.TextBrush}" VerticalAlignment="Center" TextWrapping="Wrap"/>
       </Grid>
     </DataTemplate>
   </UserControl.Resources>

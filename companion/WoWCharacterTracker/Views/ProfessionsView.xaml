@@ -37,7 +37,7 @@
             </Grid.ColumnDefinitions>
             <StackPanel VerticalAlignment="Center">
               <TextBlock FontSize="{StaticResource FontSmall}" TextTrimming="CharacterEllipsis">
-                <Run Text="{Binding Name, Mode=OneWay}" Foreground="{Binding ClassBrush, Mode=OneWay}"/>
+                <Run Text="{Binding Name, Mode=OneWay}" Foreground="{Binding ClassTextBrush, Mode=OneWay}"/>
                 <Run Text="{Binding Level, Mode=OneWay}" Foreground="{StaticResource Dim}" FontSize="{StaticResource FontCaption}"/>
               </TextBlock>
               <StackPanel Orientation="Horizontal" Visibility="{Binding HasRecipes, Converter={StaticResource Visible}}">
@@ -104,7 +104,7 @@
       <Button Style="{StaticResource SmallButton}" Margin="0,0,6,4" CommandParameter="{Binding}" ToolTip="Open their recipes"
               Command="{Binding DataContext.OpenHitCommand, RelativeSource={RelativeSource AncestorType=UserControl}}">
         <TextBlock FontSize="{StaticResource FontSmall}">
-          <Run Text="{Binding Line.Name, Mode=OneWay}" Foreground="{Binding Line.ClassBrush, Mode=OneWay}"/>
+          <Run Text="{Binding Line.Name, Mode=OneWay}" Foreground="{Binding Line.ClassTextBrush, Mode=OneWay}"/>
           <Run Text="{Binding OwnerText, Mode=OneWay}" Foreground="{StaticResource Muted}"/>
           <Run Text="{Binding Line.SkillText, Mode=OneWay}" Foreground="{StaticResource Dim}"/>
         </TextBlock>
@@ -208,7 +208,7 @@
                  Visibility="{Binding ProfessionIconUrl, Converter={StaticResource VisibleIfSet}}"/>
           <TextBlock Text="{Binding Profession}" Style="{StaticResource SectionTitle}" VerticalAlignment="Center"/>
           <TextBlock FontSize="{StaticResource FontBody}" Margin="12,1,0,0" VerticalAlignment="Center">
-            <Run Text="{Binding Name, Mode=OneWay}" Foreground="{Binding ClassBrush, Mode=OneWay}"/>
+            <Run Text="{Binding Name, Mode=OneWay}" Foreground="{Binding ClassTextBrush, Mode=OneWay}"/>
             <Run Text="{Binding Level, Mode=OneWay}" Foreground="{StaticResource Dim}"/>
             <Run Text="{Binding Owner, Mode=OneWay}" Foreground="{StaticResource Muted}"/>
             <Run Text="{Binding RecipeCountText, Mode=OneWay}" Foreground="{StaticResource Muted}"/>

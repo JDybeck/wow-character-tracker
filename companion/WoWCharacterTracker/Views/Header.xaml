@@ -262,7 +262,7 @@
                             <!-- A character's initial in its class color, an item's icon (with its tooltip), or an icon for a place. -->
                             <Grid DockPanel.Dock="Left" Width="28" Height="28" Margin="0,0,10,0">
                               <Border Width="28" Height="28" CornerRadius="14" Background="{Binding Character.ClassSoftBrush}" Visibility="{Binding Character, Converter={StaticResource VisibleIfSet}}">
-                                <TextBlock Text="{Binding Character.Initial}" Foreground="{Binding Character.ClassBrush}" FontWeight="SemiBold" FontSize="{StaticResource FontBody}"
+                                <TextBlock Text="{Binding Character.Initial}" Foreground="{Binding Character.ClassTextBrush}" FontWeight="SemiBold" FontSize="{StaticResource FontBody}"
                                            HorizontalAlignment="Center" VerticalAlignment="Center"/>
                               </Border>
                               <Border CornerRadius="{StaticResource RadiusS}" BorderThickness="1" BorderBrush="{Binding Info.Brush}" Background="{StaticResource Shade}" ui:ItemTip.Info="{Binding Info}"

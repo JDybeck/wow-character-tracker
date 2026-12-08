@@ -138,7 +138,7 @@
                           <TextBlock Text="Track again" FontSize="{StaticResource FontSmall}" Foreground="{DynamicResource BlueText}"/>
                         </Button>
                         <StackPanel VerticalAlignment="Center">
-                          <TextBlock Text="{Binding FullName}" Foreground="{Binding ClassBrush}" FontSize="{StaticResource FontBody}" FontWeight="SemiBold"/>
+                          <TextBlock Text="{Binding FullName}" Foreground="{Binding ClassTextBrush}" FontSize="{StaticResource FontBody}" FontWeight="SemiBold"/>
                           <TextBlock FontSize="{StaticResource FontCaption}" Foreground="{StaticResource Dim}"><Run Text="Level "/><Run Text="{Binding Level, Mode=OneWay}"/><Run Text=" "/><Run Text="{Binding ClassName, Mode=OneWay}"/></TextBlock>
                         </StackPanel>
                       </DockPanel>

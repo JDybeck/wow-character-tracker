@@ -365,6 +365,38 @@ public class ThemeTests
         Assert.True(found.Count == 0, string.Join(Environment.NewLine, found));
     }
 
+    // Icons, frames and fills keep the game's rare and Shaman blue; words get a lighter blue that
+    // reaches 4.5:1 on every theme's cards and page, and on the in-app WoW tooltip.
+    [Fact]
+    public void Rare_blue_has_a_readable_text_variant()
+    {
+        Assert.Equal(GameColors.RareBlue, GameColors.Quality(3));
+        Assert.Equal(GameColors.RareBlue, GameColors.Class("SHAMAN"));
+        Assert.Equal(0x3B8FF0, GameColors.Readable(GameColors.RareBlue));
+        foreach (var other in new[] { 0xA335EE, 0x1EFF00, 0xFFFFFF, 0x3FC7EB }) Assert.Equal(other, GameColors.Readable(other));
+
+        string game = GameColors.Hex(GameColors.RareBlue), text = GameColors.Hex(GameColors.Readable(GameColors.RareBlue));
+        var palette = PaletteBrushes();
+        Assert.True(Contrast(game, palette["Card"]) < 4.5, "the game's blue now reads fine as text: the variant can go");
+        var backgrounds = new List<(string Where, string Hex)> { ("Palette.xaml Card", palette["Card"]), ("Palette.xaml CardHeader", palette["CardHeader"]), ("Palette.xaml Bg", palette["Bg"]), ("the WoW tooltip", "#070C1A") };
+        foreach (var o in Theme.OptionsFor(Flavors.Retail))
+            backgrounds.AddRange([($"{o.Key} Card", o.Colors.Card), ($"{o.Key} CardHeader", o.Colors.CardHeader), ($"{o.Key} Bg", o.Colors.Bg)]);
+        foreach (var (where, bg) in backgrounds)
+            Assert.True(Contrast(text, bg) >= 4.5, $"{text} on {where} {bg} is {Contrast(text, bg):0.00}:1, text needs 4.5:1");
+    }
+
+    // The brushes behind it (WPF: runs on Windows).
+    [Fact]
+    public void Text_brushes_swap_only_the_rare_blue()
+    {
+        var shaman = ClassColors.Hex(GameColors.RareBlue);
+        Assert.Equal(System.Windows.Media.Color.FromRgb(0x3B, 0x8F, 0xF0), ClassColors.Text(shaman).Color);
+        var mage = ClassColors.Hex(0x3FC7EB);
+        Assert.Same(mage, ClassColors.Text(mage));
+        var part = GroupPart.Of(new Entry { Group = "Character A~60~SHAMAN~Shaman~Orc~Realm~" }.Members).Single();
+        Assert.Equal(0x3B, part.TextBrush.Color.R);
+    }
+
     // WCAG contrast ratio of two #RRGGBB colors (parsed here, so it runs without WPF).
     static double Contrast(string a, string b)
     {

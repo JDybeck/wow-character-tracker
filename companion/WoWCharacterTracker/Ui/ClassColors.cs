@@ -23,5 +23,13 @@ static class ClassColors
             return b;
         });
 
+    // The same color for words: WoW's rare blue becomes its readable variant (GameColors.Readable).
+    public static SolidColorBrush Text(SolidColorBrush brush)
+    {
+        var c = brush.Color;
+        var rgb = c.R << 16 | c.G << 8 | c.B;
+        return GameColors.Readable(rgb) is var text && text != rgb ? Hex(text, c.A) : brush;
+    }
+
     public static SolidColorBrush Hex(int rgb, byte alpha = 255) => Brush(Color.FromRgb((byte)(rgb >> 16), (byte)(rgb >> 8), (byte)rgb), alpha);
 }

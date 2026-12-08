@@ -22,7 +22,7 @@
                 <DockPanel>
                   <Grid DockPanel.Dock="Left" Width="42" Height="42" Margin="0,0,12,0">
                     <Ellipse Fill="{Binding ClassSoftBrush}" Stroke="{StaticResource Glint}"/>
-                    <TextBlock Text="{Binding Initial}" Foreground="{Binding ClassBrush}" FontSize="{StaticResource FontHeading}" FontWeight="Bold"
+                    <TextBlock Text="{Binding Initial}" Foreground="{Binding ClassTextBrush}" FontSize="{StaticResource FontHeading}" FontWeight="Bold"
                                HorizontalAlignment="Center" VerticalAlignment="Center"/>
                     <Image Source="{Binding PictureUrl, Converter={StaticResource WebImage}}" Stretch="UniformToFill">
                       <Image.Clip>
@@ -49,7 +49,7 @@
                               ToolTip="{Binding MainTagTip}" Visibility="{Binding ShowsMainTag, Converter={StaticResource Visible}}">
                         <Image Source="{StaticResource Crown}" Width="15" Height="12" AutomationProperties.Name="Main character"/>
                       </Border>
-                      <TextBlock Style="{StaticResource TrimmedText}" Text="{Binding FullName}" Foreground="{Binding ClassBrush}" FontSize="{StaticResource FontHeading}" FontWeight="SemiBold"/>
+                      <TextBlock Style="{StaticResource TrimmedText}" Text="{Binding FullName}" Foreground="{Binding ClassTextBrush}" FontSize="{StaticResource FontHeading}" FontWeight="SemiBold"/>
                     </DockPanel>
                     <!-- On a narrow window the tag wraps under the realm, and the realm trims when even alone it doesn't fit. -->
                     <WrapPanel Margin="0,2,0,0">
@@ -77,7 +77,7 @@
                     <Image Source="{Binding SpecIconUrl, Converter={StaticResource WebImage}}" RenderOptions.BitmapScalingMode="HighQuality"/>
                   </Border>
                   <StackPanel VerticalAlignment="Center">
-                    <TextBlock Text="{Binding ClassName}" Foreground="{Binding ClassBrush}" FontWeight="Medium" FontSize="{StaticResource FontBody}" TextTrimming="CharacterEllipsis"/>
+                    <TextBlock Text="{Binding ClassName}" Foreground="{Binding ClassTextBrush}" FontWeight="Medium" FontSize="{StaticResource FontBody}" TextTrimming="CharacterEllipsis"/>
                     <TextBlock Text="{Binding Spec}" Foreground="{StaticResource Dim}" FontSize="{StaticResource FontCaption}" TextTrimming="CharacterEllipsis"
                                Visibility="{Binding Spec, Converter={StaticResource VisibleIfSet}}"/>
                   </StackPanel>

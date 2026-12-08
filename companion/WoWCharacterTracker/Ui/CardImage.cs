@@ -78,14 +78,14 @@ static class CardImage
         if (img(c.PictureUrl) is { } pic)
             portrait.Children.Add(new Image { Source = pic, Stretch = Stretch.UniformToFill, Clip = new EllipseGeometry(new Point(32, 32), 32, 32) });
         else
-            portrait.Children.Add(new TextBlock { Text = c.Name[..1], FontSize = 26, FontWeight = FontWeights.Bold, Foreground = c.ClassBrush, HorizontalAlignment = HorizontalAlignment.Center, VerticalAlignment = VerticalAlignment.Center });
+            portrait.Children.Add(new TextBlock { Text = c.Name[..1], FontSize = 26, FontWeight = FontWeights.Bold, Foreground = c.ClassTextBrush, HorizontalAlignment = HorizontalAlignment.Center, VerticalAlignment = VerticalAlignment.Center });
         portrait.Children.Add(new Ellipse { Stroke = c.ClassBrush, StrokeThickness = 2 });
         DockPanel.SetDock(portrait, Dock.Left);
         header.Children.Add(portrait);
 
         var who = new StackPanel { VerticalAlignment = VerticalAlignment.Center };
         var nameRow = new StackPanel { Orientation = Orientation.Horizontal };
-        nameRow.Children.Add(Txt(name, 24, c.ClassBrush, FontWeights.SemiBold));
+        nameRow.Children.Add(Txt(name, 24, c.ClassTextBrush, FontWeights.SemiBold));
         if (c.Dead) nameRow.Children.Add(Txt("  DEAD", 12, Res("Red"), FontWeights.Bold));
         who.Children.Add(nameRow);
         who.Children.Add(Txt($"Level {c.Level} {c.Description}".Trim(), 14, soft));
@@ -185,7 +185,7 @@ static class CardImage
                 else row.Children.Add(new TextBlock { Text = h.Glyph, FontFamily = new FontFamily("Segoe Fluent Icons, Segoe MDL2 Assets"), FontSize = 14, Foreground = h.Brush, Width = 26, VerticalAlignment = VerticalAlignment.Center });
                 var t = new TextBlock { FontSize = 14, FontFamily = Ui, VerticalAlignment = VerticalAlignment.Center };
                 t.Inlines.Add(new Run(h.Verb) { Foreground = text });
-                t.Inlines.Add(new Run(h.Subject) { Foreground = h.Brush });
+                t.Inlines.Add(new Run(h.Subject) { Foreground = h.TextBrush });
                 row.Children.Add(t);
                 body.Children.Add(row);
             }

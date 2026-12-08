@@ -22,7 +22,7 @@
           <ItemsControl.ItemTemplate>
             <DataTemplate DataType="{x:Type vm:ItemPlace}">
               <TextBlock FontSize="{StaticResource FontCaption}" Margin="0,0,14,0">
-                <Run Text="{Binding Character, Mode=OneWay}" Foreground="{Binding Brush, Mode=OneWay}"/><Run Text=": " Foreground="{StaticResource Dim}"/><Run Text="{Binding Where, Mode=OneWay}" Foreground="{StaticResource Dim}"/>
+                <Run Text="{Binding Character, Mode=OneWay}" Foreground="{Binding TextBrush, Mode=OneWay}"/><Run Text=": " Foreground="{StaticResource Dim}"/><Run Text="{Binding Where, Mode=OneWay}" Foreground="{StaticResource Dim}"/>
               </TextBlock>
             </DataTemplate>
           </ItemsControl.ItemTemplate>
@@ -45,7 +45,7 @@
         </Border>
         <StackPanel Grid.Column="1" VerticalAlignment="Center">
           <TextBlock FontSize="{StaticResource FontBody}" TextTrimming="CharacterEllipsis">
-            <Run Text="{Binding Info.Name, Mode=OneWay}" Foreground="{Binding Info.Brush, Mode=OneWay}"/>
+            <Run Text="{Binding Info.Name, Mode=OneWay}" Foreground="{Binding Info.TextBrush, Mode=OneWay}"/>
             <Run Text="{Binding TotalText, Mode=OneWay}" Foreground="{StaticResource Muted}"/>
           </TextBlock>
           <ItemsControl ItemsSource="{Binding Places}" Margin="0,1,0,0">
@@ -55,7 +55,7 @@
             <ItemsControl.ItemTemplate>
               <DataTemplate DataType="{x:Type vm:ItemPlace}">
                 <TextBlock FontSize="{StaticResource FontCaption}" Margin="0,0,14,0">
-                  <Run Text="{Binding Character, Mode=OneWay}" Foreground="{Binding Brush, Mode=OneWay}"/><Run Text=": " Foreground="{StaticResource Dim}"/><Run Text="{Binding Where, Mode=OneWay}" Foreground="{StaticResource Muted}"/>
+                  <Run Text="{Binding Character, Mode=OneWay}" Foreground="{Binding TextBrush, Mode=OneWay}"/><Run Text=": " Foreground="{StaticResource Dim}"/><Run Text="{Binding Where, Mode=OneWay}" Foreground="{StaticResource Muted}"/>
                 </TextBlock>
               </DataTemplate>
             </ItemsControl.ItemTemplate>

@@ -24,7 +24,7 @@
     <!-- A moment's character name (DataContext MomentRow): class colored, underlined on hover, opens the
          character on Characters, or a friend's on the Friends page. -->
     <Style x:Key="CharacterLink" TargetType="Hyperlink">
-      <Setter Property="Foreground" Value="{Binding Character.ClassBrush}"/>
+      <Setter Property="Foreground" Value="{Binding Character.ClassTextBrush}"/>
       <Setter Property="TextDecorations" Value="{x:Null}"/>
       <Setter Property="Cursor" Value="Hand"/>
       <Setter Property="ToolTip" Value="Open this character"/>
@@ -60,7 +60,7 @@
                   <!-- A moment without an item (level-up, boss kill, battleground...): the character's portrait. -->
                   <Grid DataContext="{Binding Character}" Visibility="{Binding DataContext.ShowsPortrait, RelativeSource={RelativeSource AncestorType=DockPanel}, Converter={StaticResource Visible}}">
                     <Ellipse Fill="{Binding ClassSoftBrush}" Stroke="{StaticResource Glint}"/>
-                    <TextBlock Text="{Binding Initial}" Foreground="{Binding ClassBrush}" FontSize="{StaticResource FontBody}" FontWeight="Bold" HorizontalAlignment="Center" VerticalAlignment="Center"/>
+                    <TextBlock Text="{Binding Initial}" Foreground="{Binding ClassTextBrush}" FontSize="{StaticResource FontBody}" FontWeight="Bold" HorizontalAlignment="Center" VerticalAlignment="Center"/>
                     <Image Source="{Binding PictureUrl, Converter={StaticResource WebImage}}" Stretch="UniformToFill">
                       <Image.Clip>
                         <EllipseGeometry Center="17,17" RadiusX="17" RadiusY="17"/>
@@ -131,7 +131,7 @@
                     </TextBlock>
                     <TextBlock DockPanel.Dock="Left" FontSize="{StaticResource FontBody}" FontWeight="SemiBold" Foreground="{StaticResource Text}" Text="{Binding Verb}"/>
                     <!-- A friend's run of the same moment ends "3 times" (MomentRuns), in the text's color. -->
-                    <TextBlock FontSize="{StaticResource FontBody}" FontWeight="SemiBold" TextTrimming="CharacterEllipsis" Foreground="{Binding Row.Brush}"
+                    <TextBlock FontSize="{StaticResource FontBody}" FontWeight="SemiBold" TextTrimming="CharacterEllipsis" Foreground="{Binding Row.TextBrush}"
                                HorizontalAlignment="Left" ui:ItemTip.Info="{Binding Row.Info}"><Run Text="{Binding Subject, Mode=OneWay}"/><Run Text="{Binding Tail, Mode=OneWay}" Foreground="{StaticResource Text}"/></TextBlock>
                   </DockPanel>
                   <TextBlock FontSize="{StaticResource FontCaption}" Foreground="{StaticResource Dim}" TextTrimming="CharacterEllipsis" Text="{Binding When}"/>
@@ -226,7 +226,7 @@
           <DockPanel>
             <Grid DockPanel.Dock="Left" Width="76" Height="76" Margin="0,0,16,0">
               <Ellipse Fill="{Binding ClassSoftBrush}" Stroke="{StaticResource Glint}"/>
-              <TextBlock Text="{Binding Initial}" Foreground="{Binding ClassBrush}" FontSize="{StaticResource FontDisplay}" FontWeight="Bold" HorizontalAlignment="Center" VerticalAlignment="Center"/>
+              <TextBlock Text="{Binding Initial}" Foreground="{Binding ClassTextBrush}" FontSize="{StaticResource FontDisplay}" FontWeight="Bold" HorizontalAlignment="Center" VerticalAlignment="Center"/>
               <Image Source="{Binding PictureUrl, Converter={StaticResource WebImage}}" Stretch="UniformToFill">
                 <Image.Clip>
                   <EllipseGeometry Center="38,38" RadiusX="38" RadiusY="38"/>
@@ -235,7 +235,7 @@
               <Ellipse Stroke="{Binding ClassBrush}" StrokeThickness="2"/>
             </Grid>
             <StackPanel VerticalAlignment="Center">
-              <TextBlock Text="{Binding FullName}" Foreground="{Binding ClassBrush}" FontSize="{StaticResource FontDisplay}" FontWeight="SemiBold" TextTrimming="CharacterEllipsis"/>
+              <TextBlock Text="{Binding FullName}" Foreground="{Binding ClassTextBrush}" FontSize="{StaticResource FontDisplay}" FontWeight="SemiBold" TextTrimming="CharacterEllipsis"/>
               <TextBlock FontSize="{StaticResource FontBody}" Foreground="{StaticResource TextSoft}" Margin="0,2,0,0" TextTrimming="CharacterEllipsis">
                 <Run Text="Level"/> <Run Text="{Binding Level, Mode=OneWay}"/> <Run Text="{Binding Race, Mode=OneWay}"/> <Run Text="{Binding ClassName, Mode=OneWay}"/>
               </TextBlock>
@@ -325,7 +325,7 @@
                   <ItemsControl.ItemTemplate>
                     <DataTemplate DataType="{x:Type vm:OtherToday}">
                       <TextBlock FontSize="{StaticResource FontBody}" Margin="0,0,0,4" TextWrapping="Wrap">
-                        <Run Text="{Binding Character.FullName, Mode=OneWay}" FontWeight="SemiBold" Foreground="{Binding Character.ClassBrush, Mode=OneWay}"/>
+                        <Run Text="{Binding Character.FullName, Mode=OneWay}" FontWeight="SemiBold" Foreground="{Binding Character.ClassTextBrush, Mode=OneWay}"/>
                         <Run Text="   "/>
                         <Run Text="{Binding Line, Mode=OneWay}" Foreground="{StaticResource Dim}"/>
                       </TextBlock>
@@ -372,7 +372,7 @@
                   <DockPanel>
                     <Grid DockPanel.Dock="Left" Width="34" Height="34" Margin="0,0,12,0">
                       <Ellipse Fill="{Binding ClassSoftBrush}" Stroke="{StaticResource Glint}"/>
-                      <TextBlock Text="{Binding Initial}" Foreground="{Binding ClassBrush}" FontSize="{StaticResource FontBody}" FontWeight="Bold" HorizontalAlignment="Center" VerticalAlignment="Center"/>
+                      <TextBlock Text="{Binding Initial}" Foreground="{Binding ClassTextBrush}" FontSize="{StaticResource FontBody}" FontWeight="Bold" HorizontalAlignment="Center" VerticalAlignment="Center"/>
                       <Image Source="{Binding PictureUrl, Converter={StaticResource WebImage}}" Stretch="UniformToFill">
                         <Image.Clip>
                           <EllipseGeometry Center="17,17" RadiusX="17" RadiusY="17"/>
@@ -385,7 +385,7 @@
                       <TextBlock Text="{Binding LastSeenText}" FontSize="{StaticResource FontCaption}" Foreground="{StaticResource Dim}" HorizontalAlignment="Right"/>
                     </StackPanel>
                     <StackPanel VerticalAlignment="Center">
-                      <TextBlock Text="{Binding FullName}" Foreground="{Binding ClassBrush}" FontSize="{StaticResource FontBody}" FontWeight="SemiBold" TextTrimming="CharacterEllipsis"/>
+                      <TextBlock Text="{Binding FullName}" Foreground="{Binding ClassTextBrush}" FontSize="{StaticResource FontBody}" FontWeight="SemiBold" TextTrimming="CharacterEllipsis"/>
                       <TextBlock FontSize="{StaticResource FontCaption}" Foreground="{StaticResource Dim}" TextTrimming="CharacterEllipsis">
                         <Run Text="Level"/> <Run Text="{Binding Level, Mode=OneWay}"/> <Run Text="{Binding ClassName, Mode=OneWay}"/><Run Text=" · "/><Run Text="{Binding ZoneText, Mode=OneWay}"/>
                       </TextBlock>

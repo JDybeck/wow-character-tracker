@@ -227,6 +227,7 @@ sealed class ProfessionCharacter : Observable
     public string Name => Row.Name;
     public int Level => Row.Level;
     public SolidColorBrush ClassBrush => Row.ClassBrush;
+    public SolidColorBrush ClassTextBrush => Row.ClassTextBrush;
     public string Profession { get; }
     public int? Skill { get; }
     public string SkillText { get; }

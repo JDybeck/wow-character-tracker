@@ -138,7 +138,7 @@
                     <DockPanel>
                       <Grid DockPanel.Dock="Left" Width="28" Height="28" Margin="0,0,8,0" VerticalAlignment="Center">
                         <Ellipse Fill="{Binding Current.ClassSoftBrush}" Stroke="{StaticResource Glint}"/>
-                        <TextBlock Text="{Binding Current.Initial}" Foreground="{Binding Current.ClassBrush}" FontSize="{StaticResource FontSmall}" FontWeight="Bold" HorizontalAlignment="Center" VerticalAlignment="Center"/>
+                        <TextBlock Text="{Binding Current.Initial}" Foreground="{Binding Current.ClassTextBrush}" FontSize="{StaticResource FontSmall}" FontWeight="Bold" HorizontalAlignment="Center" VerticalAlignment="Center"/>
                         <Image Source="{Binding Current.PictureUrl, Converter={StaticResource WebImage}}" Stretch="UniformToFill">
                           <Image.Clip>
                             <EllipseGeometry Center="14,14" RadiusX="14" RadiusY="14"/>
@@ -153,7 +153,7 @@
                           <TextBlock Text="{Binding Name}" FontSize="{StaticResource FontSmall}" FontWeight="SemiBold" Foreground="White" TextTrimming="CharacterEllipsis"/>
                         </DockPanel>
                         <TextBlock FontSize="{StaticResource FontCaption}" TextTrimming="CharacterEllipsis">
-                          <Run Text="{Binding Current.FullName, Mode=OneWay}" Foreground="{Binding Current.ClassBrush, Mode=OneWay}"/>
+                          <Run Text="{Binding Current.FullName, Mode=OneWay}" Foreground="{Binding Current.ClassTextBrush, Mode=OneWay}"/>
                           <Run Text="{Binding Current.Level, Mode=OneWay}" Foreground="{StaticResource Dim}"/>
                         </TextBlock>
                       </StackPanel>

@@ -44,7 +44,7 @@
       <StackPanel Grid.Column="1">
         <!-- Wraps rather than trims: the row's hover is the item's tooltip, so a cut name couldn't be read. -->
         <TextBlock FontSize="{StaticResource FontSmall}" TextWrapping="Wrap">
-          <Run Text="{Binding Verb, Mode=OneWay}" Foreground="{StaticResource Text}"/><Run Text="{Binding Subject, Mode=OneWay}" Foreground="{Binding Brush, Mode=OneWay}"/>
+          <Run Text="{Binding Verb, Mode=OneWay}" Foreground="{StaticResource Text}"/><Run Text="{Binding Subject, Mode=OneWay}" Foreground="{Binding TextBrush, Mode=OneWay}"/>
         </TextBlock>
         <!-- What the death cost, who you dueled. -->
         <TextBlock Text="{Binding Detail}" FontSize="{StaticResource FontCaption}" Foreground="{StaticResource Dim}" TextWrapping="Wrap" Margin="0,1,0,0"
@@ -55,7 +55,7 @@
           <ItemsControl.ItemTemplate>
             <DataTemplate DataType="{x:Type vm:GroupPart}">
               <TextBlock FontSize="{StaticResource FontCaption}" Foreground="{StaticResource Dim}" Margin="0,0,4,0">
-                <Run Text="{Binding Lead, Mode=OneWay}"/><Run Text="{Binding Name, Mode=OneWay}" Foreground="{Binding Brush, Mode=OneWay}"/><Run Text="{Binding Rest, Mode=OneWay}"/>
+                <Run Text="{Binding Lead, Mode=OneWay}"/><Run Text="{Binding Name, Mode=OneWay}" Foreground="{Binding TextBrush, Mode=OneWay}"/><Run Text="{Binding Rest, Mode=OneWay}"/>
               </TextBlock>
             </DataTemplate>
           </ItemsControl.ItemTemplate>

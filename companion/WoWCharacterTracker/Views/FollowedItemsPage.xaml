@@ -22,7 +22,7 @@
           <Border Width="34" Height="34" CornerRadius="{StaticResource RadiusS}" BorderThickness="1" BorderBrush="{Binding Info.Brush}" Background="{StaticResource Shade}" Margin="0,0,10,0">
             <Image Source="{Binding Info.IconUrl, Converter={StaticResource WebImage}}" Margin="1"/>
           </Border>
-          <TextBlock Grid.Column="1" Text="{Binding Info.Name}" Foreground="{Binding Info.Brush}" FontSize="{StaticResource FontBody}" VerticalAlignment="Center" TextTrimming="CharacterEllipsis"/>
+          <TextBlock Grid.Column="1" Text="{Binding Info.Name}" Foreground="{Binding Info.TextBrush}" FontSize="{StaticResource FontBody}" VerticalAlignment="Center" TextTrimming="CharacterEllipsis"/>
         </Grid>
       </DockPanel>
     </DataTemplate>
