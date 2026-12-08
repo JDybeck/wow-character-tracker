@@ -49,14 +49,16 @@ public class ItemTooltipImageTests
         byte[]? before = null, after = null;
         OnSta(() =>
         {
-            var icon = Icon();
-            before = ImageRender.Png(ItemTooltipImage.Draw(Html, icon)!); // as before: drawn and encoded on the UI thread
-            var drawn = ItemTooltipImage.Draw(Html, icon)!;
+            // The same drawn picture, encoded on the UI thread (as before) and on the pool (as now). Drawing
+            // twice isn't compared: text layout may differ by a pixel between two draws on CI.
+            var drawn = ItemTooltipImage.Draw(Html, Icon());
+            Assert.NotNull(drawn);
             Assert.True(drawn.IsFrozen);
+            before = ImageRender.Png(drawn);
             after = Task.Run(() => ItemTooltipImage.Encode(drawn)).GetAwaiter().GetResult();
         });
 
-        Assert.NotNull(after);
+        Assert.True(after is not null, "the pool encode failed (see the log warning)");
         var was = BitmapDecoder.Create(new MemoryStream(before!), BitmapCreateOptions.None, BitmapCacheOption.OnLoad).Frames[0];
         var picture = BitmapDecoder.Create(new MemoryStream(after!), BitmapCreateOptions.None, BitmapCacheOption.OnLoad).Frames[0];
         Assert.Equal((was.PixelWidth, was.PixelHeight, was.DpiX), (picture.PixelWidth, picture.PixelHeight, picture.DpiX));
