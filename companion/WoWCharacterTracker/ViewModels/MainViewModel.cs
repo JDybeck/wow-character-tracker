@@ -152,7 +152,8 @@ sealed class MainViewModel : Observable
     }
     bool consoleAlert;
     public bool ConsoleAlert { get => consoleAlert; set => Set(ref consoleAlert, value); }
-    public ICommand ToggleConsoleCommand => new RelayCommand(_ => ConsoleOpen = !consoleOpen);
+    ICommand? toggleConsole;
+    public ICommand ToggleConsoleCommand => toggleConsole ??= new RelayCommand(_ => ConsoleOpen = !consoleOpen);
 
     public ObservableCollection<LogLine> Logs { get; } = [];
     public ObservableCollection<FlavorViewModel> FlavorTabs { get; } = [];
@@ -293,7 +294,8 @@ sealed class MainViewModel : Observable
     // The ? menu in the header (the tour, what's new, commands, feedback, updates).
     bool showHelp;
     public bool ShowHelp { get => showHelp; set => Set(ref showHelp, value); }
-    public ICommand OpenChangelogCommand => new RelayCommand(_ => { ShowHelp = false; Updates.ShowChangelog = true; });
+    ICommand? openChangelog;
+    public ICommand OpenChangelogCommand => openChangelog ??= new RelayCommand(_ => { ShowHelp = false; Updates.ShowChangelog = true; });
 
     // --- app settings (the Settings page, the gear in the header) ---
 

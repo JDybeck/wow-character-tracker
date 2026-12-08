@@ -22,12 +22,26 @@ static class EventShots
     // session, so the app can show an event's picture (Find).
     static readonly ConcurrentDictionary<string, bool> games = new(StringComparer.OrdinalIgnoreCase);
     static readonly ConcurrentDictionary<string, string> keptById = new();
-    public static void Register(string flavorDir) => games[flavorDir] = true;
+
+    // Find's answer per event id (null: none). Every live event rebuilds Home's 60 feed rows and the
+    // details' highlights on the UI thread, and each asked again: up to 2 games x 3 types of
+    // File.Exists per row, some 360 disk probes per event. Keep sets the answer (on the pool, hence
+    // concurrent), a cleanup that removed pictures forgets them all, and a new game folder forgets the
+    // "none" answers (it can only add pictures).
+    static readonly ConcurrentDictionary<string, string?> found = new();
+
+    public static void Register(string flavorDir)
+    {
+        if (!games.TryAdd(flavorDir, true)) return;
+        foreach (var none in found.Where(f => f.Value is null)) found.TryRemove(none);
+    }
 
     // The kept picture of this event, or null: kept this session, else at the name it gets.
-    public static string? Find(Entry e)
+    // Looked up on disk once per event (see found). GetOrAdd: an answer Keep gave meanwhile wins.
+    public static string? Find(Entry e) => e.Shot ? found.GetOrAdd(e.Id, _ => Look(e)) : null;
+
+    static string? Look(Entry e)
     {
-        if (!e.Shot) return null;
         if (keptById.TryGetValue(e.Id, out var kept) && File.Exists(kept)) return kept;
         foreach (var dir in games.Keys)
             foreach (var type in PictureTypes)
@@ -76,7 +90,7 @@ static class EventShots
             if (kept.Count == 0) return kept;
             Log.Warn($"Couldn't keep all of the screenshot {Path.GetFileName(picture)} in {FolderName}: {ex.Message}");
         }
-        foreach (var (id, path) in kept) keptById[id] = path;
+        foreach (var (id, path) in kept) keptById[id] = found[id] = path;
         return kept;
     }
 
@@ -144,6 +158,7 @@ static class EventShots
                     size -= f.Length;
                 }
             }
+            if (removed > 0) found.Clear(); // a picture Find answered with may be gone
             // Character folders left empty.
             foreach (var sub in new DirectoryInfo(Dir(flavorDir)).EnumerateDirectories().ToList())
                 if (!sub.EnumerateFileSystemInfos().Any())

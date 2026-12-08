@@ -86,4 +86,48 @@ public class AddonPortraitsTests
         }
         finally { Directory.Delete(dir, recursive: true); }
     }
+
+    // A sync that changes nothing reads nothing: what each slot holds is remembered from the last
+    // write, so the 128 slot files (about 2 MB) aren't read again to compare. A slot file changed
+    // behind the app's back stays as it is, which shows nobody read it; a changed picture is written.
+    [Fact]
+    public void A_second_write_with_the_same_pictures_reads_no_slot_files()
+    {
+        var dir = Path.Combine(Path.GetTempPath(), "wct-portraits-" + Guid.NewGuid().ToString("N"));
+        Directory.CreateDirectory(Path.Combine(dir, "Interface"));
+        try
+        {
+            AddonInstaller.Install(dir, 16001);
+            var face = AddonPortraits.Tga(new byte[16 * 4], 4);
+            AddonPortraits.Write(dir, [(A, face)]);
+            var folder = AddonPortraits.Dir(dir);
+            File.WriteAllBytes(Path.Combine(folder, "2.tga"), [9]);
+
+            Assert.False(AddonPortraits.Write(dir, [(A, face)]));
+            Assert.Equal([9], File.ReadAllBytes(Path.Combine(folder, "2.tga")));
+
+            var other = AddonPortraits.Tga([.. Enumerable.Repeat((byte)255, 16 * 4)], 4);
+            AddonPortraits.Write(dir, [(A, other)]);
+            Assert.Equal(other, File.ReadAllBytes(Path.Combine(folder, "1.tga")));
+        }
+        finally { Directory.Delete(dir, recursive: true); }
+    }
+
+    // A portrait file is rewritten at every check-in: its new conversion replaces the old one instead
+    // of adding another (16 KB each) for the rest of the session. (Decodes with WPF: Windows only.)
+    [Fact]
+    public async Task A_rewritten_portrait_replaces_its_old_conversion()
+    {
+        var file = Path.Combine(Path.GetTempPath(), "wct-portrait-" + Guid.NewGuid().ToString("N") + ".png");
+        File.WriteAllBytes(file, Convert.FromBase64String("iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAADUlEQVR42mP8z8BQDwAEhQGAhKmMIQAAAABJRU5ErkJggg=="));
+        try
+        {
+            var before = AddonPortraits.ConvertedCount;
+            Assert.NotNull(await AddonPortraits.ConvertAsync(file));
+            File.SetLastWriteTimeUtc(file, DateTime.UtcNow.AddMinutes(1)); // a check-in wrote it again
+            Assert.NotNull(await AddonPortraits.ConvertAsync(file));
+            Assert.Equal(before + 1, AddonPortraits.ConvertedCount);
+        }
+        finally { File.Delete(file); }
+    }
 }

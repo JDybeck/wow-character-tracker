@@ -201,10 +201,7 @@
                       <TextBlock FontSize="13">
                         <Run Text="{Binding Items[0].FriendName, Mode=OneWay}" FontSize="15" FontWeight="SemiBold" Foreground="White"/>
                         <Run Text="   "/>
-                        <Run Text="last seen" Foreground="{StaticResource Dim}"/>
-                        <Run Text="{Binding Items[0].LastSeenText, Mode=OneWay}" Foreground="{StaticResource Dim}"/>
-                        <Run Text="  ·  " Foreground="{StaticResource Dim}"/>
-                        <Run Text="{Binding Items[0].FriendSyncedText, Mode=OneWay}" Foreground="{StaticResource Dim}"/>
+                        <Run Text="{Binding Items[0].FriendSeenLine, Mode=OneWay}" Foreground="{StaticResource Dim}"/>
                       </TextBlock>
                       <TextBlock Text="{Binding Items[0].FriendSharesText, Mode=OneWay}" FontSize="12" Foreground="{StaticResource Muted}" Margin="0,2,0,0" TextWrapping="Wrap"/>
                     </StackPanel>

@@ -154,13 +154,13 @@ static class CardImage
         if (shows("zone") && c.Zone.Length > 0)
         {
             body.Children.Add(Label("LAST SEEN"));
-            body.Children.Add(Txt($"{c.Zone}, {c.LastSeenText}", 14, text));
+            body.Children.Add(Txt(c.LastSeenText.Length > 0 ? $"{c.Zone}, {c.LastSeenText}" : c.Zone, 14, text));
         }
 
-        if (shows("levels") && c.Levels.Count > 0)
+        if (shows("levels") && c.Levels.Any(l => l.HasTime))
         {
             body.Children.Add(Label("RECENT LEVELS"));
-            foreach (var l in c.Levels.Take(3))
+            foreach (var l in c.Levels.Where(l => l.HasTime).Take(3))
             {
                 var g = new Grid { Margin = new Thickness(0, 1, 0, 1) };
                 g.ColumnDefinitions.Add(new ColumnDefinition { Width = new GridLength(90) });

@@ -72,7 +72,7 @@
       </StackPanel>
       <!-- The short facts side by side instead of one per line. -->
       <WrapPanel>
-        <StackPanel Margin="0,0,32,0" MinWidth="110" Visibility="{Binding IsOwn, Converter={StaticResource Visible}}">
+        <StackPanel Margin="0,0,32,0" MinWidth="110" Visibility="{Binding ShowsPlayed, Converter={StaticResource Visible}}">
           <TextBlock Style="{StaticResource FactLabel}" Text="TOTAL PLAYED"/>
           <TextBlock Style="{StaticResource FactValue}" Text="{Binding PlayedText}"/>
         </StackPanel>
@@ -80,7 +80,7 @@
           <TextBlock Style="{StaticResource FactLabel}" Text="GOLD"/>
           <ItemsControl ItemsSource="{Binding MoneyCoins}" ItemTemplate="{StaticResource CoinTemplate}" ItemsPanel="{StaticResource Wrap}"/>
         </StackPanel>
-        <StackPanel Margin="0,0,32,0" MinWidth="110" MaxWidth="260">
+        <StackPanel Margin="0,0,32,0" MinWidth="110" MaxWidth="260" Visibility="{Binding HasZone, Converter={StaticResource Visible}}">
           <TextBlock Style="{StaticResource FactLabel}" Text="LAST ZONE"/>
           <DockPanel>
             <Image Source="{Binding ZoneIconUrl, Converter={StaticResource WebImage}}" Width="16" Height="16" Margin="0,0,7,0" VerticalAlignment="Top"
@@ -341,7 +341,7 @@
         </Button>
       </StackPanel>
       <StackPanel Visibility="{Binding ShowsActiveTalents, Converter={StaticResource Visible}}">
-      <TextBlock Style="{StaticResource FactValue}" Text="{Binding TalentsText}"/>
+      <TextBlock Style="{StaticResource FactValue}" Text="{Binding TalentsText}" Visibility="{Binding TalentsText, Converter={StaticResource VisibleIfSet}}"/>
       <ItemsControl ItemsSource="{Binding TalentPickList}" ItemTemplate="{StaticResource IconChipTemplate}" ItemsPanel="{StaticResource Wrap}"
                     Margin="0,6,0,0" Visibility="{Binding HasTalentPicks, Converter={StaticResource Visible}}"/>
       <WrapPanel Margin="-12,2,0,0">

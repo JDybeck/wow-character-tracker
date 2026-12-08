@@ -1,3 +1,5 @@
+using System.Collections.Concurrent;
+
 namespace WoWCharacterTracker.Tests;
 
 // Tracker: posting runs apart from reading, so a slow webhook never holds back what the app shows.
@@ -52,9 +54,72 @@ public sealed class TrackerPostingTests : IDisposable
         Assert.Equal(["a", "b"], postedIds); // the running poster picked up the newer read too
     }
 
+    // Sync now and Add webhook call this from the UI thread. The saved file's parse (raised as
+    // DataChanged right after it) must not run there: it froze the window and the Sync now spinner.
+    // What the caller does after the await (the spinner off) is back on its own thread.
+    [Fact]
+    public async Task Sync_now_reads_the_saved_file_off_the_ui_thread()
+    {
+        using var ui = new UiThread();
+        int? readOn = null, afterOn = null;
+        using var tracker = new Tracker(flavor, dir, () => [], () => new FlavorSettings(), _ => [],
+            (_, _, _) => Task.FromResult(true), backfill: false);
+        tracker.DataChanged += _ => readOn = Environment.CurrentManagedThreadId;
+        Save("a");
+
+        await ui.RunAsync(async () =>
+        {
+            await tracker.SyncAsync(report: true);
+            afterOn = Environment.CurrentManagedThreadId;
+        });
+
+        Assert.NotNull(readOn);
+        Assert.NotEqual(ui.ThreadId, readOn);
+        Assert.Equal(ui.ThreadId, afterOn);
+    }
+
     static async Task WaitFor(Func<bool> done)
     {
         for (var i = 0; i < 200 && !done(); i++) await Task.Delay(10);
         Assert.True(done());
     }
+}
+
+// A stand-in for the app's UI thread: one thread that runs everything posted to its context, in order,
+// like the dispatcher does.
+sealed class UiThread : SynchronizationContext, IDisposable
+{
+    readonly BlockingCollection<Action> work = [];
+    readonly Thread thread;
+
+    public UiThread()
+    {
+        thread = new Thread(() =>
+        {
+            SetSynchronizationContext(this);
+            foreach (var a in work.GetConsumingEnumerable()) a();
+        }) { IsBackground = true };
+        thread.Start();
+    }
+
+    public int ThreadId => thread.ManagedThreadId;
+
+    public override void Post(SendOrPostCallback d, object? state) => work.Add(() => d(state));
+    public override void Send(SendOrPostCallback d, object? state) => throw new NotSupportedException();
+
+    // Starts f on this thread (as a click handler would) and completes when it has.
+    public Task RunAsync(Func<Task> f)
+    {
+        var done = new TaskCompletionSource();
+        work.Add(() => _ = Run());
+        return done.Task;
+
+        async Task Run()
+        {
+            try { await f(); done.SetResult(); }
+            catch (Exception ex) { done.SetException(ex); }
+        }
+    }
+
+    public void Dispose() => work.CompleteAdding();
 }
