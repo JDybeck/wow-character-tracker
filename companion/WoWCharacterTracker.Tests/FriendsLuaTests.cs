@@ -1949,6 +1949,7 @@ public class FriendsLuaTests
         Assert.Equal("Zebbe (Zeb#2222)", Str(a, "pending[1].label"));
         Assert.Equal(1000, a.Lua("return pending[1].at").Number);
         Assert.Equal("Al#4444", Str(a, "pending[2].tag")); // waiting behind the popup
+        Assert.Equal(2, a.Lua("return ns.pendingRequestCount()").Number); // the badge's count, without the list
 
         a.Lua("ns.answerFriendRequest(pending[1], 'allow')"); // the one in the popup
         Assert.Equal("CHARACTERTRACKER_FRIEND_REQUEST", Str(a, "hidden[1]"));
@@ -1956,11 +1957,13 @@ public class FriendsLuaTests
         Assert.Equal(2, a.Lua("return #shown").Number); // the next one shows
         Assert.Equal("Al#4444", Str(a, "shown[2].data.tag"));
         Assert.Equal(1, a.Lua("return #ns.pendingRequests()").Number);
+        Assert.Equal(1, a.Lua("return ns.pendingRequestCount()").Number);
         Assert.True(Changes(a) >= 3);
 
         Answer(a, "notnow"); // from the popup: nothing to hide
         Assert.Equal(1, a.Lua("return #hidden").Number);
         Assert.Equal(0, a.Lua("return #ns.pendingRequests()").Number);
+        Assert.Equal(0, a.Lua("return ns.pendingRequestCount()").Number);
     }
 
     [Fact]

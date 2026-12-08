@@ -49,7 +49,7 @@ local EVENTS = {
   "BN_CHAT_MSG_ADDON", "BN_FRIEND_INFO_CHANGED",                                  -- sharing with Battle.net friends
   "QUEST_TURNED_IN", "LOOT_OPENED",                                               -- today's numbers (Today.lua)
   "QUEST_COMPLETE", "LOOT_READY", "LOOT_CLOSED",                                  -- the weekly satchel (Weekly.lua)
-  "NAME_PLATE_UNIT_ADDED", "PLAYER_TARGET_CHANGED", "UPDATE_MOUSEOVER_UNIT",      -- which layer we're on (Layer.lua)
+  -- Which layer we're on: Layer.lua's ns.watchLayer registers its own, only where they tell us anything.
   -- Refresh the character snapshot when these change, while the game has the data.
   "PLAYER_EQUIPMENT_CHANGED", "PLAYER_MONEY", "CURRENCY_DISPLAY_UPDATE", "PLAYER_SPECIALIZATION_CHANGED",
   "TRAIT_CONFIG_UPDATED", "CHARACTER_POINTS_CHANGED", "PLAYER_GUILD_UPDATE",
