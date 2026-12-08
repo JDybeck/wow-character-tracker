@@ -109,8 +109,10 @@ static partial class Format
     }
 
     // A release's notes (CHANGELOG markdown) as plain text for the update banner: no ** or `,
-    // bullets as dots, sub-bullets indented, section headings as plain lines.
-    public static string ReleaseNotes(string markdown) => string.Join("\n", markdown.Trim().Split('\n').Select(line =>
+    // bullets as dots, sub-bullets indented, section headings as plain lines. What the release workflow
+    // adds for the GitHub page only (from a <!-- release-page --> line, or the "Which file?" note of
+    // releases made before that marker) is left out.
+    public static string ReleaseNotes(string markdown) => string.Join("\n", ForTheApp(markdown).Trim().Split('\n').Select(line =>
     {
         line = PlainNotes(line.TrimEnd('\r'));
         if (line.StartsWith("### ", StringComparison.Ordinal)) return line[4..];
@@ -119,8 +121,19 @@ static partial class Format
         return line;
     }));
 
-    // Changelog text without its ** and ` marks.
-    public static string PlainNotes(string text) => text.Replace("**", "").Replace("`", "");
+    static string ForTheApp(string markdown)
+    {
+        var lines = markdown.Split('\n');
+        var cut = Array.FindIndex(lines, l => l.TrimStart().StartsWith("<!-- release-page", StringComparison.Ordinal)
+            || l.TrimStart().StartsWith("**Which file?**", StringComparison.Ordinal));
+        return cut < 0 ? markdown : string.Join("\n", lines[..cut]);
+    }
+
+    // Changelog text without its ** and ` marks, and links as their text.
+    public static string PlainNotes(string text) => MarkdownLink().Replace(text.Replace("**", "").Replace("`", ""), "$1");
+
+    [System.Text.RegularExpressions.GeneratedRegex(@"\[([^\]]+)\]\((?:https?://[^)\s]+)\)")]
+    private static partial System.Text.RegularExpressions.Regex MarkdownLink();
 
     // Copper as gold, silver and copper.
     public static (long Gold, long Silver, long Copper) Coins(long copper) => (copper / 10000, copper / 100 % 100, copper % 100);

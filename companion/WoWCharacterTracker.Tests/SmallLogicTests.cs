@@ -164,6 +164,14 @@ public class RatingTests
             Format.ReleaseNotes("- **Notes in game**: type `/wct note`.\r\n  - Lock it.\r\n\r\nComes with the addon.\r\n"));
 
     [Fact]
+    public void Release_notes_leave_out_the_release_page_part_and_show_links_as_text()
+    {
+        Assert.Equal("• A fix with a guide.", Format.ReleaseNotes(
+            "- A fix with a [guide](https://example.com/a).\r\n\r\n<!-- release-page: the app leaves this out -->\r\n**Which file?** Pick one."));
+        Assert.Equal("• A fix.", Format.ReleaseNotes("- A fix.\r\n\r\n**Which file?** Pick one."));
+    }
+
+    [Fact]
     public void Release_notes_show_section_headings_as_plain_lines() =>
         Assert.Equal("New\n\n• A thing", Format.ReleaseNotes("### New\r\n\r\n- A thing\r\n"));
 
