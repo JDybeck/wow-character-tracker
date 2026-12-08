@@ -122,6 +122,9 @@ sealed class Tracker : IDisposable
         _ = Task.Run(() => SyncAsync()).ContinueWith(_ => { if (!disposed) shots.Start(); });
     }
 
+    // A game started or ended (GameWatcher): the Screenshots channel polls only while this one runs.
+    public void GamesChanged() => shots.GamesChanged();
+
     void OnLiveEntry(Entry e, DateTime shotAt, byte[]? portrait)
     {
         // Forever's characters get their picture from the check-in shot (Retail has real renders).

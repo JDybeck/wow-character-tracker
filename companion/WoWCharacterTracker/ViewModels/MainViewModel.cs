@@ -627,10 +627,15 @@ sealed class MainViewModel : Observable
             }
     }
 
-    // A game started or closed: Home says Playing now or Last played.
+    // A game started or closed: Home says Playing now or Last played, and each tab's Screenshots
+    // channel polls only while its own game runs.
     public void GameStartedOrStopped()
     {
-        foreach (var tab in FlavorTabs) tab.RefreshHome();
+        foreach (var tab in FlavorTabs)
+        {
+            tab.Tracker?.GamesChanged();
+            tab.RefreshHome();
+        }
     }
 
     // The Test buttons on the "What gets posted" page: a sample of that kind of post.
