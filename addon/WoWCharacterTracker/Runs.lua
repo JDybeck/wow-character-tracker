@@ -1,16 +1,20 @@
 -- Dungeon runs: with the app's "Dungeon runs" on (Settings.lua post.run), a 5-player dungeon's boss
 -- kills and loot go into one event, kind "run", and its loot doesn't post on its own (the end boss
--- still does, with its screenshot). A run starts on entering
--- the dungeon and ends a few minutes after its end boss (the boss's loot and rolls come after the
--- kill), on leaving after it, or a while after leaving without it (a corpse run comes back). Kept
--- per character in WoWCharacterTrackerDB.runs, so a /reload or logout inside keeps it going.
+-- still does, with its screenshot). A run starts on entering the dungeon. After its end boss it
+-- goes on while the party stays inside (bosses after the end boss, like Sunken Temple's Avatar of
+-- Hakkar, are often still killed), and ends on leaving, after a quiet while inside, or on logging
+-- out inside a few minutes after the last kill. Without the end boss it ends a while after leaving
+-- (a corpse run comes back). Dying after the end boss and running back is the same run too.
+-- Kept per character in WoWCharacterTrackerDB.runs, so a /reload inside keeps it going. A run that
+-- ended inside isn't followed by a second one for the same visit (WoWCharacterTrackerDB.runsDone).
 -- Fields: instance, seconds, bosses ("Name^Name"), drops ("who~itemId~quality~name^...", who is ""
 -- for this character), cleared, group, groupSize. Its boss and loot events carry run (its id).
 -- Not on Retail, which has Mythic+ runs.
 local ADDON, ns = ...
 
-local LOOT_AFTER = 180 -- after the end boss: loot, rolls and the walk out
-local AWAY = 900       -- out without the end boss: back by then (a corpse run, a summon) is the same run
+local LOOT_AFTER = 180 -- after the end boss: loot and rolls; logging out inside after this ends the run
+local QUIET = 900      -- inside after the end boss with nothing new for this long: done
+local AWAY = 900       -- out without the end boss (or dead): back by then (a corpse run, a summon) is the same run
 local STALE = 7200     -- inside with nothing happening for this long: a new visit
 local MAX_DROPS = 40   -- room in the post
 
@@ -22,6 +26,12 @@ end
 local function runs()
   WoWCharacterTrackerDB.runs = WoWCharacterTrackerDB.runs or {}
   return WoWCharacterTrackerDB.runs
+end
+
+-- Per character: the dungeon whose run ended while still inside it (the rest of that visit is no new run).
+local function done()
+  WoWCharacterTrackerDB.runsDone = WoWCharacterTrackerDB.runsDone or {}
+  return WoWCharacterTrackerDB.runsDone
 end
 
 -- The 5-player dungeon we're in, or nil.
@@ -43,6 +53,7 @@ end
 -- Something happened: the run is alive, and the party is kept while it's there (people leave at the end).
 local function touch(run)
   run.lastAt = time()
+  if run.clearedAt and C_Timer then C_Timer.After(QUIET + 1, function() ns.checkRun() end) end
   if not ns.getGroup then return end
   local group, size = ns.getGroup() -- not "ns.getGroup and ns.getGroup()": that keeps only the first value
   if group and group ~= "" then run.group, run.groupSize = group, size end
@@ -71,15 +82,18 @@ function ns.checkRun(loggingOut)
   if run then
     local inside = here == run.instance
     local dead = UnitIsDeadOrGhost and UnitIsDeadOrGhost("player")
-    if run.clearedAt and (not inside or now - run.clearedAt >= LOOT_AFTER) then
-      finish(guid)
-    elseif (here and not inside) or (inside and now - (run.lastAt or run.startedAt) >= STALE) then
+    local quietFor = now - (run.lastAt or run.startedAt)
+    if (here and not inside) or (inside and quietFor >= STALE) then
       finish(guid) -- another dungeon, or a new visit
     elseif inside then
       run.awayAt = nil
+      if run.clearedAt and (quietFor >= QUIET or (loggingOut and quietFor >= LOOT_AFTER)) then
+        finish(guid)
+        done()[guid] = here -- the rest of this visit is no new run
+      end
     else
       run.awayAt = run.awayAt or now
-      if now - run.awayAt >= AWAY or (loggingOut and not dead) then
+      if (run.clearedAt and not dead) or now - run.awayAt >= AWAY or (loggingOut and not dead) then
         finish(guid)
       elseif C_Timer then
         C_Timer.After(AWAY - (now - run.awayAt) + 1, function() ns.checkRun() end)
@@ -87,7 +101,8 @@ function ns.checkRun(loggingOut)
     end
     run = runs()[guid]
   end
-  if not run and here and wanted() and not loggingOut then
+  if WoWCharacterTrackerDB.runsDone and done()[guid] ~= here then done()[guid] = nil end
+  if not run and here and wanted() and not loggingOut and not (WoWCharacterTrackerDB.runsDone and done()[guid]) then
     runs()[guid] = { id = now, instance = here, startedAt = now, lastAt = now, bosses = {}, drops = {} }
   end
 end
@@ -104,11 +119,8 @@ function ns.runBossDown(name, isEnd)
   local run = active()
   if not run then return nil end
   table.insert(run.bosses, name)
+  if isEnd and not run.clearedAt then run.clearedAt = time() end
   touch(run)
-  if isEnd and not run.clearedAt then
-    run.clearedAt = time()
-    if C_Timer then C_Timer.After(LOOT_AFTER + 1, function() ns.checkRun() end) end
-  end
   return run.id
 end
 
