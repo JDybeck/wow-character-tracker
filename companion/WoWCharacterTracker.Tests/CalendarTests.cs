@@ -69,38 +69,52 @@ public class CalendarTests
     }
 
     [Fact]
-    public void Upcoming_merges_characters_and_shows_one_raid_reset()
+    public void Calendar_lists_sign_ups_once_and_holidays_in_one_line()
     {
         var events = SavedVariables.ReadCalendar(DynValue.NewTable(ReadInLua()));
         events.Add(events[0] with { Guid = "Player-1-B", Status = "tentative" }); // a second character in the guild
         var names = new Dictionary<string, string> { ["Player-1-A"] = "Aria", ["Player-1-B"] = "Bram" };
+        var now = DateTimeOffset.FromUnixTimeSeconds(Now);
 
-        var rows = UpcomingEvents.Build(events, names, DateTimeOffset.FromUnixTimeSeconds(Now));
+        var rows = UpcomingEvents.Build(events, names, now);
 
-        Assert.Equal(["Molten Core", "Guild meeting", "Raid reset", "Feast of Winter Veil"], rows.Select(r => r.Title));
-        Assert.Equal(("Today 19:00", "Guild event · Raid · Aria, Bram"), (rows[0].When, rows[0].Detail)); // two answers: neither shown
-        Assert.Equal(("9", "DEC"), (rows[0].Day, rows[0].Month));
-        Assert.Equal("Guild announcement · Meeting · Aria", rows[1].Detail);
-        Assert.Equal(("Tue 15 Dec 07:00", "Molten Core, Onyxia's Lair"), (rows[2].When, rows[2].Detail));
-        Assert.Equal(("From Wed 16 Dec", "Holiday"), (rows[3].When, rows[3].Detail));
+        // Raid resets and holidays aren't rows.
+        Assert.Equal(["Molten Core", "Guild meeting"], rows.Select(r => r.Title));
+        Assert.Equal(("Today 19:00", "Aria, Bram", ""), (rows[0].When, rows[0].Who, rows[0].Status)); // two answers: neither shown
+        Assert.Equal(("", ""), (rows[1].Status, rows[1].Tone)); // an announcement has nothing to answer
+        Assert.Equal("Holidays: Feast of Winter Veil from Wed 16 Dec", UpcomingEvents.Holidays(events, names, now));
+    }
+
+    [Theory]
+    [InlineData("signedup", "Signed up", "done")]
+    [InlineData("confirmed", "Confirmed", "done")]
+    [InlineData("tentative", "Tentative", "todo")]
+    [InlineData("invited", "Not answered", "todo")]
+    [InlineData("", "Sign up", "todo")]
+    public void Calendar_says_where_each_sign_up_stands(string status, string text, string tone)
+    {
+        var events = new List<CalendarEvent> { new("Player-1-A", "Raid night", "guild", Utc(12, 10, 19), 0, "raid", status) };
+        var row = Assert.Single(UpcomingEvents.Build(events, new Dictionary<string, string> { ["Player-1-A"] = "Aria" }, DateTimeOffset.FromUnixTimeSeconds(Now)));
+        Assert.Equal((text, tone, "Tomorrow 19:00"), (row.Status, row.Tone, row.When));
     }
 
     [Fact]
-    public void Upcoming_shows_an_ongoing_holiday_as_now_and_leaves_out_other_characters()
+    public void Ongoing_holidays_come_first_and_other_characters_are_left_out()
     {
         var events = new List<CalendarEvent>
         {
+            new("Player-1-A", "Fishing Extravaganza", "holiday", Utc(12, 20, 14), Utc(12, 20, 16), "", ""),
+            new("Player-1-A", "Darkmoon Faire", "holiday", Utc(12, 14, 6), Utc(12, 21, 6), "", ""),
             new("Player-1-A", "Feast of Winter Veil", "holiday", Utc(12, 16, 6), Utc(1, 2, 6), "", ""),
-            new("Player-1-A", "Raid night", "invite", Utc(12, 20, 19), 0, "raid", "signedup"),
+            new("Player-1-A", "Lunar Festival", "holiday", Utc(1, 20, 6), Utc(1, 30, 6), "", ""), // over a week out
             new("Player-1-Gone", "Removed character's raid", "invite", Utc(12, 20, 19), 0, "raid", ""),
         };
         var names = new Dictionary<string, string> { ["Player-1-A"] = "Aria" };
+        var now = new DateTimeOffset(2026, 12, 18, 12, 0, 0, TimeSpan.Zero);
 
-        var rows = UpcomingEvents.Build(events, names, new DateTimeOffset(2026, 12, 20, 12, 0, 0, TimeSpan.Zero));
-
-        Assert.Equal(["Feast of Winter Veil", "Raid night"], rows.Select(r => r.Title));
-        Assert.Equal(("NOW", "", "Until Sat 2 Jan"), (rows[0].Day, rows[0].Month, rows[0].When));
-        Assert.Equal("Invite · Raid · Signed up · Aria", rows[1].Detail);
+        Assert.Empty(UpcomingEvents.Build(events, names, now));
+        Assert.Equal("Holidays: Darkmoon Faire until Mon 21 Dec · Feast of Winter Veil until Sat 2 Jan · Fishing Extravaganza from Sun 20 Dec",
+            UpcomingEvents.Holidays(events, names, now));
     }
 
     [Fact]

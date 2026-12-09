@@ -53,18 +53,24 @@ sealed class HomeViewModel(Flavor flavor, GameLookup lookup) : Observable
     public ObservableCollection<CharacterRow> Friends { get; } = [];
     public bool HasFriends => Friends.Count > 0;
 
-    // What's coming up in your characters' game calendars (UpcomingEvents): guild events, invites,
-    // holidays and the next raid reset. As fresh as the last /reload or logout of each character.
+    // The Calendar card (UpcomingEvents): your characters' guild events and invites with their
+    // sign-ups, and one line of holidays. As fresh as the last /reload or logout of each character.
     public ObservableCollection<UpcomingEvent> Upcoming { get; } = [];
     public bool HasUpcoming => Upcoming.Count > 0;
+    string holidaysText = "";
+    public string HolidaysText { get => holidaysText; private set => Set(ref holidaysText, value); }
+    public bool HasCalendar => HasUpcoming || holidaysText.Length > 0;
 
     public void Show(IReadOnlyList<CharacterRow> rows, IReadOnlyList<Entry> events, IReadOnlyList<DayTotals> days, IReadOnlySet<string> sent, bool gameRunning,
         IEnumerable<CharacterRow> friends, IReadOnlyList<CalendarEvent>? calendar = null)
     {
         Upcoming.Clear();
         var names = rows.GroupBy(r => r.Guid).ToDictionary(g => g.Key, g => g.First().FullName);
-        foreach (var u in UpcomingEvents.Build(calendar ?? [], names, DateTimeOffset.Now)) Upcoming.Add(u);
+        var now = DateTimeOffset.Now;
+        foreach (var u in UpcomingEvents.Build(calendar ?? [], names, now)) Upcoming.Add(u);
+        HolidaysText = UpcomingEvents.Holidays(calendar ?? [], names, now);
         Raise(nameof(HasUpcoming));
+        Raise(nameof(HasCalendar));
 
         Friends.Clear();
         foreach (var f in LatestFriends(friends, FriendsShown))

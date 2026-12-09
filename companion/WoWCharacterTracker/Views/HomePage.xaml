@@ -332,35 +332,38 @@
         </StackPanel>
       </Border>
 
-      <!-- What's coming up in the game calendar (only when there's something): a date chip, the event,
-           and when and for whom. Fresh as of each character's last /reload or logout. -->
-      <Border Style="{StaticResource CardBorder}" Padding="22,14" Margin="0,16,0,0" Visibility="{Binding HasUpcoming, Converter={StaticResource Visible}}">
+      <!-- Calendar (only when there's something): one line per guild event or invite, when, the name, which of
+           your characters and the sign-up ("Signed up" green, "Sign up" amber), then holidays in one line.
+           Fresh as of each character's last /reload or logout. -->
+      <Border Style="{StaticResource CardBorder}" Padding="22,12" Margin="0,16,0,0" Visibility="{Binding HasCalendar, Converter={StaticResource Visible}}">
         <StackPanel>
-          <TextBlock Style="{StaticResource FactLabel}" Text="UPCOMING" Margin="0,0,0,8"
+          <TextBlock Style="{StaticResource FactLabel}" Text="CALENDAR" Margin="0,0,0,6"
                      ToolTip="From the game's calendar. Changes reach the app when you /reload or log out."/>
           <ItemsControl ItemsSource="{Binding Upcoming}" Focusable="False">
             <ItemsControl.ItemTemplate>
               <DataTemplate>
-                <DockPanel Margin="0,0,0,8">
-                  <Border DockPanel.Dock="Left" Width="40" Height="40" Margin="0,0,12,0" CornerRadius="8"
-                          Background="{DynamicResource CardHeader}" BorderBrush="{DynamicResource Line}" BorderThickness="1">
-                    <StackPanel VerticalAlignment="Center">
-                      <TextBlock Text="{Binding Day}" FontSize="15" FontWeight="SemiBold" Foreground="White" HorizontalAlignment="Center"/>
-                      <TextBlock Text="{Binding Month}" FontSize="9" Foreground="{StaticResource Dim}" HorizontalAlignment="Center"
-                                 Visibility="{Binding Month, Converter={StaticResource VisibleIfSet}}"/>
-                    </StackPanel>
-                  </Border>
-                  <TextBlock DockPanel.Dock="Right" Text="{Binding When}" FontSize="12" Foreground="{StaticResource TextSoft}"
-                             VerticalAlignment="Center" Margin="8,0,0,0"/>
-                  <StackPanel VerticalAlignment="Center">
-                    <TextBlock Text="{Binding Title}" FontSize="13" FontWeight="SemiBold" Foreground="{StaticResource Text}" TextTrimming="CharacterEllipsis"/>
-                    <TextBlock Text="{Binding Detail}" FontSize="11" Foreground="{StaticResource Dim}" TextTrimming="CharacterEllipsis"
-                               Visibility="{Binding Detail, Converter={StaticResource VisibleIfSet}}"/>
-                  </StackPanel>
+                <DockPanel Margin="0,2">
+                  <TextBlock DockPanel.Dock="Left" Width="118" Text="{Binding When}" FontSize="12" Foreground="{StaticResource TextSoft}" VerticalAlignment="Center"/>
+                  <TextBlock x:Name="Status" DockPanel.Dock="Right" Text="{Binding Status}" FontSize="12" Foreground="{StaticResource Dim}" VerticalAlignment="Center" Margin="8,0,0,0"
+                             Visibility="{Binding Status, Converter={StaticResource VisibleIfSet}}"/>
+                  <TextBlock FontSize="13" TextTrimming="CharacterEllipsis" VerticalAlignment="Center">
+                    <Run Text="{Binding Title, Mode=OneWay}" FontWeight="SemiBold" Foreground="{StaticResource Text}"/><Run Text="  "/><Run Text="{Binding Who, Mode=OneWay}" FontSize="11" Foreground="{StaticResource Dim}"/>
+                  </TextBlock>
                 </DockPanel>
+                <DataTemplate.Triggers>
+                  <DataTrigger Binding="{Binding IsDone}" Value="True">
+                    <Setter TargetName="Status" Property="Foreground" Value="{StaticResource Green}"/>
+                    <Setter TargetName="Status" Property="Text" Value="{Binding Status, StringFormat='&#x2713; {0}'}"/>
+                  </DataTrigger>
+                  <DataTrigger Binding="{Binding IsTodo}" Value="True">
+                    <Setter TargetName="Status" Property="Foreground" Value="{StaticResource Amber}"/>
+                  </DataTrigger>
+                </DataTemplate.Triggers>
               </DataTemplate>
             </ItemsControl.ItemTemplate>
           </ItemsControl>
+          <TextBlock Text="{Binding HolidaysText}" FontSize="11" Foreground="{StaticResource Dim}" TextWrapping="Wrap" Margin="0,6,0,0"
+                     Visibility="{Binding HolidaysText, Converter={StaticResource VisibleIfSet}}"/>
         </StackPanel>
       </Border>
 
