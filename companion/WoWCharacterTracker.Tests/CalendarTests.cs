@@ -131,6 +131,19 @@ public class CalendarTests
         Assert.Null(UpcomingEvents.HolidayIcon("Children's Week"));
     }
 
+    // A holiday's name links to Wowhead's search in the right game: Forever's pages, or the main site for Retail.
+    [Fact]
+    public void Holidays_link_to_wowhead_for_the_game()
+    {
+        var events = new List<CalendarEvent> { new("Player-1-A", "Darkmoon Faire", "holiday", Utc(12, 9, 6), Utc(12, 14, 6), "", "") };
+        var names = new Dictionary<string, string> { ["Player-1-A"] = "Aria" };
+        var now = DateTimeOffset.FromUnixTimeSeconds(Now);
+        Assert.Equal("https://www.wowhead.com/forever/search?q=Darkmoon%20Faire",
+            Assert.Single(UpcomingEvents.Holidays(events, names, now, Flavors.Forever.WowheadPath)).Url);
+        Assert.Equal("https://www.wowhead.com/search?q=Darkmoon%20Faire",
+            Assert.Single(UpcomingEvents.Holidays(events, names, now, Flavors.Retail.WowheadPath)).Url);
+    }
+
     [Fact]
     public void Nothing_is_saved_before_the_server_answers()
     {

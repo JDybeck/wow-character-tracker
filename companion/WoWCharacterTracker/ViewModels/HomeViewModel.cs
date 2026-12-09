@@ -1,4 +1,5 @@
 ﻿using System.Collections.ObjectModel;
+using System.Windows.Input;
 
 namespace WoWCharacterTracker.ViewModels;
 
@@ -60,6 +61,8 @@ sealed class HomeViewModel(Flavor flavor, GameLookup lookup) : Observable
     public ObservableCollection<HolidayRow> Holidays { get; } = [];
     public bool HasHolidays => Holidays.Count > 0;
     public bool HasCalendar => HasUpcoming || HasHolidays;
+    // A holiday's name opens it on Wowhead (the calendar list is a popup, out of reach of the window's commands).
+    public ICommand OpenHolidayCommand { get; } = new RelayCommand(p => Browser.Open(p as string));
     // The strip in the tab row shows the next event, its sign-up ticked when it's settled.
     public UpcomingEvent? NextEvent => Upcoming.FirstOrDefault();
     public string NextStatus => NextEvent is { Status.Length: > 0 } e ? (e.IsDone ? "\u2713 " : "") + e.Status : "";
@@ -72,7 +75,7 @@ sealed class HomeViewModel(Flavor flavor, GameLookup lookup) : Observable
         var now = DateTimeOffset.Now;
         foreach (var u in UpcomingEvents.Build(calendar ?? [], names, now)) Upcoming.Add(u);
         Holidays.Clear();
-        foreach (var holiday in UpcomingEvents.Holidays(calendar ?? [], names, now)) Holidays.Add(holiday);
+        foreach (var holiday in UpcomingEvents.Holidays(calendar ?? [], names, now, flavor.WowheadPath)) Holidays.Add(holiday);
         Raise(nameof(HasUpcoming));
         Raise(nameof(HasHolidays));
         Raise(nameof(NextEvent));

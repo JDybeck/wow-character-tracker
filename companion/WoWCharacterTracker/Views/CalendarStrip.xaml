@@ -130,7 +130,22 @@
                             </Image>
                           </Grid>
                           <TextBlock x:Name="When" DockPanel.Dock="Right" Text="{Binding When}" FontSize="{StaticResource FontSmall}" Foreground="{StaticResource TextSoft}" VerticalAlignment="Center" Margin="8,0,0,0"/>
-                          <TextBlock Text="{Binding Title}" FontSize="{StaticResource FontBody}" Foreground="{StaticResource Text}" TextTrimming="CharacterEllipsis" VerticalAlignment="Center"/>
+                          <!-- The name opens the holiday on Wowhead, in this game's version. -->
+                          <TextBlock FontSize="{StaticResource FontBody}" TextTrimming="CharacterEllipsis" VerticalAlignment="Center">
+                            <Hyperlink Command="{Binding DataContext.OpenHolidayCommand, ElementName=Strip}" CommandParameter="{Binding Url}"
+                                       ToolTip="Open on Wowhead" Cursor="Hand" Foreground="{StaticResource Text}" TextDecorations="{x:Null}">
+                              <Hyperlink.Style>
+                                <Style TargetType="Hyperlink">
+                                  <Style.Triggers>
+                                    <Trigger Property="IsMouseOver" Value="True">
+                                      <Setter Property="TextDecorations" Value="Underline"/>
+                                    </Trigger>
+                                  </Style.Triggers>
+                                </Style>
+                              </Hyperlink.Style>
+                              <Run Text="{Binding Title, Mode=OneWay}"/>
+                            </Hyperlink>
+                          </TextBlock>
                         </DockPanel>
                         <DataTemplate.Triggers>
                           <DataTrigger Binding="{Binding IsNow}" Value="True">
