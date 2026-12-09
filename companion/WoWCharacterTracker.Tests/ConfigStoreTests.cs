@@ -43,12 +43,19 @@ public sealed class ConfigStoreTests : IDisposable
     [Fact]
     public void Todays_config_loads_unchanged()
     {
+        // 0.46.1's file gets the PvP death screenshot box once (HasPvpDiedShot); after that it's today's.
         File.WriteAllText(ConfigFile, Fixture);
+        var first = new ConfigStore(dir.FullName);
+        first.Load();
+        first.Flush();
+        var today = File.ReadAllText(ConfigFile);
+        Assert.Contains("\"HasPvpDiedShot\": true", today);
+
         var store = new ConfigStore(dir.FullName);
         var config = store.Load();
         store.Flush();
-        Assert.Equal(Fixture, File.ReadAllText(ConfigFile)); // nothing to move over, so not written
-        Assert.Equal(Lf(Fixture), Lf(Encoding.UTF8.GetString(OldSave(config))));
+        Assert.Equal(today, File.ReadAllText(ConfigFile)); // nothing to move over, so not written
+        Assert.Equal(Lf(today), Lf(Encoding.UTF8.GetString(OldSave(config))));
         Assert.Equal(["Guild \u00d6", "Friends & \"family\""], config.Webhooks.Select(w => w.Name));
         Assert.Equal(["Alts", "Main"], config.TagsOf("Player-1-0000000B"));
         Assert.Equal(["a1"], config.For(Flavors.Retail).ActiveWebhookIds!);
