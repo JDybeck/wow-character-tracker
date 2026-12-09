@@ -12,8 +12,7 @@ sealed record UpcomingEvent(string Title, string When, string Who, string Status
 
 // A holiday under the Calendar card's events: "Darkmoon Faire", "Until Mon 14 Dec", with a related
 // icon from Wowhead where there is one (else the card's calendar glyph). IsNow: it's on right now.
-// Url: Wowhead's search for it in this game's version (forever/ or the main site for Retail), which lists the event.
-sealed record HolidayRow(string Title, string When, string? IconUrl, bool IsNow, string Url = "");
+sealed record HolidayRow(string Title, string When, string? IconUrl, bool IsNow);
 
 // The game calendar's events of your characters (Calendar.lua, saved per character) for Home's
 // Calendar card. It's about what to sign up for or has been signed up for: guild events, invites
@@ -51,8 +50,7 @@ static class UpcomingEvents
     }
 
     // The holidays on now (first) or starting within a week, each once.
-    // wowheadPath: the game's part of Wowhead links (Flavor.WowheadPath: "forever/", "" for Retail).
-    public static List<HolidayRow> Holidays(IEnumerable<CalendarEvent> events, IReadOnlyDictionary<string, string> names, DateTimeOffset now, string wowheadPath = "")
+    public static List<HolidayRow> Holidays(IEnumerable<CalendarEvent> events, IReadOnlyDictionary<string, string> names, DateTimeOffset now)
     {
         var at = now.ToUnixTimeSeconds();
         return [.. Live(events, names, at)
@@ -60,14 +58,8 @@ static class UpcomingEvents
             .GroupBy(e => (e.Title, e.Starts)).Select(g => g.First())
             .OrderBy(e => e.Starts > at).ThenBy(e => e.Starts > at ? e.Starts : e.Ends)
             .Take(HolidaysShown)
-            .Select(e => new HolidayRow(e.Title, HolidayWhen(e, now), HolidayIcon(e.Title) is { } icon ? Wowhead.IconUrl(icon) : null, e.Starts <= at,
-                HolidayUrl(e.Title, wowheadPath)))];
+            .Select(e => new HolidayRow(e.Title, HolidayWhen(e, now), HolidayIcon(e.Title) is { } icon ? Wowhead.IconUrl(icon) : null, e.Starts <= at))];
     }
-
-    // Wowhead has a page per holiday, but its ids aren't in the game's calendar: its search finds the
-    // holiday among that game version's events.
-    internal static string HolidayUrl(string title, string wowheadPath) =>
-        $"https://www.wowhead.com/{wowheadPath}search?q={Uri.EscapeDataString(title)}";
 
     // On now: "Until Mon 14 Dec", or "Now until 16:00" for a short one. Coming: "Sun 13 Dec 14:00-16:00"
     // for a short one, else "Tue 15 Dec - Sat 2 Jan". Without an end: "Now", "From Tue 15 Dec".
