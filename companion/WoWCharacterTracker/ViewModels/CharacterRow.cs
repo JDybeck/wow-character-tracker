@@ -378,6 +378,7 @@ sealed class CharacterRow : Observable
     public string? Tag => IsTest ? "TEST" : Dead ? "DEAD" : Hardcore ? "HARDCORE" : null;
 
     public SolidColorBrush ClassBrush => ClassColors.Brush(ClassColors.For(ClassFile));
+    public SolidColorBrush ClassTextBrush => ClassColors.Text(ClassBrush); // for the name and initial (ClassColors.Text)
     public SolidColorBrush ClassSoftBrush => ClassColors.Brush(ClassColors.For(ClassFile), 0x26);
 
     // "Alliance", "Horde" or "" (Factions.Of): the row's edge, the crest on the portrait, the details' glow.

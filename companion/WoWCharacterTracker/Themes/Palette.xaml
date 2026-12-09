@@ -1,16 +1,27 @@
-﻿<!-- Colors and fonts. Theme.cs recolors the themed brushes per game tab, so use those with DynamicResource. -->
+﻿<!-- The design tokens: colors, fonts, the type scale and corner radii. Views and styles take every
+     color, text size and corner from here (ThemeTests). Theme.cs recolors the themed brushes per game
+     tab, so use those with DynamicResource; the others don't change and can be StaticResource. -->
 <ResourceDictionary xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
              xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
              xmlns:local="clr-namespace:WoWCharacterTracker"
              xmlns:ui="clr-namespace:WoWCharacterTracker.Ui"
              xmlns:vm="clr-namespace:WoWCharacterTracker.ViewModels"
-             xmlns:infra="clr-namespace:WoWCharacterTracker.Infrastructure">
+             xmlns:infra="clr-namespace:WoWCharacterTracker.Infrastructure"
+             xmlns:sys="clr-namespace:System;assembly=mscorlib">
 
   <!-- Palette (slate dark, like the mockup) -->
   <SolidColorBrush x:Key="Bg" Color="#020617"/>
   <SolidColorBrush x:Key="Card" Color="#0A1121"/>
   <SolidColorBrush x:Key="CardHeader" Color="#0F172A"/>
   <SolidColorBrush x:Key="Line" Color="#1E293B"/>
+  <!-- One step lighter than Line: chip and text box edges, a button's hover. Themes take it as far
+       past their Line as Line is past their Card. -->
+  <SolidColorBrush x:Key="Line2" Color="#334155"/>
+  <SolidColorBrush x:Key="Line2Soft" Color="#80334155"/>
+  <!-- A pill or tooltip over a card: Line, nearly solid. -->
+  <SolidColorBrush x:Key="Raised" Color="#CC1E293B"/>
+  <!-- The see-through panel behind a page's filters (Characters, Friends): CardHeader at 40%. -->
+  <SolidColorBrush x:Key="HeaderSoft" Color="#660F172A"/>
   <SolidColorBrush x:Key="LineSoft" Color="#801E293B"/>
   <SolidColorBrush x:Key="Hover" Color="#4D1E293B"/>
   <SolidColorBrush x:Key="Selected" Color="#991E293B"/>
@@ -18,7 +29,9 @@
   <SolidColorBrush x:Key="TextSoft" Color="#CBD5E1"/>
   <SolidColorBrush x:Key="Muted" Color="#94A3B8"/>
   <SolidColorBrush x:Key="Dim" Color="#8492A6"/> <!-- 4.6:1 or more on every theme's cards (text needs 4.5) -->
+  <!-- Faint and Ghost are for icons and edges (3:1 is enough there), not words: 2.5:1 and 4:1 on a card. -->
   <SolidColorBrush x:Key="Faint" Color="#475569"/>
+  <SolidColorBrush x:Key="Ghost" Color="#64748B"/>
   <SolidColorBrush x:Key="Blue" Color="#2563EB"/>
   <SolidColorBrush x:Key="BlueHover" Color="#3B82F6"/>
   <SolidColorBrush x:Key="Indigo" Color="#818CF8"/>
@@ -28,7 +41,17 @@
   <SolidColorBrush x:Key="GreenSoft" Color="#2622C55E"/>
   <SolidColorBrush x:Key="Amber" Color="#FBBF24"/>
   <SolidColorBrush x:Key="AmberSoft" Color="#26F59E0B"/>
+  <SolidColorBrush x:Key="AmberTint" Color="#33FBBF24"/>
+  <SolidColorBrush x:Key="AmberLine" Color="#99FBBF24"/>
+  <SolidColorBrush x:Key="Orange" Color="#FB923C"/>
+  <!-- Red: errors, deaths, removing things. The same on every theme, so it always reads as a warning. -->
   <SolidColorBrush x:Key="Red" Color="#F87171"/>
+  <SolidColorBrush x:Key="RedText" Color="#FCA5A5"/>
+  <SolidColorBrush x:Key="RedSoft" Color="#33F87171"/>
+  <SolidColorBrush x:Key="RedEdge" Color="#80F87171"/>
+  <SolidColorBrush x:Key="RedVeil" Color="#66E53935"/>
+  <SolidColorBrush x:Key="RedLine" Color="#B91C1C"/>
+  <SolidColorBrush x:Key="RedFill" Color="#7F1D1D"/>
   <SolidColorBrush x:Key="InfoText" Color="#60A5FA"/>
   <!-- Accent shades. Theme.cs recolors these (and the backgrounds above) per game tab. -->
   <SolidColorBrush x:Key="BlueSoft" Color="#332563EB"/>
@@ -42,6 +65,9 @@
   <SolidColorBrush x:Key="IndigoTextBright" Color="#E0E7FF"/>
   <SolidColorBrush x:Key="IndigoPanel" Color="#33312E81"/>
   <SolidColorBrush x:Key="IndigoLineSoft" Color="#4D6366F1"/>
+  <!-- The item level pill on a character row. -->
+  <SolidColorBrush x:Key="BlueBadge" Color="#4D1E3A8A"/>
+  <SolidColorBrush x:Key="BlueBadgeLine" Color="#801D4ED8"/>
   <!-- Character row frames (Theme.cs sets these from the tab's accent). -->
   <SolidColorBrush x:Key="Frame" Color="#592563EB"/>
   <SolidColorBrush x:Key="FrameStrong" Color="#B33B82F6"/>
@@ -49,6 +75,31 @@
   <!-- The keyboard focus ring (Controls.xaml's FocusRingBorder). Theme.cs sets it to the theme's
        lightest accent tint: 3:1 or more on the page, the cards and a filled accent (ThemeTests). -->
   <SolidColorBrush x:Key="FocusRing" Color="#DBEAFE"/>
+
+  <!-- See-through black and white: they darken or lighten whatever theme is under them. -->
+  <SolidColorBrush x:Key="Shade" Color="#33000000"/> <!-- behind item icons -->
+  <SolidColorBrush x:Key="Scrim" Color="#B3000000"/> <!-- under the setup helper -->
+  <SolidColorBrush x:Key="Glint" Color="#1AFFFFFF"/> <!-- the rim of a class circle -->
+  <SolidColorBrush x:Key="Track" Color="#26FFFFFF"/> <!-- the empty part of a bar, an icon's rim -->
+  <SolidColorBrush x:Key="Glass" Color="#33FFFFFF"/> <!-- a key cap, a swatch's rim -->
+
+  <!-- The type scale. 11 is the smallest text (PR 153); 24 and 34 are display sizes (big numbers,
+       the hero name, empty-state icons). Icon glyphs keep their own sizes, picked to sit with the
+       text next to them. -->
+  <sys:Double x:Key="FontCaption">11</sys:Double>
+  <sys:Double x:Key="FontSmall">12</sys:Double>
+  <sys:Double x:Key="FontBody">13</sys:Double>
+  <sys:Double x:Key="FontHeading">15</sys:Double>
+  <sys:Double x:Key="FontTitle">20</sys:Double>
+  <sys:Double x:Key="FontDisplay">24</sys:Double>
+  <sys:Double x:Key="FontHero">34</sys:Double>
+
+  <!-- Corner radii: small boxes and icons, buttons and inputs, panels and tabs, cards and chips.
+       A circle is half its size; corners rounded on some sides only use these values ("12,12,0,0"). -->
+  <CornerRadius x:Key="RadiusS">4</CornerRadius>
+  <CornerRadius x:Key="RadiusM">8</CornerRadius>
+  <CornerRadius x:Key="RadiusL">10</CornerRadius>
+  <CornerRadius x:Key="RadiusXL">12</CornerRadius>
 
   <FontFamily x:Key="Icons">Segoe Fluent Icons, Segoe MDL2 Assets</FontFamily>
   <FontFamily x:Key="Mono">Cascadia Mono, Consolas</FontFamily>

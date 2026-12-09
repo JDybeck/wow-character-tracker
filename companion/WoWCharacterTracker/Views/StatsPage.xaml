@@ -8,7 +8,7 @@
   <UserControl.Resources>
     <!-- A name: yours in the accent color. -->
     <Style x:Key="WhoText" TargetType="TextBlock">
-      <Setter Property="FontSize" Value="13"/>
+      <Setter Property="FontSize" Value="{StaticResource FontBody}"/>
       <Setter Property="FontWeight" Value="SemiBold"/>
       <Setter Property="Foreground" Value="{StaticResource TextSoft}"/>
       <Setter Property="TextTrimming" Value="CharacterEllipsis"/>
@@ -24,20 +24,20 @@
       <Border Style="{StaticResource PanelBorder}" Margin="8" Padding="16,12">
         <StackPanel>
           <StackPanel Orientation="Horizontal" Margin="0,0,0,8">
-            <TextBlock Style="{StaticResource Icon}" Text="{Binding Glyph}" FontSize="13" Foreground="{DynamicResource BlueText}" Margin="0,0,8,0"/>
-            <TextBlock Text="{Binding Title}" FontSize="13" FontWeight="SemiBold" Foreground="White"/>
+            <TextBlock Style="{StaticResource Icon}" Text="{Binding Glyph}" FontSize="{StaticResource FontBody}" Foreground="{DynamicResource BlueText}" Margin="0,0,8,0"/>
+            <TextBlock Text="{Binding Title}" FontSize="{StaticResource FontBody}" FontWeight="SemiBold" Foreground="White"/>
           </StackPanel>
           <ItemsControl ItemsSource="{Binding Rows}" Focusable="False">
             <ItemsControl.ItemTemplate>
               <DataTemplate DataType="{x:Type vm:ScoreRow}">
                 <Border x:Name="Row" BorderBrush="{DynamicResource Line}" BorderThickness="0" Padding="0,3">
                   <DockPanel>
-                    <TextBlock DockPanel.Dock="Left" Width="20" Text="{Binding RankText}" FontSize="13" Foreground="{StaticResource Dim}" VerticalAlignment="Top"/>
-                    <TextBlock x:Name="Value" DockPanel.Dock="Right" Text="{Binding Value}" FontSize="13" FontWeight="SemiBold" Foreground="{StaticResource TextSoft}"
+                    <TextBlock DockPanel.Dock="Left" Width="20" Text="{Binding RankText}" FontSize="{StaticResource FontBody}" Foreground="{StaticResource Dim}" VerticalAlignment="Top"/>
+                    <TextBlock x:Name="Value" DockPanel.Dock="Right" Text="{Binding Value}" FontSize="{StaticResource FontBody}" FontWeight="SemiBold" Foreground="{StaticResource TextSoft}"
                                VerticalAlignment="Top" Margin="8,0,0,0"/>
                     <StackPanel>
                       <TextBlock Text="{Binding Name}" Style="{StaticResource WhoText}"/>
-                      <TextBlock Text="{Binding Detail}" FontSize="11" Foreground="{StaticResource Dim}" TextTrimming="CharacterEllipsis"
+                      <TextBlock Text="{Binding Detail}" FontSize="{StaticResource FontCaption}" Foreground="{StaticResource Dim}" TextTrimming="CharacterEllipsis"
                                  Visibility="{Binding HasDetail, Converter={StaticResource Visible}}"/>
                     </StackPanel>
                   </DockPanel>
@@ -59,13 +59,13 @@
           <Border BorderBrush="{DynamicResource Line}" BorderThickness="0,1,0,0" Margin="0,4,0,0" Padding="0,7,0,0"
                   Visibility="{Binding HasTotal, Converter={StaticResource Visible}}">
             <DockPanel>
-              <TextBlock DockPanel.Dock="Right" Text="{Binding Total}" FontSize="13" FontWeight="SemiBold" Foreground="White" Margin="8,0,0,0"/>
-              <TextBlock Text="Total" FontSize="13" FontWeight="SemiBold" Foreground="{StaticResource Muted}" Margin="20,0,0,0"/>
+              <TextBlock DockPanel.Dock="Right" Text="{Binding Total}" FontSize="{StaticResource FontBody}" FontWeight="SemiBold" Foreground="White" Margin="8,0,0,0"/>
+              <TextBlock Text="Total" FontSize="{StaticResource FontBody}" FontWeight="SemiBold" Foreground="{StaticResource Muted}" Margin="20,0,0,0"/>
             </DockPanel>
           </Border>
           <Button Style="{StaticResource GhostButton}" HorizontalAlignment="Left" Padding="0,2" Margin="0,6,0,0"
                   Command="{Binding ToggleCommand}" Visibility="{Binding HasMore, Converter={StaticResource Visible}}">
-            <TextBlock Text="{Binding ToggleText}" FontSize="12" Foreground="{DynamicResource BlueText}"/>
+            <TextBlock Text="{Binding ToggleText}" FontSize="{StaticResource FontSmall}" Foreground="{DynamicResource BlueText}"/>
           </Button>
         </StackPanel>
       </Border>
@@ -103,12 +103,12 @@
           </Border>
           <StackPanel>
             <TextBlock Style="{StaticResource FactLabel}" Text="{Binding PeriodLabel}"/>
-            <TextBlock Text="{Binding PeriodText}" FontSize="12" Foreground="{StaticResource Dim}" TextWrapping="Wrap" Margin="0,2,0,0"/>
+            <TextBlock Text="{Binding PeriodText}" FontSize="{StaticResource FontSmall}" Foreground="{StaticResource Dim}" TextWrapping="Wrap" Margin="0,2,0,0"/>
           </StackPanel>
         </DockPanel>
 
         <TextBlock Text="{Binding EmptyText}"
-                   FontSize="13" Foreground="{StaticResource Dim}" TextWrapping="Wrap" Margin="0,24,0,0"
+                   FontSize="{StaticResource FontBody}" Foreground="{StaticResource Dim}" TextWrapping="Wrap" Margin="0,24,0,0"
                    Visibility="{Binding HasBoards, Converter={StaticResource Hidden}}"/>
 
         <StackPanel Visibility="{Binding HasBoards, Converter={StaticResource Visible}}">
@@ -121,12 +121,12 @@
               <DataTemplate DataType="{x:Type vm:PodiumPlace}">
                 <StackPanel Width="210" Margin="8,0" VerticalAlignment="Bottom">
                   <TextBlock x:Name="Crown" Text="MVP" Style="{StaticResource FactLabel}" HorizontalAlignment="Center" Foreground="{StaticResource Amber}" Visibility="Collapsed"/>
-                  <TextBlock Text="{Binding Name}" Style="{StaticResource WhoText}" FontSize="16" HorizontalAlignment="Center"/>
-                  <TextBlock Text="{Binding PointsText}" FontSize="12" Foreground="{StaticResource Muted}" HorizontalAlignment="Center"/>
-                  <TextBlock Text="{Binding WonText}" FontSize="11" Foreground="{StaticResource Dim}" HorizontalAlignment="Center" TextAlignment="Center"
+                  <TextBlock Text="{Binding Name}" Style="{StaticResource WhoText}" FontSize="{StaticResource FontHeading}" HorizontalAlignment="Center"/>
+                  <TextBlock Text="{Binding PointsText}" FontSize="{StaticResource FontSmall}" Foreground="{StaticResource Muted}" HorizontalAlignment="Center"/>
+                  <TextBlock Text="{Binding WonText}" FontSize="{StaticResource FontCaption}" Foreground="{StaticResource Dim}" HorizontalAlignment="Center" TextAlignment="Center"
                              TextWrapping="Wrap" Margin="0,2,0,6"/>
                   <Border x:Name="Step" Height="{Binding Height}" CornerRadius="8,8,0,0" Background="{DynamicResource IndigoMid}" Opacity="0.55">
-                    <TextBlock Text="{Binding RankText}" FontSize="26" FontWeight="Bold" Foreground="White" HorizontalAlignment="Center" VerticalAlignment="Center"/>
+                    <TextBlock Text="{Binding RankText}" FontSize="{StaticResource FontDisplay}" FontWeight="Bold" Foreground="White" HorizontalAlignment="Center" VerticalAlignment="Center"/>
                   </Border>
                 </StackPanel>
                 <DataTemplate.Triggers>
@@ -140,7 +140,7 @@
             </ItemsControl.ItemTemplate>
           </ItemsControl>
           <Border BorderBrush="{DynamicResource Line}" BorderThickness="0,1,0,0"/>
-          <TextBlock Text="{Binding YourPlace}" FontSize="12" Foreground="{DynamicResource BlueText}" HorizontalAlignment="Center" Margin="0,8,0,0"
+          <TextBlock Text="{Binding YourPlace}" FontSize="{StaticResource FontSmall}" Foreground="{DynamicResource BlueText}" HorizontalAlignment="Center" Margin="0,8,0,0"
                      Visibility="{Binding HasYourPlace, Converter={StaticResource Visible}}"/>
 
           <!-- A board per stat: three columns, each stacking on its own. -->

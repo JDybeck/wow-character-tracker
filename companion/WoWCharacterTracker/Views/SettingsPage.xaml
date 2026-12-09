@@ -9,7 +9,7 @@
   <UserControl.Resources>
     <Style x:Key="OptionTitle" TargetType="TextBlock">
       <Setter Property="FontWeight" Value="SemiBold"/>
-      <Setter Property="FontSize" Value="13"/>
+      <Setter Property="FontSize" Value="{StaticResource FontBody}"/>
       <Setter Property="Foreground" Value="{StaticResource Text}"/>
     </Style>
     <Style x:Key="Option" TargetType="CheckBox" BasedOn="{StaticResource {x:Type CheckBox}}">
@@ -20,7 +20,7 @@
   <Border Style="{StaticResource CardBorder}">
     <ScrollViewer VerticalScrollBarVisibility="Auto">
       <StackPanel Margin="26,22" MaxWidth="900" HorizontalAlignment="Left">
-        <TextBlock Text="Settings" FontSize="18" FontWeight="SemiBold" Foreground="White"/>
+        <TextBlock Text="Settings" FontSize="{StaticResource FontTitle}" FontWeight="SemiBold" Foreground="White"/>
         <TextBlock Style="{StaticResource Hint}" Margin="0,4,0,18" Text="How the app runs, and what the addon does in game. What gets shared lives on the Sharing tab."/>
 
         <Grid>
@@ -47,7 +47,7 @@
                 <TextBlock Style="{StaticResource OptionTitle}" Text="Install updates automatically"/>
               </CheckBox>
               <!-- App version: standard (.NET inside) or lite (uses .NET 10 on the PC). UpdatesViewModel. -->
-              <Border DataContext="{Binding Updates}" Padding="12,10" Margin="0,0,0,12" CornerRadius="8" BorderThickness="1" BorderBrush="{DynamicResource Line}">
+              <Border DataContext="{Binding Updates}" Padding="12,10" Margin="0,0,0,12" CornerRadius="{StaticResource RadiusM}" BorderThickness="1" BorderBrush="{DynamicResource Line}">
                 <StackPanel>
                   <TextBlock Style="{StaticResource OptionTitle}" Text="{Binding KindTitle}"/>
                   <TextBlock Style="{StaticResource Hint}" TextWrapping="Wrap" Text="{Binding KindDetail}" Margin="0,2,0,8"/>
@@ -96,15 +96,15 @@
                 <Button.Template>
                   <ControlTemplate TargetType="Button">
                     <Grid>
-                      <Border x:Name="Bd" Padding="6,5" CornerRadius="7" BorderThickness="1" BorderBrush="{DynamicResource BlueLine}" Background="Transparent">
+                      <Border x:Name="Bd" Padding="6,5" CornerRadius="{StaticResource RadiusM}" BorderThickness="1" BorderBrush="{DynamicResource BlueLine}" Background="Transparent">
                         <DockPanel>
                           <ContentPresenter DockPanel.Dock="Left" Content="{Binding Appearance.Current}" ContentTemplate="{StaticResource ThemeSwatch}" Margin="0,0,10,0"/>
-                          <TextBlock x:Name="Chevron" DockPanel.Dock="Right" Style="{StaticResource Icon}" Text="&#xE70D;" FontSize="11"
+                          <TextBlock x:Name="Chevron" DockPanel.Dock="Right" Style="{StaticResource Icon}" Text="&#xE70D;" FontSize="{StaticResource FontCaption}"
                                      Foreground="{StaticResource Muted}" VerticalAlignment="Center"/>
-                          <TextBlock Text="{Binding Appearance.Current.Name}" FontSize="13" Foreground="{StaticResource TextSoft}" VerticalAlignment="Center"/>
+                          <TextBlock Text="{Binding Appearance.Current.Name}" FontSize="{StaticResource FontBody}" Foreground="{StaticResource TextSoft}" VerticalAlignment="Center"/>
                         </DockPanel>
                       </Border>
-                      <Border x:Name="Ring" Style="{StaticResource FocusRingBorder}" CornerRadius="7"/>
+                      <Border x:Name="Ring" Style="{StaticResource FocusRingBorder}" CornerRadius="{StaticResource RadiusM}"/>
                     </Grid>
                     <ControlTemplate.Triggers>
                       <Trigger Property="IsMouseOver" Value="True">
@@ -125,7 +125,7 @@
                 <ItemsControl.ItemTemplate>
                   <DataTemplate DataType="{x:Type vm:ThemeGroup}">
                     <StackPanel Margin="0,0,0,4">
-                      <TextBlock Text="{Binding Title}" FontSize="11" Foreground="{StaticResource Dim}" Margin="2,0,0,4"/>
+                      <TextBlock Text="{Binding Title}" FontSize="{StaticResource FontCaption}" Foreground="{StaticResource Dim}" Margin="2,0,0,4"/>
                       <ItemsControl ItemsSource="{Binding Choices}" Focusable="False" ItemsPanel="{StaticResource Wrap}">
                         <ItemsControl.ItemTemplate>
                           <DataTemplate DataType="{x:Type vm:ThemeChoice}">
@@ -134,10 +134,10 @@
                               <Button.Template>
                                 <ControlTemplate TargetType="Button">
                                   <Grid>
-                                    <Border x:Name="Bd" Padding="1" CornerRadius="7" BorderThickness="1" BorderBrush="Transparent">
+                                    <Border x:Name="Bd" Padding="1" CornerRadius="{StaticResource RadiusM}" BorderThickness="1" BorderBrush="Transparent">
                                       <ContentPresenter Content="{Binding}" ContentTemplate="{StaticResource ThemeSwatch}"/>
                                     </Border>
-                                    <Border x:Name="Ring" Style="{StaticResource FocusRingBorder}" CornerRadius="7"/>
+                                    <Border x:Name="Ring" Style="{StaticResource FocusRingBorder}" CornerRadius="{StaticResource RadiusM}"/>
                                   </Grid>
                                   <ControlTemplate.Triggers>
                                     <Trigger Property="IsMouseOver" Value="True">
@@ -205,22 +205,22 @@
           <Button AutomationProperties.Name="Uninstall" DockPanel.Dock="Left" Style="{StaticResource GhostButton}" Margin="-12,0,0,0" Padding="12,4"
                   Command="{Binding ShowUninstallCommand}" ToolTip="Pick what to remove: the app, the addon, your data, settings">
             <StackPanel Orientation="Horizontal">
-              <TextBlock Style="{StaticResource Icon}" Text="&#xE74D;" FontSize="12" Foreground="{StaticResource Muted}" Margin="0,0,7,0"/>
-              <TextBlock Text="Uninstall..." FontSize="13" Foreground="{StaticResource TextSoft}"/>
+              <TextBlock Style="{StaticResource Icon}" Text="&#xE74D;" FontSize="{StaticResource FontSmall}" Foreground="{StaticResource Muted}" Margin="0,0,7,0"/>
+              <TextBlock Text="Uninstall..." FontSize="{StaticResource FontBody}" Foreground="{StaticResource TextSoft}"/>
             </StackPanel>
           </Button>
           <Button AutomationProperties.Name="Manage data" DockPanel.Dock="Left" Style="{StaticResource GhostButton}" Margin="4,0,0,0" Padding="12,4"
                   Command="{Binding ShowDataCommand}" ToolTip="Remove characters, old history, what friends shared, or the app's caches">
             <StackPanel Orientation="Horizontal">
-              <TextBlock Style="{StaticResource Icon}" Text="&#xE8B7;" FontSize="12" Foreground="{StaticResource Muted}" Margin="0,0,7,0"/>
-              <TextBlock Text="Manage data..." FontSize="13" Foreground="{StaticResource TextSoft}"/>
+              <TextBlock Style="{StaticResource Icon}" Text="&#xE8B7;" FontSize="{StaticResource FontSmall}" Foreground="{StaticResource Muted}" Margin="0,0,7,0"/>
+              <TextBlock Text="Manage data..." FontSize="{StaticResource FontBody}" Foreground="{StaticResource TextSoft}"/>
             </StackPanel>
           </Button>
           <!-- Reads the open game's saved data again; it also happens by itself. The icon spins while it runs. -->
           <Button AutomationProperties.Name="Sync now" DockPanel.Dock="Left" Style="{StaticResource GhostButton}" Margin="4,0,0,0" Padding="12,4" Command="{Binding SyncCommand}"
                   ToolTip="Read the game's saved data again and post anything new. It also happens by itself, the console says what it found.">
             <StackPanel Orientation="Horizontal">
-              <TextBlock Text="&#xE72C;" FontSize="12" Foreground="{StaticResource Muted}" Margin="0,0,7,0" RenderTransformOrigin="0.5,0.5">
+              <TextBlock Text="&#xE72C;" FontSize="{StaticResource FontSmall}" Foreground="{StaticResource Muted}" Margin="0,0,7,0" RenderTransformOrigin="0.5,0.5">
                 <TextBlock.RenderTransform>
                   <RotateTransform/>
                 </TextBlock.RenderTransform>
@@ -243,7 +243,7 @@
                   </Style>
                 </TextBlock.Style>
               </TextBlock>
-              <TextBlock Text="Sync now" FontSize="13" Foreground="{StaticResource TextSoft}"/>
+              <TextBlock Text="Sync now" FontSize="{StaticResource FontBody}" Foreground="{StaticResource TextSoft}"/>
             </StackPanel>
           </Button>
         </DockPanel>

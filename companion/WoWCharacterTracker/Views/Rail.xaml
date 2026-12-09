@@ -18,14 +18,14 @@
         <Setter.Value>
           <ControlTemplate TargetType="ButtonBase">
             <Grid Width="62">
-              <Border x:Name="Bd" CornerRadius="10" Padding="0,7,0,6" Background="Transparent" BorderBrush="Transparent" BorderThickness="1">
+              <Border x:Name="Bd" CornerRadius="{StaticResource RadiusL}" Padding="0,7,0,6" Background="Transparent" BorderBrush="Transparent" BorderThickness="1">
                 <StackPanel HorizontalAlignment="Center">
                   <ContentPresenter HorizontalAlignment="Center" TextElement.Foreground="{TemplateBinding Foreground}"/>
                   <!-- Tag says the state: "on", "off" or "warn" (needs setting up). None: no state line. -->
-                  <TextBlock x:Name="State" FontSize="11" HorizontalAlignment="Center" Margin="0,1,0,0" Foreground="{StaticResource Dim}" Visibility="Collapsed"/>
+                  <TextBlock x:Name="State" FontSize="{StaticResource FontCaption}" HorizontalAlignment="Center" Margin="0,1,0,0" Foreground="{StaticResource Dim}" Visibility="Collapsed"/>
                 </StackPanel>
               </Border>
-              <Border x:Name="Ring" Style="{StaticResource FocusRingBorder}" CornerRadius="10"/>
+              <Border x:Name="Ring" Style="{StaticResource FocusRingBorder}" CornerRadius="{StaticResource RadiusL}"/>
             </Grid>
             <ControlTemplate.Triggers>
               <Trigger Property="IsMouseOver" Value="True">
@@ -71,7 +71,7 @@
       <Setter Property="HorizontalAlignment" Value="Center"/>
     </Style>
     <Style x:Key="Name" TargetType="TextBlock">
-      <Setter Property="FontSize" Value="11"/>
+      <Setter Property="FontSize" Value="{StaticResource FontCaption}"/>
       <Setter Property="HorizontalAlignment" Value="Center"/>
       <Setter Property="Margin" Value="0,3,0,0"/>
     </Style>
@@ -94,7 +94,7 @@
         </Button>
         <ToggleButton IsChecked="{Binding ConsolePinned}" Style="{StaticResource RailButton}" Margin="0" AutomationProperties.Name="Keep the console open"
                       ToolTip="Keep the console open next to the rail">
-          <TextBlock FontSize="13">
+          <TextBlock FontSize="{StaticResource FontBody}">
             <TextBlock.Style>
               <Style TargetType="TextBlock" BasedOn="{StaticResource Icon}">
                 <Setter Property="Text" Value="&#xE718;"/>
@@ -108,7 +108,7 @@
       </StackPanel>
 
       <StackPanel HorizontalAlignment="Center" DataContext="{Binding SelectedFlavor}">
-        <TextBlock Text="SHARE TO" FontSize="11" FontWeight="SemiBold" Foreground="{StaticResource Dim}" HorizontalAlignment="Center" Margin="0,0,0,8"
+        <TextBlock Text="SHARE TO" FontSize="{StaticResource FontCaption}" FontWeight="SemiBold" Foreground="{StaticResource Dim}" HorizontalAlignment="Center" Margin="0,0,0,8"
                    ToolTip="Where your moments go. Click to turn one on or off; set them up on Sharing."/>
         <ToggleButton IsChecked="{Binding DiscordOn}" AutomationProperties.Name="Discord posts">
           <ToggleButton.ToolTip>

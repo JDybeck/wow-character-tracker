@@ -19,10 +19,10 @@
             <ColumnDefinition Width="Auto"/>
             <ColumnDefinition Width="*"/>
           </Grid.ColumnDefinitions>
-          <Border Width="34" Height="34" CornerRadius="4" BorderThickness="1" BorderBrush="{Binding Info.Brush}" Background="#33000000" Margin="0,0,10,0">
+          <Border Width="34" Height="34" CornerRadius="{StaticResource RadiusS}" BorderThickness="1" BorderBrush="{Binding Info.Brush}" Background="{StaticResource Shade}" Margin="0,0,10,0">
             <Image Source="{Binding Info.IconUrl, Converter={StaticResource WebImage}}" Margin="1"/>
           </Border>
-          <TextBlock Grid.Column="1" Text="{Binding Info.Name}" Foreground="{Binding Info.Brush}" FontSize="13" VerticalAlignment="Center" TextTrimming="CharacterEllipsis"/>
+          <TextBlock Grid.Column="1" Text="{Binding Info.Name}" Foreground="{Binding Info.TextBrush}" FontSize="{StaticResource FontBody}" VerticalAlignment="Center" TextTrimming="CharacterEllipsis"/>
         </Grid>
       </DockPanel>
     </DataTemplate>
@@ -36,7 +36,7 @@
       </Grid.RowDefinitions>
 
       <StackPanel Margin="0,0,0,14">
-        <TextBlock FontSize="18" FontWeight="SemiBold" Foreground="White">
+        <TextBlock FontSize="{StaticResource FontTitle}" FontWeight="SemiBold" Foreground="White">
           <Run Text="Followed items for"/>
           <Run Text="{Binding Name, Mode=OneWay}"/>
         </TextBlock>
@@ -63,12 +63,12 @@
                   </TextBox.InputBindings>
                 </TextBox>
                 <!-- Follows the box itself, not Query: that one waits for a pause in the typing. -->
-                <TextBlock Text="Item name, Wowhead address or id" Foreground="{StaticResource Dim}" FontSize="13" Margin="23,0,0,0"
+                <TextBlock Text="Item name, Wowhead address or id" Foreground="{StaticResource Dim}" FontSize="{StaticResource FontBody}" Margin="23,0,0,0"
                            VerticalAlignment="Center" IsHitTestVisible="False" Visibility="{Binding Text, ElementName=QueryBox, Converter={StaticResource HiddenIfSet}}"/>
               </Grid>
               <TextBlock Text="{Binding Status}" Style="{StaticResource Hint}" TextWrapping="Wrap" Margin="0,8,0,0"
                          Visibility="{Binding Failed, Converter={StaticResource Hidden}}"/>
-              <TextBlock Text="{Binding Status}" Foreground="{StaticResource Red}" FontSize="12" TextWrapping="Wrap" Margin="0,8,0,0"
+              <TextBlock Text="{Binding Status}" Foreground="{StaticResource Red}" FontSize="{StaticResource FontSmall}" TextWrapping="Wrap" Margin="0,8,0,0"
                          Visibility="{Binding Failed, Converter={StaticResource Visible}}"/>
             </StackPanel>
             <ScrollViewer VerticalScrollBarVisibility="Auto" Focusable="False">
@@ -94,7 +94,7 @@
                 <DataTemplate>
                   <CheckBox IsChecked="{Binding IsOn}" AutomationProperties.Name="{Binding Name}" ToolTip="Also follow this ready-made list. Legendary gear isn't on it, that's always posted." Margin="0,0,0,8">
                     <StackPanel>
-                      <TextBlock Text="{Binding Name}" FontWeight="SemiBold" FontSize="13" Foreground="{StaticResource Text}"/>
+                      <TextBlock Text="{Binding Name}" FontWeight="SemiBold" FontSize="{StaticResource FontBody}" Foreground="{StaticResource Text}"/>
                       <TextBlock Style="{StaticResource Hint}" Text="{Binding Tip}"/>
                     </StackPanel>
                   </CheckBox>
@@ -116,8 +116,8 @@
               </ScrollViewer>
               <StackPanel VerticalAlignment="Center" HorizontalAlignment="Center" MaxWidth="300"
                           Visibility="{Binding IsEmpty, Converter={StaticResource Visible}}">
-                <TextBlock Style="{StaticResource Icon}" Text="&#xE734;" FontSize="34" Foreground="{StaticResource Faint}" HorizontalAlignment="Center"/>
-                <TextBlock Text="Nothing followed yet. Search for an item and click Follow." Foreground="{StaticResource Muted}" FontSize="13" TextWrapping="Wrap" TextAlignment="Center" Margin="0,10,0,0"/>
+                <TextBlock Style="{StaticResource Icon}" Text="&#xE734;" FontSize="{StaticResource FontHero}" Foreground="{StaticResource Faint}" HorizontalAlignment="Center"/>
+                <TextBlock Text="Nothing followed yet. Search for an item and click Follow." Foreground="{StaticResource Muted}" FontSize="{StaticResource FontBody}" TextWrapping="Wrap" TextAlignment="Center" Margin="0,10,0,0"/>
               </StackPanel>
             </Grid>
           </DockPanel>

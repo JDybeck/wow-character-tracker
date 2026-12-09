@@ -16,7 +16,7 @@
       <DockPanel x:Name="HeaderRow">
         <Button DockPanel.Dock="Right" Style="{StaticResource GhostButton}" Padding="6,2" Command="{Binding TogglePanelCommand}"
                 ToolTip="Show or hide the stream options" VerticalAlignment="Center" AutomationProperties.Name="Stream options">
-          <TextBlock FontSize="12" Foreground="{StaticResource Muted}">
+          <TextBlock FontSize="{StaticResource FontSmall}" Foreground="{StaticResource Muted}">
             <TextBlock.Style>
               <Style TargetType="TextBlock" BasedOn="{StaticResource Icon}">
                 <Setter Property="Text" Value="&#xE70D;"/>
@@ -31,12 +31,12 @@
         </Button>
         <CheckBox DockPanel.Dock="Right" IsChecked="{Binding Enabled}" VerticalAlignment="Center" Margin="0,0,8,0"
                   ToolTip="On: a page for OBS or Streamlabs (only your PC can open it, unless Allow from LAN is on), plus text files. Off: nothing runs.">
-          <TextBlock Text="On" FontSize="12" Foreground="{StaticResource TextSoft}"/>
+          <TextBlock Text="On" FontSize="{StaticResource FontSmall}" Foreground="{StaticResource TextSoft}"/>
         </CheckBox>
         <Button AutomationProperties.Name="Stream overlay" Style="{StaticResource GhostButton}" Padding="0" Command="{Binding TogglePanelCommand}" HorizontalAlignment="Left" Background="Transparent">
           <StackPanel Orientation="Horizontal">
             <TextBlock Style="{StaticResource Icon}" Text="&#xE714;" Foreground="{DynamicResource Indigo}" FontSize="16" Margin="0,0,10,0"/>
-            <TextBlock Text="Stream overlay" FontSize="16" FontWeight="SemiBold" Foreground="White" VerticalAlignment="Center"/>
+            <TextBlock Text="Stream overlay" FontSize="{StaticResource FontHeading}" FontWeight="SemiBold" Foreground="White" VerticalAlignment="Center"/>
           </StackPanel>
         </Button>
       </DockPanel>
@@ -48,8 +48,8 @@
 
         <!-- On -->
         <StackPanel Visibility="{Binding Enabled, Converter={StaticResource Visible}}">
-          <TextBlock Text="{Binding Url}" FontFamily="{StaticResource Mono}" FontSize="11" Foreground="{DynamicResource BlueText}"/>
-          <TextBlock Style="{StaticResource Hint}" FontSize="11" Margin="0,2,0,6" TextWrapping="Wrap"
+          <TextBlock Text="{Binding Url}" FontFamily="{StaticResource Mono}" FontSize="{StaticResource FontCaption}" Foreground="{DynamicResource BlueText}"/>
+          <TextBlock Style="{StaticResource Hint}" FontSize="{StaticResource FontCaption}" Margin="0,2,0,6" TextWrapping="Wrap"
                      Text="Add as a Browser source. Copy one address for everything, or each part on its own to place them separately:"/>
           <WrapPanel Margin="0,0,0,2">
             <Button Style="{StaticResource SmallButton}" Content="Copy all" Command="{Binding CopyCommand}" CommandParameter=""
@@ -64,21 +64,21 @@
           <!-- Allow from LAN: OBS on another PC (a streaming PC) reaches the overlay at this PC's network address. -->
           <CheckBox IsChecked="{Binding AllowLan}" Margin="0,0,0,4"
                     ToolTip="On: other PCs on your local network can open the overlay too, like OBS on a separate streaming PC. Off: only this PC.">
-            <TextBlock Text="Allow from LAN" FontSize="12" Foreground="{StaticResource TextSoft}"/>
+            <TextBlock Text="Allow from LAN" FontSize="{StaticResource FontSmall}" Foreground="{StaticResource TextSoft}"/>
           </CheckBox>
           <StackPanel Visibility="{Binding AllowLan, Converter={StaticResource Visible}}" Margin="22,0,0,8">
             <StackPanel Visibility="{Binding NeedsLanAccess, Converter={StaticResource Visible}}">
-              <TextBlock Style="{StaticResource Hint}" FontSize="11" TextWrapping="Wrap" Margin="0,0,0,4"
+              <TextBlock Style="{StaticResource Hint}" FontSize="{StaticResource FontCaption}" TextWrapping="Wrap" Margin="0,0,0,4"
                          Text="Windows needs an admin OK once to let the overlay listen on your network, and to open its port in the firewall for your local network only."/>
               <Button Style="{StaticResource SmallButton}" Content="Allow on this PC" Command="{Binding AllowLanCommand}" HorizontalAlignment="Left"
                       ToolTip="Asks Windows (one admin prompt) to reserve the overlay's address for you and allow the port from your local network"/>
             </StackPanel>
             <StackPanel Visibility="{Binding NeedsLanAccess, Converter={StaticResource Hidden}}">
-              <TextBlock Style="{StaticResource Hint}" FontSize="11" Text="On the other PC, use this address:"/>
+              <TextBlock Style="{StaticResource Hint}" FontSize="{StaticResource FontCaption}" Text="On the other PC, use this address:"/>
               <DockPanel>
                 <Button DockPanel.Dock="Right" Style="{StaticResource SmallButton}" Content="Copy" Command="{Binding CopyLanCommand}" VerticalAlignment="Center"
                         ToolTip="Copy the address for OBS on the other PC. Add ?only=card, ?only=highlights or ?only=alert for one part."/>
-                <TextBlock Text="{Binding LanUrl}" FontFamily="{StaticResource Mono}" FontSize="11" Foreground="{DynamicResource BlueText}" TextWrapping="Wrap" VerticalAlignment="Center"/>
+                <TextBlock Text="{Binding LanUrl}" FontFamily="{StaticResource Mono}" FontSize="{StaticResource FontCaption}" Foreground="{DynamicResource BlueText}" TextWrapping="Wrap" VerticalAlignment="Center"/>
               </DockPanel>
             </StackPanel>
           </StackPanel>
@@ -93,53 +93,53 @@
 
           <!-- Look -->
           <DockPanel Margin="0,0,0,8">
-            <TextBlock DockPanel.Dock="Left" Text="Card bg" FontSize="12" Foreground="{StaticResource TextSoft}" VerticalAlignment="Center" Width="78"/>
-            <TextBlock DockPanel.Dock="Right" Text="{Binding CardOpacity, StringFormat={}{0}%}" FontSize="12" Foreground="{StaticResource Muted}" Width="34" TextAlignment="Right" VerticalAlignment="Center"/>
+            <TextBlock DockPanel.Dock="Left" Text="Card bg" FontSize="{StaticResource FontSmall}" Foreground="{StaticResource TextSoft}" VerticalAlignment="Center" Width="78"/>
+            <TextBlock DockPanel.Dock="Right" Text="{Binding CardOpacity, StringFormat={}{0}%}" FontSize="{StaticResource FontSmall}" Foreground="{StaticResource Muted}" Width="34" TextAlignment="Right" VerticalAlignment="Center"/>
             <Slider Minimum="0" Maximum="100" SmallChange="5" LargeChange="10" Value="{Binding CardOpacity, Delay=150}" VerticalAlignment="Center"
                     ToolTip="How solid the card's background is: 0 is see-through (just the text), 100 is solid"/>
           </DockPanel>
           <DockPanel Margin="0,0,0,8">
-            <TextBlock DockPanel.Dock="Left" Text="Highlights bg" FontSize="12" Foreground="{StaticResource TextSoft}" VerticalAlignment="Center" Width="78"/>
-            <TextBlock DockPanel.Dock="Right" Text="{Binding HighlightsOpacity, StringFormat={}{0}%}" FontSize="12" Foreground="{StaticResource Muted}" Width="34" TextAlignment="Right" VerticalAlignment="Center"/>
+            <TextBlock DockPanel.Dock="Left" Text="Highlights bg" FontSize="{StaticResource FontSmall}" Foreground="{StaticResource TextSoft}" VerticalAlignment="Center" Width="78"/>
+            <TextBlock DockPanel.Dock="Right" Text="{Binding HighlightsOpacity, StringFormat={}{0}%}" FontSize="{StaticResource FontSmall}" Foreground="{StaticResource Muted}" Width="34" TextAlignment="Right" VerticalAlignment="Center"/>
             <Slider Minimum="0" Maximum="100" SmallChange="5" LargeChange="10" Value="{Binding HighlightsOpacity, Delay=150}" VerticalAlignment="Center"
                     ToolTip="How solid the highlights box's background is: 0 is see-through (just the text), 100 is solid"/>
           </DockPanel>
           <DockPanel Margin="0,0,0,8">
-            <TextBlock DockPanel.Dock="Left" Text="Size" FontSize="12" Foreground="{StaticResource TextSoft}" VerticalAlignment="Center" Width="78"/>
-            <TextBlock DockPanel.Dock="Right" Text="{Binding Scale, StringFormat={}{0}%}" FontSize="12" Foreground="{StaticResource Muted}" Width="34" TextAlignment="Right" VerticalAlignment="Center"/>
+            <TextBlock DockPanel.Dock="Left" Text="Size" FontSize="{StaticResource FontSmall}" Foreground="{StaticResource TextSoft}" VerticalAlignment="Center" Width="78"/>
+            <TextBlock DockPanel.Dock="Right" Text="{Binding Scale, StringFormat={}{0}%}" FontSize="{StaticResource FontSmall}" Foreground="{StaticResource Muted}" Width="34" TextAlignment="Right" VerticalAlignment="Center"/>
             <Slider Minimum="50" Maximum="250" SmallChange="10" LargeChange="25" TickFrequency="5" IsSnapToTickEnabled="True" Value="{Binding Scale, Delay=150}" VerticalAlignment="Center"
                     ToolTip="How big the whole overlay is when it's one Browser source (Copy all). A part on its own (Card, Highlights, Alert) fills its source instead: resize the source in OBS."/>
           </DockPanel>
           <!-- Size of each box: the card and the highlights separately (Auto = fits its text). -->
-          <TextBlock Text="Card" FontSize="12" FontWeight="SemiBold" Foreground="{StaticResource TextSoft}" Margin="0,0,0,4"/>
+          <TextBlock Text="Card" FontSize="{StaticResource FontSmall}" FontWeight="SemiBold" Foreground="{StaticResource TextSoft}" Margin="0,0,0,4"/>
           <DockPanel Margin="0,0,0,6">
-            <TextBlock DockPanel.Dock="Left" Text="Width" FontSize="12" Foreground="{StaticResource TextSoft}" VerticalAlignment="Center" Width="78" Margin="10,0,0,0"/>
-            <TextBlock DockPanel.Dock="Right" Text="{Binding CardWidthText}" FontSize="12" Foreground="{StaticResource Muted}" Width="34" TextAlignment="Right" VerticalAlignment="Center"/>
+            <TextBlock DockPanel.Dock="Left" Text="Width" FontSize="{StaticResource FontSmall}" Foreground="{StaticResource TextSoft}" VerticalAlignment="Center" Width="78" Margin="10,0,0,0"/>
+            <TextBlock DockPanel.Dock="Right" Text="{Binding CardWidthText}" FontSize="{StaticResource FontSmall}" Foreground="{StaticResource Muted}" Width="34" TextAlignment="Right" VerticalAlignment="Center"/>
             <Slider Minimum="0" Maximum="1000" SmallChange="20" LargeChange="100" TickFrequency="20" IsSnapToTickEnabled="True" Value="{Binding CardWidth, Delay=150}" VerticalAlignment="Center"
                     ToolTip="The card's width in pixels (Auto fits its text). Make it wide and tall to cover your chat."/>
           </DockPanel>
           <DockPanel Margin="0,0,0,6">
-            <TextBlock DockPanel.Dock="Left" Text="Height" FontSize="12" Foreground="{StaticResource TextSoft}" VerticalAlignment="Center" Width="78" Margin="10,0,0,0"/>
-            <TextBlock DockPanel.Dock="Right" Text="{Binding CardHeightText}" FontSize="12" Foreground="{StaticResource Muted}" Width="34" TextAlignment="Right" VerticalAlignment="Center"/>
+            <TextBlock DockPanel.Dock="Left" Text="Height" FontSize="{StaticResource FontSmall}" Foreground="{StaticResource TextSoft}" VerticalAlignment="Center" Width="78" Margin="10,0,0,0"/>
+            <TextBlock DockPanel.Dock="Right" Text="{Binding CardHeightText}" FontSize="{StaticResource FontSmall}" Foreground="{StaticResource Muted}" Width="34" TextAlignment="Right" VerticalAlignment="Center"/>
             <Slider Minimum="0" Maximum="1000" SmallChange="20" LargeChange="100" TickFrequency="20" IsSnapToTickEnabled="True" Value="{Binding CardHeight, Delay=150}" VerticalAlignment="Center"
                     ToolTip="The card's smallest height in pixels (Auto fits its text); the background fills the rest"/>
           </DockPanel>
-          <TextBlock Text="Highlights" FontSize="12" FontWeight="SemiBold" Foreground="{StaticResource TextSoft}" Margin="0,2,0,4"/>
+          <TextBlock Text="Highlights" FontSize="{StaticResource FontSmall}" FontWeight="SemiBold" Foreground="{StaticResource TextSoft}" Margin="0,2,0,4"/>
           <DockPanel Margin="0,0,0,6">
-            <TextBlock DockPanel.Dock="Left" Text="Width" FontSize="12" Foreground="{StaticResource TextSoft}" VerticalAlignment="Center" Width="78" Margin="10,0,0,0"/>
-            <TextBlock DockPanel.Dock="Right" Text="{Binding HighlightsWidthText}" FontSize="12" Foreground="{StaticResource Muted}" Width="34" TextAlignment="Right" VerticalAlignment="Center"/>
+            <TextBlock DockPanel.Dock="Left" Text="Width" FontSize="{StaticResource FontSmall}" Foreground="{StaticResource TextSoft}" VerticalAlignment="Center" Width="78" Margin="10,0,0,0"/>
+            <TextBlock DockPanel.Dock="Right" Text="{Binding HighlightsWidthText}" FontSize="{StaticResource FontSmall}" Foreground="{StaticResource Muted}" Width="34" TextAlignment="Right" VerticalAlignment="Center"/>
             <Slider Minimum="0" Maximum="1000" SmallChange="20" LargeChange="100" TickFrequency="20" IsSnapToTickEnabled="True" Value="{Binding HighlightsWidth, Delay=150}" VerticalAlignment="Center"
                     ToolTip="The highlights box's width in pixels (Auto: 340). Long lines end in ..."/>
           </DockPanel>
           <DockPanel Margin="0,0,0,6">
-            <TextBlock DockPanel.Dock="Left" Text="Height" FontSize="12" Foreground="{StaticResource TextSoft}" VerticalAlignment="Center" Width="78" Margin="10,0,0,0"/>
-            <TextBlock DockPanel.Dock="Right" Text="{Binding HighlightsHeightText}" FontSize="12" Foreground="{StaticResource Muted}" Width="34" TextAlignment="Right" VerticalAlignment="Center"/>
+            <TextBlock DockPanel.Dock="Left" Text="Height" FontSize="{StaticResource FontSmall}" Foreground="{StaticResource TextSoft}" VerticalAlignment="Center" Width="78" Margin="10,0,0,0"/>
+            <TextBlock DockPanel.Dock="Right" Text="{Binding HighlightsHeightText}" FontSize="{StaticResource FontSmall}" Foreground="{StaticResource Muted}" Width="34" TextAlignment="Right" VerticalAlignment="Center"/>
             <Slider Minimum="0" Maximum="1000" SmallChange="20" LargeChange="100" TickFrequency="20" IsSnapToTickEnabled="True" Value="{Binding HighlightsHeight, Delay=150}" VerticalAlignment="Center"
                     ToolTip="The highlights box's height in pixels. Set, the box keeps that size and shows the newest lines that fit, so its Browser source never rescales. Auto: it grows with its lines (up to 3)."/>
           </DockPanel>
 
           <!-- Colors: a preset, or any hex color typed in. -->
-          <TextBlock Text="COLORS" Style="{StaticResource SectionTitle}" FontSize="11" Margin="0,0,0,4"
+          <TextBlock Text="COLORS" Style="{StaticResource SectionTitle}" FontSize="{StaticResource FontCaption}" Margin="0,0,0,4"
                      ToolTip="The boxes' edge and titles (accent) and their background. Pick a preset or type a hex color like #3c8cff."/>
           <ItemsControl ItemsSource="{Binding Presets}" ItemsPanel="{StaticResource Wrap}">
             <ItemsControl.ItemTemplate>
@@ -154,13 +154,13 @@
             </ItemsControl.ItemTemplate>
           </ItemsControl>
           <WrapPanel Margin="0,0,0,8">
-            <TextBlock Text="Accent" FontSize="12" Foreground="{StaticResource TextSoft}" VerticalAlignment="Center" Margin="0,0,6,0"/>
-            <Border Width="14" Height="14" CornerRadius="3" Background="{Binding AccentBrush}" BorderBrush="#475569" BorderThickness="1" VerticalAlignment="Center" Margin="0,0,4,0"/>
-            <TextBox AutomationProperties.Name="Accent color" Text="{Binding Accent}" Width="76" Padding="6,3" FontSize="12" Margin="0,0,14,0" FontFamily="{StaticResource Mono}"
+            <TextBlock Text="Accent" FontSize="{StaticResource FontSmall}" Foreground="{StaticResource TextSoft}" VerticalAlignment="Center" Margin="0,0,6,0"/>
+            <Border Width="14" Height="14" CornerRadius="{StaticResource RadiusS}" Background="{Binding AccentBrush}" BorderBrush="{StaticResource Faint}" BorderThickness="1" VerticalAlignment="Center" Margin="0,0,4,0"/>
+            <TextBox AutomationProperties.Name="Accent color" Text="{Binding Accent}" Width="76" Padding="6,3" FontSize="{StaticResource FontSmall}" Margin="0,0,14,0" FontFamily="{StaticResource Mono}"
                      ToolTip="The edge and title color as a hex code, like #ffd100. Empty: the character's class color."/>
-            <TextBlock Text="Background" FontSize="12" Foreground="{StaticResource TextSoft}" VerticalAlignment="Center" Margin="0,0,6,0"/>
-            <Border Width="14" Height="14" CornerRadius="3" Background="{Binding BackgroundBrush}" BorderBrush="#475569" BorderThickness="1" VerticalAlignment="Center" Margin="0,0,4,0"/>
-            <TextBox AutomationProperties.Name="Background color" Text="{Binding Background}" Width="76" Padding="6,3" FontSize="12" FontFamily="{StaticResource Mono}"
+            <TextBlock Text="Background" FontSize="{StaticResource FontSmall}" Foreground="{StaticResource TextSoft}" VerticalAlignment="Center" Margin="0,0,6,0"/>
+            <Border Width="14" Height="14" CornerRadius="{StaticResource RadiusS}" Background="{Binding BackgroundBrush}" BorderBrush="{StaticResource Faint}" BorderThickness="1" VerticalAlignment="Center" Margin="0,0,4,0"/>
+            <TextBox AutomationProperties.Name="Background color" Text="{Binding Background}" Width="76" Padding="6,3" FontSize="{StaticResource FontSmall}" FontFamily="{StaticResource Mono}"
                      ToolTip="The background color as a hex code, like #0a0806 (how solid it is: Card bg and Highlights bg above). Empty: dark."/>
           </WrapPanel>
           <WrapPanel Margin="0,0,0,6">
@@ -168,7 +168,7 @@
                       ToolTip="The thin colored edge around the card and the highlights"/>
           </WrapPanel>
 
-          <TextBlock Text="CARD" Style="{StaticResource SectionTitle}" FontSize="11" Margin="0,0,0,4"
+          <TextBlock Text="CARD" Style="{StaticResource SectionTitle}" FontSize="{StaticResource FontCaption}" Margin="0,0,0,4"
                      ToolTip="The card is the character as it is now: its stats on the left, its leveling on the right"/>
           <WrapPanel Margin="0,0,0,6">
             <CheckBox Style="{StaticResource OptionChip}" Content="Stats" IsChecked="{Binding ShowStats}" Margin="0,0,6,6"
@@ -188,7 +188,7 @@
           <DockPanel Margin="0,0,0,4">
             <CheckBox DockPanel.Dock="Right" Style="{StaticResource OptionChip}" Content="Show" IsChecked="{Binding ShowHighlights}"
                       ToolTip="The highlights box: what happened lately, as a short list"/>
-            <TextBlock Text="HIGHLIGHTS" Style="{StaticResource SectionTitle}" FontSize="11" VerticalAlignment="Center"/>
+            <TextBlock Text="HIGHLIGHTS" Style="{StaticResource SectionTitle}" FontSize="{StaticResource FontCaption}" VerticalAlignment="Center"/>
           </DockPanel>
           <ItemsControl ItemsSource="{Binding HighlightKinds}" ItemsPanel="{StaticResource Wrap}" ItemTemplate="{StaticResource ChipTemplate}" Margin="0,0,0,6"
                         Visibility="{Binding ShowHighlights, Converter={StaticResource Visible}}"/>
@@ -197,7 +197,7 @@
                     Visibility="{Binding ShowHighlights, Converter={StaticResource Visible}}"
                     ToolTip="The highlights box only lists rare items that bind when equipped, like the Discord option. Followed items always show."/>
 
-          <TextBlock Text="ALERTS" Style="{StaticResource SectionTitle}" FontSize="11" Margin="0,0,0,4"
+          <TextBlock Text="ALERTS" Style="{StaticResource SectionTitle}" FontSize="{StaticResource FontCaption}" Margin="0,0,0,4"
                      ToolTip="Which moments pop up big in the middle, like Discord posts them"/>
           <ItemsControl ItemsSource="{Binding AlertKinds}" ItemsPanel="{StaticResource Wrap}" ItemTemplate="{StaticResource ChipTemplate}" Margin="0,0,0,6"/>
 
@@ -205,7 +205,7 @@
                     ToolTip="RARE LOOT! only pops up for rare items that bind when equipped, like the Discord option. Followed items always pop up as ITEM FOUND!"/>
 
           <!-- What it counts: one of three, the one in use highlighted. -->
-          <TextBlock Text="COUNT" Style="{StaticResource SectionTitle}" FontSize="11" Margin="0,0,0,4"
+          <TextBlock Text="COUNT" Style="{StaticResource SectionTitle}" FontSize="{StaticResource FontCaption}" Margin="0,0,0,4"
                      ToolTip="What the overlay counts (records, highlights, level times). The app keeps tracking everything."/>
           <WrapPanel>
             <RadioButton Style="{StaticResource ChoiceChip}" GroupName="StreamRange" Margin="0,0,6,6"
@@ -225,12 +225,12 @@
               <DataTemplate>
                 <Border Style="{StaticResource PanelBorder}" Padding="12,10,6,4" Margin="0,0,0,8" ToolTip="{Binding Tip}">
                   <StackPanel>
-                    <TextBlock Text="{Binding Title}" Style="{StaticResource SectionTitle}" FontSize="11" Margin="0,0,0,6"/>
+                    <TextBlock Text="{Binding Title}" Style="{StaticResource SectionTitle}" FontSize="{StaticResource FontCaption}" Margin="0,0,0,6"/>
                     <ItemsControl ItemsSource="{Binding Groups}">
                       <ItemsControl.ItemTemplate>
                         <DataTemplate>
                           <StackPanel>
-                            <TextBlock Text="{Binding Title}" FontSize="12" FontWeight="SemiBold" Foreground="{StaticResource TextSoft}" Margin="0,0,0,4"/>
+                            <TextBlock Text="{Binding Title}" FontSize="{StaticResource FontSmall}" FontWeight="SemiBold" Foreground="{StaticResource TextSoft}" Margin="0,0,0,4"/>
                             <ItemsControl ItemsSource="{Binding Chips}" ItemsPanel="{StaticResource Wrap}" ItemTemplate="{StaticResource ChipTemplate}"/>
                           </StackPanel>
                         </DataTemplate>

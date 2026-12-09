@@ -9,7 +9,7 @@
   <Border Style="{StaticResource CardBorder}" DataContext="{Binding Uninstall}">
     <ScrollViewer VerticalScrollBarVisibility="Auto">
       <StackPanel Margin="26,22">
-        <TextBlock Text="Uninstall Character Tracker" FontSize="18" FontWeight="SemiBold" Foreground="White"/>
+        <TextBlock Text="Uninstall Character Tracker" FontSize="{StaticResource FontTitle}" FontWeight="SemiBold" Foreground="White"/>
 
         <!-- Picking what goes -->
         <StackPanel Visibility="{Binding NotDone, Converter={StaticResource Visible}}">
@@ -31,15 +31,15 @@
           <ItemsControl ItemsSource="{Binding Rows}">
             <ItemsControl.ItemTemplate>
               <DataTemplate DataType="{x:Type vm:UninstallRow}">
-                <Border x:Name="Box" Padding="16,12" Margin="0,0,0,10" CornerRadius="10" BorderThickness="1"
+                <Border x:Name="Box" Padding="16,12" Margin="0,0,0,10" CornerRadius="{StaticResource RadiusL}" BorderThickness="1"
                         Background="{DynamicResource Hover}" BorderBrush="{DynamicResource Line}">
                   <DockPanel>
-                    <TextBlock DockPanel.Dock="Right" Text="{Binding SizeText}" FontSize="12" Foreground="{StaticResource Muted}" Margin="12,2,0,0"/>
+                    <TextBlock DockPanel.Dock="Right" Text="{Binding SizeText}" FontSize="{StaticResource FontSmall}" Foreground="{StaticResource Muted}" Margin="12,2,0,0"/>
                     <CheckBox ToolTip="Ticked gets removed, unticked stays on your PC" AutomationProperties.Name="{Binding Title}" IsChecked="{Binding IsOn}" VerticalAlignment="Top">
                       <StackPanel>
-                        <TextBlock Text="{Binding Title}" FontWeight="SemiBold" FontSize="13" Foreground="{StaticResource Text}"/>
+                        <TextBlock Text="{Binding Title}" FontWeight="SemiBold" FontSize="{StaticResource FontBody}" Foreground="{StaticResource Text}"/>
                         <TextBlock Style="{StaticResource Hint}" Text="{Binding Detail}"/>
-                        <TextBlock Text="{Binding PathsText}" FontFamily="{StaticResource Mono}" FontSize="11" Foreground="{StaticResource Dim}"
+                        <TextBlock Text="{Binding PathsText}" FontFamily="{StaticResource Mono}" FontSize="{StaticResource FontCaption}" Foreground="{StaticResource Dim}"
                                    TextWrapping="Wrap" Margin="0,6,0,0"/>
                       </StackPanel>
                     </CheckBox>
@@ -47,7 +47,7 @@
                 </Border>
                 <DataTemplate.Triggers>
                   <DataTrigger Binding="{Binding IsOn}" Value="True">
-                    <Setter TargetName="Box" Property="BorderBrush" Value="#80F87171"/>
+                    <Setter TargetName="Box" Property="BorderBrush" Value="{StaticResource RedEdge}"/>
                   </DataTrigger>
                 </DataTemplate.Triggers>
               </DataTemplate>
@@ -55,9 +55,9 @@
           </ItemsControl>
 
           <!-- What stays either way -->
-          <Border Padding="16,12" Margin="0,4,0,16" CornerRadius="10" BorderThickness="1" BorderBrush="{DynamicResource Line}">
+          <Border Padding="16,12" Margin="0,4,0,16" CornerRadius="{StaticResource RadiusL}" BorderThickness="1" BorderBrush="{DynamicResource Line}">
             <StackPanel>
-              <TextBlock Text="Stays on your PC either way" FontWeight="SemiBold" FontSize="12" Foreground="{StaticResource TextSoft}" Margin="0,0,0,4"/>
+              <TextBlock Text="Stays on your PC either way" FontWeight="SemiBold" FontSize="{StaticResource FontSmall}" Foreground="{StaticResource TextSoft}" Margin="0,0,0,4"/>
               <TextBlock Style="{StaticResource Hint}" TextWrapping="Wrap" LineHeight="18"
                          Text="Your screenshots in the game's Screenshots folders (the app can't tell yours from the addon's). Your Discord webhooks keep existing in Discord: delete them under the channel's Integrations if you like. If you turned on Advanced combat logging, the game keeps that setting (System, Network)."/>
             </StackPanel>
@@ -66,13 +66,13 @@
           <DockPanel>
             <StackPanel DockPanel.Dock="Right" Orientation="Horizontal">
               <Button Style="{StaticResource GhostButton}" ToolTip="Go back without removing anything" Content="Cancel" Command="{Binding CancelCommand}" Margin="0,0,8,0"/>
-              <Button Style="{StaticResource ButtonBase}" Padding="16,7" Background="#7F1D1D" BorderBrush="#B91C1C" ToolTip="Remove everything ticked above" Command="{Binding UninstallCommand}">
+              <Button Style="{StaticResource ButtonBase}" Padding="16,7" Background="{StaticResource RedFill}" BorderBrush="{StaticResource RedLine}" ToolTip="Remove everything ticked above" Command="{Binding UninstallCommand}">
                 <TextBlock Text="Uninstall" Foreground="White" FontWeight="SemiBold"/>
               </Button>
             </StackPanel>
             <StackPanel VerticalAlignment="Center">
-              <TextBlock Text="{Binding TotalText}" FontSize="12" Foreground="{StaticResource TextSoft}"/>
-              <TextBlock Text="{Binding Blocked}" FontSize="12" Foreground="{StaticResource Red}" TextWrapping="Wrap"
+              <TextBlock Text="{Binding TotalText}" FontSize="{StaticResource FontSmall}" Foreground="{StaticResource TextSoft}"/>
+              <TextBlock Text="{Binding Blocked}" FontSize="{StaticResource FontSmall}" Foreground="{StaticResource Red}" TextWrapping="Wrap"
                          Visibility="{Binding Blocked, Converter={StaticResource VisibleIfSet}}"/>
             </StackPanel>
           </DockPanel>
@@ -84,10 +84,10 @@
             <ItemsControl.ItemTemplate>
               <DataTemplate DataType="{x:Type vm:UninstallRow}">
                 <StackPanel Orientation="Horizontal" Margin="0,3">
-                  <TextBlock x:Name="Mark" Style="{StaticResource Icon}" Text="&#xE73E;" Foreground="{StaticResource Green}" FontSize="12" Width="22"/>
+                  <TextBlock x:Name="Mark" Style="{StaticResource Icon}" Text="&#xE73E;" Foreground="{StaticResource Green}" FontSize="{StaticResource FontSmall}" Width="22"/>
                   <StackPanel>
-                    <TextBlock Text="{Binding Title}" FontSize="13" Foreground="{StaticResource Text}"/>
-                    <TextBlock Text="{Binding Problem}" FontSize="12" Foreground="{StaticResource Red}" TextWrapping="Wrap"
+                    <TextBlock Text="{Binding Title}" FontSize="{StaticResource FontBody}" Foreground="{StaticResource Text}"/>
+                    <TextBlock Text="{Binding Problem}" FontSize="{StaticResource FontSmall}" Foreground="{StaticResource Red}" TextWrapping="Wrap"
                                Visibility="{Binding Failed, Converter={StaticResource Visible}}"/>
                   </StackPanel>
                 </StackPanel>

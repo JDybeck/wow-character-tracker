@@ -13,20 +13,20 @@
           <Button AutomationProperties.Name="Send test" Style="{StaticResource ButtonBase}" ToolTip="Send a test message to this game's webhooks that are on" Command="{Binding TestWebhookCommand}" Margin="0,0,8,0"
                   Visibility="{Binding HasWebhooks, Converter={StaticResource Visible}}">
             <StackPanel Orientation="Horizontal">
-              <TextBlock Style="{StaticResource Icon}" Text="&#xE724;" FontSize="12" Margin="0,0,6,0" Foreground="{StaticResource TextSoft}"/>
+              <TextBlock Style="{StaticResource Icon}" Text="&#xE724;" FontSize="{StaticResource FontSmall}" Margin="0,0,6,0" Foreground="{StaticResource TextSoft}"/>
               <TextBlock Text="Send test" Foreground="{StaticResource TextSoft}"/>
             </StackPanel>
           </Button>
           <Button AutomationProperties.Name="Add webhook" Style="{StaticResource ButtonBase}" ToolTip="Add a Discord webhook to post to" Command="{Binding ToggleAddWebhookCommand}">
             <StackPanel Orientation="Horizontal">
-              <TextBlock Style="{StaticResource Icon}" Text="&#xE710;" FontSize="12" Margin="0,0,6,0" Foreground="{StaticResource TextSoft}"/>
+              <TextBlock Style="{StaticResource Icon}" Text="&#xE710;" FontSize="{StaticResource FontSmall}" Margin="0,0,6,0" Foreground="{StaticResource TextSoft}"/>
               <TextBlock Text="Add" Foreground="{StaticResource TextSoft}"/>
             </StackPanel>
           </Button>
         </StackPanel>
         <StackPanel Orientation="Horizontal">
           <TextBlock Style="{StaticResource Icon}" Text="&#xE71B;" Foreground="{DynamicResource Indigo}" FontSize="17" Margin="0,0,10,0"/>
-          <TextBlock Text="Discord" FontSize="17" FontWeight="SemiBold" Foreground="White" VerticalAlignment="Center"/>
+          <TextBlock Text="Discord" FontSize="{StaticResource FontHeading}" FontWeight="SemiBold" Foreground="White" VerticalAlignment="Center"/>
         </StackPanel>
       </DockPanel>
       <TextBlock Style="{StaticResource Hint}" Margin="0,0,0,12" Visibility="{Binding HasWebhooks, Converter={StaticResource Visible}}">
@@ -37,8 +37,8 @@
       <ItemsControl ItemsSource="{Binding Webhooks}">
         <ItemsControl.ItemTemplate>
           <DataTemplate DataType="{x:Type vm:WebhookRow}">
-            <Border x:Name="Row" Margin="0,0,0,8" Padding="14,10" CornerRadius="8" BorderThickness="1"
-                    Background="#4D1E293B" BorderBrush="#80334155" ToolTip="{Binding Masked}">
+            <Border x:Name="Row" Margin="0,0,0,8" Padding="14,10" CornerRadius="{StaticResource RadiusM}" BorderThickness="1"
+                    Background="{DynamicResource Hover}" BorderBrush="{DynamicResource Line2Soft}" ToolTip="{Binding Masked}">
               <StackPanel>
                 <Grid>
                   <Grid.ColumnDefinitions>
@@ -59,8 +59,8 @@
                                     Command="{Binding DataContext.SelectWebhookCommand, RelativeSource={RelativeSource AncestorType=UserControl}}"
                                     CommandParameter="{Binding}"/>
                     </StackPanel.InputBindings>
-                    <TextBlock Text="{Binding Name}" FontWeight="Medium" FontSize="13" TextTrimming="CharacterEllipsis"/>
-                    <TextBlock Text="{Binding Summary}" FontSize="11" Foreground="{StaticResource Dim}" Margin="0,2,0,0" TextTrimming="CharacterEllipsis"/>
+                    <TextBlock Text="{Binding Name}" FontWeight="Medium" FontSize="{StaticResource FontBody}" TextTrimming="CharacterEllipsis"/>
+                    <TextBlock Text="{Binding Summary}" FontSize="{StaticResource FontCaption}" Foreground="{StaticResource Dim}" Margin="0,2,0,0" TextTrimming="CharacterEllipsis"/>
                   </StackPanel>
                   <TextBox AutomationProperties.Name="Webhook name" ToolTip="New name for the webhook. Enter saves, Esc cancels." Text="{Binding EditName, UpdateSourceTrigger=PropertyChanged}" Padding="8,4" Margin="0,0,8,0"
                            ui:FocusWhenVisible.Enabled="True"
@@ -74,32 +74,32 @@
                   </TextBox>
 
                   <!-- ON for this tab, centered on the row like the buttons next to it -->
-                  <Border x:Name="ActiveTag" Grid.Column="1" Visibility="Collapsed" Margin="8,0,4,0" Padding="7,1" CornerRadius="9"
+                  <Border x:Name="ActiveTag" Grid.Column="1" Visibility="Collapsed" Margin="8,0,4,0" Padding="7,1" CornerRadius="{StaticResource RadiusL}"
                           Background="{DynamicResource IndigoSoft}" BorderBrush="{DynamicResource IndigoLineSoft}" BorderThickness="1" VerticalAlignment="Center">
-                    <TextBlock Text="ON" FontSize="11" FontWeight="SemiBold" Foreground="{DynamicResource IndigoText}"/>
+                    <TextBlock Text="ON" FontSize="{StaticResource FontCaption}" FontWeight="SemiBold" Foreground="{DynamicResource IndigoText}"/>
                   </Border>
 
                   <Button Grid.Column="2" Style="{StaticResource GhostButton}" Padding="8,4" ToolTip="Options: which games and rulesets" AutomationProperties.Name="Webhook options"
                           Command="{Binding DataContext.ToggleWebhookOptionsCommand, RelativeSource={RelativeSource AncestorType=UserControl}}"
                           CommandParameter="{Binding}">
-                    <TextBlock x:Name="Gear" Style="{StaticResource Icon}" Text="&#xE713;" FontSize="13" Foreground="{StaticResource Dim}"/>
+                    <TextBlock x:Name="Gear" Style="{StaticResource Icon}" Text="&#xE713;" FontSize="{StaticResource FontBody}" Foreground="{StaticResource Dim}"/>
                   </Button>
                   <Button Grid.Column="3" Style="{StaticResource GhostButton}" Padding="8,4" ToolTip="Rename this webhook" AutomationProperties.Name="Rename"
                           Visibility="{Binding IsEditing, Converter={StaticResource Hidden}}"
                           Command="{Binding DataContext.RenameWebhookCommand, RelativeSource={RelativeSource AncestorType=UserControl}}"
                           CommandParameter="{Binding}">
-                    <TextBlock Style="{StaticResource Icon}" Text="&#xE70F;" FontSize="13" Foreground="{StaticResource Dim}"/>
+                    <TextBlock Style="{StaticResource Icon}" Text="&#xE70F;" FontSize="{StaticResource FontBody}" Foreground="{StaticResource Dim}"/>
                   </Button>
                   <Button Grid.Column="3" Style="{StaticResource GhostButton}" Padding="8,4" ToolTip="Save name (Enter)" AutomationProperties.Name="Save name"
                           Visibility="{Binding IsEditing, Converter={StaticResource Visible}}"
                           Command="{Binding DataContext.SaveRenameCommand, RelativeSource={RelativeSource AncestorType=UserControl}}"
                           CommandParameter="{Binding}">
-                    <TextBlock Style="{StaticResource Icon}" Text="&#xE73E;" FontSize="13" Foreground="{StaticResource Green}"/>
+                    <TextBlock Style="{StaticResource Icon}" Text="&#xE73E;" FontSize="{StaticResource FontBody}" Foreground="{StaticResource Green}"/>
                   </Button>
                   <Button Grid.Column="4" Style="{StaticResource GhostButton}" Padding="8,4" Margin="0,0,8,0" ToolTip="Remove this webhook" AutomationProperties.Name="Remove"
                           Command="{Binding DataContext.AskRemoveWebhookCommand, RelativeSource={RelativeSource AncestorType=UserControl}}"
                           CommandParameter="{Binding}">
-                    <TextBlock Style="{StaticResource Icon}" Text="&#xE74D;" FontSize="13" Foreground="{StaticResource Dim}"/>
+                    <TextBlock Style="{StaticResource Icon}" Text="&#xE74D;" FontSize="{StaticResource FontBody}" Foreground="{StaticResource Dim}"/>
                   </Button>
                   <!-- A toggle, so Tab reaches it and a screen reader says whether it's on. The look is the
                        box inside (Radio, set by this row's triggers); the template only adds the focus ring. -->
@@ -110,7 +110,7 @@
                       <ControlTemplate TargetType="ToggleButton">
                         <Grid>
                           <ContentPresenter/>
-                          <Border x:Name="Ring" Style="{StaticResource FocusRingBorder}" CornerRadius="5"/>
+                          <Border x:Name="Ring" Style="{StaticResource FocusRingBorder}" CornerRadius="{StaticResource RadiusS}"/>
                         </Grid>
                         <ControlTemplate.Triggers>
                           <Trigger Property="ui:FocusCue.Shown" Value="True">
@@ -119,8 +119,8 @@
                         </ControlTemplate.Triggers>
                       </ControlTemplate>
                     </ToggleButton.Template>
-                    <Border x:Name="Radio" Width="20" Height="20" CornerRadius="5" BorderThickness="1" BorderBrush="#475569" Background="Transparent">
-                      <TextBlock x:Name="RadioCheck" Style="{StaticResource Icon}" Text="&#xE73E;" FontSize="11" Foreground="{DynamicResource Indigo}"
+                    <Border x:Name="Radio" Width="20" Height="20" CornerRadius="{StaticResource RadiusS}" BorderThickness="1" BorderBrush="{StaticResource Faint}" Background="Transparent">
+                      <TextBlock x:Name="RadioCheck" Style="{StaticResource Icon}" Text="&#xE73E;" FontSize="{StaticResource FontCaption}" Foreground="{DynamicResource Indigo}"
                                  HorizontalAlignment="Center" Visibility="Collapsed"/>
                     </Border>
                   </ToggleButton>
@@ -129,23 +129,23 @@
                 <!-- Remove asks here instead of a Windows dialog. -->
                 <DockPanel Margin="0,10,0,0" Visibility="{Binding ConfirmRemove, Converter={StaticResource Visible}}">
                   <StackPanel DockPanel.Dock="Right" Orientation="Horizontal">
-                    <Button Style="{StaticResource ButtonBase}" Padding="10,4" Background="#7F1D1D" BorderBrush="#B91C1C" Margin="0,0,6,0"
+                    <Button Style="{StaticResource ButtonBase}" Padding="10,4" Background="{StaticResource RedFill}" BorderBrush="{StaticResource RedLine}" Margin="0,0,6,0"
                             ToolTip="Remove this webhook for good" Command="{Binding DataContext.RemoveWebhookCommand, RelativeSource={RelativeSource AncestorType=UserControl}}"
                             CommandParameter="{Binding}">
-                      <TextBlock Text="Remove" FontSize="12" Foreground="White"/>
+                      <TextBlock Text="Remove" FontSize="{StaticResource FontSmall}" Foreground="White"/>
                     </Button>
                     <Button Style="{StaticResource ButtonBase}" Padding="10,4"
                             ToolTip="Keep the webhook" Command="{Binding DataContext.CancelRemoveWebhookCommand, RelativeSource={RelativeSource AncestorType=UserControl}}"
                             CommandParameter="{Binding}">
-                      <TextBlock Text="Cancel" FontSize="12"/>
+                      <TextBlock Text="Cancel" FontSize="{StaticResource FontSmall}"/>
                     </Button>
                   </StackPanel>
-                  <TextBlock Text="Remove this webhook?" FontSize="12" Foreground="{StaticResource TextSoft}" VerticalAlignment="Center"/>
+                  <TextBlock Text="Remove this webhook?" FontSize="{StaticResource FontSmall}" Foreground="{StaticResource TextSoft}" VerticalAlignment="Center"/>
                 </DockPanel>
 
                 <!-- Options: games and Forever rulesets, changed by clicking the chips -->
                 <StackPanel Margin="0,10,0,2" Visibility="{Binding IsExpanded, Converter={StaticResource Visible}}">
-                  <TextBlock Text="POSTS FOR" FontSize="11" FontWeight="SemiBold" Foreground="{StaticResource Dim}" Margin="0,0,0,5"/>
+                  <TextBlock Text="POSTS FOR" FontSize="{StaticResource FontCaption}" FontWeight="SemiBold" Foreground="{StaticResource Dim}" Margin="0,0,0,5"/>
                   <ItemsControl ItemsSource="{Binding Games}">
                     <ItemsControl.ItemsPanel>
                       <ItemsPanelTemplate><WrapPanel/></ItemsPanelTemplate>
@@ -157,7 +157,7 @@
                     </ItemsControl.ItemTemplate>
                   </ItemsControl>
                   <StackPanel Visibility="{Binding HasTags, Converter={StaticResource Visible}}">
-                    <TextBlock Text="CHARACTERS (NONE PICKED = ALL)" FontSize="11" FontWeight="SemiBold" Foreground="{StaticResource Dim}" Margin="0,6,0,5"/>
+                    <TextBlock Text="CHARACTERS (NONE PICKED = ALL)" FontSize="{StaticResource FontCaption}" FontWeight="SemiBold" Foreground="{StaticResource Dim}" Margin="0,6,0,5"/>
                     <ItemsControl ItemsSource="{Binding Tags}">
                       <ItemsControl.ItemsPanel>
                         <ItemsPanelTemplate><WrapPanel/></ItemsPanelTemplate>
@@ -181,7 +181,7 @@
                       </ItemsControl.ItemTemplate>
                     </ItemsControl>
                   </StackPanel>
-                  <TextBlock Text="FOREVER RULESETS" FontSize="11" FontWeight="SemiBold" Foreground="{StaticResource Dim}" Margin="0,6,0,5"/>
+                  <TextBlock Text="FOREVER RULESETS" FontSize="{StaticResource FontCaption}" FontWeight="SemiBold" Foreground="{StaticResource Dim}" Margin="0,6,0,5"/>
                   <ItemsControl ItemsSource="{Binding Rulesets}">
                     <ItemsControl.ItemsPanel>
                       <ItemsPanelTemplate><WrapPanel/></ItemsPanelTemplate>
@@ -192,7 +192,7 @@
                       </DataTemplate>
                     </ItemsControl.ItemTemplate>
                   </ItemsControl>
-                  <TextBlock Text="MOMENTS (NONE PICKED = ALL)" FontSize="11" FontWeight="SemiBold" Foreground="{StaticResource Dim}" Margin="0,6,0,5"/>
+                  <TextBlock Text="MOMENTS (NONE PICKED = ALL)" FontSize="{StaticResource FontCaption}" FontWeight="SemiBold" Foreground="{StaticResource Dim}" Margin="0,6,0,5"/>
                   <ItemsControl ItemsSource="{Binding Presets}" Margin="0,0,0,2">
                     <ItemsControl.ItemsPanel>
                       <ItemsPanelTemplate><WrapPanel/></ItemsPanelTemplate>
@@ -243,7 +243,7 @@
       <!-- How to get a webhook, until there is one and while adding another: one line, the steps folded away until asked for. -->
       <StackPanel Visibility="{Binding ShowWebhookHelp, Converter={StaticResource Visible}}" Margin="0,8,0,4">
         <DockPanel>
-          <TextBlock DockPanel.Dock="Left" Foreground="{StaticResource Muted}" FontSize="13" TextWrapping="Wrap" Margin="0,0,8,0" VerticalAlignment="Center"
+          <TextBlock DockPanel.Dock="Left" Foreground="{StaticResource Muted}" FontSize="{StaticResource FontBody}" TextWrapping="Wrap" Margin="0,0,8,0" VerticalAlignment="Center"
                      Text="A webhook is the link the app posts through."/>
           <!-- A small round "?" right after the line; lights up while the steps are open. -->
           <ToggleButton x:Name="HowTo" Cursor="Hand" FocusVisualStyle="{x:Null}" AutomationProperties.Name="How to make a webhook" HorizontalAlignment="Left" VerticalAlignment="Center"
@@ -251,12 +251,12 @@
             <ToggleButton.Template>
               <ControlTemplate TargetType="ToggleButton">
                 <Grid Width="20" Height="20">
-                  <Border x:Name="Bd" CornerRadius="10" BorderThickness="1"
+                  <Border x:Name="Bd" CornerRadius="{StaticResource RadiusL}" BorderThickness="1"
                           BorderBrush="{StaticResource Dim}" Background="Transparent">
-                    <TextBlock x:Name="Mark" Text="?" FontSize="14" FontWeight="Bold" Foreground="{StaticResource Muted}"
+                    <TextBlock x:Name="Mark" Text="?" FontSize="{StaticResource FontBody}" FontWeight="Bold" Foreground="{StaticResource Muted}"
                                HorizontalAlignment="Center" VerticalAlignment="Center" Margin="0,0,0,1"/>
                   </Border>
-                  <Border x:Name="Ring" Style="{StaticResource FocusRingBorder}" CornerRadius="10"/>
+                  <Border x:Name="Ring" Style="{StaticResource FocusRingBorder}" CornerRadius="{StaticResource RadiusL}"/>
                 </Grid>
                 <ControlTemplate.Triggers>
                   <Trigger Property="IsMouseOver" Value="True">
@@ -276,7 +276,7 @@
             </ToggleButton.Template>
           </ToggleButton>
         </DockPanel>
-        <TextBlock Foreground="{StaticResource TextSoft}" FontSize="13" TextWrapping="Wrap" LineHeight="21" Margin="0,6,0,0"
+        <TextBlock Foreground="{StaticResource TextSoft}" FontSize="{StaticResource FontBody}" TextWrapping="Wrap" LineHeight="21" Margin="0,6,0,0"
                    Visibility="{Binding IsChecked, ElementName=HowTo, Converter={StaticResource BoolVis}}">
           1. In Discord, hover the channel you want posts in and click the gear (Edit Channel).<LineBreak/>
           2. Go to Integrations, then Webhooks, then New Webhook. Give it a name and picture if you like.<LineBreak/>
@@ -286,22 +286,22 @@
 
       <!-- Add form -->
       <Border Visibility="{Binding ShowAddWebhook, Converter={StaticResource Visible}}" Margin="0,8,0,0" Padding="16"
-              CornerRadius="8" Background="#801E293B" BorderBrush="#80334155" BorderThickness="1">
+              CornerRadius="{StaticResource RadiusM}" Background="{DynamicResource LineSoft}" BorderBrush="{DynamicResource Line2Soft}" BorderThickness="1">
         <StackPanel>
-          <TextBlock Text="Add New Webhook" FontSize="13" FontWeight="Medium" Foreground="{StaticResource TextSoft}" Margin="0,0,0,10"/>
+          <TextBlock Text="Add New Webhook" FontSize="{StaticResource FontBody}" FontWeight="Medium" Foreground="{StaticResource TextSoft}" Margin="0,0,0,10"/>
           <Grid Margin="0,0,0,8">
             <TextBox AutomationProperties.Name="Webhook URL" ToolTip="Paste the webhook URL from Discord (channel settings, Integrations, Webhooks)" Text="{Binding NewWebhookUrl, UpdateSourceTrigger=PropertyChanged}"/>
-            <TextBlock Text="https://discord.com/api/webhooks/..." Foreground="{StaticResource Dim}" FontSize="13" Margin="12,0,0,0"
+            <TextBlock Text="https://discord.com/api/webhooks/..." Foreground="{StaticResource Dim}" FontSize="{StaticResource FontBody}" Margin="12,0,0,0"
                        VerticalAlignment="Center" IsHitTestVisible="False"
                        Visibility="{Binding NewWebhookUrl, Converter={StaticResource HiddenIfSet}}"/>
           </Grid>
           <Grid>
             <TextBox AutomationProperties.Name="New webhook name" ToolTip="A name so you can tell your webhooks apart" Text="{Binding NewWebhookName, UpdateSourceTrigger=PropertyChanged}"/>
-            <TextBlock Text="Name, e.g. #leveling / My Guild (optional)" Foreground="{StaticResource Dim}" FontSize="13" Margin="12,0,0,0"
+            <TextBlock Text="Name, e.g. #leveling / My Guild (optional)" Foreground="{StaticResource Dim}" FontSize="{StaticResource FontBody}" Margin="12,0,0,0"
                        VerticalAlignment="Center" IsHitTestVisible="False"
                        Visibility="{Binding NewWebhookName, Converter={StaticResource HiddenIfSet}}"/>
           </Grid>
-          <TextBlock Text="{Binding AddWebhookError}" Foreground="{StaticResource Red}" FontSize="12" TextWrapping="Wrap" Margin="0,8,0,0"
+          <TextBlock Text="{Binding AddWebhookError}" Foreground="{StaticResource Red}" FontSize="{StaticResource FontSmall}" TextWrapping="Wrap" Margin="0,8,0,0"
                      Visibility="{Binding AddWebhookError, Converter={StaticResource VisibleIfSet}}"/>
           <StackPanel Orientation="Horizontal" HorizontalAlignment="Right" Margin="0,12,0,0">
             <Button Style="{StaticResource GhostButton}" ToolTip="Close this without adding anything" Content="Cancel" Command="{Binding ToggleAddWebhookCommand}" Margin="0,0,8,0"

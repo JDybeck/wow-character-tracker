@@ -11,7 +11,7 @@
              xmlns:views="clr-namespace:WoWCharacterTracker.Views"
              xmlns:infra="clr-namespace:WoWCharacterTracker.Infrastructure">
   <StackPanel>
-  <Border Visibility="{Binding Updates.ShowBanner, Converter={StaticResource Visible}}" Margin="0,0,0,10" Padding="12,10" CornerRadius="10"
+  <Border Visibility="{Binding Updates.ShowBanner, Converter={StaticResource Visible}}" Margin="0,0,0,10" Padding="12,10" CornerRadius="{StaticResource RadiusL}"
           Background="{DynamicResource IndigoPanel}" BorderBrush="{DynamicResource Indigo}" BorderThickness="1">
     <StackPanel>
       <DockPanel>
@@ -19,29 +19,29 @@
                 ToolTip="Hide this banner" AutomationProperties.Name="Hide this banner" Visibility="{Binding Updates.IsInstalling, Converter={StaticResource Hidden}}">
           <TextBlock Style="{StaticResource Icon}" Text="&#xE711;" FontSize="10" Foreground="{StaticResource Muted}"/>
         </Button>
-        <TextBlock DockPanel.Dock="Left" Style="{StaticResource Icon}" Text="&#xE896;" Foreground="{DynamicResource Indigo}" FontSize="15" Margin="0,1,10,0" VerticalAlignment="Top"/>
+        <TextBlock DockPanel.Dock="Left" Style="{StaticResource Icon}" Text="&#xE896;" Foreground="{DynamicResource Indigo}" FontSize="{StaticResource FontHeading}" Margin="0,1,10,0" VerticalAlignment="Top"/>
         <StackPanel>
-          <TextBlock Text="{Binding Updates.BannerTitle}" FontSize="13" FontWeight="SemiBold" Foreground="White" TextWrapping="Wrap"/>
+          <TextBlock Text="{Binding Updates.BannerTitle}" FontSize="{StaticResource FontBody}" FontWeight="SemiBold" Foreground="White" TextWrapping="Wrap"/>
           <TextBlock Text="One click: it downloads, swaps itself and restarts in a few seconds. Your settings, characters and webhooks stay."
-                     FontSize="11" Foreground="{StaticResource TextSoft}" TextWrapping="Wrap" Margin="0,2,0,0"
+                     FontSize="{StaticResource FontCaption}" Foreground="{StaticResource TextSoft}" TextWrapping="Wrap" Margin="0,2,0,0"
                      Visibility="{Binding Updates.HasUpdate, Converter={StaticResource Visible}}"/>
           <WrapPanel Margin="0,6,0,0" Visibility="{Binding Updates.IsInstalling, Converter={StaticResource Hidden}}">
             <Button AutomationProperties.Name="Update now" Style="{StaticResource IndigoButton}" Command="{Binding Updates.InstallUpdateCommand}" Margin="0,2,6,0" Padding="12,5"
                     ToolTip="Downloads the new version, swaps it in and restarts the app (a few seconds)"
                     Visibility="{Binding Updates.HasUpdate, Converter={StaticResource Visible}}">
               <StackPanel Orientation="Horizontal">
-                <TextBlock Style="{StaticResource Icon}" Text="&#xE896;" FontSize="11" Foreground="White" Margin="0,0,6,0"/>
-                <TextBlock Text="Update now" FontSize="12" FontWeight="SemiBold" Foreground="White"/>
+                <TextBlock Style="{StaticResource Icon}" Text="&#xE896;" FontSize="{StaticResource FontCaption}" Foreground="White" Margin="0,0,6,0"/>
+                <TextBlock Text="Update now" FontSize="{StaticResource FontSmall}" FontWeight="SemiBold" Foreground="White"/>
               </StackPanel>
             </Button>
             <Button Style="{StaticResource GhostButton}" ToolTip="See what changed in the new version" Content="What's new" Command="{Binding Updates.ToggleNotesCommand}"
-                    Margin="0,2,0,0" Padding="8,4" FontSize="12" Visibility="{Binding Updates.BannerNotes, Converter={StaticResource VisibleIfSet}}"/>
+                    Margin="0,2,0,0" Padding="8,4" FontSize="{StaticResource FontSmall}" Visibility="{Binding Updates.BannerNotes, Converter={StaticResource VisibleIfSet}}"/>
           </WrapPanel>
         </StackPanel>
       </DockPanel>
       <ScrollViewer MaxHeight="180" VerticalScrollBarVisibility="Auto" Margin="25,8,0,0"
                     Visibility="{Binding Updates.ShowNotes, Converter={StaticResource Visible}}">
-        <TextBlock Text="{Binding Updates.BannerNotes}" FontSize="12" Foreground="{StaticResource TextSoft}" TextWrapping="Wrap" LineHeight="19"/>
+        <TextBlock Text="{Binding Updates.BannerNotes}" FontSize="{StaticResource FontSmall}" Foreground="{StaticResource TextSoft}" TextWrapping="Wrap" LineHeight="19"/>
       </ScrollViewer>
 
       <!-- Updating: each step as it happens, the download with its progress. -->
@@ -50,8 +50,8 @@
           <ItemsControl.ItemTemplate>
             <DataTemplate DataType="{x:Type vm:UpdateStepRow}">
               <StackPanel Orientation="Horizontal" Margin="0,2">
-                <TextBlock x:Name="Mark" Style="{StaticResource Icon}" Text="&#xE9AE;" FontSize="11" Width="20" Foreground="{StaticResource Dim}"/>
-                <TextBlock x:Name="Label" Text="{Binding Text}" FontSize="12" Foreground="{StaticResource Dim}" TextWrapping="Wrap" MaxWidth="700"/>
+                <TextBlock x:Name="Mark" Style="{StaticResource Icon}" Text="&#xE9AE;" FontSize="{StaticResource FontCaption}" Width="20" Foreground="{StaticResource Dim}"/>
+                <TextBlock x:Name="Label" Text="{Binding Text}" FontSize="{StaticResource FontSmall}" Foreground="{StaticResource Dim}" TextWrapping="Wrap" MaxWidth="700"/>
               </StackPanel>
               <DataTemplate.Triggers>
                 <DataTrigger Binding="{Binding State}" Value="active">
@@ -78,44 +78,44 @@
           </ItemsControl.ItemTemplate>
         </ItemsControl>
         <DockPanel Margin="20,6,0,0" MaxWidth="380" HorizontalAlignment="Left" LastChildFill="True">
-          <TextBlock DockPanel.Dock="Right" Text="{Binding Updates.DownloadText}" FontSize="11" Foreground="{StaticResource Dim}" Margin="10,0,0,0" VerticalAlignment="Center"/>
+          <TextBlock DockPanel.Dock="Right" Text="{Binding Updates.DownloadText}" FontSize="{StaticResource FontCaption}" Foreground="{StaticResource Dim}" Margin="10,0,0,0" VerticalAlignment="Center"/>
           <ProgressBar Height="6" MinWidth="120" Minimum="0" Maximum="100" Value="{Binding Updates.DownloadPercent}"
-                       Foreground="{DynamicResource Indigo}" Background="#33FFFFFF" BorderThickness="0"/>
+                       Foreground="{DynamicResource Indigo}" Background="{StaticResource Glass}" BorderThickness="0"/>
         </DockPanel>
         <TextBlock Text="After the restart, the new version updates the addon in your game folders and shows what's new here."
-                   FontSize="11" Foreground="{StaticResource Dim}" Margin="20,8,0,0" TextWrapping="Wrap"/>
+                   FontSize="{StaticResource FontCaption}" Foreground="{StaticResource Dim}" Margin="20,8,0,0" TextWrapping="Wrap"/>
       </StackPanel>
     </StackPanel>
   </Border>
   <!-- Settings changed while the game runs: the addon only reads them on /reload or login. -->
-  <Border Visibility="{Binding SelectedFlavor.ReloadNeeded, Converter={StaticResource Visible}}" Margin="0,0,0,10" Padding="12,8" CornerRadius="10"
+  <Border Visibility="{Binding SelectedFlavor.ReloadNeeded, Converter={StaticResource Visible}}" Margin="0,0,0,10" Padding="12,8" CornerRadius="{StaticResource RadiusL}"
           Background="{StaticResource AmberSoft}" BorderBrush="{StaticResource Amber}" BorderThickness="1">
     <DockPanel>
       <Button DockPanel.Dock="Right" Style="{StaticResource GhostButton}" Padding="6,3" VerticalAlignment="Top" Command="{Binding SelectedFlavor.DismissReloadCommand}" ToolTip="Hide this reminder" AutomationProperties.Name="Hide this reminder">
         <TextBlock Style="{StaticResource Icon}" Text="&#xE711;" FontSize="10" Foreground="{StaticResource Muted}"/>
       </Button>
-      <TextBlock Style="{StaticResource Icon}" Text="&#xE72C;" Foreground="{StaticResource Amber}" FontSize="13" Margin="0,2,10,0" VerticalAlignment="Top"/>
-      <TextBlock VerticalAlignment="Center" TextWrapping="Wrap" FontSize="12" Foreground="White">
+      <TextBlock Style="{StaticResource Icon}" Text="&#xE72C;" Foreground="{StaticResource Amber}" FontSize="{StaticResource FontBody}" Margin="0,2,10,0" VerticalAlignment="Top"/>
+      <TextBlock VerticalAlignment="Center" TextWrapping="Wrap" FontSize="{StaticResource FontSmall}" Foreground="White">
         <Run Text="Type" /> <Run Text="/reload" FontFamily="{StaticResource Mono}" FontWeight="SemiBold" Foreground="{StaticResource Amber}"/> <Run Text="in game to use your new settings."/>
-        <Run Text="Until then the game keeps the old ones for screenshots and instant posts." Foreground="{StaticResource TextSoft}" FontSize="11"/>
+        <Run Text="Until then the game keeps the old ones for screenshots and instant posts." Foreground="{StaticResource TextSoft}" FontSize="{StaticResource FontCaption}"/>
       </TextBlock>
     </DockPanel>
   </Border>
 
   <!-- A game still on Forever's beta folder, shown on every tab: nothing from the live game reaches it. -->
-  <Border DataContext="{Binding OldFolderTab}" Visibility="{Binding Converter={StaticResource VisibleIfSet}}" Margin="0,0,0,10" Padding="12,8" CornerRadius="10"
+  <Border DataContext="{Binding OldFolderTab}" Visibility="{Binding Converter={StaticResource VisibleIfSet}}" Margin="0,0,0,10" Padding="12,8" CornerRadius="{StaticResource RadiusL}"
           Background="{StaticResource AmberSoft}" BorderBrush="{StaticResource Amber}" BorderThickness="1">
     <DockPanel>
       <Button DockPanel.Dock="Right" Style="{StaticResource SmallButton}" Margin="8,0,0,0" Padding="10,3" VerticalAlignment="Center"
               Content="Browse" Command="{Binding FolderStep.ActionCommand}" ToolTip="{Binding FolderStep.ActionTooltip}"/>
-      <TextBlock Style="{StaticResource Icon}" Text="&#xE7BA;" Foreground="{StaticResource Amber}" FontSize="13" Margin="0,2,10,0" VerticalAlignment="Top"/>
-      <TextBlock VerticalAlignment="Center" TextWrapping="Wrap" FontSize="12" Foreground="White" Text="{Binding OldFolderNote}"/>
+      <TextBlock Style="{StaticResource Icon}" Text="&#xE7BA;" Foreground="{StaticResource Amber}" FontSize="{StaticResource FontBody}" Margin="0,2,10,0" VerticalAlignment="Top"/>
+      <TextBlock VerticalAlignment="Center" TextWrapping="Wrap" FontSize="{StaticResource FontSmall}" Foreground="White" Text="{Binding OldFolderNote}"/>
     </DockPanel>
   </Border>
 
   <!-- The checks: a chip each (hover for the detail, click for its action, like changing the folder),
        and a row with the fix for each one that needs something done. -->
-  <Border Style="{StaticResource CardBorder}" CornerRadius="10" Padding="8,6" Visibility="{Binding SelectedFlavor.HasSetupProblems, Converter={StaticResource Visible}}">
+  <Border Style="{StaticResource CardBorder}" CornerRadius="{StaticResource RadiusL}" Padding="8,6" Visibility="{Binding SelectedFlavor.HasSetupProblems, Converter={StaticResource Visible}}">
     <DockPanel>
       <ItemsControl ItemsSource="{Binding SelectedFlavor.Steps}" Focusable="False" VerticalAlignment="Center">
         <ItemsControl.Style>
@@ -158,17 +158,17 @@
               </Button.Style>
               <Button.Template>
                 <ControlTemplate TargetType="Button">
-                  <Border x:Name="Bd" CornerRadius="13" Padding="10,4" Margin="0,1" BorderThickness="1" BorderBrush="Transparent" Background="{StaticResource GreenSoft}">
+                  <Border x:Name="Bd" CornerRadius="{StaticResource RadiusXL}" Padding="10,4" Margin="0,1" BorderThickness="1" BorderBrush="Transparent" Background="{StaticResource GreenSoft}">
                     <StackPanel Orientation="Horizontal">
-                      <TextBlock x:Name="Ico" Style="{StaticResource Icon}" Text="&#xE73E;" FontSize="12" Foreground="{StaticResource Green}" Margin="0,0,7,0"/>
-                      <TextBlock x:Name="Txt" Text="{Binding Title}" FontSize="13" Foreground="{StaticResource TextSoft}" VerticalAlignment="Center"/>
+                      <TextBlock x:Name="Ico" Style="{StaticResource Icon}" Text="&#xE73E;" FontSize="{StaticResource FontSmall}" Foreground="{StaticResource Green}" Margin="0,0,7,0"/>
+                      <TextBlock x:Name="Txt" Text="{Binding Title}" FontSize="{StaticResource FontBody}" Foreground="{StaticResource TextSoft}" VerticalAlignment="Center"/>
                     </StackPanel>
                   </Border>
                   <ControlTemplate.Triggers>
                     <!-- Needs something: amber all over (fill, frame, icon, text), so it can't pass for fine. -->
                     <DataTrigger Binding="{Binding Ok}" Value="False">
                       <Setter TargetName="Bd" Property="Background" Value="{StaticResource AmberSoft}"/>
-                      <Setter TargetName="Bd" Property="BorderBrush" Value="#99FBBF24"/>
+                      <Setter TargetName="Bd" Property="BorderBrush" Value="{StaticResource AmberLine}"/>
                       <Setter TargetName="Ico" Property="Text" Value="&#xE7BA;"/>
                       <Setter TargetName="Ico" Property="Foreground" Value="{StaticResource Amber}"/>
                       <Setter TargetName="Txt" Property="Foreground" Value="{StaticResource Amber}"/>
@@ -218,14 +218,14 @@
         </ItemsControl.Style>
         <ItemsControl.ItemTemplate>
           <DataTemplate DataType="{x:Type vm:SetupItem}">
-            <Border Padding="12,7" CornerRadius="8" Background="{StaticResource AmberSoft}" BorderBrush="{StaticResource Amber}" BorderThickness="1">
+            <Border Padding="12,7" CornerRadius="{StaticResource RadiusM}" Background="{StaticResource AmberSoft}" BorderBrush="{StaticResource Amber}" BorderThickness="1">
               <DockPanel>
                 <Button DockPanel.Dock="Right" Style="{StaticResource SmallButton}" Margin="8,0,0,0" Padding="10,3" VerticalAlignment="Center"
                         Content="{Binding ActionText}" Command="{Binding ActionCommand}" ToolTip="{Binding ActionTooltip}"
                         Visibility="{Binding ActionText, Converter={StaticResource VisibleIfSet}}"/>
                 <TextBlock DockPanel.Dock="Left" Style="{StaticResource Icon}" Text="&#xE7BA;" FontSize="14" Foreground="{StaticResource Amber}" Margin="0,0,9,0"/>
                 <!-- Up to two lines, so narrow windows still show most of it; the rest is in the tooltip. -->
-                <TextBlock FontSize="13" TextWrapping="Wrap" TextTrimming="CharacterEllipsis" LineHeight="18" LineStackingStrategy="BlockLineHeight"
+                <TextBlock FontSize="{StaticResource FontBody}" TextWrapping="Wrap" TextTrimming="CharacterEllipsis" LineHeight="18" LineStackingStrategy="BlockLineHeight"
                            MaxHeight="36" VerticalAlignment="Center" ToolTip="{Binding Detail}">
                   <Run Text="{Binding Title, Mode=OneWay}" FontWeight="SemiBold" Foreground="{StaticResource Amber}"/>
                   <Run Text="{Binding Detail, Mode=OneWay}" Foreground="{StaticResource TextSoft}"/>

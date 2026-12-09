@@ -5,7 +5,7 @@
              xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
              Visibility="{Binding HasChoices, Converter={StaticResource Visible}}">
   <DockPanel>
-    <TextBlock DockPanel.Dock="Left" Text="{Binding Label}" Foreground="{StaticResource Dim}" FontSize="12" VerticalAlignment="Top" Margin="0,6,10,0"/>
+    <TextBlock DockPanel.Dock="Left" Text="{Binding Label}" Foreground="{StaticResource Dim}" FontSize="{StaticResource FontSmall}" VerticalAlignment="Top" Margin="0,6,10,0"/>
     <ListBox ItemsSource="{Binding Chips}" SelectedItem="{Binding Selected}" ItemContainerStyle="{StaticResource GroupChipItem}"
              Background="Transparent" BorderThickness="0" Padding="0" ScrollViewer.HorizontalScrollBarVisibility="Disabled">
       <ListBox.ItemsPanel>

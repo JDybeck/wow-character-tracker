@@ -5,8 +5,15 @@ namespace WoWCharacterTracker.Models;
 // and the overlay use them too; Ui/ClassColors makes (shared, frozen) brushes of them.
 static class GameColors
 {
+    // WoW's rare and Shaman blue is 3.9:1 on the app's cards, under the 4.5:1 that text needs (WCAG AA).
+    // Words in it use the lighter RareBlueText (5.7:1); icons, frames and fills keep the game's blue.
+    public const int RareBlue = 0x0070DD, RareBlueText = 0x3B8FF0;
+
+    // The color to set words in: the game's own, or a readable variant of it (only the rare blue has one).
+    public static int Readable(int rgb) => rgb == RareBlue ? RareBlueText : rgb;
+
     // Poor, common, uncommon, rare, epic, legendary, artifact, heirloom, WoW Token.
-    static readonly int[] Qualities = [0x9D9D9D, 0xFFFFFF, 0x1EFF00, 0x0070DD, 0xA335EE, 0xFF8000, 0xE6CC80, 0x00CCFF, 0x00CCFF];
+    static readonly int[] Qualities = [0x9D9D9D, 0xFFFFFF, 0x1EFF00, RareBlue, 0xA335EE, 0xFF8000, 0xE6CC80, 0x00CCFF, 0x00CCFF];
 
     // WoW's gold yellow (item level lines, achievements, big moments in posts).
     public const int Gold = 0xFFD100;
@@ -20,7 +27,7 @@ static class GameColors
     static readonly (string File, int Color)[] Classes =
     [
         ("WARRIOR", 0xC69B6D), ("PALADIN", 0xF48CBA), ("HUNTER", 0xAAD372), ("ROGUE", 0xFFF468), ("PRIEST", 0xFFFFFF),
-        ("DEATHKNIGHT", 0xC41E3A), ("SHAMAN", 0x0070DD), ("MAGE", 0x3FC7EB), ("WARLOCK", 0x8788EE), ("MONK", 0x00FF98),
+        ("DEATHKNIGHT", 0xC41E3A), ("SHAMAN", RareBlue), ("MAGE", 0x3FC7EB), ("WARLOCK", 0x8788EE), ("MONK", 0x00FF98),
         ("DRUID", 0xFF7C0A), ("DEMONHUNTER", 0xA330C9), ("EVOKER", 0x33937F),
     ];
     static readonly Dictionary<string, int> ByClassFile = Classes.ToDictionary(c => c.File, c => c.Color, StringComparer.OrdinalIgnoreCase);

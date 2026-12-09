@@ -21,7 +21,7 @@ sealed class WowTooltip : Border
 
     // Wowhead's tooltip colors, by its class names (GameColors.Wowhead).
     static readonly Brush White = ClassColors.Hex(0xFFFFFF);
-    static Brush ColorOf(string wowheadClass) => GameColors.Wowhead.TryGetValue(wowheadClass, out var c) ? ClassColors.Hex(c) : White;
+    static Brush ColorOf(string wowheadClass) => GameColors.Wowhead.TryGetValue(wowheadClass, out var c) ? ClassColors.Hex(GameColors.Readable(c)) : White; // words, so the readable rare blue
 
     public WowTooltip()
     {

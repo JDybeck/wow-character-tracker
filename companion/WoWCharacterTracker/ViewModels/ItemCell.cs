@@ -22,7 +22,8 @@ sealed class ItemInfo(int itemId, string url, string type = "item") : Observable
     public string? Html { get => html; private set => Set(ref html, value); } // Wowhead's tooltip, for WowTooltip
     public int Quality { get; private set; } = -1; // -1 until known (currencies and spells have none)
     SolidColorBrush brush = ClassColors.Hex(0xFFFFFF);
-    public SolidColorBrush Brush { get => brush; private set => Set(ref brush, value); }
+    public SolidColorBrush Brush { get => brush; private set { if (Set(ref brush, value)) Raise(nameof(TextBrush)); } }
+    public SolidColorBrush TextBrush => ClassColors.Text(brush); // for the name: frames keep Brush
 
     // The game's item class (Inventory.lua's itemClasses), -1 until the addon has seen it.
     int classId = -1;
