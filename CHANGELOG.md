@@ -2,6 +2,31 @@
 
 The app shows the notes for a new version when it finds an update, and the newest three under **What's new**. Each release takes its notes from its section here. A section has an optional intro, then `### New` for features and `### Fixes and tweaks` for the rest, leave out the one that's empty.
 
+## v0.47.0
+
+Update the addon with the app (it does this by itself) and /reload in game.
+
+### New
+
+- **Your calendar on Home.** The free space right of the page tabs shows the next guild event or invite from the game's calendar, with when it is and where your sign-up stands (**✓ Signed up**, **✓ Confirmed**, or **Sign up** in amber), plus icons for the holidays on now or soon. Click it for the whole list: four weeks of events for all your characters, then the holidays with their dates, or their hours for short ones like Stranglethorn's Fishing Extravaganza. The addon reads the calendar shortly after you log in.
+- **Pick the addon window's size.** Settings, Look, Window size: 80% to 125%. It also applies to the recipes and reputations windows.
+- **Close in combat.** Also under Settings, Look (off by default): the addon's windows close when a fight starts.
+- **PvP deaths have their own screenshot box.** In the Sharing table, ticking the screenshot box on Deaths no longer ticks it on PvP deaths too. Your current choice carries over to both.
+- **The app works by keyboard and screen reader.** Tab shows a clear focus ring (only when you use the keyboard), every button and box has a name Narrator reads, and the open page tab is announced as selected.
+
+### Fixes and tweaks
+
+- **Weekly satchel posts are about the valuable.** The post names the Gold Nugget, Huge Quartz Gem, Silver Necklace or Gold Ring, with what else came out in its Bonus line, linked to Wowhead. It's caught even with a fast auto-loot addon, and a material from the satchel never gets a post of its own.
+- **A dungeon run stays one run after its end boss.** Bosses killed after it while you're still inside (like the Avatar of Hakkar in Sunken Temple) are in the same post, and the run no longer posts twice.
+- **No more "Druid Druid"** in a run's group list.
+- **The addon window no longer covers the game's own popups**, like "Delete this item?" or a group invite. The addon's own prompts still show on top.
+- **A Check button for new versions** next to the version in the addon window's title.
+- **The addon does less while you play.** Home no longer redraws your portrait every two seconds, and the addon stops listening to nameplates where it never used them.
+- **A snappier app.** Sync now, settings, the stream overlay, portraits and item tooltips no longer make the window hitch, the app uses next to no CPU while the game is closed, and the window opens sooner. Animations are quicker and follow Windows' "Animation effects" setting.
+- **No "?" or "-" placeholders.** An unknown item level, gold, played time, zone or level time is left out instead.
+- **Clearer colors and sizes.** Text in the rare blue is easier to read, game themes recolor every grey, and text sizes and corners follow one scale.
+- What's new no longer shows the release page's "Which file?" note.
+
 ## v0.46.1
 
 ### Fixes and tweaks
