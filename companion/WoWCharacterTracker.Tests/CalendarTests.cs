@@ -82,7 +82,9 @@ public class CalendarTests
         Assert.Equal(["Molten Core", "Guild meeting"], rows.Select(r => r.Title));
         Assert.Equal(("Today 19:00", "Aria, Bram", ""), (rows[0].When, rows[0].Who, rows[0].Status)); // two answers: neither shown
         Assert.Equal(("", ""), (rows[1].Status, rows[1].Tone)); // an announcement has nothing to answer
-        Assert.Equal("Holidays: Feast of Winter Veil from Wed 16 Dec", UpcomingEvents.Holidays(events, names, now));
+        var veil = Assert.Single(UpcomingEvents.Holidays(events, names, now));
+        Assert.Equal(("Feast of Winter Veil", "Wed 16 Dec \u2013 Sat 2 Jan", false), (veil.Title, veil.When, veil.IsNow));
+        Assert.Equal("https://wow.zamimg.com/images/wow/icons/medium/achievement_worldevent_merrymaker.jpg", veil.IconUrl);
     }
 
     [Theory]
@@ -113,8 +115,20 @@ public class CalendarTests
         var now = new DateTimeOffset(2026, 12, 18, 12, 0, 0, TimeSpan.Zero);
 
         Assert.Empty(UpcomingEvents.Build(events, names, now));
-        Assert.Equal("Holidays: Darkmoon Faire until Mon 21 Dec · Feast of Winter Veil until Sat 2 Jan · Fishing Extravaganza from Sun 20 Dec",
-            UpcomingEvents.Holidays(events, names, now));
+        Assert.Equal(
+            ["Darkmoon Faire: Until Mon 21 Dec", "Feast of Winter Veil: Until Sat 2 Jan", "Fishing Extravaganza: Sun 20 Dec 14:00\u201316:00"],
+            UpcomingEvents.Holidays(events, names, now).Select(h => $"{h.Title}: {h.When}"));
+    }
+
+    // A holiday of a few hours says its hours, while it's on too; one without a known icon gets none.
+    [Fact]
+    public void A_short_holiday_says_its_hours()
+    {
+        var fishing = new CalendarEvent("Player-1-A", "Stranglethorn Fishing Extravaganza", "holiday", Utc(12, 13, 14), Utc(12, 13, 16), "", "");
+        Assert.Equal("Today 14:00\u201316:00", UpcomingEvents.HolidayWhen(fishing, new DateTimeOffset(2026, 12, 13, 9, 0, 0, TimeSpan.Zero)));
+        Assert.Equal("Now until 16:00", UpcomingEvents.HolidayWhen(fishing, new DateTimeOffset(2026, 12, 13, 15, 0, 0, TimeSpan.Zero)));
+        Assert.Equal("inv_fishingpole_02", UpcomingEvents.HolidayIcon(fishing.Title));
+        Assert.Null(UpcomingEvents.HolidayIcon("Children's Week"));
     }
 
     [Fact]
