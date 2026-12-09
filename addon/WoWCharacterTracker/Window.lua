@@ -2586,6 +2586,7 @@ local function build()
   local close = closeButton(window, function() window:Hide() end)
   local author = ui.text(window, "GameFontDisableSmall", ui.author())
   author:SetPoint("RIGHT", close, "LEFT", -4, 0)
+  ns.headerEndsAt(author) -- Shell.lua: the calendar and the Incognito chip stay left of it
 
   area = CreateFrame("Frame", nil, window)
   area:SetPoint("TOPLEFT", ns.RAIL_WIDTH + 8, -(TITLE_BAR + TAB_BAR + 4))

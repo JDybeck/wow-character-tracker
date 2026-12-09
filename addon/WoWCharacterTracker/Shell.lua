@@ -26,6 +26,33 @@ local header         -- the page's name in the header
 local calendar       -- the calendar strip at the header's right (Home.lua), on Home and Characters
 local CALENDAR_TABS = { home = true, characters = true }
 local CALENDAR_EVERY = 30 -- seconds between redraws ("Today 20:00" turns into "Now", events end)
+local byLine         -- the "by ..." text left of the close button (Window.lua): the header's right side ends there
+local incognito      -- the Incognito chip, built with the header
+local headFrame      -- the header's frame
+
+-- The header's right side, from the right: the "by" line, the Incognito chip while it shows, then
+-- the calendar. Nothing covers the "by" line.
+local function placeRight()
+  if not headFrame then return end
+  local edge, point = headFrame, "RIGHT"
+  if byLine then edge, point = byLine, "LEFT" end
+  if incognito then
+    incognito:ClearAllPoints()
+    incognito:SetPoint("RIGHT", edge, point, byLine and -12 or -8, 0)
+    if incognito:IsShown() then edge, point = incognito, "LEFT" end
+  end
+  if calendar then
+    calendar:ClearAllPoints()
+    calendar:SetPoint("RIGHT", edge, point, (byLine or (incognito and incognito:IsShown())) and -12 or -8, 0)
+    calendar.reserve = byLine and ((byLine:GetStringWidth() or 0) + 20) or 0
+  end
+end
+
+-- Window.lua's "by" line, so the header's right side keeps clear of it.
+function ns.headerEndsAt(fs)
+  byLine = fs
+  placeRight()
+end
 
 local function paint(b, on)
   b.on = on
@@ -161,21 +188,15 @@ function ns.buildRail(window, tabs, select, titleBar)
     buttons[key] = b
   end
   local badge = buttons.friends and newBadge(buttons.friends)
-  local chip -- built with the header, below
   local waited, ticks = 1, 0
   rail:SetScript("OnUpdate", function(_, elapsed)
     waited = waited + elapsed
     if waited < 1 then return end
     waited, ticks = 0, ticks + 1
     if badge then drawBadge(badge) end
-    if chip then drawIncognitoChip(chip) end
-    if calendar then
-      -- Left of the Incognito chip while that shows.
-      calendar:ClearAllPoints()
-      if chip and chip:IsShown() then calendar:SetPoint("RIGHT", chip, "LEFT", -8, 0)
-      else calendar:SetPoint("RIGHT", calendar:GetParent(), "RIGHT", -8, 0) end
-      if calendar.wanted and ticks % CALENDAR_EVERY == 0 then calendar.draw() end
-    end
+    if incognito then drawIncognitoChip(incognito) end
+    placeRight() -- the chip comes and goes
+    if calendar and calendar.wanted and ticks % CALENDAR_EVERY == 0 then calendar.draw() end
   end)
 
   -- The header over the page: its name, then (Window.lua) the version; a line under it.
@@ -188,16 +209,17 @@ function ns.buildRail(window, tabs, select, titleBar)
   head:SetPoint("TOPLEFT", window, "TOPLEFT", RAIL + 1, 0)
   head:SetPoint("TOPRIGHT", window, "TOPRIGHT", -40, 0)
   head:SetHeight(titleBar)
+  headFrame = head
   header = ui.text(head, "GameFontHighlightLarge", "")
   header:SetPoint("LEFT", head, "LEFT", 17, 0)
-  chip = newIncognitoChip(head)
-  drawIncognitoChip(chip)
+  incognito = newIncognitoChip(head)
+  drawIncognitoChip(incognito)
   if ns.buildCalendarStrip then
     calendar = ns.buildCalendarStrip(head)
-    calendar:SetPoint("RIGHT", head, "RIGHT", -8, 0)
     calendar:Hide()
   end
-  ns.drawIncognitoChip = function() drawIncognitoChip(chip) end -- the Sharing tab's buttons
+  placeRight()
+  ns.drawIncognitoChip = function() drawIncognitoChip(incognito) end -- the Sharing tab's buttons
   ns.fadeWhenAway(window)
   return header
 end
