@@ -265,6 +265,7 @@ end
 -- Still ours to show: sharing on, a contact we keep things from, not blocked, the same character.
 local function stillShown(f, p)
   return f ~= nil and f.contact ~= nil and f.contact.receive and not f.blocked and f.guid == p.guid
+    and ns.fromFriends() ~= "none"
 end
 
 -- What MapPins.lua draws: friends online here with a position that isn't too old, by label. Not
@@ -300,7 +301,8 @@ end
 -- them back, and not to someone in your group (the game shows them already).
 -- A new watch after a gap drops what we kept from before: the friend sends it again if they still may.
 local function sendWatches()
-  if not ns.shareSettings().enabled or (ns.comms.canSend and not ns.comms.canSend("WATCH")) then return end
+  if not ns.shareSettings().enabled or ns.fromFriends() == "none" then return end -- nothing from friends: no positions either
+  if ns.comms.canSend and not ns.comms.canSend("WATCH") then return end
   local now, dropped, group = time(), false, ns.groupGuids()
   for _, f in ipairs(online()) do
     local c, last = f.contact, watchSentAt[f.account]

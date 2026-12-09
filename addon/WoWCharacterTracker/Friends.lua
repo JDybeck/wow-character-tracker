@@ -584,6 +584,7 @@ local function noteArrival(tag, char)
   local at = asked[tag]
   if not at or told[tag] == at or time() - at > 300 then return end
   told[tag] = at
+  if not ns.friendNoticesOn() then return end
   local name = ns.friendNickname(tag)
   ns.say(string.format("%s shared %s with you (%s). More of their characters follow if they share them.",
     name ~= "" and name or tag, ns.friendNameLink(tag, char), ns.theirShareSummary(friendEntry(tag).chars) or "only the basics"))
@@ -593,8 +594,40 @@ end
 local MOMENT_RECENT = 3600 -- older ones happened while you weren't around: not news
 local MOMENT_LINES = 3     -- per character per update, the rest as "and N more"
 
--- /wct friends chat on/off; on unless turned off.
-function ns.friendChatOn() return WoWCharacterTrackerDB.friendChat ~= false end
+-- The request pop-ups waiting to show, oldest first, and the one showing (see ns.offerFriendRequest).
+local waitingRequests = {}
+local showing
+
+-- What you get from friends: "all"; "quiet", where what they share is kept but nothing tells you
+-- (no moments in chat, no "shared ... with you", no request pop-ups: requests wait on the Friends
+-- tab); or "none", where nothing they send is kept, or shown on the map, and requests are dropped.
+-- Your own sharing goes on as before either way. The Sharing tab's Friends view, or /wct friends from.
+-- WoWCharacterTrackerDB.fromFriends: nil (all), "quiet" or "none".
+function ns.fromFriends()
+  local v = WoWCharacterTrackerDB.fromFriends
+  return (v == "quiet" or v == "none") and v or "all"
+end
+
+-- Whether friends may tell you something now: "all", and no Incognito that keeps them out (its
+-- "friends too" box works both ways: they don't get your highlights, you don't get their notifications).
+function ns.friendNoticesOn()
+  if ns.fromFriends() ~= "all" then return false end
+  local w = ns.incognitoActive and ns.incognitoActive()
+  return not (w and w.friends)
+end
+
+function ns.setFromFriends(v)
+  WoWCharacterTrackerDB.fromFriends = (v == "quiet" or v == "none") and v or nil
+  if v == "none" then
+    for i = #waitingRequests, 1, -1 do waitingRequests[i] = nil end -- nothing waits in silence
+  end
+  ns.showNextFriendRequest() -- what waited while it was quiet, if that's over
+  if ns.friendPinsChanged then ns.friendPinsChanged() end
+  changed()
+end
+
+-- /wct friends chat on/off; on unless turned off (or all notifications from friends are).
+function ns.friendChatOn() return WoWCharacterTrackerDB.friendChat ~= false and ns.friendNoticesOn() end
 
 -- A friend's character's highlights and level-ups as events, newest first.
 local function momentsOf(char)
@@ -674,6 +707,9 @@ end
 -- PING gets a PONG (only that) even with sharing off. Otherwise off means off. A blocked friend is
 -- told no once a session when they ask; everything else needs them to be a contact, except a
 -- request (on.REQ, below) and the characters someone sends along with theirs (holdGift).
+-- What brings their things in (rather than asks for ours): dropped while you take in nothing.
+local FROM_THEM = { REQ = true, DATA = true, CHARS = true, HAVE = true, POS = true, LAYER = true }
+
 ns.comms.onReceive = function(account, kind, body)
   local tag = tagOf(account)
   if not tag then return end
@@ -686,6 +722,7 @@ ns.comms.onReceive = function(account, kind, body)
   if kind == "HI" or kind == "HEY" or kind == "PONG" then ns.noteAddonVersion(body) end
   local s = ns.shareSettings()
   if not s.enabled or kind == "PONG" then return end
+  if FROM_THEM[kind] and ns.fromFriends() == "none" then return end -- what they ask of us still gets an answer
   local f = { tag = tag, account = account }
   if s.blocked[tag] then
     if kind == "REQ" and not saidNo[tag] then
@@ -894,8 +931,6 @@ end
 
 -- The popup: one at a time, never in combat (PLAYER_REGEN_ENABLED shows the next one). The Friends
 -- tab lists the same requests (ns.pendingRequests).
-local waitingRequests = {}
-local showing
 
 function ns.offerFriendRequest(f)
   if showing and showing.tag == f.tag then return end
@@ -997,7 +1032,7 @@ local function hideRequest()
 end
 
 function ns.showNextFriendRequest()
-  if showing or #waitingRequests == 0 then return end
+  if showing or #waitingRequests == 0 or not ns.friendNoticesOn() then return end -- muted: the Friends tab lists them
   if InCombatLockdown and InCombatLockdown() then return end
   showing = table.remove(waitingRequests, 1)
   local dialog = showRequest(showing)
@@ -1091,6 +1126,7 @@ local HELP = {
   "/wct friends unblock <BattleTag> lets someone you said Never to ask again.",
   "/wct friends name <BattleTag> <nickname> gives a friend a nickname (here and in the app), without one clears it.",
   "/wct friends chat on or off: friends' level-ups, boss kills, loot and other moments in your chat as they come in.",
+  "/wct friends from all, quiet or none: quiet keeps what friends share without telling you (no chat lines or request pop-ups, requests wait on the Friends tab), none takes in nothing from them.",
   "/wct friends versions lists which addon version each friend has.",
 }
 
@@ -1315,6 +1351,15 @@ function ns.friendsCommand(args)
   if cmd == "chat" and (rest:lower() == "on" or rest:lower() == "off") then
     WoWCharacterTrackerDB.friendChat = rest:lower() == "on"
     return ns.say("Friends' moments in chat are now " .. rest:lower() .. ".")
+  end
+  local FROM_SAID = {
+    all = "You get everything from friends again, with notifications.",
+    quiet = "Friends' characters still come in, without notifications. Requests wait on the Friends tab (/wct).",
+    none = "Nothing from friends comes in now, and their requests are dropped. /wct friends from all turns it back on.",
+  }
+  if cmd == "from" and FROM_SAID[rest:lower()] then
+    ns.setFromFriends(rest:lower())
+    return ns.say(FROM_SAID[rest:lower()])
   end
   if cmd == "maprate" then
     local rate = RATE_WORDS[rest:lower()]

@@ -513,6 +513,65 @@ public class FriendsLuaTests
         Assert.False(b.Lua("return ns.friendChatOn()").Boolean);
     }
 
+    // What you get from friends (/wct friends from, or the Sharing tab): quiet keeps their characters
+    // but says nothing and holds requests on the Friends tab; none takes in nothing at all.
+    [Fact]
+    public void Quiet_keeps_what_friends_share_without_telling_you()
+    {
+        var a = new Client(A, AFriends, ADb(AShares).Replace("items = {", "events = {},\n items = {"));
+        var b = new Client(B, BFriends, BDb(BReceives), files: [.. AllFiles, "Announce.lua"]);
+        b.Call("friendsCommand", "from quiet");
+        Assert.Equal("quiet", Str(b, "ns.fromFriends()"));
+        Assert.False(b.Lua("return ns.friendChatOn()").Boolean);
+        a.Call("friendsTick");
+        b.Call("friendsTick");
+        Talk(a, b);
+        a.Lua("table.insert(WoWCharacterTrackerDB.events, { kind = 'boss', guid = 'Player-1-0000000A', at = 950, level = 42, boss = 'Onyxia', groupSize = 40 })");
+        a.Run(700);
+        a.Call("friendsTick");
+        Talk(a, b);
+        Assert.DoesNotContain(b.Said(), s => s.Contains("Onyxia", StringComparison.Ordinal));
+        Assert.False(b.Lua("return WoWCharacterTrackerDB.friends['JDybeck#1111'].chars['Player-1-0000000A'] == nil").Boolean); // still kept
+    }
+
+    [Fact]
+    public void Quiet_holds_requests_on_the_friends_tab_until_its_over()
+    {
+        var a = new Client(A, AFriends, ADb("{ enabled = true, at = 100 }"));
+        a.Call("friendsCommand", "from quiet");
+        a.Receive("1:REQ:1:1:1:", BAccount);
+        Assert.Equal(0, a.Lua("return #shown").Number);
+        Assert.Equal(1, a.Lua("return ns.pendingRequestCount()").Number);
+        a.Call("friendsCommand", "from all");
+        Assert.Equal("CHARACTERTRACKER_FRIEND_REQUEST", Str(a, "shown[1].name"));
+    }
+
+    [Fact]
+    public void Incognito_with_friends_too_holds_their_notifications()
+    {
+        var a = new Client(A, AFriends, ADb("{ enabled = true, at = 100 }"));
+        a.Lua("ns.startIncognito(3600, true)");
+        Assert.False(a.Lua("return ns.friendNoticesOn()").Boolean);
+        a.Receive("1:REQ:1:1:1:", BAccount);
+        Assert.Equal(0, a.Lua("return #shown").Number);
+        a.Lua("ns.endIncognito(); ns.showNextFriendRequest()");
+        Assert.Equal(1, a.Lua("return #shown").Number);
+    }
+
+    [Fact]
+    public void None_takes_in_nothing_from_friends()
+    {
+        var a = new Client(A, AFriends, ADb(AShares));
+        var b = new Client(B, BFriends, BDb(BReceives));
+        b.Call("friendsCommand", "from none");
+        a.Call("friendsTick");
+        b.Call("friendsTick");
+        Talk(a, b);
+        Assert.True(b.Lua("return WoWCharacterTrackerDB.friends == nil or WoWCharacterTrackerDB.friends['JDybeck#1111'] == nil or next(WoWCharacterTrackerDB.friends['JDybeck#1111'].chars or {}) == nil").Boolean);
+        b.Receive("1:REQ:1:1:1:", AAccount);
+        Assert.Equal(0, b.Lua("return ns.pendingRequestCount()").Number);
+    }
+
     // A new moment goes out within seconds, not with the next due send; a second one soon after waits
     // MOMENT_GAP so a burst of loot can't flood Battle.net, and a moment in combat waits for it to end.
     [Fact]
