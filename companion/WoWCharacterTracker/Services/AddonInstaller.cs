@@ -84,14 +84,20 @@ static partial class AddonInstaller
             if (fileName.Equals("Settings.lua", StringComparison.OrdinalIgnoreCase) || fileName.Equals(AddonPortraits.IndexFile, StringComparison.OrdinalIgnoreCase)) continue;
             var path = Path.Combine(target, fileName);
             if (!File.Exists(path)) return false;
-            if (!IsText(fileName))
+            var isToc = fileName.EndsWith(".toc", StringComparison.Ordinal);
+            if (!isToc)
             {
-                if (!File.ReadAllBytes(path).AsSpan().SequenceEqual(ReadBundledBytes(fileName))) return false;
-                continue;
+                // The same bytes are the same text, so an unchanged addon (~670 KB) is settled without
+                // decoding either copy to text. Text that differs only in its encoding (a byte order
+                // mark) still counts as the same, as before, by the text compare below.
+                var bytes = File.ReadAllBytes(path);
+                var bundledBytes = ReadBundledBytes(fileName);
+                if (bytes.AsSpan().SequenceEqual(bundledBytes)) continue;
+                if (!IsText(fileName)) return false;
             }
             var bundled = ReadBundled(fileName);
             var installed = File.ReadAllText(path);
-            if (fileName.EndsWith(".toc", StringComparison.Ordinal))
+            if (isToc)
             {
                 bundled = InterfaceLine().Replace(bundled, "", 1);
                 installed = InterfaceLine().Replace(installed, "", 1);

@@ -39,7 +39,7 @@ sealed class FlavorViewModel : Observable
         AddonStep = new SetupItem("Addon")
         {
             Detail = "Waiting for the game folder",
-            ActionCommand = new RelayCommand(_ => SetUpAddon(force: true)),
+            ActionCommand = new RelayCommand(_ => _ = InstallAddonAsync()),
             Headline = $"Install the addon for {flavor.Name}",
             Why = "The addon notices your dings, kills, loot and mounts in game and hands them to the app. Nothing is written to the game folder until you click Install.",
             Icon = "",
@@ -191,7 +191,8 @@ sealed class FlavorViewModel : Observable
     public IReadOnlyList<SetupItem> Steps => [FolderStep, AddonStep, DiscordStep];
     // Without a game folder, or with the addon missing, the app can't track anything: that check gets
     // the big card over the pages (Views/SetupCard), the folder first since the addon goes into it.
-    public SetupItem? Blocker => !FolderStep.Ok ? FolderStep : !AddonStep.Ok ? AddonStep : null;
+    // Not while the start check still runs (Starting).
+    public SetupItem? Blocker => Starting ? null : !FolderStep.Ok ? FolderStep : !AddonStep.Ok ? AddonStep : null;
     // The other checks that need something done (Discord): the setup bar spells these out, all fine is
     // one quiet line. The ones with a big card (a Headline) only show as chips there.
     public IReadOnlyList<SetupItem> SetupProblems => Steps.Where(s => !s.Ok && s.Headline is null).ToList();
@@ -736,6 +737,8 @@ sealed class FlavorViewModel : Observable
         if (IsOff || !CanToggle) return;
         main.Config.TurnedOff.Add(Flavor.Key);
         main.SaveConfig();
+        setupRun++; // a folder check still running is dropped
+        Starting = false;
         tracker?.Dispose();
         tracker = null;
         flavorDir = null;
@@ -754,7 +757,7 @@ sealed class FlavorViewModel : Observable
         main.SaveConfig();
         Log.Info($"[{Name}] Turned on.");
         Toggled();
-        Start();
+        _ = StartAsync();
     }
 
     void RemoveAddon()
@@ -785,25 +788,51 @@ sealed class FlavorViewModel : Observable
         Raise(nameof(IsOn)); Raise(nameof(IsOff)); Raise(nameof(TrackThis)); Raise(nameof(CanToggle)); Raise(nameof(AddonLeftInstalled));
     }
 
-    public void Start()
+    // Finds the game folder and checks the addon there, on the pool (AddonSetup). On the UI thread
+    // this held up the first frame: the game's build files and the addon's ~40 files (~670 KB) read
+    // and compared, per game. The tab says "Looking for the game..." meanwhile, without the big setup
+    // card, and fills in when it's done.
+    public Task StartAsync()
     {
         if (IsOff)
         {
             StatusText = $"{Name} is turned off";
-            return;
+            return Task.CompletedTask;
         }
-        var saved = Wow.IsFlavorDir(Settings.Path) ? Settings.Path : null;
-        var path = saved is not null ? Wow.NewestFolder(saved, Flavor) : Wow.Detect(Flavor);
-        if (path is null)
+        Starting = true;
+        var saved = Settings.Path;
+        return SetUpAsync(() => AddonSetup.Start(Flavor, saved, main.Store.Flush), UseFolder);
+    }
+
+    // Bumped by every folder check, by turning the game off and by quitting: a check that finishes
+    // after one of those is dropped, so a folder picked meanwhile isn't swapped back. UI thread only.
+    int setupRun;
+
+    async Task SetUpAsync(Func<AddonSetupStatus> check, Action<AddonSetupStatus> show)
+    {
+        var run = ++setupRun;
+        try
         {
-            ShowFolderMissing();
-            Log.Warn($"[{Name}] Couldn't find the game folder. Click Browse and pick your World of Warcraft folder, or the {Wow.FolderHint(Flavor)} folder inside it.");
-            return;
+            var status = await Task.Run(check);
+            if (run == setupRun && IsOn) show(status);
         }
-        // Moved on from a beta folder: the addon goes along when it was installed there (the user said yes once already).
-        var moved = saved is not null && path != saved;
-        if (moved) Log.Info($"[{Name}] Found {Path.GetFileName(path)} next to {Path.GetFileName(saved)}, using it from now on.");
-        UseFolder(path, installAddon: moved && AddonInstaller.InstalledVersion(saved!) is not null);
+        catch (Exception ex)
+        {
+            Log.Error("Something went wrong: " + ex.Message); // what the crash handler said when this ran on the UI thread
+        }
+        finally
+        {
+            if (run == setupRun) Starting = false;
+        }
+    }
+
+    // The first check is still running: the big setup card waits for it (Blocker), so it doesn't
+    // flash "Choose your folder" at every start before the folder is found.
+    bool starting;
+    bool Starting
+    {
+        get => starting;
+        set { if (starting != value) { starting = value; Raise(nameof(Blocker)); } }
     }
 
     // On an older folder for this game (Forever's beta, which is over): a banner on every tab says so
@@ -841,11 +870,21 @@ sealed class FlavorViewModel : Observable
             if (flavorDir is null) FolderStep.Detail = problem ?? FolderStep.Detail;
             return;
         }
-        UseFolder(path);
+        _ = SetUpAsync(() => AddonSetup.Check(path, force: false, main.Store.Flush), UseFolder);
     }
 
-    void UseFolder(string path, bool installAddon = false)
+    // The folder check's result: the folder and its addon in the setup checks and the console, then
+    // the tracker on it.
+    void UseFolder(AddonSetupStatus status)
     {
+        if (status.Folder is not { } path)
+        {
+            ShowFolderMissing();
+            Log.Warn($"[{Name}] Couldn't find the game folder. Click Browse and pick your World of Warcraft folder, or the {Wow.FolderHint(Flavor)} folder inside it.");
+            return;
+        }
+        if (status.MovedFrom is { } saved) Log.Info($"[{Name}] Found {Path.GetFileName(path)} next to {Path.GetFileName(saved)}, using it from now on.");
+
         flavorDir = path;
         if (Settings.Path != path)
         {
@@ -860,14 +899,13 @@ sealed class FlavorViewModel : Observable
             Log.Warn($"[{Name}] {OldFolderNote}");
         }
 
-        var version = Wow.ClientVersion(path);
-        var product = Wow.Product(path);
+        var (version, product) = (status.Build.Version, status.Build.Product);
         FolderStep.Ok = true;
         FolderStep.ActionText = "Change";
         FolderStep.Detail = version is null ? path : $"{version} ({product}) in {Path.GetFileName(path)}";
         Log.Success($"[{Name}] Game folder: {path}" + (version is null ? "" : $", version {version} ({product})."));
 
-        SetUpAddon(force: installAddon && AddonInstaller.InstalledVersion(path) is null);
+        ShowAddon(status);
 
         tracker?.Dispose();
         tracker = new Tracker(Flavor, path, () => main.Config.ActiveWebhooks(Flavor), () => Settings,
@@ -897,69 +935,62 @@ sealed class FlavorViewModel : Observable
         CommandManager.InvalidateRequerySuggested();
     }
 
-    // Installs the addon when the user clicks Install in the setup checks (force), since that adds
-    // something to their game folder. An installed addon that's older than the one in this app, or the
-    // same version with other files (an app update that changed the addon without raising its version),
-    // is replaced right away, so the game always runs this app's addon. Also keeps the interface number
-    // in step with game patches, so the game doesn't call it out of date.
-    void SetUpAddon(bool force)
+    // Install (or Retry) clicked in the setup checks: that adds something to the game folder, so
+    // it's only done on a click. The copy runs on the pool like the start check.
+    async Task InstallAddonAsync()
     {
-        if (flavorDir is null) return;
-        var installed = AddonInstaller.InstalledVersion(flavorDir);
-        var bundled = AddonInstaller.BundledVersion;
-        var interfaceVersion = Wow.InterfaceVersion(flavorDir);
-
+        if (flavorDir is not { } path) return;
+        var run = setupRun; // a folder picked meanwhile wins
         try
         {
-            var compare = force ? -1 : AddonInstaller.Compare(installed, bundled);
-            var refresh = compare == 0 && !AddonInstaller.MatchesBundled(flavorDir);
-            switch (refresh ? -1 : compare)
-            {
-                case null: // not installed: waits for the user's click
-                    AddonStep.Set(ok: false, "Not installed in this game folder yet", action: "Install");
-                    Log.Info($"[{Name}] The addon isn't installed in this game folder yet. Click Install next to Addon in the setup checks to add it.");
-                    return;
-
-                case > 0: // newer than this app's (a test build, or later an addon site's update): left alone
-                    KeepInterfaceCurrent(installed!, interfaceVersion);
-                    AddonStep.Set(ok: true, $"v{installed} installed (newer than this app's v{bundled})");
-                    break;
-
-                case 0:
-                    KeepInterfaceCurrent(installed!, interfaceVersion);
-                    AddonStep.Set(ok: true, $"v{bundled} installed. Type /wct test in game to check instant posting");
-                    break;
-
-                default: // older, the same version with other files, or the user clicked
-                    main.Store.Flush(); // a Settings.lua write still going would clash with the copy (rare, a few ms)
-                    AddonInstaller.Install(flavorDir, interfaceVersion);
-                    Log.Success($"[{Name}] " + (installed is null ? $"Installed the addon (v{bundled})."
-                        : refresh ? $"Refreshed the addon (v{bundled}) with this app's copy." : $"Updated the addon to v{bundled}."));
-                    if (Wow.IsRunning(flavorDir))
-                        Log.Warn(installed is null
-                            ? $"[{Name}] The game is running: exit it fully and start it again so it finds the new addon."
-                            : $"[{Name}] The game is running: type /reload in game to load the new addon version.");
-                    AddonStep.Set(ok: true, $"v{bundled} installed. Type /wct test in game to check instant posting");
-                    break;
-            }
-            WriteAddonSettings(); // installing puts the default Settings.lua back
+            var status = await Task.Run(() => AddonSetup.Check(path, force: true, main.Store.Flush));
+            if (run == setupRun && flavorDir == path && IsOn) ShowAddon(status);
         }
-        catch (UnauthorizedAccessException)
-        {
-            AddonStep.Set(ok: false, "Windows blocked writing to the AddOns folder", action: "Retry");
-            Log.Error($"[{Name}] Couldn't write to {Wow.AddOnsDir(flavorDir)}. Right-click the app and pick Run as administrator once, then it works normally.");
-        }
+        catch (Exception ex) { Log.Error("Something went wrong: " + ex.Message); }
     }
 
-    void KeepInterfaceCurrent(string installed, int? interfaceVersion)
+    // The addon's line in the setup checks and the console for a check's result.
+    void ShowAddon(AddonSetupStatus s)
     {
-        if (flavorDir is null || interfaceVersion is not int v || AddonInstaller.InstalledInterface(flavorDir) == v.ToString()) return;
-        try
+        var (installed, bundled, path) = (s.Installed, s.Bundled, s.Folder!);
+        switch (s.State)
         {
-            AddonInstaller.SetInterface(flavorDir, v);
-            Log.Info($"[{Name}] Marked the addon (v{installed}) as made for game version {v}, so the game loads it.");
+            case AddonState.NotInstalled:
+                AddonStep.Set(ok: false, "Not installed in this game folder yet", action: "Install");
+                Log.Info($"[{Name}] The addon isn't installed in this game folder yet. Click Install next to Addon in the setup checks to add it.");
+                return;
+
+            case AddonState.Blocked:
+                AddonStep.Set(ok: false, "Windows blocked writing to the AddOns folder", action: "Retry");
+                Log.Error($"[{Name}] Couldn't write to {Wow.AddOnsDir(path)}. Right-click the app and pick Run as administrator once, then it works normally.");
+                return;
+
+            case AddonState.Newer:
+                LogMarkedInterface(s);
+                AddonStep.Set(ok: true, $"v{installed} installed (newer than this app's v{bundled})");
+                break;
+
+            case AddonState.Current:
+                LogMarkedInterface(s);
+                AddonStep.Set(ok: true, $"v{bundled} installed. Type /wct test in game to check instant posting");
+                break;
+
+            default: // installed, updated or refreshed
+                Log.Success($"[{Name}] " + (s.State == AddonState.Installed ? $"Installed the addon (v{bundled})."
+                    : s.State == AddonState.Refreshed ? $"Refreshed the addon (v{bundled}) with this app's copy." : $"Updated the addon to v{bundled}."));
+                if (s.GameRunning)
+                    Log.Warn(installed is null
+                        ? $"[{Name}] The game is running: exit it fully and start it again so it finds the new addon."
+                        : $"[{Name}] The game is running: type /reload in game to load the new addon version.");
+                AddonStep.Set(ok: true, $"v{bundled} installed. Type /wct test in game to check instant posting");
+                break;
         }
-        catch (Exception ex) when (ex is IOException or UnauthorizedAccessException) { }
+        WriteAddonSettings(); // installing puts the default Settings.lua back
+    }
+
+    void LogMarkedInterface(AddonSetupStatus s)
+    {
+        if (s.MarkedInterface is int v) Log.Info($"[{Name}] Marked the addon (v{s.Installed}) as made for game version {v}, so the game loads it.");
     }
 
     public async Task CheckDiscordAsync()
@@ -1328,5 +1359,9 @@ sealed class FlavorViewModel : Observable
     // A sample of that kind of post for the Test buttons, with the selected (or latest) character.
     public Entry SampleEntry(string kind = "level") => SampleEvents.For(kind, Flavor, SelectedCharacter ?? Characters.FirstOrDefault(), Characters);
 
-    public void Shutdown() => tracker?.Dispose();
+    public void Shutdown()
+    {
+        setupRun++; // a folder check that ends now doesn't start a tracker
+        tracker?.Dispose();
+    }
 }

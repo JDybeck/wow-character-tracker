@@ -260,7 +260,8 @@ sealed class MainViewModel : Observable
         // A new install gets the tour (screenshot runs only when they ask for it). Checked before the
         // tabs start, since finding the game saves its folder.
         if (Config.WantsIntro && ScreenshotMode.Target is null) Intro.OpenAt(IntroViewModel.Steps[0].Key);
-        foreach (var tab in FlavorTabs) tab.Start();
+        // Each tab finds its folder and checks its addon on the pool, and fills in when that's done.
+        foreach (var tab in FlavorTabs) _ = tab.StartAsync();
         StartRecapTimer();
         _ = Task.Run(ExtractedFiles.CleanUp); // what older versions unpacked into %TEMP%
         if (Config.Webhooks.Count == 0)

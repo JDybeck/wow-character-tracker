@@ -1,6 +1,7 @@
 <!-- Sharing: who hears about your moments. The switches for each place, how much (a preset), the table
      with a row per moment and a box per place (Models/Moments), then Discord's webhooks, the stream
-     overlay and the rarely needed options folded under Advanced. DataContext: the selected game tab. -->
+     overlay and the rarely needed options folded under Advanced. DataContext: the selected game tab.
+     Built on its first show and shown by its ui:LazyPage in MainWindow. -->
 <UserControl x:Class="WoWCharacterTracker.Views.SharingPage"
              xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
              xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
@@ -72,8 +73,7 @@
     </Style>
   </UserControl.Resources>
 
-  <Border x:Name="PageRoot" Style="{StaticResource CardBorder}" ui:Motion.SlideGroup="page" ui:Motion.SlideIndex="9" DataContext="{Binding SelectedFlavor}"
-          Visibility="{Binding DataContext.Page, RelativeSource={RelativeSource AncestorType=Window}, Converter={StaticResource PageIs}, ConverterParameter=sharing}">
+  <Border x:Name="PageRoot" Style="{StaticResource CardBorder}" DataContext="{Binding SelectedFlavor}">
     <ScrollViewer VerticalScrollBarVisibility="Auto">
       <StackPanel Margin="26,22">
         <TextBlock FontSize="18" FontWeight="SemiBold" Foreground="White">
