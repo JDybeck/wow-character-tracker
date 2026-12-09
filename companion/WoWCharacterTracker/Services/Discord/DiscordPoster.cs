@@ -208,7 +208,7 @@ sealed class DiscordPoster(string webhookUrl, Flavor flavor, string nameStyle = 
         var fields = new List<object>();
         void Field(string part, string name, string value, bool inline = true)
         {
-            if ((part.Length == 0 || shows(part)) && value.Length > 0 && value != "-") fields.Add(new { name, value, inline });
+            if ((part.Length == 0 || shows(part)) && value.Length > 0) fields.Add(new { name, value, inline });
         }
 
         Field("", "Level", c.Level.ToString());
@@ -219,9 +219,8 @@ sealed class DiscordPoster(string webhookUrl, Flavor flavor, string nameStyle = 
         Field("crests", "Crests", Format.Crests(c.Crests));
         Field("professions", "Professions", Format.ProfessionsWithEmoji(c.Professions), inline: false);
         Field("talents", "Talents", Format.TalentsWithPoints(c.Talents), inline: false);
-        Field("zone", "Last seen", c.ZoneText != "-" ? $"{c.ZoneText}, {c.LastSeenText}" : c.LastSeenText, inline: false);
-        if (c.Levels.Count > 0)
-            Field("levels", "Recent levels", string.Join("\n", c.Levels.Take(3).Select(l => $"{l.LevelText}: **{l.Took}**")), inline: false);
+        Field("zone", "Last seen", string.Join(", ", new[] { c.Zone, c.LastSeenText }.Where(p => p.Length > 0)), inline: false);
+        Field("levels", "Recent levels", string.Join("\n", c.Levels.Where(l => l.HasTime).Take(3).Select(l => $"{l.LevelText}: **{l.Took}**")), inline: false);
         if (c.Highlights.Count > 0)
             Field("highlights", "Highlights", string.Join("\n", c.Highlights.Take(3).Select(h =>
                 h.ItemId > 0 ? $"{h.Verb}[{h.Subject}]({embeds.ItemUrl(h.ItemId)})" : h.Text)), inline: false);

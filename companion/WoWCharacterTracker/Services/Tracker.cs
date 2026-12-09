@@ -166,7 +166,14 @@ sealed class Tracker : IDisposable
     }
 
     // report: say in the console what was read and posted (Sync now).
-    public async Task SyncAsync(bool report = false)
+    // Always runs off the caller's thread. Sync now and Add webhook call this from the UI thread, and
+    // gate.WaitAsync() finishes at once when free, so the parse of the saved file (and the start of the
+    // posting run) used to run right there: the window and the Sync now spinner froze until it was done.
+    // Callers on the pool (live events, the watcher, the minute check) need no extra hop.
+    public Task SyncAsync(bool report = false) =>
+        SynchronizationContext.Current is null ? SyncCoreAsync(report) : Task.Run(() => SyncCoreAsync(report));
+
+    async Task SyncCoreAsync(bool report)
     {
         await gate.WaitAsync();
         TrackerData? data = null;
