@@ -367,9 +367,24 @@ sealed class EventEmbeds(Flavor flavor)
         if (!itemPicture || e.Sell > 0)
             lines.Add((itemPicture ? $"Out came **{e.Item}**" : $"Out came **{item}**") + (e.Sell > 0 ? $", it sells for **{Format.Price(e.Sell)}**." : "."));
         lines.Add(e.Quest.Length > 0 ? $"The reward for **{e.Quest}** in Booty Bay." : "The reward for this week's In Demand quest in Booty Bay.");
-        if (e.ExtraList.Count > 0) lines.Add($"Bonus: {string.Join(", ", e.ExtraList)}.");
+        if (e.ExtraList.Count > 0) lines.Add($"Bonus: {string.Join(", ", BonusItems(e))}.");
         var value = e.Sell > 0 ? $" ({Format.Price(e.Sell)})" : "";
         return ($"💰 {e.Char} opened the {bag}: {e.Item}{value}!", lines);
+    }
+
+    // "[Demonsage](wowhead) x2": each bonus item linked when the addon sent its id (older addons didn't).
+    IEnumerable<string> BonusItems(Entry e)
+    {
+        var ids = e.ExtraIds.Length == 0 ? [] : e.ExtraIds.Split('^');
+        for (var i = 0; i < e.ExtraList.Count; i++)
+        {
+            var text = e.ExtraList[i];
+            if (i >= ids.Length || !int.TryParse(ids[i], out var id) || id <= 0) { yield return text; continue; }
+            var cut = text.LastIndexOf(" x", StringComparison.Ordinal);
+            var counted = cut > 0 && cut + 2 < text.Length && text[(cut + 2)..].All(char.IsAsciiDigit);
+            var (name, count) = counted ? (text[..cut], text[cut..]) : (text, "");
+            yield return $"[{name}]({ItemUrl(id)}){count}";
+        }
     }
 
     static (string, List<string>) MPlusText(Entry e)

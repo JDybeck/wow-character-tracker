@@ -540,7 +540,8 @@ end
 
 -- text is hidden from addons during a boss fight on Midnight-era clients (a secret value), so loot
 -- from the fight itself can't be seen. retried: the second look at an item the game didn't have yet.
-function ns.recordLoot(text, retried)
+-- waited: the second look at an item that might have come out of the weekly satchel.
+function ns.recordLoot(text, retried, waited)
   text = ns.plain(text)
   if type(text) ~= "string" then return end
   local link = matchAny(LOOT_PATTERNS, text)
@@ -560,6 +561,14 @@ function ns.recordLoot(text, retried)
     return
   end
   if ns.isQuestItem(link) then return end
+  -- Out of the weekly satchel: named in its post, not one of its own (Weekly.lua). Still unsure
+  -- whether it was the satchel or another container: ask again once that's settled.
+  local fromSatchel = ns.weeklyItemState and ns.weeklyItemState(itemId)
+  if fromSatchel == "satchel" then return end
+  if fromSatchel == "pending" and not waited and C_Timer then
+    C_Timer.After(3, function() ns.recordLoot(text, retried, true) end)
+    return
+  end
   -- Items on the app's followed list count at any quality and however they came.
   local followed = ns.isFollowed(itemId)
   if pushed and not followed then return end -- rare loot means looted, not bought or handed out
@@ -569,7 +578,7 @@ function ns.recordLoot(text, retried)
   -- later. Still nothing: the quality comes from the link, and it doesn't count as BoE.
   local _, _, quality, _, _, _, _, _, _, _, _, _, _, bindType = ns.itemInfo(link)
   if not quality and not retried and C_Timer then
-    C_Timer.After(1, function() ns.recordLoot(text, true) end)
+    C_Timer.After(1, function() ns.recordLoot(text, true, waited) end)
     return
   end
   if not quality then quality = qualityFromLink(link) end
