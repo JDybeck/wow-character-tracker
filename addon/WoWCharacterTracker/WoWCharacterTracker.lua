@@ -135,7 +135,7 @@ function on.PLAYER_DEAD() ns.recordDeath() end
 function on.CHAT_MSG_SYSTEM(text) ns.onSystemMessage(text) end -- duels and Mak'gora
 function on.DUEL_REQUESTED(name) ns.onDuelRequested(name) end -- remembers the challenger's class and level
 function on.CHALLENGE_MODE_START() C_Timer.After(1, ns.inspectGroup) end -- the party's specs, for the run's group
-function on.INSPECT_READY() ns.onInspectReady() end
+function on.INSPECT_READY(guid) ns.onInspectReady(guid) end
 function on.CHALLENGE_MODE_COMPLETED() ns.recordKeyRun() end
 function on.PVP_RATED_STATS_UPDATE() ns.checkPvpRatings() end
 function on.ACHIEVEMENT_EARNED(id, alreadyEarned) ns.onAchievement(id, alreadyEarned) end

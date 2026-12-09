@@ -16,7 +16,7 @@ public class DataCleanupTests
           items = { ['{{A}}'] = { gear = '1~2' }, ['{{B}}'] = { gear = '1~3' } },
           notes = { ['{{A}}'] = { text = 'x', at = 1 } },
           start = { ['{{A}}'] = 1 }, logoutPlayed = { ['{{A}}'] = 2 },
-          recipes = { ['{{A}}'] = { Mining = 'x' } }, runs = { ['{{A}}'] = { id = 1 } },
+          recipes = { ['{{A}}'] = { Mining = 'x' } }, runs = { ['{{A}}'] = { id = 1 } }, weekly = { ['{{A}}'] = { questId = 1 } },
           today = { ['{{A}}'] = { day = '2026-11-01' }, ['{{B}}'] = { day = '2026-11-14', quests = 3 } },
           days = { ['{{B}}'] = { ['2026-10-01'] = { quests = 1 }, ['2026-11-10'] = { quests = 2 } } },
           events = {
@@ -64,7 +64,7 @@ public class DataCleanupTests
     {
         var s = Addon(Order);
         Assert.Equal(1, Apply(s));
-        foreach (var table in new[] { "chars", "items", "notes", "start", "logoutPlayed", "recipes", "runs", "today" })
+        foreach (var table in new[] { "chars", "items", "notes", "start", "logoutPlayed", "recipes", "runs", "today", "weekly" })
             Assert.True(Gone(s, $"WoWCharacterTrackerDB.{table}['{A}']"), table);
         Assert.False(Gone(s, $"WoWCharacterTrackerDB.chars['{B}']"));
         Assert.False(Gone(s, $"WoWCharacterTrackerDB.items['{B}']"));

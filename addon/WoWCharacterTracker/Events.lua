@@ -232,6 +232,9 @@ end
 
 function ns.onLevelUp(level)
   local guid = UnitGUID("player")
+  -- A second ding while the first still waits for its /played answer: log the first now (without a
+  -- time when it wasn't timed already), or its own give-up below no longer matches and it's lost.
+  if ns.pendingLevel and ns.pendingLevel ~= level then giveUpWaiting(ns.pendingLevel) end
   ns.pendingLevel = level
   local total = ns.playedNow()
   if total then
@@ -279,7 +282,9 @@ end
 -- Party members' specs (Retail), by name: other players' spec needs an inspect, so the party is
 -- inspected when a key starts (everyone is close then), one at a time. GetInspectSpecialization also
 -- answers from what the client already knows, so it's asked again when the group is recorded.
-local groupSpecs, inspectQueue, inspecting = {}, {}, nil
+-- inspecting: the unit asked about, until its answer comes or 2 s pass. resting: between an answer
+-- and the next ask (the server limits how quickly inspects may follow).
+local groupSpecs, inspectQueue, inspecting, resting = {}, {}, nil, false
 
 local function specName(unit)
   if not GetInspectSpecialization then return nil end
@@ -311,15 +316,23 @@ function ns.inspectGroup()
     local name = UnitExists(unit) and ns.plain(UnitName(unit))
     if name and not groupSpecs[name] then table.insert(inspectQueue, unit) end
   end
-  if not inspecting then inspectNext() end
+  if not inspecting and not resting then inspectNext() end
 end
 
-function ns.onInspectReady()
+-- guid: who the answer is about. An answer for someone else (the player inspecting someone by hand)
+-- isn't credited to the queued unit and doesn't move the queue on.
+function ns.onInspectReady(guid)
   local unit = inspecting
   if not unit then return end
+  guid = ns.plain(guid)
+  if guid and UnitGUID and guid ~= ns.plain(UnitGUID(unit)) then return end
+  inspecting, resting = nil, true -- answered: the 2 s timeout lets it be
   local name, spec = ns.plain(UnitName(unit)), specName(unit)
   if name and spec then groupSpecs[name] = spec end
-  C_Timer.After(1.5, inspectNext) -- the server limits how quickly inspects may follow
+  C_Timer.After(1.5, function()
+    resting = false
+    inspectNext()
+  end)
 end
 
 -- The role the group gave a member (the group finder or a role check): TANK, HEALER, DAMAGER, else "".
@@ -376,7 +389,7 @@ function ns.recordBoss(name)
   if ns.IS_RETAIL or not instance then
     if ns.offerAsk and not run then
       ns.offerAsk({ kind = "boss", boss = name, midBoss = true, instance = GetInstanceInfo and GetInstanceInfo() or nil,
-        group = group, groupSize = groupSize, at = now })
+        group = group, groupSize = groupSize, at = now, guid = UnitGUID("player") }) -- guid: for the ignore list
     end
     return
   end
