@@ -815,13 +815,15 @@ public class AddonWindowTests
         Assert.Equal("", unwrapped);
     }
 
-    // Home's Calendar card: the events your characters on this account can sign up for, one line
-    // each, and the holidays on now. Hidden with nothing to show.
+    // The calendar in the window's header, like the app's: the next event of any character on this
+    // account with where its sign-up stands, and a click opens the whole list. Home and Characters
+    // only, and hidden with nothing coming.
     [Fact]
-    public void Home_shows_the_accounts_calendar()
+    public void The_header_shows_the_accounts_calendar()
     {
+        const string strip = "(function() for _, f in ipairs(strings) do if type(f.text) == 'string' and f.text:find('^Raid night  ') and onScreen(f) then return f end end end)()";
         var empty = Home("{ post = {} }");
-        Assert.True(Bool(empty, "shownText('CALENDAR') == nil"));
+        Assert.True(Bool(empty, $"{strip} == nil and shownText('Holidays') == nil"));
 
         var c = Load("""
             { chars = { ['Player-1-0000000A'] = { char = 'Zeb' }, ['Player-1-0000000B'] = { char = 'Alt' } }, items = {}, events = {},
@@ -850,16 +852,23 @@ public class AddonWindowTests
             """);
         c.Script.Call(c.Script.LoadString(File.ReadAllText(Path.Combine(AddonLuaTests.AddonDir, "Announce.lua"))), "WoWCharacterTracker", c.Ns);
         c.Call("openWindow", "home");
+        // The strip: the next event, when it is and the answer both characters gave.
+        Assert.True(Bool(c, $"{strip} ~= nil"));
+        Assert.Contains("Signed up", c.Lua($"return {strip}.text").String);
+        Assert.True(Bool(c, "shownText('CALENDAR') == nil")); // the list waits for a click
+        c.Lua($"local s = {strip}.owner; s.scripts.OnClick(s)");
         Assert.True(Bool(c, "shownText('CALENDAR') ~= nil"));
         Assert.True(Bool(c, "shownText('Raid night |cff9a9a9aAlt, Zeb|r') ~= nil")); // both characters on one line
         Assert.True(Bool(c, "shownText('Signed up') ~= nil"));
         Assert.True(Bool(c, "shownText('Dungeon run |cff9a9a9aAlt|r') ~= nil"));
         Assert.True(Bool(c, "shownText('Sign up') ~= nil"));
         Assert.True(Bool(c, "shownText('Gone character |cff9a9a9a?|r') == nil"));
-        Assert.True(Bool(c, "shownText('Darkmoon Faire') ~= nil"));
-        Assert.True(Bool(c, "shownText('HOLIDAYS') ~= nil"));
-        // The friends card moves down under the calendar.
-        Assert.True(Bool(c, "shownText('FRIENDS').owner.point[2] == shownText('CALENDAR').owner"));
+        Assert.True(Bool(c, "shownText('HOLIDAYS') ~= nil and shownText('Darkmoon Faire') ~= nil"));
+        // On Characters too, not on Friends.
+        c.Call("openWindow", "characters");
+        Assert.True(Bool(c, $"{strip} ~= nil"));
+        c.Call("openWindow", "friends");
+        Assert.True(Bool(c, $"{strip} == nil and shownText('CALENDAR') == nil"));
     }
 
     // The window open on Home, with the player stubbed.
