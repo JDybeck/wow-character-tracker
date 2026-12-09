@@ -23,7 +23,7 @@ static class Updater
 
     // CHARACTERTRACKER_FAKE_VERSION (tests only) pretends to be an older version, to see the banner.
     public static Version Current =>
-        Config.IsTest && Version.TryParse(Environment.GetEnvironmentVariable("CHARACTERTRACKER_FAKE_VERSION"), out var fake) ? fake
+        ConfigStore.IsTest && Version.TryParse(Environment.GetEnvironmentVariable("CHARACTERTRACKER_FAKE_VERSION"), out var fake) ? fake
         : Assembly.GetExecutingAssembly().GetName().Version is { } v ? new Version(v.Major, v.Minor, Math.Max(0, v.Build))
         : new Version(0, 0, 0);
 

@@ -1,0 +1,409 @@
+{
+  "Webhooks": [
+    {
+      "Id": "a1",
+      "Name": "Guild \u00D6",
+      "Url": "https://discord.com/api/webhooks/1/x",
+      "ForeverRulesets": null,
+      "Tags": [
+        "Main"
+      ],
+      "Moments": [
+        "death",
+        "died"
+      ]
+    },
+    {
+      "Id": "b2",
+      "Name": "Friends \u0026 \u0022family\u0022",
+      "Url": "https://discord.com/api/webhooks/2/y",
+      "ForeverRulesets": [
+        "Hardcore"
+      ],
+      "Tags": null,
+      "Moments": null
+    }
+  ],
+  "Flavors": {
+    "retail": {
+      "Path": null,
+      "ActiveWebhookIds": [
+        "a1"
+      ],
+      "DiscordPaused": false,
+      "PostRecap": false,
+      "RecapDay": 0,
+      "RecapHour": 20,
+      "RecapSentAt": 0,
+      "PostLevels": true,
+      "LevelSplit": 80,
+      "LevelEveryBefore": 10,
+      "LevelEveryAfter": 1,
+      "PostRare": false,
+      "RareBoeOnly": true,
+      "PostEpic": false,
+      "PostFollowed": true,
+      "FollowedItems": [],
+      "ReadyMadeLists": [],
+      "PostMounts": true,
+      "PostBosses": false,
+      "PostDeaths": false,
+      "PostDied": false,
+      "PostPvpDied": false,
+      "FirstBossKillOnly": true,
+      "PostRuns": false,
+      "PostKeyRuns": true,
+      "KeyRunMinLevel": 10,
+      "KeyRunTimedOnly": false,
+      "PostProfessions": true,
+      "ProfessionSteps": [
+        100
+      ],
+      "PostAchievements": true,
+      "HasAchievements": true,
+      "PostReputations": true,
+      "ReputationFrom": 8,
+      "HasReputations": true,
+      "PostWeekly": true,
+      "HasWeekly": true,
+      "PostDuels": false,
+      "PostMakgora": true,
+      "PostBattlegrounds": false,
+      "PostMPlus": true,
+      "PostPvp": true,
+      "MPlusSteps": [
+        2000,
+        2500,
+        3000,
+        3500,
+        4000
+      ],
+      "PvpSteps": [
+        1800,
+        2100,
+        2400,
+        2700
+      ],
+      "PostMaxLevel": true,
+      "SkipBossGroupRegex": "",
+      "NameStyle": "full",
+      "Screenshot": {},
+      "PostScreenshot": {},
+      "HideChatInShots": true,
+      "HideUiInShots": false,
+      "KeepShots": true,
+      "KeepShotsDays": 0,
+      "KeepShotsGb": 0,
+      "KeepAllHistory": false,
+      "AnnounceGuild": false,
+      "AnnounceParty": false,
+      "AnnounceKinds": [
+        "level",
+        "maxlevel",
+        "boss",
+        "loot",
+        "mount",
+        "profession",
+        "achievement",
+        "reputation",
+        "weekly",
+        "mplus",
+        "pvp"
+      ],
+      "AnnouncePartyKinds": [
+        "level",
+        "maxlevel",
+        "boss",
+        "loot",
+        "mount",
+        "profession",
+        "achievement",
+        "reputation",
+        "weekly",
+        "mplus",
+        "pvp"
+      ],
+      "AskKinds": [],
+      "GridCorner": "TOPLEFT",
+      "GridLabel": true,
+      "DistanceUnit": "auto",
+      "AdvancedCombatLog": null,
+      "InGameAt": 0,
+      "AskSeconds": 10,
+      "Ignored": [],
+      "Share": null,
+      "OwnMain": "",
+      "OwnPinned": [],
+      "OwnPicksAt": 0,
+      "Removed": {},
+      "Cleanups": [],
+      "StressTestCleaned": false
+    },
+    "forever": {
+      "Path": null,
+      "ActiveWebhookIds": [
+        "a1",
+        "b2"
+      ],
+      "DiscordPaused": false,
+      "PostRecap": false,
+      "RecapDay": 0,
+      "RecapHour": 20,
+      "RecapSentAt": 0,
+      "PostLevels": true,
+      "LevelSplit": 30,
+      "LevelEveryBefore": 5,
+      "LevelEveryAfter": 1,
+      "PostRare": true,
+      "RareBoeOnly": true,
+      "PostEpic": true,
+      "PostFollowed": true,
+      "FollowedItems": [],
+      "ReadyMadeLists": [],
+      "PostMounts": true,
+      "PostBosses": true,
+      "PostDeaths": true,
+      "PostDied": false,
+      "PostPvpDied": false,
+      "FirstBossKillOnly": true,
+      "PostRuns": false,
+      "PostKeyRuns": true,
+      "KeyRunMinLevel": 10,
+      "KeyRunTimedOnly": false,
+      "PostProfessions": true,
+      "ProfessionSteps": [
+        75,
+        150,
+        225,
+        300
+      ],
+      "PostAchievements": true,
+      "HasAchievements": true,
+      "PostReputations": true,
+      "ReputationFrom": 8,
+      "HasReputations": true,
+      "PostWeekly": true,
+      "HasWeekly": true,
+      "PostDuels": false,
+      "PostMakgora": true,
+      "PostBattlegrounds": false,
+      "PostMPlus": true,
+      "PostPvp": true,
+      "MPlusSteps": [
+        2000,
+        2500,
+        3000,
+        3500,
+        4000
+      ],
+      "PvpSteps": [
+        1800,
+        2100,
+        2400,
+        2700
+      ],
+      "PostMaxLevel": true,
+      "SkipBossGroupRegex": "",
+      "NameStyle": "full",
+      "Screenshot": {
+        "level": true,
+        "mount": true,
+        "boss": true,
+        "death": true
+      },
+      "PostScreenshot": {
+        "level": true,
+        "mount": true,
+        "boss": true,
+        "death": true
+      },
+      "HideChatInShots": true,
+      "HideUiInShots": false,
+      "KeepShots": true,
+      "KeepShotsDays": 0,
+      "KeepShotsGb": 0,
+      "KeepAllHistory": false,
+      "AnnounceGuild": false,
+      "AnnounceParty": false,
+      "AnnounceKinds": [
+        "level",
+        "maxlevel",
+        "boss",
+        "loot",
+        "mount",
+        "profession",
+        "achievement",
+        "reputation",
+        "weekly",
+        "mplus",
+        "pvp"
+      ],
+      "AnnouncePartyKinds": [
+        "level",
+        "maxlevel",
+        "boss",
+        "loot",
+        "mount",
+        "profession",
+        "achievement",
+        "reputation",
+        "weekly",
+        "mplus",
+        "pvp"
+      ],
+      "AskKinds": [
+        "boss",
+        "rare",
+        "epic"
+      ],
+      "GridCorner": "TOPLEFT",
+      "GridLabel": true,
+      "DistanceUnit": "auto",
+      "AdvancedCombatLog": null,
+      "InGameAt": 0,
+      "AskSeconds": 10,
+      "Ignored": [],
+      "Share": null,
+      "OwnMain": "",
+      "OwnPinned": [],
+      "OwnPicksAt": 0,
+      "Removed": {},
+      "Cleanups": [],
+      "StressTestCleaned": false
+    }
+  },
+  "SelectedFlavor": "retail",
+  "Tags": [
+    "Main",
+    "Alts"
+  ],
+  "CharacterTags": {
+    "Player-1-0000000A": [
+      "Main"
+    ],
+    "Player-1-0000000B": [
+      "Alts",
+      "Main"
+    ]
+  },
+  "CharacterNotes": {
+    "Player-1-0000000A": "Character A\u0027s note: \u003Cb\u003E \u00FCn\u00EFc\u00F6d\u00E9 \u2713"
+  },
+  "CharacterNotesAt": {
+    "Player-1-0000000A": 1700000000
+  },
+  "OpenWithWow": true,
+  "HideWhenGameCloses": true,
+  "AutoUpdate": false,
+  "CardHidden": [
+    "guild"
+  ],
+  "TurnedOff": [],
+  "Animations": true,
+  "ConsolePinned": false,
+  "IntroDone": false,
+  "WantsIntro": true,
+  "StreamEnabled": false,
+  "StreamPort": 8721,
+  "StreamAllowLan": false,
+  "StreamOptions": {
+    "PanelOpen": true,
+    "CardOpacity": 78,
+    "HighlightsOpacity": 78,
+    "ShowStats": true,
+    "ShowLevels": true,
+    "ShowToday": true,
+    "ShowDuels": true,
+    "ShowMakgora": true,
+    "ShowBattlegrounds": true,
+    "ShowHighlights": true,
+    "CardFields": [
+      "ilvl",
+      "played",
+      "levelPlayed",
+      "gold",
+      "talents",
+      "zone",
+      "keystone",
+      "ratings"
+    ],
+    "Scale": 100,
+    "CardWidth": 0,
+    "CardHeight": 0,
+    "HighlightsWidth": 0,
+    "HighlightsHeight": 0,
+    "Accent": "",
+    "Background": "",
+    "ShowBorder": true,
+    "HighlightKinds": [
+      "loot",
+      "boss",
+      "keyrun",
+      "mount",
+      "duel",
+      "makgora",
+      "bg",
+      "profession",
+      "achievement",
+      "reputation",
+      "weekly",
+      "death",
+      "mplus",
+      "pvp"
+    ],
+    "AlertKinds": [
+      "level",
+      "maxlevel",
+      "boss",
+      "dungeon",
+      "keyrun",
+      "legendary",
+      "epic",
+      "followed",
+      "mount",
+      "duel",
+      "makgora",
+      "bg",
+      "profession",
+      "achievement",
+      "reputation",
+      "weekly",
+      "death",
+      "mplus",
+      "pvp"
+    ],
+    "RareAlertBoeOnly": true,
+    "RareHighlightBoeOnly": false,
+    "HasFollowed": true,
+    "HasBattlegrounds": true,
+    "HasKeyRuns": true,
+    "HasProfessions": true,
+    "HasDungeonAlerts": true,
+    "HasAchievements": true,
+    "HasReputations": true,
+    "HasWeekly": true,
+    "HasHighlightsOpacity": true,
+    "Range": "",
+    "Since": 0,
+    "RangeMode": "all"
+  },
+  "Themes": {
+    "retail": "dark"
+  },
+  "CharacterSort": {},
+  "FriendNicknames": {
+    "FriendB#1234": "Friend B"
+  },
+  "FriendNicknamesAt": {
+    "FriendB#1234": 1700000001
+  },
+  "HiddenFriendCharacters": [],
+  "FriendMains": {},
+  "FriendOrder": [
+    "FriendB#1234"
+  ],
+  "FriendOrderAt": 1700000002,
+  "StandardPortraits": [],
+  "ArmorySd": false,
+  "ArmoryModels": {}
+}

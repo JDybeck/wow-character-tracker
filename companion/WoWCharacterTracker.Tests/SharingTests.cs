@@ -134,7 +134,7 @@ public class MomentsTests
     }
 
     // A config from before legacy achievements, on any preset, is still that preset once the new row
-    // takes the profession row's choices (Config.Load).
+    // takes the profession row's choices (ConfigStore.Load).
     [Theory]
     [InlineData(SharingPresets.Quiet)]
     [InlineData(SharingPresets.Normal)]

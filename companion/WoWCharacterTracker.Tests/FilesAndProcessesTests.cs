@@ -41,42 +41,38 @@ public class FilesAndProcessesTests
     [Fact]
     public void An_unreadable_config_is_kept_aside()
     {
-        var file = Path.Combine(Config.Dir, "config.json");
-        Directory.CreateDirectory(Config.Dir);
-        var had = File.Exists(file) ? File.ReadAllText(file) : null;
+        var dir = Directory.CreateTempSubdirectory("wct-config-");
         try
         {
+            var file = Path.Combine(dir.FullName, "config.json");
             File.WriteAllText(file, """{ "Webhooks": [ { "Name": "Guild", } """); // a hand edit gone wrong
-            var config = Config.Load();
+            var store = new ConfigStore(dir.FullName);
+            var config = store.Load();
+            store.Flush();
             Assert.Empty(config.Webhooks);
             Assert.Contains("\"Guild\"", File.ReadAllText(file + ".broken"));
         }
-        finally
-        {
-            Files.TryDelete(file + ".broken");
-            if (had is null) Files.TryDelete(file); else File.WriteAllText(file, had);
-        }
+        finally { dir.Delete(recursive: true); }
     }
 
     // A config from before the dungeon alert gets it switched on once; turned off later, it stays off.
     [Fact]
     public void The_dungeon_alert_is_switched_on_once_for_old_configs()
     {
-        var file = Path.Combine(Config.Dir, "config.json");
-        Directory.CreateDirectory(Config.Dir);
-        var had = File.Exists(file) ? File.ReadAllText(file) : null;
+        var dir = Directory.CreateTempSubdirectory("wct-config-");
         try
         {
+            var file = Path.Combine(dir.FullName, "config.json");
+            var store = new ConfigStore(dir.FullName);
             File.WriteAllText(file, """{ "StreamOptions": { "AlertKinds": ["level"] } }""");
-            Assert.Equal(["level", "bg", "keyrun", "profession", "achievement", "reputation", "weekly", "dungeon", "followed"], Config.Load().StreamOptions.AlertKinds);
+            Assert.Equal(["level", "bg", "keyrun", "profession", "achievement", "reputation", "weekly", "dungeon", "followed"], store.Load().StreamOptions.AlertKinds);
+            store.Flush(); // the moved-over settings are saved in the background
 
             File.WriteAllText(file, """{ "StreamOptions": { "AlertKinds": ["level"], "HasBattlegrounds": true, "HasKeyRuns": true, "HasProfessions": true, "HasAchievements": true, "HasReputations": true, "HasWeekly": true, "HasDungeonAlerts": true, "HasFollowed": true } }""");
-            Assert.Equal(["level"], Config.Load().StreamOptions.AlertKinds);
+            Assert.Equal(["level"], store.Load().StreamOptions.AlertKinds);
+            store.Flush();
         }
-        finally
-        {
-            if (had is null) Files.TryDelete(file); else File.WriteAllText(file, had);
-        }
+        finally { dir.Delete(recursive: true); }
     }
 
     // Data that isn't a whole picture (an error page, a cut-off download) gives no picture, never an error.

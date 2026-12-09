@@ -41,7 +41,7 @@ sealed class AppearanceViewModel : Observable
     {
         if (main.SelectedFlavor is not { } tab) return;
         main.Config.Themes[tab.Flavor.Key] = key;
-        main.Config.Save();
+        main.SaveConfig();
         Apply();
     }
 

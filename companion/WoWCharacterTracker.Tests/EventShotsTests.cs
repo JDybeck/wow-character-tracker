@@ -12,14 +12,14 @@ public sealed class EventShotsTests : IDisposable
     {
         Directory.CreateDirectory(Path.GetDirectoryName(SavedFile)!);
         Directory.CreateDirectory(ShotsDir);
-        Directory.CreateDirectory(Config.Dir);
-        File.Delete(Path.Combine(Config.Dir, $"posted-{flavor.Key}.json"));
+        Directory.CreateDirectory(ConfigStore.Dir);
+        File.Delete(Path.Combine(ConfigStore.Dir, $"posted-{flavor.Key}.json"));
     }
 
     public void Dispose()
     {
         Directory.Delete(dir, recursive: true);
-        File.Delete(Path.Combine(Config.Dir, $"posted-{flavor.Key}.json"));
+        File.Delete(Path.Combine(ConfigStore.Dir, $"posted-{flavor.Key}.json"));
     }
 
     static Entry Level(string name, long at) => new() { Id = "x", Kind = "level", Char = name, Level = 12, At = at, Shot = true };

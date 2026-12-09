@@ -23,6 +23,11 @@
   </ItemGroup>
 
   <ItemGroup>
+    <!-- Files saved by released versions, to check they still load. -->
+    <None Include="Fixtures\**" CopyToOutputDirectory="PreserveNewest" />
+  </ItemGroup>
+
+  <ItemGroup>
     <Using Include="Xunit" />
     <Using Include="System.IO" /> <!-- WPF projects leave it out of the implicit usings -->
     <Using Include="WoWCharacterTracker.Models" />

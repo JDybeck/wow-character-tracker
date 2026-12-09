@@ -50,7 +50,7 @@ sealed class FlavorViewModel : Observable
         Items = new ItemsViewModel(Lookup.Item);
         Home = new HomeViewModel(flavor, Lookup);
         FollowedItems = new FollowedItemsViewModel(flavor, Lookup, () => Settings, FollowedChanged);
-        Friends = new FriendsViewModel(flavor, Lookup, main.Config, () => Settings, AddonSettingsChanged, main.Config.Save);
+        Friends = new FriendsViewModel(flavor, Lookup, main.Config, () => Settings, AddonSettingsChanged, main.SaveConfig);
         Friends.OrderChanged += main.SetFriendOrder; // dragged: every tab and every game's addon
         Friends.RowsShown += ShowProfessions;
         // Retail characters are filtered by realm, Forever ones by ruleset (hardcore, self-found...).
@@ -63,7 +63,7 @@ sealed class FlavorViewModel : Observable
     // shown if the game is running.
     void AddonSettingsChanged()
     {
-        main.Config.Save();
+        main.SaveConfig();
         WriteAddonSettings();
         HintReload();
     }
@@ -107,19 +107,13 @@ sealed class FlavorViewModel : Observable
         catch (Exception ex) when (ex is IOException or UnauthorizedAccessException) { return DateTime.MinValue; }
     }
 
+    // Built here (a consistent copy of the settings), written in the background (ConfigStore).
     public void WriteAddonSettings()
     {
         if (flavorDir is null) return;
-        try
-        {
-            AddonInstaller.WriteSettings(flavorDir, Settings, main.Config.Notes(), main.Config.ActiveWebhooks(Flavor).Count > 0, main.Config.FriendNicknames, main.Updates.Available,
-                SharingPresets.Detect(Settings, Flavor), main.Config.FriendNicknamesAt,
-                new GameFriendOrder(main.Config.FriendOrder, main.Config.FriendOrderAt), Flavor);
-        }
-        catch (Exception ex) when (ex is IOException or UnauthorizedAccessException)
-        {
-            Log.Warn($"[{Name}] Couldn't save the screenshot settings for the addon: {ex.Message}");
-        }
+        main.Store.SaveAddonSettings(flavorDir, AddonInstaller.SettingsLua(Settings, main.Config.Notes(), main.Config.ActiveWebhooks(Flavor).Count > 0,
+            main.Config.FriendNicknames, main.Updates.Available, SharingPresets.Detect(Settings, Flavor), main.Config.FriendNicknamesAt,
+            new GameFriendOrder(main.Config.FriendOrder, main.Config.FriendOrderAt), Flavor), Name);
     }
 
     // The addon window's portraits (AddonPortraits): your characters, newest first, then your
@@ -305,7 +299,7 @@ sealed class FlavorViewModel : Observable
     {
         if (!SharingPresets.TakeInGame(Settings, Flavor, game, out var applied)) return;
         if (applied is not null) Log.Info($"[{Name}] Sharing set to {applied} in game.");
-        main.Config.Save();
+        main.SaveConfig();
         WriteAddonSettings();
         RefreshAskSeconds();
         SharingChanged();
@@ -441,7 +435,7 @@ sealed class FlavorViewModel : Observable
         set
         {
             Settings.DiscordPaused = !value;
-            main.Config.Save();
+            main.SaveConfig();
             Raise(nameof(DiscordOn));
             Log.Info(value ? $"[{Name}] Posting to Discord again." : $"[{Name}] Discord posts paused. What happens meanwhile won't be posted later.");
         }
@@ -458,7 +452,7 @@ sealed class FlavorViewModel : Observable
         {
             Settings.PostRecap = value;
             if (value) SkipToNextRecap();
-            main.Config.Save();
+            main.SaveConfig();
             Raise(nameof(PostRecap));
             Raise(nameof(RecapText));
         }
@@ -484,7 +478,7 @@ sealed class FlavorViewModel : Observable
         {
             Settings.RecapDay = d;
             SkipToNextRecap();
-            main.Config.Save();
+            main.SaveConfig();
             foreach (var c in RecapDays) c.Refresh();
             Raise(nameof(RecapText));
         }))];
@@ -515,7 +509,7 @@ sealed class FlavorViewModel : Observable
         if (await PostRecapAsync(slot) is not false)
         {
             Settings.RecapSentAt = slot.ToUnixTimeSeconds();
-            main.Config.Save();
+            main.SaveConfig();
         }
     }
 
@@ -630,7 +624,7 @@ sealed class FlavorViewModel : Observable
     void SetNameStyle(string style)
     {
         Settings.NameStyle = style;
-        main.Config.Save();
+        main.SaveConfig();
         Raise(nameof(NameFull)); Raise(nameof(NameFirst)); Raise(nameof(NameLast));
     }
 
@@ -741,7 +735,7 @@ sealed class FlavorViewModel : Observable
     {
         if (IsOff || !CanToggle) return;
         main.Config.TurnedOff.Add(Flavor.Key);
-        main.Config.Save();
+        main.SaveConfig();
         tracker?.Dispose();
         tracker = null;
         flavorDir = null;
@@ -757,7 +751,7 @@ sealed class FlavorViewModel : Observable
     {
         if (IsOn) return;
         main.Config.TurnedOff.Remove(Flavor.Key);
-        main.Config.Save();
+        main.SaveConfig();
         Log.Info($"[{Name}] Turned on.");
         Toggled();
         Start();
@@ -768,6 +762,7 @@ sealed class FlavorViewModel : Observable
         if (Settings.Path is not { } path) return;
         try
         {
+            main.Store.Flush(); // so no Settings.lua write is still going in the folder being deleted
             AddonInstaller.Remove(path);
             Log.Success($"[{Name}] Removed the addon from {AddonInstaller.TargetDir(path)}. The data it saved stays in the game's WTF folder.");
             if (Wow.IsRunning(path)) Log.Warn($"[{Name}] The game is running: it keeps the addon loaded until you exit it.");
@@ -855,7 +850,7 @@ sealed class FlavorViewModel : Observable
         if (Settings.Path != path)
         {
             Settings.Path = path;
-            main.Config.Save();
+            main.SaveConfig();
         }
 
         OldFolderNote = null;
@@ -936,6 +931,7 @@ sealed class FlavorViewModel : Observable
                     break;
 
                 default: // older, the same version with other files, or the user clicked
+                    main.Store.Flush(); // a Settings.lua write still going would clash with the copy (rare, a few ms)
                     AddonInstaller.Install(flavorDir, interfaceVersion);
                     Log.Success($"[{Name}] " + (installed is null ? $"Installed the addon (v{bundled})."
                         : refresh ? $"Refreshed the addon (v{bundled}) with this app's copy." : $"Updated the addon to v{bundled}."));
@@ -1023,7 +1019,7 @@ sealed class FlavorViewModel : Observable
         CheckReloaded();
     }
 
-    DayHistory DayHistory => dayHistory ??= new(Path.Combine(Config.Dir, $"days-{Flavor.Key}.json"));
+    DayHistory DayHistory => dayHistory ??= new(Path.Combine(ConfigStore.Dir, $"days-{Flavor.Key}.json"));
     DayHistory? dayHistory;
     // The Professions page: your characters' professions and your friends' (the ones you haven't hidden),
     // by server and faction, with a switch for everyone, yours or friends'.
@@ -1076,7 +1072,7 @@ sealed class FlavorViewModel : Observable
         if (p is not string key) return;
         Sort.Click(key);
         main.Config.CharacterSort[Flavor.Key] = Sort.ToString();
-        main.Config.Save();
+        main.SaveConfig();
         ShowData(lastData);
     });
     ICommand? sortCommand;
@@ -1133,10 +1129,10 @@ sealed class FlavorViewModel : Observable
         main.TakeGameNicknames(data.Nicknames); // and friends' nicknames
         main.TakeGameFriendOrder(data.FriendOrder); // and their order on the Friends page
         TakeInGameSettings(data.InGame); // and the same for the In game settings
-        if (Settings.TakeOwnPicks(data.OwnPicks)) main.Config.Save(); // and your main and pinned characters
+        if (Settings.TakeOwnPicks(data.OwnPicks)) main.SaveConfig(); // and your main and pinned characters
         if (Settings.TakeShare(data.Share)) // and sharing with friends
         {
-            main.Config.Save();
+            main.SaveConfig();
             WriteAddonSettings();
         }
         Lookup.SetItemClasses(data.ItemClasses);
@@ -1164,7 +1160,7 @@ sealed class FlavorViewModel : Observable
             r.SetPortraitChoice(main.Config.StandardPortraits.Contains(r.Guid), standard =>
             {
                 main.Config.SetStandardPortrait(r.Guid, standard);
-                main.Config.Save();
+                main.SaveConfig();
             });
             Characters.Add(r);
             _ = r.LoadPictureAsync(Flavor);
@@ -1201,7 +1197,7 @@ sealed class FlavorViewModel : Observable
         if (Flavor.StressTestBefore <= 0 || Settings.StressTestCleaned || data.Characters.Count == 0) return;
         var old = StressTestCleanup.OldCharacters(data, Flavor.StressTestBefore);
         StressTestCleanup.Apply(main.Config, Settings, old, Flavor.StressTestBefore, guid => Files.TryDelete(CharacterArt.PortraitPath(guid)));
-        main.Config.Save();
+        main.SaveConfig();
         WriteAddonSettings();
         if (old.Count > 0) Log.Info($"[{Name}] Removed {Format.Count(old.Count, "character")} left from the stress test (before November 4).");
     }
@@ -1228,7 +1224,7 @@ sealed class FlavorViewModel : Observable
     public void RemoveCharacter(CharacterRow row)
     {
         Settings.Removed[row.Guid] = Math.Max(row.LastSeen, DateTimeOffset.UtcNow.ToUnixTimeSeconds());
-        main.Config.Save();
+        main.SaveConfig();
         WriteAddonSettings(); // the addon stops sharing it with friends (Settings.lua removed)
         Log.Info($"[{Name}] Removed {row.Name}. Playing it again brings it back.");
         ShowData(lastData);
@@ -1257,7 +1253,7 @@ sealed class FlavorViewModel : Observable
 
     void OwnPicksChanged(string log)
     {
-        main.Config.Save();
+        main.SaveConfig();
         WriteAddonSettings();
         Log.Info($"[{Name}] {log}");
         ShowData(lastData);
@@ -1271,7 +1267,7 @@ sealed class FlavorViewModel : Observable
         DataCleanup.Forget(main.Config, Settings, order.Chars, order.At, guid => Files.TryDelete(CharacterArt.PortraitPath(guid)));
         DayHistory.Remove(d => DataCleanup.Removes(order, d) || friendGuids.Contains(d.Guid));
         Settings.Cleanups = [.. Settings.Cleanups, order];
-        main.Config.Save();
+        main.SaveConfig();
         WriteAddonSettings();
         ShowData(lastData);
     }
@@ -1290,7 +1286,7 @@ sealed class FlavorViewModel : Observable
         var pending = DataCleanup.StillPending(Settings.Cleanups, cleanedAt);
         if (pending.Count == Settings.Cleanups.Count) return;
         Settings.Cleanups = pending;
-        main.Config.Save();
+        main.SaveConfig();
         WriteAddonSettings();
     }
 
