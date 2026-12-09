@@ -53,13 +53,16 @@ sealed class HomeViewModel(Flavor flavor, GameLookup lookup) : Observable
     public ObservableCollection<CharacterRow> Friends { get; } = [];
     public bool HasFriends => Friends.Count > 0;
 
-    // The Calendar card (UpcomingEvents): your characters' guild events and invites with their
+    // The calendar in the tab row (CalendarStrip, UpcomingEvents): your characters' guild events and invites with their
     // sign-ups, then the holidays on now or soon. As fresh as the last /reload or logout of each character.
     public ObservableCollection<UpcomingEvent> Upcoming { get; } = [];
     public bool HasUpcoming => Upcoming.Count > 0;
     public ObservableCollection<HolidayRow> Holidays { get; } = [];
     public bool HasHolidays => Holidays.Count > 0;
     public bool HasCalendar => HasUpcoming || HasHolidays;
+    // The strip in the tab row shows the next event, its sign-up ticked when it's settled.
+    public UpcomingEvent? NextEvent => Upcoming.FirstOrDefault();
+    public string NextStatus => NextEvent is { Status.Length: > 0 } e ? (e.IsDone ? "\u2713 " : "") + e.Status : "";
 
     public void Show(IReadOnlyList<CharacterRow> rows, IReadOnlyList<Entry> events, IReadOnlyList<DayTotals> days, IReadOnlySet<string> sent, bool gameRunning,
         IEnumerable<CharacterRow> friends, IReadOnlyList<CalendarEvent>? calendar = null)
@@ -72,6 +75,8 @@ sealed class HomeViewModel(Flavor flavor, GameLookup lookup) : Observable
         foreach (var holiday in UpcomingEvents.Holidays(calendar ?? [], names, now)) Holidays.Add(holiday);
         Raise(nameof(HasUpcoming));
         Raise(nameof(HasHolidays));
+        Raise(nameof(NextEvent));
+        Raise(nameof(NextStatus));
         Raise(nameof(HasCalendar));
 
         Friends.Clear();

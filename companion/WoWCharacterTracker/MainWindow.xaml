@@ -1,4 +1,4 @@
-<Window x:Class="WoWCharacterTracker.MainWindow"
+﻿<Window x:Class="WoWCharacterTracker.MainWindow"
         xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
         xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
         xmlns:local="clr-namespace:WoWCharacterTracker"
@@ -84,6 +84,11 @@
             </StackPanel>
           </Border>
         </StackPanel>
+        <!-- Home: the calendar's next event and holidays, the whole list on a click (CalendarStrip). -->
+        <Grid DockPanel.Dock="Right" Margin="8,0,0,0" HorizontalAlignment="Right" VerticalAlignment="Center"
+              Visibility="{Binding Page, Converter={StaticResource PageIs}, ConverterParameter=home}">
+          <views:CalendarStrip DataContext="{Binding SelectedFlavor.Home}"/>
+        </Grid>
         <!-- The pages, as boxed tabs: icon and name, the open one filled. Last, so it gets the room the
              switches at the right leave, and wraps to a second row in a narrow window instead of
              running under them. -->
