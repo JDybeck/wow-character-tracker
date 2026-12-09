@@ -87,6 +87,7 @@ public class WeeklySatchelTests
         Assert.Equal("In Demand - Blackrock Legal Records", e.Get("quest").String);
         Assert.Equal("Undermine Satchel", e.Get("bag").String);
         Assert.Equal("Thorium Bar x3", e.Get("extras").String);
+        Assert.Equal("12359", e.Get("extraIds").String);
         Assert.Equal("Weekly satchel: |cff1eff00|Hitem:272001::::::::|h[Gold Ring]|h|r, sells for 100g. Bonus: |cffffffff|Hitem:12359::::::::|h[Thorium Bar]|h|rx3.", Assert.Single(said));
         // The quest is used up: the next satchel (another week) doesn't name it.
         script.DoString("bags[271994] = 1");
@@ -212,6 +213,25 @@ public class WeeklySatchelTests
         Assert.EndsWith("sells for 20g. Bonus: |cff1eff00|Hitem:12363::::::::|h[Arcane Crystal]|h|rx2.", Assert.Single(said), StringComparison.Ordinal);
     }
 
+    // A blue (or followed) item out of the satchel is named in the satchel's post, not posted on its
+    // own: its loot moment waits until the satchel is known to be opened, then isn't recorded.
+    [Fact]
+    public void A_bonus_item_is_not_a_loot_moment_of_its_own()
+    {
+        var (script, ns, recorded, _) = Load("""
+            loot = { '|cff1eff00|Hitem:272001::::::::|h[Gold Ring]|h|r', '|cff0070dd|Hitem:18000::::::::|h[Blue Blade]|h|r' }
+            quantities = { 1, 1 }
+            """);
+        TurnIn(script, ns);
+        script.Call(ns.Get("onWeeklyLootOpened"));
+        Assert.Equal("pending", script.Call(ns.Get("weeklyItemState"), 18000).String);
+        script.DoString("bags[271994] = 0");
+        script.Call(ns.Get("checkWeeklySatchel"));
+        Assert.Equal("satchel", script.Call(ns.Get("weeklyItemState"), 18000).String);
+        Assert.Equal(DataType.Nil, script.Call(ns.Get("weeklyItemState"), 12345).Type);
+        Assert.Equal("Blue Blade", Assert.Single(recorded).Get("extras").String);
+    }
+
     // The guild/party line: the valuable with its price, then the bonus.
     [Fact]
     public void The_chat_line_names_the_bonus()
@@ -262,7 +282,11 @@ public class WeeklySatchelTests
         Assert.Contains("Out came **[Gold Ring](https://www.wowhead.com/", text);
         Assert.Contains("it sells for **100g**.", text);
         Assert.Contains("The reward for **In Demand - Blackrock Legal Records** in Booty Bay.", text);
-        Assert.Contains("Bonus: Thorium Bar x3, Black Lotus.", text);
+        Assert.Contains("Bonus: Thorium Bar x3, Black Lotus.", text); // an older addon: no ids, no links
+        var linked = (string)new EventEmbeds(Flavors.Forever).Build(Ring with { ExtraIds = "12359^13468" }, isTest: false)["description"];
+        Assert.Contains("Bonus: [Thorium Bar](https://www.wowhead.com/", linked);
+        Assert.Contains("item=12359) x3, [Black Lotus](https://www.wowhead.com/", linked);
+        Assert.EndsWith("item=13468).", linked);
         Assert.Equal(("item", 272001), EventEmbeds.WowheadThing(Ring));
 
         var bare = new EventEmbeds(Flavors.Forever).Build(Ring with { Sell = 0, Quest = "", Bag = "", Extras = "" }, isTest: false, itemPicture: true);

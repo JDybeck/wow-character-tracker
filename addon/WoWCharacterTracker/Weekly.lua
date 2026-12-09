@@ -173,19 +173,38 @@ function ns.weeklyReward(items)
     if price and (not best or price > bestPrice) then best, bestPrice = it, price end
   end
   if not best then return nil end
-  local extras, links = {}, {}
+  local extras, links, ids = {}, {}, {}
   for _, it in ipairs(items) do
     if it ~= best then
       local name = it.link:match("%[(.-)%]") or "?"
       extras[#extras + 1] = it.count > 1 and string.format("%s x%d", name, it.count) or name
+      ids[#ids + 1] = tostring(idOf(it.link))
       links[#links + 1] = it.count > 1 and string.format("%sx%d", it.link, it.count) or it.link
     end
   end
-  return best, quality(best.link), bestPrice, extras, links
+  return best, quality(best.link), bestPrice, extras, links, ids
+end
+
+-- Whether an item is one that just came out of a satchel: "satchel" once the satchel is known to
+-- be opened, "pending" while it still might be another container. Its own loot moment waits for
+-- the answer (Events.lua): a bonus item is named in the satchel's post, not posted by itself.
+local lastOpened
+function ns.weeklyItemState(itemId)
+  local function has(p)
+    for _, it in ipairs(p.items) do
+      if idOf(it.link) == itemId then return true end
+    end
+    return false
+  end
+  if lastOpened and time() - lastOpened.at <= 15 and has(lastOpened) then return "satchel" end
+  local p = pending
+  if p and time() - p.at <= 60 and has(p) then return p.done and "satchel" or "pending" end
+  return nil
 end
 
 local function recordOpened(p, opened)
-  local best, q, price, extras, links = ns.weeklyReward(p.items)
+  lastOpened = { items = p.items, at = time() }
+  local best, q, price, extras, links, ids = ns.weeklyReward(p.items)
   if not best then return end -- no valuable seen: nothing to tell
   local name = best.link:match("%[(.-)%]")
   if not name then return end
@@ -196,7 +215,9 @@ local function recordOpened(p, opened)
   local e = ns.record("weekly", {
     item = name, itemId = idOf(best.link), quality = q, sell = price,
     quest = w and w.quest or nil, bag = (ns.itemInfo(opened)) or (opened == SATCHEL and "Undermine Satchel") or nil,
-    extras = #extras > 0 and table.concat(extras, "^") or nil, at = now,
+    extras = #extras > 0 and table.concat(extras, "^") or nil,
+    extraIds = #ids > 0 and table.concat(ids, "^") or nil, -- in the same order, for the post's links
+    at = now,
   }, string.format("weekly:%d:%d", idOf(best.link), now))
   if e and ns.say then
     ns.say(string.format("Weekly satchel: %s, sells for %s.%s", best.link, ns.goldText(price),

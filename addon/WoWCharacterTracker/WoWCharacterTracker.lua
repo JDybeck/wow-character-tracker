@@ -127,9 +127,9 @@ function on.ENCOUNTER_END(_, encounterName, _, _, success)
   if success == 1 or success == true then ns.recordBoss(encounterName) end
 end
 function on.CHAT_MSG_LOOT(text)
+  ns.onWeeklyChatLoot(text) -- what came out of the weekly satchel, with fast auto-loot (Weekly.lua); first, so recordLoot knows
   ns.recordLoot(text)
   ns.runLoot(text) -- the dungeon run's list, the party's loot too (Runs.lua)
-  ns.onWeeklyChatLoot(text) -- what came out of the weekly satchel, with fast auto-loot (Weekly.lua)
 end
 function on.PLAYER_DEAD() ns.recordDeath() end
 function on.CHAT_MSG_SYSTEM(text) ns.onSystemMessage(text) end -- duels and Mak'gora
