@@ -23,6 +23,9 @@ local BADGE = { 0.78, 0.16, 0.14, 1 }
 local buttons = {}   -- [key] = button
 local labels = {}    -- [key] = what the header says
 local header         -- the page's name in the header
+local calendar       -- the calendar strip at the header's right (Home.lua), on Home and Characters
+local CALENDAR_TABS = { home = true, characters = true }
+local CALENDAR_EVERY = 30 -- seconds between redraws ("Today 20:00" turns into "Now", events end)
 
 local function paint(b, on)
   b.on = on
@@ -159,13 +162,20 @@ function ns.buildRail(window, tabs, select, titleBar)
   end
   local badge = buttons.friends and newBadge(buttons.friends)
   local chip -- built with the header, below
-  local waited = 1
+  local waited, ticks = 1, 0
   rail:SetScript("OnUpdate", function(_, elapsed)
     waited = waited + elapsed
     if waited < 1 then return end
-    waited = 0
+    waited, ticks = 0, ticks + 1
     if badge then drawBadge(badge) end
     if chip then drawIncognitoChip(chip) end
+    if calendar then
+      -- Left of the Incognito chip while that shows.
+      calendar:ClearAllPoints()
+      if chip and chip:IsShown() then calendar:SetPoint("RIGHT", chip, "LEFT", -8, 0)
+      else calendar:SetPoint("RIGHT", calendar:GetParent(), "RIGHT", -8, 0) end
+      if calendar.wanted and ticks % CALENDAR_EVERY == 0 then calendar.draw() end
+    end
   end)
 
   -- The header over the page: its name, then (Window.lua) the version; a line under it.
@@ -182,6 +192,11 @@ function ns.buildRail(window, tabs, select, titleBar)
   header:SetPoint("LEFT", head, "LEFT", 17, 0)
   chip = newIncognitoChip(head)
   drawIncognitoChip(chip)
+  if ns.buildCalendarStrip then
+    calendar = ns.buildCalendarStrip(head)
+    calendar:SetPoint("RIGHT", head, "RIGHT", -8, 0)
+    calendar:Hide()
+  end
   ns.drawIncognitoChip = function() drawIncognitoChip(chip) end -- the Sharing tab's buttons
   ns.fadeWhenAway(window)
   return header
@@ -254,4 +269,5 @@ end
 function ns.railSelect(key)
   for k, b in pairs(buttons) do paint(b, k == key) end
   if header then header:SetText(labels[key] or "") end
+  if calendar then calendar.want(CALENDAR_TABS[key] == true) end
 end

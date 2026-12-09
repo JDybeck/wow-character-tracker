@@ -392,8 +392,8 @@ local function cardLabel(card, s, y, right)
   return fs
 end
 
--- The Calendar card (Calendar.lua ns.calendarRows): the events your characters on this account can
--- sign up for or have, and the holidays on now or soon. Hidden when there's nothing in either.
+-- The calendar's list (Calendar.lua ns.calendarRows), opened from the strip in the header: the events
+-- your characters on this account can sign up for or have, and the holidays on now or soon.
 local CAL_ROW = 20
 local DONE_TEXT = { 0.45, 0.85, 0.5 }
 local TODO_TEXT = { 1, 0.74, 0.3 }
@@ -499,6 +499,107 @@ local function newCalendarCard(p)
     card:SetHeight(math.max(1, cal.height))
   end
   return cal
+end
+
+-- The calendar in the window's header, like the app's on its tab row (Views/CalendarStrip.xaml): the
+-- next event with when it is and where your sign-up stands, the holidays' icons, and a click opens
+-- the whole list under it. Shown on Home and Characters (Shell.lua), hidden with nothing coming.
+local STRIP_HEIGHT = 26
+local STRIP_MAX = 380
+local LIST_WIDTH = 340
+local HOLIDAY_ICONS = 3
+function ns.buildCalendarStrip(head)
+  local strip = CreateFrame("Button", nil, head)
+  strip:SetHeight(STRIP_HEIGHT)
+  ui.box(strip, C.card, C.border)
+  local hover = strip:CreateTexture(nil, "HIGHLIGHT")
+  ui.fill(hover, C.hover)
+  hover:SetAllPoints()
+  local glyph = strip:CreateTexture(nil, "ARTWORK")
+  glyph:SetSize(16, 16)
+  glyph:SetPoint("LEFT", strip, "LEFT", 6, 0)
+  glyph:SetTexture("Interface\\Icons\\INV_Misc_Note_01")
+  glyph:SetTexCoord(0.08, 0.92, 0.08, 0.92)
+  local text = ui.text(strip, "GameFontHighlightSmall", "")
+  text:SetPoint("LEFT", glyph, "RIGHT", 6, 0)
+  text:SetWordWrap(false)
+  local chevron = ui.text(strip, "GameFontDisableSmall", "v")
+  chevron:SetPoint("RIGHT", strip, "RIGHT", -7, 0)
+  local icons = {}
+  for i = 1, HOLIDAY_ICONS do
+    local t = strip:CreateTexture(nil, "ARTWORK")
+    t:SetSize(16, 16)
+    t:SetTexCoord(0.08, 0.92, 0.08, 0.92)
+    icons[i] = t
+  end
+
+  -- The list, under the strip's right edge, over the page.
+  local list = newCalendarCard(strip)
+  list.card:SetFrameLevel((strip:GetFrameLevel() or 1) + 40) -- over the page, still under Blizzard's popups
+  list.card:SetPoint("TOPRIGHT", strip, "BOTTOMRIGHT", 0, -4)
+  list.card:EnableMouse(true)
+  list.fit(LIST_WIDTH)
+  list.card:Hide()
+
+  local function tone(e)
+    local c = e.tone == "done" and DONE_TEXT or e.tone == "todo" and TODO_TEXT or nil
+    return c and string.format("|cff%02x%02x%02x", c[1] * 255, c[2] * 255, c[3] * 255) or "|cff9a9a9a"
+  end
+
+  function strip.draw()
+    local d = db()
+    local rows, days = ns.calendarRows(d.calendar, d.chars, time())
+    strip.empty = #rows == 0 and #days == 0
+    strip:SetShown(not strip.empty and strip.wanted ~= false)
+    if strip.empty then return end
+    local e = rows[1]
+    local s = e and (e.title .. "  |cff9a9a9a" .. e.when .. "|r") or "Holidays"
+    if e and e.status ~= "" then s = s .. "  " .. tone(e) .. e.status .. "|r" end
+    text:SetText(s)
+    -- The holidays' icons after the text, then the chevron.
+    local iconsWidth = 0
+    for i, t in ipairs(icons) do
+      local h = days[i]
+      t:SetShown(h ~= nil)
+      if h then
+        if not (h.icon and t:SetTexture(h.icon) ~= false) then t:SetTexture("Interface\\Icons\\INV_Misc_Note_01") end
+        iconsWidth = iconsWidth + 19
+      end
+    end
+    local room = math.min(STRIP_MAX, math.max(160, (head:GetWidth() or 600) - 300))
+    local textRoom = room - 28 - iconsWidth - 20
+    ui.fitText(text, math.min(textRoom, ui.textWidth(text) + 2), 9)
+    local x = 28 + (text:GetWidth() or 0) + 6
+    for i, t in ipairs(icons) do
+      if days[i] then
+        t:ClearAllPoints()
+        t:SetPoint("LEFT", strip, "LEFT", x, 0)
+        x = x + 19
+      end
+    end
+    strip:SetWidth(x + 16)
+    if list.card:IsShown() then list.draw() end
+  end
+
+  strip:SetScript("OnClick", function()
+    if list.card:IsShown() then list.card:Hide() return end
+    list.draw()
+    list.card:SetShown(list.height > 0)
+  end)
+  strip:SetScript("OnHide", function() list.card:Hide() end)
+  strip:SetScript("OnEnter", function(self)
+    if not GameTooltip then return end
+    GameTooltip:SetOwner(self, "ANCHOR_BOTTOM")
+    GameTooltip:SetText("Calendar: click for every event and holiday", 1, 1, 1)
+    GameTooltip:Show()
+  end)
+  strip:SetScript("OnLeave", ns.hideTip)
+  -- Shell.lua says on which tabs it's wanted; it shows only with something in it.
+  function strip.want(on)
+    strip.wanted = on
+    if on then strip.draw() else strip:Hide() end
+  end
+  return strip
 end
 
 -- A friend who shares with you: portrait, name and what they're on, whose friend and when seen.
@@ -658,10 +759,7 @@ function ns.buildHomeTab(p)
     layout()
   end)
 
-  -- The calendar under it, hidden when empty -------------------------------------------------------
-  local calendar = newCalendarCard(p)
-
-  -- Friends who share with you, the one seen last first: the left column's last card ---------------
+  -- Friends who share with you, the one seen last first: the left column's second card ------------
   local friendsCard = newCard(p)
   local friendsTitle = cardLabel(friendsCard, "FRIENDS", PAD)
   cardLabel(friendsCard, "LAST SEEN", PAD, true)
@@ -736,7 +834,6 @@ function ns.buildHomeTab(p)
     hint:SetWidth(w)
     hint.text:SetWidth(w - 24)
     card:SetWidth(left)
-    calendar.fit(left)
     friendsCard:SetWidth(left)
     momentsCard:SetWidth(w - left - GAP)
     listWidth = w - left - GAP - 2 * PAD
@@ -887,19 +984,15 @@ function ns.buildHomeTab(p)
     local cardHeight = hasToday and (y + 32 + math.ceil(count / cols) * 22 + 8) or (y + 8)
     card:SetHeight(cardHeight)
 
-    -- The calendar under it when it has something, then the friends card.
-    local above, aboveHeight = card, cardHeight
-    calendar.card:ClearAllPoints()
-    calendar.card:SetPoint("TOPLEFT", card, "BOTTOMLEFT", 0, -GAP)
-    if calendar.height > 0 then above, aboveHeight = calendar.card, cardHeight + GAP + calendar.height end
+    -- The friends card under it.
     friendsCard:ClearAllPoints()
-    friendsCard:SetPoint("TOPLEFT", above, "BOTTOMLEFT", 0, -GAP)
+    friendsCard:SetPoint("TOPLEFT", card, "BOTTOMLEFT", 0, -GAP)
     local friendsHeight = PAD + 20 + math.max(shownFriends * FRIEND_ROW, shownFriends == 0 and 40 or 0) + 6
     openFriends:ClearAllPoints()
     openFriends:SetPoint("TOPRIGHT", friendsCard, "TOPRIGHT", -PAD, -friendsHeight)
     friendsHeight = friendsHeight + 22 + PAD
     friendsCard:SetHeight(friendsHeight)
-    local leftHeight = aboveHeight + GAP + friendsHeight
+    local leftHeight = cardHeight + GAP + friendsHeight
 
     -- The moments take the left column's height, or the window's if that's taller: more rows each.
     local room = math.max(leftHeight, (ns.pageHeight and ns.pageHeight() or 0) - top - 20)
@@ -1059,7 +1152,6 @@ function ns.buildHomeTab(p)
     end
     if all then
       drawFriends()
-      calendar.draw()
       headerKey = nil -- the live portrait can come late after a login, or change (barber, shapeshift)
     end
     drawLive(me)
