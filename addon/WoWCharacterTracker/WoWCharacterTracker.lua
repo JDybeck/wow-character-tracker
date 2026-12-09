@@ -20,6 +20,7 @@ function on.ADDON_LOADED(name)
   -- Only the newest loot, duels and battlegrounds (Shared.lua), unless the app's In game page says keep everything.
   if not ns.setting("keepAllHistory") then ns.trimEvents(db.events) end
   db.chars = db.chars or {}               -- [guid] = latest snapshot of that character
+  ns.repairSavedMoney(db)                 -- gold a quick logout left out of the snapshot (Today.lua)
   db.logoutPlayed = db.logoutPlayed or {} -- [guid] = total played at logout
   db.items = db.items or {}               -- [guid] = gear, bags and bank (Inventory.lua)
   db.xpTable = db.xpTable or {}           -- [level] = XP that level needs, on this client

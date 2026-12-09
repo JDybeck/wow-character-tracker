@@ -161,11 +161,26 @@ function ns.todayWatchMail()
 end
 
 -- Each change in gold as it happens (PLAYER_MONEY), so buying and selling within seconds of each
--- other still count as spent and earned instead of evening out.
+-- other still count as spent and earned instead of evening out. The saved character gets it right
+-- away too: the fuller save waits a few seconds, and a logout in between (where the game reads 0)
+-- left the gold from before the purchase, so the account total counted gold that was gone.
 function ns.todayMoney()
   local ok, money = pcall(GetMoney)
   money = ok and ns.plain(money)
-  if type(money) == "number" then ns.todaySnapshot({ money = money }) end
+  if type(money) ~= "number" then return end
+  ns.todaySnapshot({ money = money })
+  local guid = UnitGUID("player")
+  local saved = guid and WoWCharacterTrackerDB.chars and WoWCharacterTrackerDB.chars[guid]
+  if type(saved) == "table" then saved.money = money end
+end
+
+-- Once per load (ADDON_LOADED): today's entry holds the last gold seen for each character (every
+-- change goes through todaySnapshot), so a saved character that missed its last change (above) gets it.
+function ns.repairSavedMoney(db)
+  for guid, t in pairs(db.today or {}) do
+    local c = db.chars and db.chars[guid]
+    if type(c) == "table" and type(t) == "table" and type(t.money) == "number" then c.money = t.money end
+  end
 end
 
 -- Gathering: the cast says what (by the base spells' names, so any rank and language), the loot
