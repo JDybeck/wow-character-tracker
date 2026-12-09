@@ -523,8 +523,10 @@ function ns.buildCalendarStrip(head)
   local text = ui.text(strip, "GameFontHighlightSmall", "")
   text:SetPoint("LEFT", glyph, "RIGHT", 6, 0)
   text:SetWordWrap(false)
-  local chevron = ui.text(strip, "GameFontDisableSmall", "v")
-  chevron:SetPoint("RIGHT", strip, "RIGHT", -7, 0)
+  -- The window's usual fold arrow (Level history, Today's +N more): down while closed, up while open.
+  local arrow = ui.arrow(strip, 12)
+  arrow:SetPoint("RIGHT", strip, "RIGHT", -6, 0)
+  ui.pointArrow(arrow, false)
   local icons = {}
   for i = 1, HOLIDAY_ICONS do
     local t = strip:CreateTexture(nil, "ARTWORK")
@@ -556,7 +558,7 @@ function ns.buildCalendarStrip(head)
     local s = e and (e.title .. "  |cff9a9a9a" .. e.when .. "|r") or "Holidays"
     if e and e.status ~= "" then s = s .. "  " .. tone(e) .. e.status .. "|r" end
     text:SetText(s)
-    -- The holidays' icons after the text, then the chevron.
+    -- The holidays' icons after the text, then the arrow.
     local iconsWidth = 0
     for i, t in ipairs(icons) do
       local h = days[i]
@@ -583,11 +585,18 @@ function ns.buildCalendarStrip(head)
   end
 
   strip:SetScript("OnClick", function()
-    if list.card:IsShown() then list.card:Hide() return end
-    list.draw()
-    list.card:SetShown(list.height > 0)
+    if list.card:IsShown() then
+      list.card:Hide()
+    else
+      list.draw()
+      list.card:SetShown(list.height > 0)
+    end
+    ui.pointArrow(arrow, list.card:IsShown())
   end)
-  strip:SetScript("OnHide", function() list.card:Hide() end)
+  strip:SetScript("OnHide", function()
+    list.card:Hide()
+    ui.pointArrow(arrow, false)
+  end)
   strip:SetScript("OnEnter", function(self)
     if not GameTooltip then return end
     GameTooltip:SetOwner(self, "ANCHOR_BOTTOM")
