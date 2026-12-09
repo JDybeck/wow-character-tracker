@@ -1080,8 +1080,9 @@ sealed class FlavorViewModel : Observable
     public HomeViewModel Home { get; }
     IReadOnlyList<Entry> homeEvents = [];
     IReadOnlyList<DayTotals> homeDays = [];
+    IReadOnlyList<CalendarEvent> homeCalendar = [];
     public void RefreshHome() =>
-        Home.Show(allRows, homeEvents, homeDays, tracker?.SentIds ?? new HashSet<string>(), flavorDir is not null && Wow.IsRunning(flavorDir), Friends.Shown);
+        Home.Show(allRows, homeEvents, homeDays, tracker?.SentIds ?? new HashSet<string>(), flavorDir is not null && Wow.IsRunning(flavorDir), Friends.Shown, homeCalendar);
 
     // Every character of the tab, whatever the filter shows (posts look up the one an event is about).
     List<CharacterRow> allRows = [];
@@ -1112,6 +1113,7 @@ sealed class FlavorViewModel : Observable
                 OwnPicks = data.OwnPicks,
                 Today = data.Today,
                 Days = data.Days,
+                Calendar = data.Calendar,
             };
         }
         main.TakeGameNotes(data.Notes); // notes edited in game, newer than the app's
@@ -1164,6 +1166,7 @@ sealed class FlavorViewModel : Observable
         Stats.Show(rows, data.Events, DayHistory.Add([.. data.Today, .. data.Days, .. ShownData.Friends.SelectMany(c => c.Days)]), Friends.Shown);
         homeEvents = data.Events;
         homeDays = data.Today;
+        homeCalendar = data.Calendar;
         RefreshHome(); // after Friends: Home lists the friends seen lately
         main.Stream.Update(Flavor, rows, Settings.MarkFollowed(data.Events));
         SelectCheckedIn(); // a character that just logged in wins

@@ -35,6 +35,7 @@ static class SavedVariables
             Incognito = IncognitoWindow.Read(db.Table.Get("incognito")),
             Today = ReadToday(db.Table.Get("today")),
             Days = ReadDays(db.Table.Get("days")),
+            Calendar = ReadCalendar(db.Table.Get("calendar")),
             CleanedAt = db.Table.Get("cleanedAt") is { Type: DataType.Number } cleaned ? (long)cleaned.Number : 0,
         };
     }
@@ -52,6 +53,17 @@ static class SavedVariables
         if (table.Type != DataType.Table) return [];
         return [.. Lua.Tables(table).SelectMany(p => Lua.Tables(p.Value)
             .Select(d => Day(p.Key, d.Value) with { Day = d.Key }))];
+    }
+
+    // calendar[guid] = { at, events = { { title, kind, starts, ends, type, status }, ... } } (Calendar.lua).
+    internal static List<CalendarEvent> ReadCalendar(DynValue table)
+    {
+        if (table.Type != DataType.Table) return [];
+        static IEnumerable<Table> List(DynValue v) => v.Type == DataType.Table ? v.Table.Values.Where(e => e.Type == DataType.Table).Select(e => e.Table) : [];
+        return [.. Lua.Tables(table).SelectMany(p => List(p.Value.Get("events"))
+            .Select(e => new CalendarEvent(p.Key, S(e, "title").Replace("||", "|"), S(e, "kind"), (long)N(e, "starts"), (long)N(e, "ends"),
+                S(e, "type"), S(e, "status")))
+            .Where(e => e.Title.Length > 0 && e.Kind.Length > 0 && e.Starts > 0))];
     }
 
     static DayTotals Day(string guid, Table t) =>

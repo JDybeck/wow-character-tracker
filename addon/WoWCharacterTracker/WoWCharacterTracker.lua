@@ -57,6 +57,7 @@ function on.PLAYER_LOGOUT() -- also on /reload, right before the game writes the
   ns.stopShots()
   ns.noteSaved() -- (no inventory scan: the game has emptied the bags by now)
   ns.checkRun(true) -- a dungeon run left behind ends here, one still inside goes on after login
+  ns.saveCalendar() -- from what the game has loaded (Calendar.lua)
   ns.onLogout()
 end
 
@@ -83,6 +84,7 @@ function on.PLAYER_ENTERING_WORLD(isInitialLogin)
     C_Timer.After(14, ns.checkReputations) -- the same for reputations
     C_Timer.After(15, ns.checkIn)
     C_Timer.After(20, ns.startFriends) -- after the snapshot, which is what friends get
+    C_Timer.After(25, ns.requestCalendar) -- the app's Upcoming list (Calendar.lua)
     if ns.IS_RETAIL and type(RequestRatedInfo) == "function" then RequestRatedInfo() end -- answered with PVP_RATED_STATS_UPDATE
   end
   if not ns.snapshotTicker and C_Timer.NewTicker then ns.snapshotTicker = C_Timer.NewTicker(300, snapshotTick) end
@@ -257,6 +259,8 @@ function on.LOOT_OPENED()
 end
 -- Before auto-loot addons empty the window (they loot on LOOT_READY too).
 function on.LOOT_READY() ns.onWeeklyLootOpened() end
+
+function on.CALENDAR_UPDATE_EVENT_LIST() ns.onCalendarUpdate() end
 
 -- The weekly satchel (Weekly.lua): the reward panel, and the loot window closing.
 function on.QUEST_COMPLETE() ns.onQuestComplete() end

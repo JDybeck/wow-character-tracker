@@ -41,6 +41,7 @@ static class DataCleanup
             Notes = [.. data.Notes.Where(n => !gone.Contains(n.Guid))],
             Today = [.. data.Today.Where(d => !gone.Contains(d.Guid) && !orders.Any(o => Removes(o, d)))],
             Days = [.. data.Days.Where(d => !gone.Contains(d.Guid) && !orders.Any(o => Removes(o, d)))],
+            Calendar = [.. data.Calendar.Where(c => !gone.Contains(c.Guid))],
             Friends = [.. data.Friends.Select(f => HideFriend(f, orders))],
         };
     }

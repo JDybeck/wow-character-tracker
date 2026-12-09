@@ -53,9 +53,19 @@ sealed class HomeViewModel(Flavor flavor, GameLookup lookup) : Observable
     public ObservableCollection<CharacterRow> Friends { get; } = [];
     public bool HasFriends => Friends.Count > 0;
 
+    // What's coming up in your characters' game calendars (UpcomingEvents): guild events, invites,
+    // holidays and the next raid reset. As fresh as the last /reload or logout of each character.
+    public ObservableCollection<UpcomingEvent> Upcoming { get; } = [];
+    public bool HasUpcoming => Upcoming.Count > 0;
+
     public void Show(IReadOnlyList<CharacterRow> rows, IReadOnlyList<Entry> events, IReadOnlyList<DayTotals> days, IReadOnlySet<string> sent, bool gameRunning,
-        IEnumerable<CharacterRow> friends)
+        IEnumerable<CharacterRow> friends, IReadOnlyList<CalendarEvent>? calendar = null)
     {
+        Upcoming.Clear();
+        var names = rows.GroupBy(r => r.Guid).ToDictionary(g => g.Key, g => g.First().FullName);
+        foreach (var u in UpcomingEvents.Build(calendar ?? [], names, DateTimeOffset.Now)) Upcoming.Add(u);
+        Raise(nameof(HasUpcoming));
+
         Friends.Clear();
         foreach (var f in LatestFriends(friends, FriendsShown))
         {
