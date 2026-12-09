@@ -1,4 +1,4 @@
-<!-- Home's Calendar, in the tab row's free space (Home only): the next guild event or invite with its
+<!-- Home's Calendar, in the tab row's free space (on Home and Characters): the next guild event or invite with its
      sign-up, and the icons of the holidays on now or soon. Click it for the whole list (UpcomingEvents):
      every event with its sign-up, then the holidays with when they run. DataContext: the game tab's Home.
      Hidden when the calendar has nothing coming. -->

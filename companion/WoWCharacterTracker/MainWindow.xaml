@@ -84,9 +84,9 @@
             </StackPanel>
           </Border>
         </StackPanel>
-        <!-- Home: the calendar's next event and holidays, the whole list on a click (CalendarStrip). -->
+        <!-- Home and Characters: the calendar's next event and holidays, the whole list on a click (CalendarStrip). -->
         <Grid DockPanel.Dock="Right" Margin="8,0,0,0" HorizontalAlignment="Right" VerticalAlignment="Center"
-              Visibility="{Binding Page, Converter={StaticResource PageIs}, ConverterParameter=home}">
+              Visibility="{Binding Page, Converter={StaticResource PageIs}, ConverterParameter=home|characters}">
           <views:CalendarStrip DataContext="{Binding SelectedFlavor.Home}"/>
         </Grid>
         <!-- The pages, as boxed tabs: icon and name, the open one filled. Last, so it gets the room the
