@@ -1,4 +1,4 @@
--- What's coming up in the game's calendar, for the app's Upcoming list on Home: guild events and
+-- What's coming up in the game's calendar, for the Calendar on the app's Home and the window's: guild events and
 -- announcements, your invites, community events, holidays and raid resets, the next DAYS_AHEAD days.
 -- Read only: the addon never opens, answers or posts an event.
 --
@@ -118,4 +118,131 @@ end
 -- Asks the server; CALENDAR_UPDATE_EVENT_LIST answers. Not during loading, where it never answers.
 function ns.requestCalendar()
   if C_Calendar and type(C_Calendar.OpenCalendar) == "function" then pcall(C_Calendar.OpenCalendar) end
+end
+
+-- The Home tab's Calendar card, the same as the app's (Services/UpcomingEvents.cs): what your
+-- characters on this account can sign up for or have, one line per event however many of them see
+-- it, then the holidays on now or within a week. Pure, so the app's tests run it.
+local EVENTS_SHOWN = 5
+local HOLIDAYS_SHOWN = 3
+local SHORT_HOLIDAY = 12 * 3600 -- a few hours on one day (Stranglethorn Fishing Extravaganza): its hours, not its dates
+local EVENT_LASTS = 2 * 3600
+local HOLIDAY_WINDOW = 7 * DAY
+local SIGN_UPS = { invite = true, guild = true, community = true, announcement = true }
+-- The answer and whether it's settled ("done") or yours to give ("todo"). No answer reads "Sign up".
+local ANSWERS = {
+  signedup = { "Signed up", "done" }, confirmed = { "Confirmed", "done" }, accepted = { "Accepted", "done" },
+  standby = { "Standby", "done" }, tentative = { "Tentative", "todo" }, invited = { "Not answered", "todo" },
+  out = { "Out", "" },
+}
+-- An icon that goes with a holiday, by a word in its name (the same as the app's).
+local HOLIDAY_ICONS = {
+  { "darkmoon", "inv_misc_ticket_darkmoon_01" }, { "winter veil", "achievement_worldevent_merrymaker" },
+  { "fishing", "inv_fishingpole_02" }, { "arathi", "inv_jewelry_amulet_07" }, { "warsong", "inv_misc_rune_07" },
+  { "alterac", "inv_jewelry_necklace_21" }, { "call to arms", "inv_bannerpvp_01" }, { "hallow", "inv_misc_bag_28_halloween" },
+  { "lunar", "inv_misc_elvencoins" }, { "brewfest", "inv_cask_01" }, { "midsummer", "spell_fire_fire" },
+}
+
+function ns.holidayIcon(title)
+  local t = string.lower(title or "")
+  for _, pair in ipairs(HOLIDAY_ICONS) do
+    if string.find(t, pair[1], 1, true) then return "Interface\\Icons\\" .. pair[2] end
+  end
+end
+
+local function dayNumber(t) return math.floor((t - time({ year = 2000, month = 1, day = 1, hour = 12 })) / DAY + 0.5) end
+local function daysFrom(now, t)
+  local a, b = date("*t", now), date("*t", t)
+  return dayNumber(time({ year = b.year, month = b.month, day = b.day, hour = 12 }))
+    - dayNumber(time({ year = a.year, month = a.month, day = a.day, hour = 12 }))
+end
+local function dayName(t, now, capital)
+  local d = daysFrom(now, t)
+  if d == 0 then return capital and "Today" or "today" end
+  if d == 1 then return capital and "Tomorrow" or "tomorrow" end
+  return date("%a ", t) .. tonumber(date("%d", t)) .. date(" %b", t)
+end
+
+-- "Today 20:00", "Tomorrow 20:00", "Wed 17 Dec 20:00".
+function ns.calendarTime(t, now) return dayName(t, now, true) .. " " .. date("%H:%M", t) end
+
+-- On now: "Until Mon 14 Dec", or "Now until 16:00" for a short one. Coming: "Sun 13 Dec 14:00-16:00"
+-- for a short one, else "Tue 15 Dec - Sat 2 Jan". Without an end: "Now", "From Tue 15 Dec".
+function ns.holidayWhen(e, now)
+  local ends = e.ends or 0
+  local isShort = ends > 0 and ends - e.starts <= SHORT_HOLIDAY
+  if e.starts <= now then
+    if ends <= 0 then return "Now" end
+    return isShort and ("Now until " .. date("%H:%M", ends)) or ("Until " .. dayName(ends, now))
+  end
+  if ends <= 0 then return "From " .. dayName(e.starts, now) end
+  if isShort then return ns.calendarTime(e.starts, now) .. "-" .. date("%H:%M", ends) end
+  return dayName(e.starts, now, true) .. " - " .. dayName(ends, now)
+end
+
+-- calendar: WoWCharacterTrackerDB.calendar; chars: WoWCharacterTrackerDB.chars (only these characters
+-- count, so a removed one's events go). Returns the event rows { when, title, who, status, tone }
+-- and the holiday rows { title, when, icon, now }.
+function ns.calendarRows(calendar, chars, now)
+  local groups, order, holidays, seenHoliday = {}, {}, {}, {}
+  for guid, saved in pairs(calendar or {}) do
+    local c = chars and chars[guid]
+    for _, e in ipairs(c and type(saved) == "table" and saved.events or {}) do
+      if type(e) == "table" and e.title and e.starts and ((e.ends or 0) > 0 and e.ends or e.starts + EVENT_LASTS) > now then
+        if SIGN_UPS[e.kind] then
+          local key = e.kind .. "|" .. e.title .. "|" .. e.starts
+          local g = groups[key]
+          if not g then
+            g = { e = e, who = {}, named = {}, answers = {}, count = 0 }
+            groups[key] = g
+            order[#order + 1] = g
+          end
+          local name = ns.fullName(c)
+          if not g.named[name] then g.named[name], g.who[#g.who + 1] = true, name end
+          local answer = e.status or ""
+          if not g.answers[answer] then g.answers[answer], g.count = true, g.count + 1 end
+        elseif e.kind == "holiday" and e.starts <= now + HOLIDAY_WINDOW then
+          local key = e.title .. "|" .. e.starts
+          if not seenHoliday[key] then
+            seenHoliday[key] = true
+            holidays[#holidays + 1] = e
+          end
+        end
+      end
+    end
+  end
+
+  table.sort(order, function(a, b)
+    if a.e.starts ~= b.e.starts then return a.e.starts < b.e.starts end
+    return string.lower(a.e.title) < string.lower(b.e.title)
+  end)
+  local rows = {}
+  for i = 1, math.min(#order, EVENTS_SHOWN) do
+    local g = order[i]
+    table.sort(g.who)
+    local who = #g.who <= 2 and table.concat(g.who, ", ") or (g.who[1] .. " +" .. (#g.who - 1))
+    -- An announcement is only news; for the rest, the answer when your characters agree on it.
+    local status, tone = "", ""
+    if g.e.kind ~= "announcement" and g.count == 1 then
+      local a = ANSWERS[next(g.answers)] or { "Sign up", "todo" }
+      status, tone = a[1], a[2]
+    end
+    rows[i] = { when = ns.calendarTime(g.e.starts, now), title = g.e.title, who = who, status = status, tone = tone }
+  end
+
+  -- On now first (the one ending soonest on top), then by start.
+  table.sort(holidays, function(a, b)
+    local aNow, bNow = a.starts <= now, b.starts <= now
+    if aNow ~= bNow then return aNow end
+    local ka = aNow and (a.ends or 0) or a.starts
+    local kb = bNow and (b.ends or 0) or b.starts
+    if ka ~= kb then return ka < kb end
+    return a.title < b.title
+  end)
+  local days = {}
+  for i = 1, math.min(#holidays, HOLIDAYS_SHOWN) do
+    local h = holidays[i]
+    days[i] = { title = h.title, when = ns.holidayWhen(h, now), icon = ns.holidayIcon(h.title), now = h.starts <= now }
+  end
+  return rows, days
 end

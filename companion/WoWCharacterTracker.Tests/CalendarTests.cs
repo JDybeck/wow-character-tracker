@@ -131,6 +131,41 @@ public class CalendarTests
         Assert.Null(UpcomingEvents.HolidayIcon("Children's Week"));
     }
 
+    // The addon window's Calendar card says the same as the app's: one line per event, its answer
+    // only when every character agrees, and holidays with their hours.
+    [Fact]
+    public void Addon_window_rows_match_the_apps()
+    {
+        var script = new Script();
+        script.Globals["NOW"] = Now;
+        script.DoString("function time(t) if t then return os.time(t) end return NOW end date = os.date");
+        var ns = new Table(script);
+        foreach (var file in new[] { "Shared.lua", "Calendar.lua" })
+            script.Call(script.LoadString(File.ReadAllText(Path.Combine(AddonLuaTests.AddonDir, file))), "WoWCharacterTracker", ns);
+        script.Globals["ns"] = ns;
+        var rows = script.DoString($$"""
+            local h = 3600
+            local cal = {
+              A = { events = {
+                { title = 'Raid night', kind = 'guild', starts = {{Utc(12, 10, 19)}}, status = 'signedup' },
+                { title = 'Guild meeting', kind = 'announcement', starts = {{Utc(12, 11, 18)}} },
+                { title = 'Stranglethorn Fishing Extravaganza', kind = 'holiday', starts = {{Utc(12, 13, 14)}}, ends = {{Utc(12, 13, 16)}} },
+                { title = 'Darkmoon Faire', kind = 'holiday', starts = NOW - 24 * h, ends = {{Utc(12, 14, 6)}} } } },
+              B = { events = { { title = 'Raid night', kind = 'guild', starts = {{Utc(12, 10, 19)}}, status = 'tentative' } } },
+            }
+            local events, days = ns.calendarRows(cal, { A = { char = 'Aria' }, B = { char = 'Bram' } }, NOW)
+            local out = {}
+            for _, e in ipairs(events) do out[#out + 1] = e.when .. ' ' .. e.title .. ' ' .. e.who .. ' [' .. e.status .. ']' end
+            for _, d in ipairs(days) do out[#out + 1] = d.title .. ': ' .. d.when .. (d.icon and ' icon' or '') end
+            return table.concat(out, '\n')
+            """).String;
+        Assert.Equal(
+            "Tomorrow 19:00 Raid night Aria, Bram []\n" +
+            "Fri 11 Dec 18:00 Guild meeting Aria []\n" +
+            "Darkmoon Faire: Until Mon 14 Dec icon\n" +
+            "Stranglethorn Fishing Extravaganza: Sun 13 Dec 14:00-16:00 icon", rows);
+    }
+
     [Fact]
     public void Nothing_is_saved_before_the_server_answers()
     {

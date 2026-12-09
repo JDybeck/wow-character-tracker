@@ -392,6 +392,115 @@ local function cardLabel(card, s, y, right)
   return fs
 end
 
+-- The Calendar card (Calendar.lua ns.calendarRows): the events your characters on this account can
+-- sign up for or have, and the holidays on now or soon. Hidden when there's nothing in either.
+local CAL_ROW = 20
+local DONE_TEXT = { 0.45, 0.85, 0.5 }
+local TODO_TEXT = { 1, 0.74, 0.3 }
+local function newCalendarCard(p)
+  local cal = { card = newCard(p), events = {}, days = {}, height = 0 }
+  local card = cal.card
+  cardLabel(card, "CALENDAR", PAD)
+  cal.holidayLabel = bigText(card, "GameFontDisableSmall", "HOLIDAYS")
+  local function row(withIcon)
+    local r = CreateFrame("Frame", nil, card)
+    r:SetHeight(CAL_ROW)
+    if withIcon then
+      r.icon = r:CreateTexture(nil, "ARTWORK")
+      r.icon:SetSize(16, 16)
+      r.icon:SetPoint("LEFT", r, "LEFT", 0, 0)
+      r.icon:SetTexCoord(0.08, 0.92, 0.08, 0.92)
+    end
+    r.title = bigText(r, "GameFontHighlightSmall")
+    r.title:SetPoint("LEFT", r, "LEFT", withIcon and 22 or 0, 0)
+    r.right = bigText(r, "GameFontHighlightSmall")
+    r.right:SetPoint("RIGHT", r, "RIGHT", 0, 0)
+    r.right:SetJustifyH("RIGHT")
+    return r
+  end
+
+  -- The rows are cut to the card's width, so a new width draws them again.
+  function cal.fit(width)
+    if width == cal.width then return end
+    cal.width = width
+    card:SetWidth(width)
+    cal.draw()
+  end
+
+  function cal.draw()
+    local d = db()
+    local rows, days = ns.calendarRows(d.calendar, d.chars, time())
+    local inner = (cal.width or WIDTH) - 2 * PAD
+    local y = PAD + 20
+    -- Two lines an event: its name and who on top, the answer on the right; when under it.
+    for i = 1, math.max(#rows, #cal.events) do
+      local e = rows[i]
+      local r = cal.events[i]
+      if e and not r then
+        r = row(false)
+        r:SetHeight(2 * CAL_ROW - 4)
+        r.title:ClearAllPoints()
+        r.title:SetPoint("TOPLEFT", r, "TOPLEFT", 0, 0)
+        r.right:ClearAllPoints()
+        r.right:SetPoint("TOPRIGHT", r, "TOPRIGHT", 0, 0)
+        r.when = bigText(r, "GameFontDisableSmall")
+        r.when:SetPoint("TOPLEFT", r, "TOPLEFT", 0, -CAL_ROW + 4)
+        cal.events[i] = r
+      end
+      if r then r:SetShown(e ~= nil) end
+      if e then
+        r:ClearAllPoints()
+        r:SetPoint("TOPLEFT", card, "TOPLEFT", PAD, -y)
+        r:SetWidth(inner)
+        r.title:SetText(e.who ~= "" and string.format("%s |cff9a9a9a%s|r", e.title, e.who) or e.title)
+        r.when:SetText(e.when)
+        r.right:SetText(e.status)
+        local c = e.tone == "done" and DONE_TEXT or e.tone == "todo" and TODO_TEXT or nil
+        if c then r.right:SetTextColor(c[1], c[2], c[3]) else r.right:SetTextColor(0.6, 0.6, 0.6) end
+        local statusWidth = e.status ~= "" and (ui.textWidth(r.right) + 2) or 0
+        r.right:SetWidth(statusWidth)
+        ui.fitText(r.title, math.max(40, inner - statusWidth - 8), 9)
+        r.when:SetWidth(inner)
+        y = y + 2 * CAL_ROW
+      end
+    end
+    cal.holidayLabel:SetShown(#days > 0)
+    if #days > 0 then
+      if #rows > 0 then y = y + 4 end
+      cal.holidayLabel:ClearAllPoints()
+      cal.holidayLabel:SetPoint("TOPLEFT", card, "TOPLEFT", PAD, -y)
+      y = y + 18
+    end
+    for i = 1, math.max(#days, #cal.days) do
+      local h = days[i]
+      local r = cal.days[i]
+      if h and not r then
+        r = row(true)
+        cal.days[i] = r
+      end
+      if r then r:SetShown(h ~= nil) end
+      if h then
+        r:ClearAllPoints()
+        r:SetPoint("TOPLEFT", card, "TOPLEFT", PAD, -y)
+        r:SetWidth(inner)
+        -- A holiday without an icon of its own gets the game's calendar one.
+        if not (h.icon and r.icon:SetTexture(h.icon) ~= false) then r.icon:SetTexture("Interface\\Icons\\INV_Misc_Note_01") end
+        r.title:SetText(h.title)
+        r.right:SetText(h.when)
+        if h.now then r.right:SetTextColor(DONE_TEXT[1], DONE_TEXT[2], DONE_TEXT[3]) else r.right:SetTextColor(0.6, 0.6, 0.6) end
+        local whenWidth = ui.textWidth(r.right) + 2
+        r.right:SetWidth(whenWidth)
+        ui.fitText(r.title, math.max(40, inner - 22 - whenWidth - 8), 9)
+        y = y + CAL_ROW
+      end
+    end
+    cal.height = (#rows + #days) > 0 and (y + PAD - 4) or 0
+    card:SetShown(cal.height > 0)
+    card:SetHeight(math.max(1, cal.height))
+  end
+  return cal
+end
+
 -- A friend who shares with you: portrait, name and what they're on, whose friend and when seen.
 -- Per line, the right side (nickname or battletag on top, when seen under it) takes what it needs,
 -- up to 45% of the row, and the left side (name; class and zone) the rest. "When" is short, so the
@@ -549,7 +658,10 @@ function ns.buildHomeTab(p)
     layout()
   end)
 
-  -- Friends who share with you, the one seen last first: the left column's second card ------------
+  -- The calendar under it, hidden when empty -------------------------------------------------------
+  local calendar = newCalendarCard(p)
+
+  -- Friends who share with you, the one seen last first: the left column's last card ---------------
   local friendsCard = newCard(p)
   local friendsTitle = cardLabel(friendsCard, "FRIENDS", PAD)
   cardLabel(friendsCard, "LAST SEEN", PAD, true)
@@ -624,6 +736,7 @@ function ns.buildHomeTab(p)
     hint:SetWidth(w)
     hint.text:SetWidth(w - 24)
     card:SetWidth(left)
+    calendar.fit(left)
     friendsCard:SetWidth(left)
     momentsCard:SetWidth(w - left - GAP)
     listWidth = w - left - GAP - 2 * PAD
@@ -774,15 +887,19 @@ function ns.buildHomeTab(p)
     local cardHeight = hasToday and (y + 32 + math.ceil(count / cols) * 22 + 8) or (y + 8)
     card:SetHeight(cardHeight)
 
-    -- The friends card under it.
+    -- The calendar under it when it has something, then the friends card.
+    local above, aboveHeight = card, cardHeight
+    calendar.card:ClearAllPoints()
+    calendar.card:SetPoint("TOPLEFT", card, "BOTTOMLEFT", 0, -GAP)
+    if calendar.height > 0 then above, aboveHeight = calendar.card, cardHeight + GAP + calendar.height end
     friendsCard:ClearAllPoints()
-    friendsCard:SetPoint("TOPLEFT", card, "BOTTOMLEFT", 0, -GAP)
+    friendsCard:SetPoint("TOPLEFT", above, "BOTTOMLEFT", 0, -GAP)
     local friendsHeight = PAD + 20 + math.max(shownFriends * FRIEND_ROW, shownFriends == 0 and 40 or 0) + 6
     openFriends:ClearAllPoints()
     openFriends:SetPoint("TOPRIGHT", friendsCard, "TOPRIGHT", -PAD, -friendsHeight)
     friendsHeight = friendsHeight + 22 + PAD
     friendsCard:SetHeight(friendsHeight)
-    local leftHeight = cardHeight + GAP + friendsHeight
+    local leftHeight = aboveHeight + GAP + friendsHeight
 
     -- The moments take the left column's height, or the window's if that's taller: more rows each.
     local room = math.max(leftHeight, (ns.pageHeight and ns.pageHeight() or 0) - top - 20)
@@ -942,6 +1059,7 @@ function ns.buildHomeTab(p)
     end
     if all then
       drawFriends()
+      calendar.draw()
       headerKey = nil -- the live portrait can come late after a login, or change (barber, shapeshift)
     end
     drawLive(me)
