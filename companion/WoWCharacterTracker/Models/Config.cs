@@ -295,6 +295,12 @@ class Config
                 s.TakeWeeklyFromAchievements();
                 changed = true;
             }
+            // PvP deaths got their own screenshot box: it starts like the "died" one they shared.
+            if (!s.HasPvpDiedShot)
+            {
+                s.TakePvpDiedShotFromDied();
+                changed = true;
+            }
         }
 
         var stream = config.StreamOptions;

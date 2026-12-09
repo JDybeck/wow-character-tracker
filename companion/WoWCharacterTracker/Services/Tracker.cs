@@ -355,10 +355,10 @@ sealed class Tracker : IDisposable
             var shown = due.Count < forThis.Count;
             var waiting = due.Where(w => failed.Contains(w.Id)).ToList();
             due = [.. due.Except(waiting)];
-            var shot = due.Count > 0 && e.Shot && s.PostsShot(e.Kind) ? await FindScreenshotAsync(e) : null;
+            var shot = due.Count > 0 && e.Shot && s.PostsShot(Moments.ShotOf(e)) ? await FindScreenshotAsync(e) : null;
             // The game only reads its screenshot settings on /reload or login, so a box ticked
             // since then posts without a picture. Say so, instead of leaving it a mystery.
-            if (due.Count > 0 && !e.Shot && s.PostsShot(e.Kind))
+            if (due.Count > 0 && !e.Shot && s.PostsShot(Moments.ShotOf(e)))
                 Log.Warn($"{Tag}No screenshot for {Describe(e)}: the game didn't take one. Screenshot settings reach the game on your next /reload.");
             var allSent = waiting.Count == 0;
             foreach (var w in due)
