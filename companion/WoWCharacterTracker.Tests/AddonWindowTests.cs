@@ -855,6 +855,8 @@ public class AddonWindowTests
         // The strip: the next event, when it is and the answer both characters gave.
         Assert.True(Bool(c, $"{strip} ~= nil"));
         Assert.Contains("Signed up", c.Lua($"return {strip}.text").String);
+        // Left of the "by" line by the close button, never over it.
+        Assert.True(Bool(c, $"{strip}.owner.point[3] == 'LEFT' and {strip}.owner.point[2].owner == named('WoWCharacterTrackerWindow')"));
         Assert.True(Bool(c, "shownText('CALENDAR') == nil")); // the list waits for a click
         c.Lua($"local s = {strip}.owner; s.scripts.OnClick(s)");
         Assert.True(Bool(c, "shownText('CALENDAR') ~= nil"));

@@ -566,7 +566,8 @@ function ns.buildCalendarStrip(head)
         iconsWidth = iconsWidth + 19
       end
     end
-    local room = math.min(STRIP_MAX, math.max(160, (head:GetWidth() or 600) - 300))
+    -- What the header has left after its title and version (about 300) and the "by" line (Shell.lua).
+    local room = math.min(STRIP_MAX, math.max(160, (head:GetWidth() or 600) - 300 - (strip.reserve or 0)))
     local textRoom = room - 28 - iconsWidth - 20
     ui.fitText(text, math.min(textRoom, ui.textWidth(text) + 2), 9)
     local x = 28 + (text:GetWidth() or 0) + 6
