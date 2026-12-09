@@ -104,7 +104,7 @@ public class AddonWindowTests
     {
         var c = new FriendsLuaTests.Client(Me, "{}", db, settings);
         c.Lua(Widgets);
-        foreach (var file in new[] { "Today.lua", "NoteBox.lua", "Ui.lua", "RecipeSkills.lua", "RecipeWindow.lua", "Shell.lua", "Home.lua", "Window.lua", "Options.lua", "Commands.lua" })
+        foreach (var file in new[] { "Today.lua", "NoteBox.lua", "Ui.lua", "RecipeSkills.lua", "RecipeWindow.lua", "Shell.lua", "Calendar.lua", "Home.lua", "Window.lua", "Options.lua", "Commands.lua" })
             c.Script.Call(c.Script.LoadString(File.ReadAllText(Path.Combine(AddonLuaTests.AddonDir, file)), codeFriendlyName: file), "WoWCharacterTracker", c.Ns);
         return c;
     }
@@ -813,6 +813,53 @@ public class AddonWindowTests
             return table.concat(bad, " / ")
             """).String;
         Assert.Equal("", unwrapped);
+    }
+
+    // Home's Calendar card: the events your characters on this account can sign up for, one line
+    // each, and the holidays on now. Hidden with nothing to show.
+    [Fact]
+    public void Home_shows_the_accounts_calendar()
+    {
+        var empty = Home("{ post = {} }");
+        Assert.True(Bool(empty, "shownText('CALENDAR') == nil"));
+
+        var c = Load("""
+            { chars = { ['Player-1-0000000A'] = { char = 'Zeb' }, ['Player-1-0000000B'] = { char = 'Alt' } }, items = {}, events = {},
+              calendar = {
+                ['Player-1-0000000A'] = { at = 1, events = {
+                  { title = 'Raid night', kind = 'guild', starts = NOW + 7200, status = 'signedup' },
+                  { title = 'Darkmoon Faire', kind = 'holiday', starts = NOW - 86400, ends = NOW + 3 * 86400 } } },
+                ['Player-1-0000000B'] = { at = 1, events = {
+                  { title = 'Raid night', kind = 'guild', starts = NOW + 7200, status = 'signedup' },
+                  { title = 'Dungeon run', kind = 'invite', starts = NOW + 9000 } } },
+                ['Player-1-0000000C'] = { at = 1, events = { { title = 'Gone character', kind = 'guild', starts = NOW + 7200 } } } } }
+            """.Replace("NOW", "1796817600"), "{ post = {} }");
+        c.Lua("""
+            function time(t) if t then return os.time(t) end return 1796817600 end
+            date = os.date
+            function UnitName() return 'Zeb' end
+            function UnitLevel() return 45 end
+            function UnitClass() return 'Warrior', 'WARRIOR' end
+            function UnitRace() return 'Night Elf' end
+            function UnitXP() return 1000 end
+            function UnitXPMax() return 4000 end
+            function GetMaxPlayerLevel() return 60 end
+            ns.playedNow = function() return 100000 end
+            ns.levelTimeNow = function() return 1200 end
+            ns.todayStats = function() return {} end
+            """);
+        c.Script.Call(c.Script.LoadString(File.ReadAllText(Path.Combine(AddonLuaTests.AddonDir, "Announce.lua"))), "WoWCharacterTracker", c.Ns);
+        c.Call("openWindow", "home");
+        Assert.True(Bool(c, "shownText('CALENDAR') ~= nil"));
+        Assert.True(Bool(c, "shownText('Raid night |cff9a9a9aAlt, Zeb|r') ~= nil")); // both characters on one line
+        Assert.True(Bool(c, "shownText('Signed up') ~= nil"));
+        Assert.True(Bool(c, "shownText('Dungeon run |cff9a9a9aAlt|r') ~= nil"));
+        Assert.True(Bool(c, "shownText('Sign up') ~= nil"));
+        Assert.True(Bool(c, "shownText('Gone character |cff9a9a9a?|r') == nil"));
+        Assert.True(Bool(c, "shownText('Darkmoon Faire') ~= nil"));
+        Assert.True(Bool(c, "shownText('HOLIDAYS') ~= nil"));
+        // The friends card moves down under the calendar.
+        Assert.True(Bool(c, "shownText('FRIENDS').owner.point[2] == shownText('CALENDAR').owner"));
     }
 
     // The window open on Home, with the player stubbed.
