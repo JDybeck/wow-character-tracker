@@ -43,13 +43,15 @@ public sealed class ConfigStoreTests : IDisposable
     [Fact]
     public void Todays_config_loads_unchanged()
     {
-        // 0.46.1's file gets the PvP death screenshot box once (HasPvpDiedShot); after that it's today's.
+        // 0.46.1's file gets the PvP death screenshot box once (HasPvpDiedShot) and stops asking about
+        // Forever's bosses once (HasQuietAsk); after that it's today's.
         File.WriteAllText(ConfigFile, Fixture);
         var first = new ConfigStore(dir.FullName);
         first.Load();
         first.Flush();
         var today = File.ReadAllText(ConfigFile);
         Assert.Contains("\"HasPvpDiedShot\": true", today);
+        Assert.Contains("\"HasQuietAsk\": true", today);
 
         var store = new ConfigStore(dir.FullName);
         var config = store.Load();
@@ -61,6 +63,7 @@ public sealed class ConfigStoreTests : IDisposable
         Assert.Equal(["a1"], config.For(Flavors.Retail).ActiveWebhookIds!);
         Assert.Equal(["Hardcore"], config.Webhooks[1].ForeverRulesets!);
         Assert.Equal(["death", "died"], config.Webhooks[0].Moments!);
+        Assert.Equal(["rare", "epic"], config.For(Flavors.Forever).AskKinds!); // was boss, rare, epic
         Assert.Equal("Character A's note: <b> \u00fcn\u00efc\u00f6d\u00e9 \u2713", config.NoteOf("Player-1-0000000A"));
     }
 

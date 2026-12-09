@@ -4,7 +4,8 @@
 -- the app a separate "ask" event carrying the moment, so the moment itself isn't counted twice in the
 -- app's history. Where guild chat needs a click (ns.GUILD_CHAT_NEEDS_CLICK), the box also offers the
 -- guild line, in the same box when a moment has both. The box is our own frame and takes no action
--- Blizzard protects, so no taint. It never pops up in combat, and goes away by itself.
+-- Blizzard protects, so no taint. It never pops up in combat, and goes away by itself. "Stop asking"
+-- turns its kind's Ask first off, so one click does what the Sharing table would.
 local ADDON, ns = ...
 
 -- How long the box stays, counted down on the Skip button: the In game setting askSeconds, 10 by default.
@@ -47,6 +48,12 @@ local function offered(e)
   local kind = askKind(e)
   return kind ~= nil and ask[kind] == true
 end
+
+-- What Stop asking says it stopped: "Won't ask about boss kills again."
+local KIND_WORDS = { boss = "boss kills", rare = "blue items", epic = "epic items", level = "level-ups",
+  maxlevel = "max level", mount = "mounts", keyrun = "Mythic+ runs", death = "deaths", profession = "profession skill",
+  mplus = "Mythic+ rating", pvp = "PvP rating", duel = "duel wins", makgora = "Mak'gora wins", bg = "battleground wins",
+  achievement = "achievements", reputation = "reputation", weekly = "the weekly satchel" }
 
 local function describe(e)
   if e.kind == "boss" then
@@ -98,6 +105,12 @@ local function buildBox()
   box.both:SetText("Both")
   box.guild = button(64, false, true)
   box.discord = button(64, true, false)
+  -- Bottom left, away from Post, so it isn't hit by accident.
+  box.stop = CreateFrame("Button", nil, box, "UIPanelButtonTemplate")
+  box.stop:SetSize(92, 22)
+  box.stop:SetText("Stop asking")
+  box.stop:SetPoint("BOTTOMLEFT", box, "BOTTOMLEFT", 8, 7)
+  box.stop:SetScript("OnClick", function() ns.stopAsking() end)
   box:Hide()
   return box
 end
@@ -111,6 +124,21 @@ local function fill(entry)
   f.discord:SetText(both and "Discord" or "Post")
   f.guild:SetText(both and "Guild" or "Send")
   local shown = both and { f.both, f.guild, f.discord } or { entry.guild and f.guild or f.discord }
+  -- Only a Discord offer comes from an Ask first box; a guild line has its own switch.
+  local stop = entry.discord and askKind(entry.e)
+  f:SetWidth(both and 420 or 320)
+  if stop then
+    f.stop:SetScript("OnEnter", function(self)
+      GameTooltip:SetOwner(self, "ANCHOR_TOP")
+      GameTooltip:SetText(string.format("Don't ask about %s again", KIND_WORDS[stop] or stop))
+      GameTooltip:AddLine("Turn it back on in the Sharing tab's Ask first column.", 1, 1, 1, true)
+      GameTooltip:Show()
+    end)
+    f.stop:SetScript("OnLeave", function() GameTooltip:Hide() end)
+    f.stop:Show()
+  else
+    f.stop:Hide()
+  end
   f.both:Hide()
   f.guild:Hide()
   f.discord:Hide()
@@ -164,6 +192,25 @@ function ns.answerAsk(discord, guild)
     end
   end
   ns.showNextAsk()
+end
+
+-- Stop asking: the moment in the box is skipped, its kind's Ask first goes off (synced to the app like
+-- any In game change), and what's waiting of that kind goes too, keeping any guild line it carries.
+function ns.stopAsking()
+  local entry = current
+  local kind = entry and entry.discord and askKind(entry.e)
+  if kind then
+    ns.editSettings(function(s) s.ask[kind] = nil end)
+    for i = #waiting, 1, -1 do
+      local w = waiting[i]
+      if w.discord and askKind(w.e) == kind then
+        w.discord = nil
+        if not w.guild then table.remove(waiting, i) end
+      end
+    end
+    ns.say(string.format("Won't ask about %s again. Turn it back on in the Sharing tab's Ask first column.", KIND_WORDS[kind] or kind))
+  end
+  ns.answerAsk(false, false)
 end
 
 -- One box per moment: what it's offered for is added to its entry, shown or waiting.
