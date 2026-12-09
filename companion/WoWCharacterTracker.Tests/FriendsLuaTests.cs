@@ -182,6 +182,26 @@ public class FriendsLuaTests
         Assert.StartsWith("loot~30~42~Item 30~30~3\n", Str(c, "capped.highlights"));
     }
 
+    // A long Retail history (80 levels, about 21 bytes a line) is past the levels cap: whole lines go
+    // from the oldest end, so the newest levels arrive complete.
+    [Fact]
+    public void A_long_level_history_drops_its_oldest_lines_to_fit()
+    {
+        var c = new Client("Player-1-0000000A", "{}", files: DataFiles);
+        c.Lua("""
+            char = { char = 'Sample', realm = 'Firemaw', level = 81, lastSeen = 900 }
+            levels = {}
+            for i = 2, 81 do levels[#levels + 1] = { level = i, seconds = 123456, at = 1795000000 + i } end
+            back = ns.decodeFriendChar(ns.encodeFriendChar('Player-1-0000000A', char, nil, { leveling = true }, nil, levels))
+            """);
+        var text = Str(c, "back.levels");
+        Assert.True(text.Length <= 1600, text.Length.ToString(CultureInfo.InvariantCulture));
+        var lines = text.Split('\n');
+        Assert.Equal("81~123456~1795000081", lines[^1]);
+        Assert.All(lines, l => Assert.Matches(@"^\d+~123456~17950000\d\d$", l));
+        Assert.True(lines.Length < 80);
+    }
+
     // Incognito with friends paused: highlights from that stretch never reach friends, later ones do.
     [Fact]
     public void Highlights_from_an_incognito_stretch_never_reach_friends()

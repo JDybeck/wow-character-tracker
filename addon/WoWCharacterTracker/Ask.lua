@@ -154,8 +154,14 @@ function ns.answerAsk(discord, guild)
     for k, v in pairs(e) do fields[k] = v end
     fields.id, fields.kind, fields.shot = nil, nil, nil
     fields.askedKind = e.kind
-    ns.record("ask", fields, string.format("ask:%s:%d", tostring(e.boss or e.itemId or e.kind), e.at or time()))
-    ns.say(WoWCharacterTrackerDB.live == false and "It posts on your next /reload or logout." or "Sent to the app to post.")
+    -- Nothing goes out for an ignored character (no event) or while incognito (turned on after the box
+    -- showed): only say it was sent when it was.
+    local recorded = ns.record("ask", fields, string.format("ask:%s:%d", tostring(e.boss or e.itemId or e.kind), e.at or time()))
+    if recorded and ns.incognitoActive() then
+      ns.say("Not posted: incognito is on.")
+    elseif recorded then
+      ns.say(WoWCharacterTrackerDB.live == false and "It posts on your next /reload or logout." or "Sent to the app to post.")
+    end
   end
   ns.showNextAsk()
 end

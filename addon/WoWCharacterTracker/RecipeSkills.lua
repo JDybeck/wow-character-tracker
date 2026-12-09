@@ -349,7 +349,7 @@ ns.RECIPE_SKILLS = {
 -- The skill a recipe needs and its profession ("Blacksmithing", 125), or nil when it isn't known.
 -- Only on Classic clients: Retail reuses some of these spell ids with its own skill lines.
 function ns.recipeSkill(id)
-  if WOW_PROJECT_ID and WOW_PROJECT_MAINLINE and WOW_PROJECT_ID == WOW_PROJECT_MAINLINE then return nil end
+  if ns.IS_RETAIL then return nil end
   for profession, skills in pairs(ns.RECIPE_SKILLS) do
     local skill = skills[id]
     if skill then return skill, profession end

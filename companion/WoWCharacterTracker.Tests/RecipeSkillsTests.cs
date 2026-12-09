@@ -48,7 +48,10 @@ public class RecipeSkillsTests
         Assert.Equal(185, found.Tuple[0].Number);
         Assert.Equal("Blacksmithing", found.Tuple[1].String);
         Assert.True(script.DoString("return ns.recipeSkill(1)").IsNil());
+        // Forever runs on the modern engine and may say MAINLINE: only ns.IS_RETAIL counts.
         script.DoString("WOW_PROJECT_MAINLINE = 1 WOW_PROJECT_ID = 1");
+        Assert.Equal(185, script.DoString("return ns.recipeSkill(9993)").Tuple[0].Number);
+        script.DoString("ns.IS_RETAIL = true");
         Assert.True(script.DoString("return ns.recipeSkill(9993)").IsNil());
     }
 }

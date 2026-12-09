@@ -493,15 +493,18 @@ function ns.realmOf(guid, realm)
   return known
 end
 
--- Our realm's name, else the one known for our GUID's server. remember: save the game's name for
--- the server (the character's info does), so it's still known when the game gives "".
+-- Our realm's name, else the one known for our GUID's server, else the game's normalized name (no
+-- spaces, "SomeRealmPvP"). remember: save the game's name for the server (the character's info
+-- does), so it's still known when the game gives "". The normalized form is never saved: it would
+-- not match the realm stored before, and the app would list the realm twice.
 function ns.currentRealm(remember)
   local name = GetRealmName and GetRealmName()
-  if not name or name == "" then name = GetNormalizedRealmName and GetNormalizedRealmName() end
   local guid, db = UnitGUID and UnitGUID("player"), WoWCharacterTrackerDB
   if not name or name == "" then
     local known = ns.knownRealm(guid)
-    return known
+    if known then return known end
+    local normalized = GetNormalizedRealmName and GetNormalizedRealmName()
+    return normalized ~= "" and normalized or nil
   end
   local server = serverOf(guid)
   if remember and server and type(db) == "table" then

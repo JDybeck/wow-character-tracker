@@ -602,7 +602,7 @@ public class AddonLuaTests
     }
 
     // Ask.lua with a stand-in for the game's frames: offers, then answers. Returns what was recorded.
-    static List<Table> Ask(string settings, string eventLua, bool post, bool inCombat = false)
+    static List<Table> Ask(string settings, string eventLua, bool post, bool inCombat = false, List<string>? said = null, string setup = "")
     {
         var script = new Script();
         script.DoString("""
@@ -621,14 +621,16 @@ public class AddonLuaTests
         script.Globals["InCombatLockdown"] = (Func<bool>)(() => inCombat);
         script.DoString("WoWCharacterTrackerSettings = " + settings);
         var ns = new Table(script);
+        script.Globals["ns"] = ns;
         var recorded = new List<Table>();
-        ns["say"] = (Action<string>)(_ => { });
+        ns["say"] = (Action<string>)(line => said?.Add(line));
         foreach (var file in new[] { "Shared.lua", "Announce.lua", "Ask.lua" })
             script.Call(script.LoadString(File.ReadAllText(Path.Combine(AddonDir, file))), "WoWCharacterTracker", ns);
         ns["GUILD_CHAT_ON"] = true; // guild lines are off in the addon, their code is still tested
         ns["characterInfo"] = (Func<Table>)(() => script.DoString("return { guid = 'Player-1', level = 50 }").Table);
         ns["addEvent"] = (Action<Table>)recorded.Add;
         script.Call(ns.Get("offerAsk"), script.DoString("return " + eventLua));
+        script.DoString(setup);
         script.Call(ns.Get("answerAsk"), post);
         return recorded;
     }
@@ -649,6 +651,28 @@ public class AddonLuaTests
 
     [Fact]
     public void Skipping_records_nothing() => Assert.Empty(Ask(AskAll, ABoss, post: false));
+
+    // An ignored character gets no box for a mid boss (recordBoss passes the player's GUID), and the
+    // chat line only says it was sent when something was: not for an ignored character, not while
+    // incognito (turned on after the box showed).
+    [Fact]
+    public void The_ask_box_only_says_sent_when_it_was()
+    {
+        const string ignored = "{ post = {}, discord = true, ask = { boss = true }, ignored = { ['Player-1'] = true } }";
+        var said = new List<string>();
+        Assert.Empty(Ask(ignored, ABoss.Replace("at = 6000", "at = 6000, guid = 'Player-1'"), post: true, said: said));
+        Assert.Empty(said);
+
+        Assert.Empty(Ask(AskAll, ABoss, post: true, said: said, setup: "ns.isIgnored = function() return true end"));
+        Assert.Empty(said);
+
+        Assert.Single(Ask(AskAll, ABoss, post: true, said: said, setup: "WoWCharacterTrackerDB.incognito = { { from = 0, ['until'] = 9000 } }"));
+        Assert.Equal(["Not posted: incognito is on."], said);
+
+        said.Clear();
+        Assert.Single(Ask(AskAll, ABoss, post: true, said: said));
+        Assert.Equal(["Sent to the app to post."], said);
+    }
 
     // Any moment with Ask first on can be offered (the Sharing table's column), a level-up as itself,
     // max level as maxlevel; a loss never is, and a kind left off isn't.
@@ -1249,6 +1273,40 @@ public class AddonLuaTests
         ns["characterInfo"] = (Func<Table>)(() => script.DoString("return { guid = 'Player-1', level = 50 }").Table);
         ns["addEvent"] = (Action<Table>)recorded.Add;
         return (script, ns, recorded);
+    }
+
+    // The party's specs are inspected one at a time: an answer stops that member's 2 s timeout, so the
+    // queue moves on once, 1.5 s later; an answer about someone else (the player inspecting by hand)
+    // neither counts for the queued member nor moves the queue.
+    [Fact]
+    public void Party_inspects_go_one_at_a_time_and_only_take_their_own_answer()
+    {
+        var (script, ns, _) = LoadEvents(FakeTimers + "\n" + """
+            asked = {}
+            function IsInGroup() return true end
+            function IsInRaid() return false end
+            function UnitExists(u) return u == 'party1' or u == 'party2' or u == 'party3' end
+            function CanInspect() return true end
+            function NotifyInspect(u) table.insert(asked, u) end
+            function UnitGUID(u) return 'Player-1-' .. u end
+            function UnitName(u) return 'Member ' .. u end
+            """);
+        string Asked() => script.DoString("return table.concat(asked, ',')").String;
+        ns["doing"] = (Action<string>)(_ => { });
+
+        script.Call(ns.Get("inspectGroup"));
+        script.DoString("runTimers(1001)");
+        script.Call(ns.Get("onInspectReady"), "Player-1-party1"); // answered after 1 s
+        script.DoString("runTimers(1002.4)");
+        Assert.Equal("party1", Asked()); // party1's timeout didn't move on
+        script.DoString("runTimers(1002.5)");
+        Assert.Equal("party1,party2", Asked());
+
+        script.Call(ns.Get("onInspectReady"), "Player-1-target"); // the player's own inspect
+        script.DoString("runTimers(1004.4)");
+        Assert.Equal("party1,party2", Asked());
+        script.DoString("runTimers(1004.5)"); // party2's own timeout
+        Assert.Equal("party1,party2,party3", Asked());
     }
 
     // Forever's links name the quality ("|cnIQ4:") and a new drop isn't known to the game yet: it gets
@@ -1908,6 +1966,20 @@ public class AddonLuaTests
 
         Assert.Equal(AllLevels, Levels(recorded));
         Assert.All(recorded, e => Assert.False(e.Get("seconds").IsNil()));
+    }
+
+    // Two dings before the game answers /played and with no played time to start from (a quest burst
+    // right after login): both levels are logged, the first isn't lost when the second comes.
+    [Fact]
+    public void Two_quick_dings_without_a_played_time_both_get_logged()
+    {
+        var (script, ns, recorded) = LevelScript("level = 24");
+        script.Call(ns.Get("onLevelUp"), 24);
+        script.DoString("now = now + 10; level = 25");
+        script.Call(ns.Get("onLevelUp"), 25);
+        script.DoString("runTimers()");
+
+        Assert.Equal("24,25", Levels(recorded));
     }
 
     // A /reload or logout right after a ding, before the game answered: the ding is still saved.

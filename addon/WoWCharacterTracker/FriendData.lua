@@ -152,11 +152,18 @@ local function encodeLevels(levels)
     if type(l.level) == "number" and type(l.seconds) == "number" and finite(l.seconds) and l.seconds > 0 then list[#list + 1] = l end
   end
   table.sort(list, function(x, y) return x.level > y.level end)
-  local lines = {}
-  for i = math.min(#list, MAX_LEVELS), 1, -1 do -- oldest of the kept first
+  -- Newest first until FIELDS.levels.max is full, so a long history drops whole lines from its oldest
+  -- end (80 lines can pass the cap, and the receiver would cut the newest line in half).
+  local kept, size = {}, 0
+  for i = 1, math.min(#list, MAX_LEVELS) do
     local l = list[i]
-    lines[#lines + 1] = string.format("%d~%d~%d", l.level, math.floor(l.seconds), math.floor(finite(l.at) and l.at or 0))
+    local line = string.format("%d~%d~%d", l.level, math.floor(l.seconds), math.floor(finite(l.at) and l.at or 0))
+    if size + #line + (#kept > 0 and 1 or 0) > FIELDS.levels.max then break end
+    size = size + #line + (#kept > 0 and 1 or 0)
+    kept[#kept + 1] = line
   end
+  local lines = {}
+  for i = #kept, 1, -1 do lines[#lines + 1] = kept[i] end -- oldest of the kept first
   return #lines > 0 and table.concat(lines, "\n") or nil
 end
 

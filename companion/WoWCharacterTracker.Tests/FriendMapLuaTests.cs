@@ -412,6 +412,27 @@ public class FriendMapLuaTests
         Assert.Equal("CAMWOW EU5 Realm 6 PvE", b.Lua("return WoWCharacterTrackerDB.realms['6948']").String);
     }
 
+    // The game's normalized name has no spaces ("SomeRealmPvP"): the realm saved for the server comes
+    // first, and the normalized form is only a last resort that's never saved, so the app doesn't
+    // list the same realm twice.
+    [Fact]
+    public void The_normalized_realm_name_never_replaces_the_saved_one()
+    {
+        var (_, b) = Pair();
+        b.Lua("""
+            WoWCharacterTrackerDB.chars = { ['Player-6948-0001'] = { guid = 'Player-6948-0001', realm = 'CAMWOW EU5 Realm 6 PvP' } }
+            WoWCharacterTrackerDB.realms = nil
+            function GetRealmName() return '' end
+            function GetNormalizedRealmName() return 'CAMWOWEU5Realm6PvP' end
+            function UnitGUID(u) return 'Player-6948-0002' end
+            """);
+        Assert.Equal("CAMWOW EU5 Realm 6 PvP", b.Lua("return ns.currentRealm(true)").String);
+        Assert.Equal("CAMWOW EU5 Realm 6 PvP", b.Lua("return WoWCharacterTrackerDB.realms['6948']").String);
+        b.Lua("function UnitGUID(u) return 'Player-1234-0002' end"); // a server never seen
+        Assert.Equal("CAMWOWEU5Realm6PvP", b.Lua("return ns.currentRealm(true)").String);
+        Assert.True(b.Lua("return WoWCharacterTrackerDB.realms['1234']").IsNil());
+    }
+
     [Theory]
     [InlineData("Creature-0-6843-0-8-299-00001A2B3C", "6843,0")]
     [InlineData("Vehicle-0-6843-1-12-3456-00001A2B3C", "6843,1")]
