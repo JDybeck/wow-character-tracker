@@ -34,7 +34,7 @@
       <DockPanel>
         <!-- Progress and close -->
         <DockPanel DockPanel.Dock="Top" Margin="0,0,0,14">
-          <Button DockPanel.Dock="Right" Style="{StaticResource GhostButton}" Padding="6,3" Margin="12,-4,-10,0" Command="{Binding CloseCommand}" ToolTip="Close (it's in the ? menu any time)">
+          <Button DockPanel.Dock="Right" Style="{StaticResource GhostButton}" Padding="6,3" Margin="12,-4,-10,0" Command="{Binding CloseCommand}" ToolTip="Close (it's in the ? menu any time)" AutomationProperties.Name="Close">
             <TextBlock Style="{StaticResource Icon}" Text="&#xE711;" FontSize="10" Foreground="{StaticResource Muted}"/>
           </Button>
           <ItemsControl ItemsSource="{Binding Progress}" Focusable="False" VerticalAlignment="Center">
@@ -116,19 +116,19 @@
           <StackPanel DataContext="{Binding DataContext.SelectedFlavor, RelativeSource={RelativeSource AncestorType=Window}}"
                       Visibility="{Binding DataContext.Step.Key, RelativeSource={RelativeSource AncestorType=UserControl}, Converter={StaticResource PageIs}, ConverterParameter=sharing}">
             <UniformGrid Columns="3" Margin="-5,0">
-              <RadioButton Style="{StaticResource PresetCard}" Margin="5,0" IsChecked="{Binding PresetQuiet}" GroupName="{Binding Name, StringFormat=setup-preset-{0}}">
+              <RadioButton AutomationProperties.Name="Quiet" Style="{StaticResource PresetCard}" Margin="5,0" IsChecked="{Binding PresetQuiet}" GroupName="{Binding Name, StringFormat=setup-preset-{0}}">
                 <StackPanel>
                   <TextBlock Text="Quiet" FontSize="15" FontWeight="SemiBold" Foreground="White"/>
                   <TextBlock Style="{StaticResource Hint}" Margin="0,4,0,0" Text="Every 10th level, max level, epic loot and followed items."/>
                 </StackPanel>
               </RadioButton>
-              <RadioButton Style="{StaticResource PresetCard}" Margin="5,0" IsChecked="{Binding PresetNormal}" GroupName="{Binding Name, StringFormat=setup-preset-{0}}">
+              <RadioButton AutomationProperties.Name="Normal" Style="{StaticResource PresetCard}" Margin="5,0" IsChecked="{Binding PresetNormal}" GroupName="{Binding Name, StringFormat=setup-preset-{0}}">
                 <StackPanel>
                   <TextBlock Text="Normal" FontSize="15" FontWeight="SemiBold" Foreground="White"/>
                   <TextBlock Style="{StaticResource Hint}" Margin="0,4,0,0" Text="The big moments, with screenshots for the best ones."/>
                 </StackPanel>
               </RadioButton>
-              <RadioButton Style="{StaticResource PresetCard}" Margin="5,0" IsChecked="{Binding PresetEverything}" GroupName="{Binding Name, StringFormat=setup-preset-{0}}">
+              <RadioButton AutomationProperties.Name="Everything" Style="{StaticResource PresetCard}" Margin="5,0" IsChecked="{Binding PresetEverything}" GroupName="{Binding Name, StringFormat=setup-preset-{0}}">
                 <StackPanel>
                   <TextBlock Text="Everything" FontSize="15" FontWeight="SemiBold" Foreground="White"/>
                   <TextBlock Style="{StaticResource Hint}" Margin="0,4,0,0" Text="Every moment and every level, with screenshots."/>
@@ -146,7 +146,7 @@
                 <TextBlock FontWeight="SemiBold" FontSize="13" Foreground="{StaticResource Text}" VerticalAlignment="Center" Text="Replace your custom choices?"/>
               </DockPanel>
             </Border>
-            <CheckBox IsChecked="{Binding AnnounceGuild}" Margin="0,16,0,0" ToolTip="A line in guild chat as you, out of combat"
+            <CheckBox IsChecked="{Binding AnnounceGuild}" AutomationProperties.Name="Tell my guild too" Margin="0,16,0,0" ToolTip="A line in guild chat as you, out of combat"
                       Visibility="{Binding ShowGuildChat, Converter={StaticResource Visible}}">
               <StackPanel>
                 <TextBlock Text="Tell my guild too" FontSize="13" FontWeight="SemiBold" Foreground="{StaticResource Text}"/>

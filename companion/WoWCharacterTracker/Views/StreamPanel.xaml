@@ -15,7 +15,7 @@
       <!-- Header: click to fold; the switch turns the overlay on or off. The tour points at it. -->
       <DockPanel x:Name="HeaderRow">
         <Button DockPanel.Dock="Right" Style="{StaticResource GhostButton}" Padding="6,2" Command="{Binding TogglePanelCommand}"
-                ToolTip="Show or hide the stream options" VerticalAlignment="Center">
+                ToolTip="Show or hide the stream options" VerticalAlignment="Center" AutomationProperties.Name="Stream options">
           <TextBlock FontSize="12" Foreground="{StaticResource Muted}">
             <TextBlock.Style>
               <Style TargetType="TextBlock" BasedOn="{StaticResource Icon}">
@@ -33,7 +33,7 @@
                   ToolTip="On: a page for OBS or Streamlabs (only your PC can open it, unless Allow from LAN is on), plus text files. Off: nothing runs.">
           <TextBlock Text="On" FontSize="12" Foreground="{StaticResource TextSoft}"/>
         </CheckBox>
-        <Button Style="{StaticResource GhostButton}" Padding="0" Command="{Binding TogglePanelCommand}" HorizontalAlignment="Left" Background="Transparent">
+        <Button AutomationProperties.Name="Stream overlay" Style="{StaticResource GhostButton}" Padding="0" Command="{Binding TogglePanelCommand}" HorizontalAlignment="Left" Background="Transparent">
           <StackPanel Orientation="Horizontal">
             <TextBlock Style="{StaticResource Icon}" Text="&#xE714;" Foreground="{DynamicResource Indigo}" FontSize="16" Margin="0,0,10,0"/>
             <TextBlock Text="Stream overlay" FontSize="16" FontWeight="SemiBold" Foreground="White" VerticalAlignment="Center"/>
@@ -144,7 +144,7 @@
           <ItemsControl ItemsSource="{Binding Presets}" ItemsPanel="{StaticResource Wrap}">
             <ItemsControl.ItemTemplate>
               <DataTemplate>
-                <Button Style="{StaticResource SmallButton}" Padding="8,3" Command="{Binding DataContext.PresetCommand, RelativeSource={RelativeSource AncestorType=ItemsControl}}" CommandParameter="{Binding}">
+                <Button AutomationProperties.Name="{Binding Name}" Style="{StaticResource SmallButton}" Padding="8,3" Command="{Binding DataContext.PresetCommand, RelativeSource={RelativeSource AncestorType=ItemsControl}}" CommandParameter="{Binding}">
                   <StackPanel Orientation="Horizontal">
                     <Border Width="10" Height="10" CornerRadius="5" Background="{Binding Dot}" Margin="0,0,5,0" VerticalAlignment="Center"/>
                     <TextBlock Text="{Binding Name}"/>
@@ -156,11 +156,11 @@
           <WrapPanel Margin="0,0,0,8">
             <TextBlock Text="Accent" FontSize="12" Foreground="{StaticResource TextSoft}" VerticalAlignment="Center" Margin="0,0,6,0"/>
             <Border Width="14" Height="14" CornerRadius="3" Background="{Binding AccentBrush}" BorderBrush="#475569" BorderThickness="1" VerticalAlignment="Center" Margin="0,0,4,0"/>
-            <TextBox Text="{Binding Accent}" Width="76" Padding="6,3" FontSize="12" Margin="0,0,14,0" FontFamily="{StaticResource Mono}"
+            <TextBox AutomationProperties.Name="Accent color" Text="{Binding Accent}" Width="76" Padding="6,3" FontSize="12" Margin="0,0,14,0" FontFamily="{StaticResource Mono}"
                      ToolTip="The edge and title color as a hex code, like #ffd100. Empty: the character's class color."/>
             <TextBlock Text="Background" FontSize="12" Foreground="{StaticResource TextSoft}" VerticalAlignment="Center" Margin="0,0,6,0"/>
             <Border Width="14" Height="14" CornerRadius="3" Background="{Binding BackgroundBrush}" BorderBrush="#475569" BorderThickness="1" VerticalAlignment="Center" Margin="0,0,4,0"/>
-            <TextBox Text="{Binding Background}" Width="76" Padding="6,3" FontSize="12" FontFamily="{StaticResource Mono}"
+            <TextBox AutomationProperties.Name="Background color" Text="{Binding Background}" Width="76" Padding="6,3" FontSize="12" FontFamily="{StaticResource Mono}"
                      ToolTip="The background color as a hex code, like #0a0806 (how solid it is: Card bg and Highlights bg above). Empty: dark."/>
           </WrapPanel>
           <WrapPanel Margin="0,0,0,6">

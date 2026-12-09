@@ -35,7 +35,7 @@
                         Background="{DynamicResource Hover}" BorderBrush="{DynamicResource Line}">
                   <DockPanel>
                     <TextBlock DockPanel.Dock="Right" Text="{Binding SizeText}" FontSize="12" Foreground="{StaticResource Muted}" Margin="12,2,0,0"/>
-                    <CheckBox ToolTip="Ticked gets removed, unticked stays on your PC" IsChecked="{Binding IsOn}" VerticalAlignment="Top">
+                    <CheckBox ToolTip="Ticked gets removed, unticked stays on your PC" AutomationProperties.Name="{Binding Title}" IsChecked="{Binding IsOn}" VerticalAlignment="Top">
                       <StackPanel>
                         <TextBlock Text="{Binding Title}" FontWeight="SemiBold" FontSize="13" Foreground="{StaticResource Text}"/>
                         <TextBlock Style="{StaticResource Hint}" Text="{Binding Detail}"/>

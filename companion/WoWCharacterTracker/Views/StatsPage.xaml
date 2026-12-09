@@ -80,24 +80,24 @@
           <!-- The period: today, the last 7 or 30 days, or all time. -->
           <Border DockPanel.Dock="Right" Style="{StaticResource SegmentBox}" VerticalAlignment="Top" Margin="8,0,0,0">
             <StackPanel Orientation="Horizontal">
-              <Button Style="{StaticResource SegmentButton}" Content="Today" Tag="{Binding PeriodKey, Converter={StaticResource ActiveIf}, ConverterParameter=today}"
+              <RadioButton Style="{StaticResource SegmentButton}" Content="Today" IsChecked="{Binding PeriodKey, Mode=OneWay, Converter={StaticResource CheckedIf}, ConverterParameter=today}"
                       Command="{Binding ShowPeriodCommand}" CommandParameter="today" ToolTip="Since midnight"/>
-              <Button Style="{StaticResource SegmentButton}" Content="Week" Tag="{Binding PeriodKey, Converter={StaticResource ActiveIf}, ConverterParameter=week}"
+              <RadioButton Style="{StaticResource SegmentButton}" Content="Week" IsChecked="{Binding PeriodKey, Mode=OneWay, Converter={StaticResource CheckedIf}, ConverterParameter=week}"
                       Command="{Binding ShowPeriodCommand}" CommandParameter="week" ToolTip="The last 7 days"/>
-              <Button Style="{StaticResource SegmentButton}" Content="Month" Tag="{Binding PeriodKey, Converter={StaticResource ActiveIf}, ConverterParameter=month}"
+              <RadioButton Style="{StaticResource SegmentButton}" Content="Month" IsChecked="{Binding PeriodKey, Mode=OneWay, Converter={StaticResource CheckedIf}, ConverterParameter=month}"
                       Command="{Binding ShowPeriodCommand}" CommandParameter="month" ToolTip="The last 30 days"/>
-              <Button Style="{StaticResource SegmentButton}" Content="All time" Tag="{Binding PeriodKey, Converter={StaticResource ActiveIf}, ConverterParameter=all}"
+              <RadioButton Style="{StaticResource SegmentButton}" Content="All time" IsChecked="{Binding PeriodKey, Mode=OneWay, Converter={StaticResource CheckedIf}, ConverterParameter=all}"
                       Command="{Binding ShowPeriodCommand}" CommandParameter="all" ToolTip="Everything the app has seen. Quests, gathering, item level and gold count from the day the app started keeping them."/>
             </StackPanel>
           </Border>
           <!-- Who's on the boards: you against your friends, your characters, or your friends' characters. -->
           <Border DockPanel.Dock="Right" Style="{StaticResource SegmentBox}" VerticalAlignment="Top" Margin="16,0,0,0">
             <StackPanel Orientation="Horizontal">
-              <Button Style="{StaticResource SegmentButton}" Content="Versus" Tag="{Binding ViewKey, Converter={StaticResource ActiveIf}, ConverterParameter=versus}"
+              <RadioButton Style="{StaticResource SegmentButton}" Content="Versus" IsChecked="{Binding ViewKey, Mode=OneWay, Converter={StaticResource CheckedIf}, ConverterParameter=versus}"
                       Command="{Binding ShowViewCommand}" CommandParameter="versus" ToolTip="You against every friend who shares with you"/>
-              <Button Style="{StaticResource SegmentButton}" Content="You" Tag="{Binding ViewKey, Converter={StaticResource ActiveIf}, ConverterParameter=you}"
+              <RadioButton Style="{StaticResource SegmentButton}" Content="You" IsChecked="{Binding ViewKey, Mode=OneWay, Converter={StaticResource CheckedIf}, ConverterParameter=you}"
                       Command="{Binding ShowViewCommand}" CommandParameter="you" ToolTip="Your characters against each other"/>
-              <Button Style="{StaticResource SegmentButton}" Content="Friends" Tag="{Binding ViewKey, Converter={StaticResource ActiveIf}, ConverterParameter=friends}"
+              <RadioButton Style="{StaticResource SegmentButton}" Content="Friends" IsChecked="{Binding ViewKey, Mode=OneWay, Converter={StaticResource CheckedIf}, ConverterParameter=friends}"
                       Command="{Binding ShowViewCommand}" CommandParameter="friends" ToolTip="Every character your friends share with you, against each other"/>
             </StackPanel>
           </Border>

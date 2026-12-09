@@ -64,6 +64,7 @@
       <TextBlock Grid.Column="2" Text="{Binding When}" FontSize="12" Foreground="{StaticResource Dim}" Margin="8,0,0,0" VerticalAlignment="Top"/>
       <!-- Only your own: a friend's highlight is theirs to post. -->
       <Button Grid.Column="3" Style="{StaticResource GhostButton}" Padding="6,0" Margin="4,0,0,0" ToolTip="Post this to Discord" VerticalAlignment="Top"
+              AutomationProperties.Name="Post to Discord"
               Visibility="{Binding DataContext.IsOwn, RelativeSource={RelativeSource AncestorType=ItemsControl, AncestorLevel=1}, Converter={StaticResource Visible}}"
               Command="{Binding DataContext.PostHighlightCommand, RelativeSource={RelativeSource AncestorType=Window}}" CommandParameter="{Binding}">
         <TextBlock Style="{StaticResource Icon}" Text="&#xE724;" FontSize="11" Foreground="{StaticResource Dim}"/>
@@ -176,32 +177,35 @@
             AutomationProperties.Name="{Binding FullText}" AutomationProperties.HelpText="{Binding ChipTooltip}">
       <Button.Template>
         <ControlTemplate TargetType="Button">
-          <Border x:Name="Bd" Background="Transparent" BorderBrush="Transparent" BorderThickness="1" CornerRadius="6" Padding="4,3,8,4">
-            <DockPanel>
-              <Image DockPanel.Dock="Left" Source="{Binding ProfessionIconUrl, Converter={StaticResource WebImage}}" Width="22" Height="22" Margin="0,0,8,0"
-                     VerticalAlignment="Center" Visibility="{Binding ProfessionIconUrl, Converter={StaticResource VisibleIfSet}}"/>
-              <StackPanel VerticalAlignment="Center">
-                <DockPanel>
-                  <TextBlock DockPanel.Dock="Right" Text="{Binding SkillText}" FontSize="12" Foreground="{StaticResource TextSoft}" Margin="8,0,0,0"/>
-                  <TextBlock FontSize="12" TextTrimming="CharacterEllipsis">
-                    <Run Text="{Binding Profession, Mode=OneWay}" Foreground="{StaticResource Text}"/><Run Text="{Binding RecipeCountSuffix, Mode=OneWay}" Foreground="{DynamicResource BlueText}" FontSize="11"/>
-                  </TextBlock>
-                </DockPanel>
-                <Border Height="5" Margin="0,4,0,0" CornerRadius="2.5" Background="#26FFFFFF" Visibility="{Binding HasMax, Converter={StaticResource Visible}}">
-                  <Border CornerRadius="2.5" Background="{DynamicResource Indigo}" RenderTransformOrigin="0,0.5">
-                    <Border.RenderTransform><ScaleTransform ScaleX="{Binding Fraction}"/></Border.RenderTransform>
+          <Grid>
+            <Border x:Name="Bd" Background="Transparent" BorderBrush="Transparent" BorderThickness="1" CornerRadius="6" Padding="4,3,8,4">
+              <DockPanel>
+                <Image DockPanel.Dock="Left" Source="{Binding ProfessionIconUrl, Converter={StaticResource WebImage}}" Width="22" Height="22" Margin="0,0,8,0"
+                       VerticalAlignment="Center" Visibility="{Binding ProfessionIconUrl, Converter={StaticResource VisibleIfSet}}"/>
+                <StackPanel VerticalAlignment="Center">
+                  <DockPanel>
+                    <TextBlock DockPanel.Dock="Right" Text="{Binding SkillText}" FontSize="12" Foreground="{StaticResource TextSoft}" Margin="8,0,0,0"/>
+                    <TextBlock FontSize="12" TextTrimming="CharacterEllipsis">
+                      <Run Text="{Binding Profession, Mode=OneWay}" Foreground="{StaticResource Text}"/><Run Text="{Binding RecipeCountSuffix, Mode=OneWay}" Foreground="{DynamicResource BlueText}" FontSize="11"/>
+                    </TextBlock>
+                  </DockPanel>
+                  <Border Height="5" Margin="0,4,0,0" CornerRadius="2.5" Background="#26FFFFFF" Visibility="{Binding HasMax, Converter={StaticResource Visible}}">
+                    <Border CornerRadius="2.5" Background="{DynamicResource Indigo}" RenderTransformOrigin="0,0.5">
+                      <Border.RenderTransform><ScaleTransform ScaleX="{Binding Fraction}"/></Border.RenderTransform>
+                    </Border>
                   </Border>
-                </Border>
-              </StackPanel>
-            </DockPanel>
-          </Border>
+                </StackPanel>
+              </DockPanel>
+            </Border>
+            <Border x:Name="Ring" Style="{StaticResource FocusRingBorder}" CornerRadius="6"/>
+          </Grid>
           <ControlTemplate.Triggers>
             <Trigger Property="IsMouseOver" Value="True">
               <Setter Property="Cursor" Value="Hand"/>
               <Setter TargetName="Bd" Property="Background" Value="{DynamicResource Hover}"/>
             </Trigger>
-            <Trigger Property="IsKeyboardFocused" Value="True">
-              <Setter TargetName="Bd" Property="BorderBrush" Value="{DynamicResource IndigoLine}"/>
+            <Trigger Property="ui:FocusCue.Shown" Value="True">
+              <Setter TargetName="Ring" Property="Visibility" Value="Visible"/>
             </Trigger>
           </ControlTemplate.Triggers>
         </ControlTemplate>
@@ -213,18 +217,22 @@
        can't be clicked, and the tooltip says why. -->
   <DataTemplate x:Key="ProfessionChipTemplate" DataType="{x:Type vm:ProfessionCharacter}">
     <Button Command="{Binding Row.OpenRecipesCommand}" CommandParameter="{Binding}" IsEnabled="{Binding HasRecipes}" Margin="0,0,6,6"
-            ToolTip="{Binding ChipTooltip}" ToolTipService.InitialShowDelay="150" ToolTipService.ShowOnDisabled="True" Focusable="False">
+            ToolTip="{Binding ChipTooltip}" ToolTipService.InitialShowDelay="150" ToolTipService.ShowOnDisabled="True" FocusVisualStyle="{x:Null}"
+            AutomationProperties.Name="{Binding FullText}" AutomationProperties.HelpText="{Binding ChipTooltip}">
       <Button.Template>
         <ControlTemplate TargetType="Button">
-          <Border x:Name="Bd" Background="#4D1E293B" BorderBrush="#80334155" BorderThickness="1" CornerRadius="5" Padding="3,2,8,2">
-            <StackPanel Orientation="Horizontal">
-              <Image Source="{Binding ProfessionIconUrl, Converter={StaticResource WebImage}}" Width="18" Height="18" Margin="0,0,6,0"
-                     Visibility="{Binding ProfessionIconUrl, Converter={StaticResource VisibleIfSet}}"/>
-              <TextBlock Text="{Binding Text}" FontSize="12" Foreground="{StaticResource TextSoft}" VerticalAlignment="Center"/>
-              <TextBlock x:Name="Count" Text="{Binding RecipeCountText, StringFormat='· {0}'}" FontSize="11.5" Foreground="{DynamicResource BlueText}"
-                         VerticalAlignment="Center" Margin="6,0,0,0" Visibility="{Binding HasRecipes, Converter={StaticResource Visible}}"/>
-            </StackPanel>
-          </Border>
+          <Grid>
+            <Border x:Name="Bd" Background="#4D1E293B" BorderBrush="#80334155" BorderThickness="1" CornerRadius="5" Padding="3,2,8,2">
+              <StackPanel Orientation="Horizontal">
+                <Image Source="{Binding ProfessionIconUrl, Converter={StaticResource WebImage}}" Width="18" Height="18" Margin="0,0,6,0"
+                       Visibility="{Binding ProfessionIconUrl, Converter={StaticResource VisibleIfSet}}"/>
+                <TextBlock Text="{Binding Text}" FontSize="12" Foreground="{StaticResource TextSoft}" VerticalAlignment="Center"/>
+                <TextBlock x:Name="Count" Text="{Binding RecipeCountText, StringFormat='· {0}'}" FontSize="11.5" Foreground="{DynamicResource BlueText}"
+                           VerticalAlignment="Center" Margin="6,0,0,0" Visibility="{Binding HasRecipes, Converter={StaticResource Visible}}"/>
+              </StackPanel>
+            </Border>
+            <Border x:Name="Ring" Style="{StaticResource FocusRingBorder}" CornerRadius="5"/>
+          </Grid>
           <ControlTemplate.Triggers>
             <Trigger Property="IsMouseOver" Value="True">
               <Setter Property="Cursor" Value="Hand"/>
@@ -234,6 +242,9 @@
               <Setter TargetName="Bd" Property="Background" Value="{DynamicResource IndigoSoft}"/>
               <Setter TargetName="Bd" Property="BorderBrush" Value="{DynamicResource IndigoLine}"/>
             </DataTrigger>
+            <Trigger Property="ui:FocusCue.Shown" Value="True">
+              <Setter TargetName="Ring" Property="Visibility" Value="Visible"/>
+            </Trigger>
           </ControlTemplate.Triggers>
         </ControlTemplate>
       </Button.Template>
@@ -286,23 +297,33 @@
   <Style x:Key="DetailTab" TargetType="RadioButton">
     <Setter Property="Cursor" Value="Hand"/>
     <Setter Property="Foreground" Value="{StaticResource Muted}"/>
+    <Setter Property="FocusVisualStyle" Value="{x:Null}"/>
     <Setter Property="Template">
       <Setter.Value>
         <!-- Same look as the page tabs, a size smaller. -->
         <ControlTemplate TargetType="RadioButton">
-          <Border x:Name="Bd" Background="Transparent" BorderBrush="{DynamicResource Line}" BorderThickness="1"
-                  CornerRadius="7" Padding="12,5" Margin="0,8,6,8">
-            <ContentPresenter TextElement.Foreground="{TemplateBinding Foreground}" TextElement.FontSize="12.5" TextElement.FontWeight="SemiBold"/>
-          </Border>
+          <Grid Margin="0,8,6,8">
+            <Border x:Name="Bd" Background="Transparent" BorderBrush="{DynamicResource Line}" BorderThickness="1"
+                    CornerRadius="7" Padding="12,5">
+              <ContentPresenter TextElement.Foreground="{TemplateBinding Foreground}" TextElement.FontSize="12.5" TextElement.FontWeight="SemiBold"/>
+            </Border>
+            <Border x:Name="Ring" Style="{StaticResource FocusRingBorder}" CornerRadius="7"/>
+          </Grid>
           <ControlTemplate.Triggers>
             <Trigger Property="IsMouseOver" Value="True">
               <Setter TargetName="Bd" Property="BorderBrush" Value="{DynamicResource IndigoLineSoft}"/>
               <Setter Property="Foreground" Value="{StaticResource Text}"/>
             </Trigger>
+            <Trigger Property="IsPressed" Value="True">
+              <Setter TargetName="Bd" Property="Background" Value="{DynamicResource Hover}"/>
+            </Trigger>
             <Trigger Property="IsChecked" Value="True">
               <Setter TargetName="Bd" Property="Background" Value="{DynamicResource IndigoSoft}"/>
               <Setter TargetName="Bd" Property="BorderBrush" Value="{DynamicResource IndigoLine}"/>
               <Setter Property="Foreground" Value="White"/>
+            </Trigger>
+            <Trigger Property="ui:FocusCue.Shown" Value="True">
+              <Setter TargetName="Ring" Property="Visibility" Value="Visible"/>
             </Trigger>
           </ControlTemplate.Triggers>
         </ControlTemplate>
@@ -318,19 +339,26 @@
   <GridLength x:Key="ColGold">88</GridLength>
   <GridLength x:Key="ColSeen">125</GridLength> <!-- room for "1234d 23h 59m played" under last seen -->
 
+  <!-- List items (this one, FlavorTab, GroupChipItem) set AutomationProperties.Name: without it a
+       screen reader reads the view model's type name. -->
   <Style x:Key="CharacterItem" TargetType="ListBoxItem">
     <Setter Property="HorizontalContentAlignment" Value="Stretch"/>
     <Setter Property="Cursor" Value="Hand"/>
+    <Setter Property="FocusVisualStyle" Value="{x:Null}"/>
+    <Setter Property="AutomationProperties.Name" Value="{Binding FullName}"/>
     <Setter Property="Template">
       <Setter.Value>
         <ControlTemplate TargetType="ListBoxItem">
           <!-- Each character in its own frame: an accent edge (stronger on hover and when open) over
                a soft shade of the card colors. The inner border is the hover/open tint. -->
-          <Border x:Name="Frame" Margin="10,4" CornerRadius="9" BorderThickness="1" Background="{DynamicResource RowBg}" BorderBrush="{DynamicResource Frame}">
-            <Border x:Name="Bd" CornerRadius="8" Background="Transparent">
-              <ContentPresenter/>
+          <Grid Margin="10,4">
+            <Border x:Name="Frame" CornerRadius="9" BorderThickness="1" Background="{DynamicResource RowBg}" BorderBrush="{DynamicResource Frame}">
+              <Border x:Name="Bd" CornerRadius="8" Background="Transparent">
+                <ContentPresenter/>
+              </Border>
             </Border>
-          </Border>
+            <Border x:Name="Ring" Style="{StaticResource FocusRingBorder}" CornerRadius="9"/>
+          </Grid>
           <ControlTemplate.Triggers>
             <Trigger Property="IsMouseOver" Value="True">
               <Setter TargetName="Bd" Property="Background" Value="{DynamicResource Hover}"/>
@@ -339,6 +367,9 @@
             <Trigger Property="IsSelected" Value="True">
               <Setter TargetName="Bd" Property="Background" Value="{DynamicResource Selected}"/>
               <Setter TargetName="Frame" Property="BorderBrush" Value="{DynamicResource FrameStrong}"/>
+            </Trigger>
+            <Trigger Property="ui:FocusCue.Shown" Value="True">
+              <Setter TargetName="Ring" Property="Visibility" Value="Visible"/>
             </Trigger>
           </ControlTemplate.Triggers>
         </ControlTemplate>
@@ -361,18 +392,23 @@
   <!-- Game version tabs (Retail / Forever) as pills in the header. -->
   <Style x:Key="FlavorTab" TargetType="ListBoxItem">
     <Setter Property="Cursor" Value="Hand"/>
+    <Setter Property="FocusVisualStyle" Value="{x:Null}"/>
+    <Setter Property="AutomationProperties.Name" Value="{Binding Name}"/>
     <Setter Property="Template">
       <Setter.Value>
         <ControlTemplate TargetType="ListBoxItem">
-          <Border x:Name="Bd" Padding="10,2,16,2" CornerRadius="7" Margin="3" Background="Transparent">
-            <StackPanel Orientation="Horizontal">
-              <!-- The game's logo (loaded at runtime), dimmed until the tab is picked. -->
-              <Image x:Name="Logo" Source="{Binding Logo}" Height="30" Margin="0,0,8,0" Opacity="0.55"
-                     RenderOptions.BitmapScalingMode="HighQuality"
-                     Visibility="{Binding HasLogo, Converter={StaticResource BoolVis}}"/>
-              <TextBlock x:Name="Txt" Text="{Binding Name}" FontSize="14" FontWeight="SemiBold" Foreground="{StaticResource Muted}" VerticalAlignment="Center"/>
-            </StackPanel>
-          </Border>
+          <Grid Margin="3">
+            <Border x:Name="Bd" Padding="10,2,16,2" CornerRadius="7" Background="Transparent">
+              <StackPanel Orientation="Horizontal">
+                <!-- The game's logo (loaded at runtime), dimmed until the tab is picked. -->
+                <Image x:Name="Logo" Source="{Binding Logo}" Height="30" Margin="0,0,8,0" Opacity="0.55"
+                       RenderOptions.BitmapScalingMode="HighQuality"
+                       Visibility="{Binding HasLogo, Converter={StaticResource BoolVis}}"/>
+                <TextBlock x:Name="Txt" Text="{Binding Name}" FontSize="14" FontWeight="SemiBold" Foreground="{StaticResource Muted}" VerticalAlignment="Center"/>
+              </StackPanel>
+            </Border>
+            <Border x:Name="Ring" Style="{StaticResource FocusRingBorder}" CornerRadius="7"/>
+          </Grid>
           <ControlTemplate.Triggers>
             <Trigger Property="IsMouseOver" Value="True">
               <Setter TargetName="Txt" Property="Foreground" Value="{StaticResource Text}"/>
@@ -384,6 +420,9 @@
               <Setter TargetName="Txt" Property="Foreground" Value="{DynamicResource BlueTextBright}"/>
               <Setter TargetName="Logo" Property="Opacity" Value="1"/>
             </Trigger>
+            <Trigger Property="ui:FocusCue.Shown" Value="True">
+              <Setter TargetName="Ring" Property="Visibility" Value="Visible"/>
+            </Trigger>
           </ControlTemplate.Triggers>
         </ControlTemplate>
       </Setter.Value>
@@ -393,12 +432,17 @@
   <!-- Realm / ruleset filter chips (Views/ChipBar), item kinds. The margin spaces wrapped rows too. -->
   <Style x:Key="GroupChipItem" TargetType="ListBoxItem">
     <Setter Property="Cursor" Value="Hand"/>
+    <Setter Property="FocusVisualStyle" Value="{x:Null}"/>
+    <Setter Property="AutomationProperties.Name" Value="{Binding Label}"/>
     <Setter Property="Template">
       <Setter.Value>
         <ControlTemplate TargetType="ListBoxItem">
-          <Border x:Name="Bd" Padding="10,3" CornerRadius="12" Margin="0,2,6,2" BorderThickness="1" BorderBrush="#334155" Background="Transparent">
-            <TextBlock x:Name="Txt" Text="{Binding Label}" FontSize="12" Foreground="{StaticResource Muted}"/>
-          </Border>
+          <Grid Margin="0,2,6,2">
+            <Border x:Name="Bd" Padding="10,3" CornerRadius="12" BorderThickness="1" BorderBrush="#334155" Background="Transparent">
+              <TextBlock x:Name="Txt" Text="{Binding Label}" FontSize="12" Foreground="{StaticResource Muted}"/>
+            </Border>
+            <Border x:Name="Ring" Style="{StaticResource FocusRingBorder}" CornerRadius="12"/>
+          </Grid>
           <ControlTemplate.Triggers>
             <Trigger Property="IsMouseOver" Value="True">
               <Setter TargetName="Txt" Property="Foreground" Value="{StaticResource Text}"/>
@@ -407,6 +451,9 @@
               <Setter TargetName="Bd" Property="Background" Value="{DynamicResource BlueSoft}"/>
               <Setter TargetName="Bd" Property="BorderBrush" Value="{DynamicResource BlueHover}"/>
               <Setter TargetName="Txt" Property="Foreground" Value="{DynamicResource BlueTextBright}"/>
+            </Trigger>
+            <Trigger Property="ui:FocusCue.Shown" Value="True">
+              <Setter TargetName="Ring" Property="Visibility" Value="Visible"/>
             </Trigger>
           </ControlTemplate.Triggers>
         </ControlTemplate>
@@ -418,19 +465,26 @@
        crossed out, an X) so it's clear whether a place is focused on or left out. -->
   <Style x:Key="PlaceChipButton" TargetType="Button">
     <Setter Property="Cursor" Value="Hand"/>
+    <Setter Property="FocusVisualStyle" Value="{x:Null}"/>
     <Setter Property="Template">
       <Setter.Value>
         <ControlTemplate TargetType="Button">
-          <Border x:Name="Bd" Padding="10,3" CornerRadius="12" Margin="0,0,6,0" BorderThickness="1" BorderBrush="#334155" Background="Transparent">
-            <StackPanel Orientation="Horizontal">
-              <TextBlock x:Name="Ico" FontFamily="{StaticResource Icons}" VerticalAlignment="Center" FontSize="9" Margin="0,0,6,0" Visibility="Collapsed"/>
-              <TextBlock x:Name="Txt" Text="{Binding Label}" FontSize="12" Foreground="{StaticResource Muted}"/>
-            </StackPanel>
-          </Border>
+          <Grid Margin="0,0,6,0">
+            <Border x:Name="Bd" Padding="10,3" CornerRadius="12" BorderThickness="1" BorderBrush="#334155" Background="Transparent">
+              <StackPanel Orientation="Horizontal">
+                <TextBlock x:Name="Ico" FontFamily="{StaticResource Icons}" VerticalAlignment="Center" FontSize="9" Margin="0,0,6,0" Visibility="Collapsed"/>
+                <TextBlock x:Name="Txt" Text="{Binding Label}" FontSize="12" Foreground="{StaticResource Muted}"/>
+              </StackPanel>
+            </Border>
+            <Border x:Name="Ring" Style="{StaticResource FocusRingBorder}" CornerRadius="12"/>
+          </Grid>
           <ControlTemplate.Triggers>
             <Trigger Property="IsMouseOver" Value="True">
               <Setter TargetName="Txt" Property="Foreground" Value="{StaticResource Text}"/>
               <Setter TargetName="Bd" Property="BorderBrush" Value="#475569"/>
+            </Trigger>
+            <Trigger Property="IsPressed" Value="True">
+              <Setter TargetName="Bd" Property="Background" Value="{DynamicResource Hover}"/>
             </Trigger>
             <DataTrigger Binding="{Binding IsOnly}" Value="True">
               <Setter TargetName="Bd" Property="Background" Value="{DynamicResource BlueSoft}"/>
@@ -449,34 +503,49 @@
               <Setter TargetName="Ico" Property="Foreground" Value="#FCA5A5"/>
               <Setter TargetName="Ico" Property="Visibility" Value="Visible"/>
             </DataTrigger>
+            <Trigger Property="ui:FocusCue.Shown" Value="True">
+              <Setter TargetName="Ring" Property="Visibility" Value="Visible"/>
+            </Trigger>
           </ControlTemplate.Triggers>
         </ControlTemplate>
       </Setter.Value>
     </Setter>
   </Style>
 
-  <!-- Page tabs (Characters / What gets posted) with an underline. -->
-  <Style x:Key="PageTab" TargetType="Button">
+  <!-- Page tabs (Home, Characters, ... Sharing). Radio buttons, so a screen reader says which page is
+       open ("selected"): IsChecked is bound one way to the open page (CheckedIf), and the click's
+       command opens it. -->
+  <Style x:Key="PageTab" TargetType="RadioButton">
     <Setter Property="Cursor" Value="Hand"/>
     <Setter Property="Foreground" Value="{StaticResource Muted}"/>
+    <Setter Property="FocusVisualStyle" Value="{x:Null}"/>
     <Setter Property="Template">
       <Setter.Value>
-        <!-- A box with the page's icon and name; the open page (Tag "active") is filled in the tab's theme. -->
-        <ControlTemplate TargetType="Button">
-          <Border x:Name="Bd" Background="{DynamicResource Card}" BorderBrush="{DynamicResource Line}" BorderThickness="1"
-                  CornerRadius="9" Padding="12,8" Margin="0,0,6,6">
-            <ContentPresenter TextElement.Foreground="{TemplateBinding Foreground}" TextElement.FontSize="13.5" TextElement.FontWeight="SemiBold"/>
-          </Border>
+        <!-- A box with the page's icon and name; the open page is filled in the tab's theme. -->
+        <ControlTemplate TargetType="RadioButton">
+          <Grid Margin="0,0,6,6">
+            <Border x:Name="Bd" Background="{DynamicResource Card}" BorderBrush="{DynamicResource Line}" BorderThickness="1"
+                    CornerRadius="9" Padding="12,8">
+              <ContentPresenter TextElement.Foreground="{TemplateBinding Foreground}" TextElement.FontSize="13.5" TextElement.FontWeight="SemiBold"/>
+            </Border>
+            <Border x:Name="Ring" Style="{StaticResource FocusRingBorder}" CornerRadius="9"/>
+          </Grid>
           <ControlTemplate.Triggers>
             <Trigger Property="IsMouseOver" Value="True">
               <Setter TargetName="Bd" Property="BorderBrush" Value="{DynamicResource IndigoLineSoft}"/>
               <Setter Property="Foreground" Value="{StaticResource Text}"/>
             </Trigger>
+            <Trigger Property="IsPressed" Value="True">
+              <Setter TargetName="Bd" Property="Background" Value="{DynamicResource Line}"/>
+            </Trigger>
             <!-- The open page: filled with the tab's accent, the strongest thing in the top bar. -->
-            <Trigger Property="Tag" Value="active">
+            <Trigger Property="IsChecked" Value="True">
               <Setter TargetName="Bd" Property="Background" Value="{DynamicResource Blue}"/>
               <Setter TargetName="Bd" Property="BorderBrush" Value="{DynamicResource BlueLine}"/>
               <Setter Property="Foreground" Value="White"/>
+            </Trigger>
+            <Trigger Property="ui:FocusCue.Shown" Value="True">
+              <Setter TargetName="Ring" Property="Visibility" Value="Visible"/>
             </Trigger>
           </ControlTemplate.Triggers>
         </ControlTemplate>
@@ -484,8 +553,9 @@
     </Setter>
   </Style>
 
-  <!-- A segment of a small switch (the Characters tab's views): flat, the open one (Tag "active") filled.
-       Sits in a SegmentBox. Looks unlike PageTab and DetailTab on purpose. -->
+  <!-- A segment of a small switch (the Items, Friends and Stats views): flat, the open one filled.
+       Sits in a SegmentBox. Looks unlike PageTab and DetailTab on purpose. A radio button like
+       PageTab, IsChecked bound one way (CheckedIf); each switch has its own panel, so its own group. -->
   <Style x:Key="SegmentBox" TargetType="Border">
     <Setter Property="Background" Value="{DynamicResource Card}"/>
     <Setter Property="BorderBrush" Value="{DynamicResource Line}"/>
@@ -493,22 +563,32 @@
     <Setter Property="CornerRadius" Value="9"/>
     <Setter Property="Padding" Value="3"/>
   </Style>
-  <Style x:Key="SegmentButton" TargetType="Button">
+  <Style x:Key="SegmentButton" TargetType="RadioButton">
     <Setter Property="Cursor" Value="Hand"/>
     <Setter Property="Foreground" Value="{StaticResource Muted}"/>
+    <Setter Property="FocusVisualStyle" Value="{x:Null}"/>
     <Setter Property="Template">
       <Setter.Value>
-        <ControlTemplate TargetType="Button">
-          <Border x:Name="Bd" Background="Transparent" CornerRadius="7" Padding="12,5">
-            <ContentPresenter TextElement.Foreground="{TemplateBinding Foreground}" TextElement.FontSize="12.5"/>
-          </Border>
+        <ControlTemplate TargetType="RadioButton">
+          <Grid>
+            <Border x:Name="Bd" Background="Transparent" CornerRadius="7" Padding="12,5">
+              <ContentPresenter TextElement.Foreground="{TemplateBinding Foreground}" TextElement.FontSize="12.5"/>
+            </Border>
+            <Border x:Name="Ring" Style="{StaticResource FocusRingBorder}" CornerRadius="7"/>
+          </Grid>
           <ControlTemplate.Triggers>
             <Trigger Property="IsMouseOver" Value="True">
               <Setter Property="Foreground" Value="{StaticResource Text}"/>
             </Trigger>
-            <Trigger Property="Tag" Value="active">
+            <Trigger Property="IsPressed" Value="True">
+              <Setter TargetName="Bd" Property="Background" Value="{DynamicResource Hover}"/>
+            </Trigger>
+            <Trigger Property="IsChecked" Value="True">
               <Setter TargetName="Bd" Property="Background" Value="{DynamicResource IndigoSoft}"/>
               <Setter Property="Foreground" Value="White"/>
+            </Trigger>
+            <Trigger Property="ui:FocusCue.Shown" Value="True">
+              <Setter TargetName="Ring" Property="Visibility" Value="Visible"/>
             </Trigger>
           </ControlTemplate.Triggers>
         </ControlTemplate>
@@ -519,12 +599,16 @@
   <!-- A preset (Sharing, the setup helper): a card that lights up when picked. -->
   <Style x:Key="PresetCard" TargetType="RadioButton">
     <Setter Property="Cursor" Value="Hand"/>
+    <Setter Property="FocusVisualStyle" Value="{x:Null}"/>
     <Setter Property="Template">
       <Setter.Value>
         <ControlTemplate TargetType="RadioButton">
-          <Border x:Name="Box" Background="{DynamicResource Hover}" BorderBrush="{DynamicResource Line}" BorderThickness="1" CornerRadius="10" Padding="16,14">
-            <ContentPresenter/>
-          </Border>
+          <Grid>
+            <Border x:Name="Box" Background="{DynamicResource Hover}" BorderBrush="{DynamicResource Line}" BorderThickness="1" CornerRadius="10" Padding="16,14">
+              <ContentPresenter/>
+            </Border>
+            <Border x:Name="Ring" Style="{StaticResource FocusRingBorder}" CornerRadius="10"/>
+          </Grid>
           <ControlTemplate.Triggers>
             <Trigger Property="IsMouseOver" Value="True">
               <Setter TargetName="Box" Property="BorderBrush" Value="{DynamicResource BlueLine}"/>
@@ -532,6 +616,9 @@
             <Trigger Property="IsChecked" Value="True">
               <Setter TargetName="Box" Property="BorderBrush" Value="{DynamicResource BlueHover}"/>
               <Setter TargetName="Box" Property="Background" Value="{DynamicResource BlueSoft}"/>
+            </Trigger>
+            <Trigger Property="ui:FocusCue.Shown" Value="True">
+              <Setter TargetName="Ring" Property="Visibility" Value="Visible"/>
             </Trigger>
           </ControlTemplate.Triggers>
         </ControlTemplate>
@@ -592,20 +679,30 @@
   <Style x:Key="ChipButton" TargetType="Button">
     <Setter Property="Cursor" Value="Hand"/>
     <Setter Property="ToolTip" Value="Post a sample of this to Discord now"/>
+    <Setter Property="FocusVisualStyle" Value="{x:Null}"/>
     <Setter Property="Template">
       <Setter.Value>
         <ControlTemplate TargetType="Button">
-          <Border x:Name="Bd" CornerRadius="12" Padding="10,3" Margin="0,0,6,6" BorderThickness="1" BorderBrush="#334155" Background="Transparent">
-            <StackPanel Orientation="Horizontal">
-              <!-- The send arrow, or another glyph in Tag (Show screenshot's camera). -->
-              <TextBlock x:Name="Ico" Text="{Binding Tag, RelativeSource={RelativeSource TemplatedParent}, TargetNullValue=&#xE724;}" FontFamily="{StaticResource Icons}" FontSize="10" Foreground="{StaticResource Muted}" VerticalAlignment="Center" Margin="0,0,6,0"/>
-              <ContentPresenter x:Name="Txt" TextElement.Foreground="{StaticResource Muted}" TextElement.FontSize="11" VerticalAlignment="Center"/>
-            </StackPanel>
-          </Border>
+          <Grid Margin="0,0,6,6">
+            <Border x:Name="Bd" CornerRadius="12" Padding="10,3" BorderThickness="1" BorderBrush="#334155" Background="Transparent">
+              <StackPanel Orientation="Horizontal">
+                <!-- The send arrow, or another glyph in Tag (Show screenshot's camera). -->
+                <TextBlock x:Name="Ico" Text="{Binding Tag, RelativeSource={RelativeSource TemplatedParent}, TargetNullValue=&#xE724;}" FontFamily="{StaticResource Icons}" FontSize="10" Foreground="{StaticResource Muted}" VerticalAlignment="Center" Margin="0,0,6,0"/>
+                <ContentPresenter x:Name="Txt" TextElement.Foreground="{StaticResource Muted}" TextElement.FontSize="11" VerticalAlignment="Center"/>
+              </StackPanel>
+            </Border>
+            <Border x:Name="Ring" Style="{StaticResource FocusRingBorder}" CornerRadius="12"/>
+          </Grid>
           <ControlTemplate.Triggers>
             <Trigger Property="IsMouseOver" Value="True">
               <Setter TargetName="Bd" Property="BorderBrush" Value="{DynamicResource BlueHover}"/>
               <Setter TargetName="Txt" Property="TextElement.Foreground" Value="{StaticResource Text}"/>
+            </Trigger>
+            <Trigger Property="IsPressed" Value="True">
+              <Setter TargetName="Bd" Property="Background" Value="{DynamicResource BlueSoft}"/>
+            </Trigger>
+            <Trigger Property="ui:FocusCue.Shown" Value="True">
+              <Setter TargetName="Ring" Property="Visibility" Value="Visible"/>
             </Trigger>
             <Trigger Property="IsEnabled" Value="False">
               <Setter Property="Opacity" Value="0.4"/>

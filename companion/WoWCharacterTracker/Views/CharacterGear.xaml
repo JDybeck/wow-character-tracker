@@ -129,11 +129,19 @@
           </StackPanel>
           <!-- Effects, folded away until clicked: handy to look up, too long to show by default. -->
           <StackPanel Visibility="{Binding Gear.HasEffects, Converter={StaticResource Visible}}">
-            <ToggleButton x:Name="EffectsToggle" Cursor="Hand" HorizontalAlignment="Left" Focusable="True"
+            <ToggleButton x:Name="EffectsToggle" AutomationProperties.Name="{Binding Gear.EffectsTitle}" Cursor="Hand" FocusVisualStyle="{x:Null}" HorizontalAlignment="Left" Focusable="True"
                           ToolTip="Show or hide the Equip: and Use: lines of the worn gear">
               <ToggleButton.Template>
                 <ControlTemplate TargetType="ToggleButton">
-                  <Border Background="Transparent"><ContentPresenter/></Border>
+                  <Grid>
+                    <Border Background="Transparent"><ContentPresenter/></Border>
+                    <Border x:Name="Ring" Style="{StaticResource FocusRingBorder}" CornerRadius="4" Margin="-4,6,-4,-1"/>
+                  </Grid>
+                  <ControlTemplate.Triggers>
+                    <Trigger Property="ui:FocusCue.Shown" Value="True">
+                      <Setter TargetName="Ring" Property="Visibility" Value="Visible"/>
+                    </Trigger>
+                  </ControlTemplate.Triggers>
                 </ControlTemplate>
               </ToggleButton.Template>
               <StackPanel Orientation="Horizontal">
@@ -166,7 +174,7 @@
             </ItemsControl.ItemsPanel>
             <ItemsControl.ItemTemplate>
               <DataTemplate DataType="{x:Type vm:GearChoice}">
-                <RadioButton Style="{StaticResource ChoiceChip}" Margin="0,0,6,6" IsChecked="{Binding IsSelected, Mode=OneWay}"
+                <RadioButton AutomationProperties.Name="{Binding Name}" Style="{StaticResource ChoiceChip}" Margin="0,0,6,6" IsChecked="{Binding IsSelected, Mode=OneWay}"
                              Command="{Binding DataContext.Gear.ShowCommand, RelativeSource={RelativeSource AncestorType=ItemsControl}}" CommandParameter="{Binding}">
                   <StackPanel Orientation="Horizontal">
                     <TextBlock Text="{Binding Name}"/>

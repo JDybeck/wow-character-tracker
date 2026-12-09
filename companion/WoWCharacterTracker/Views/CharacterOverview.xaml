@@ -24,25 +24,28 @@
               Visibility="{Binding HasItemLevel, Converter={StaticResource Visible}}">
         <Button.Template>
           <ControlTemplate TargetType="Button">
-            <Border x:Name="Bd" Background="{DynamicResource Hover}" BorderBrush="{DynamicResource Line}" BorderThickness="1" CornerRadius="10" Padding="14,8,14,9" MinWidth="104">
-              <StackPanel>
-                <TextBlock Text="{Binding ItemLevelText}" FontSize="24" FontWeight="SemiBold" Foreground="{DynamicResource BlueText}" FontFamily="{StaticResource Mono}"/>
-                <TextBlock Text="Item level" FontSize="12" Foreground="{StaticResource TextSoft}"/>
-                <TextBlock x:Name="Go" Text="{Binding GearLinkText, StringFormat='{}{0} &#x203A;'}" FontSize="11" Foreground="{StaticResource Dim}" Margin="0,2,0,0"/>
-              </StackPanel>
-            </Border>
+            <Grid MinWidth="104">
+              <Border x:Name="Bd" Background="{DynamicResource Hover}" BorderBrush="{DynamicResource Line}" BorderThickness="1" CornerRadius="10" Padding="14,8,14,9">
+                <StackPanel>
+                  <TextBlock Text="{Binding ItemLevelText}" FontSize="24" FontWeight="SemiBold" Foreground="{DynamicResource BlueText}" FontFamily="{StaticResource Mono}"/>
+                  <TextBlock Text="Item level" FontSize="12" Foreground="{StaticResource TextSoft}"/>
+                  <TextBlock x:Name="Go" Text="{Binding GearLinkText, StringFormat='{}{0} &#x203A;'}" FontSize="11" Foreground="{StaticResource Dim}" Margin="0,2,0,0"/>
+                </StackPanel>
+              </Border>
+              <Border x:Name="Ring" Style="{StaticResource FocusRingBorder}" CornerRadius="10"/>
+            </Grid>
             <ControlTemplate.Triggers>
               <Trigger Property="IsMouseOver" Value="True">
                 <Setter Property="Cursor" Value="Hand"/>
                 <Setter TargetName="Bd" Property="BorderBrush" Value="{DynamicResource BlueLine}"/>
                 <Setter TargetName="Go" Property="Foreground" Value="{DynamicResource BlueText}"/>
               </Trigger>
-              <Trigger Property="IsKeyboardFocused" Value="True">
-                <Setter TargetName="Bd" Property="BorderBrush" Value="{DynamicResource BlueLine}"/>
-              </Trigger>
               <!-- A friend who doesn't share gear: just the number. -->
               <Trigger Property="IsEnabled" Value="False">
                 <Setter TargetName="Go" Property="Visibility" Value="Collapsed"/>
+              </Trigger>
+              <Trigger Property="ui:FocusCue.Shown" Value="True">
+                <Setter TargetName="Ring" Property="Visibility" Value="Visible"/>
               </Trigger>
             </ControlTemplate.Triggers>
           </ControlTemplate>
@@ -51,7 +54,7 @@
       <StackPanel>
       <TextBlock Style="{StaticResource FactLabel}" Text="CHARACTER"/>
       <TextBlock Style="{StaticResource FactValue}" Text="{Binding Description}"/>
-      <Button Style="{StaticResource GhostButton}" Padding="12,4" Margin="-12,0,0,0" HorizontalAlignment="Left"
+      <Button AutomationProperties.Name="Open in the armory" Style="{StaticResource GhostButton}" Padding="12,4" Margin="-12,0,0,0" HorizontalAlignment="Left"
               ToolTip="{Binding ArmoryUrl}" Visibility="{Binding HasArmoryLink, Converter={StaticResource Visible}}"
               Command="{Binding DataContext.OpenUrlCommand, RelativeSource={RelativeSource AncestorType=Window}}" CommandParameter="{Binding ArmoryUrl}">
         <StackPanel Orientation="Horizontal">
@@ -143,7 +146,7 @@
         </ItemsControl.ItemTemplate>
       </ItemsControl>
       <Grid Width="220" HorizontalAlignment="Left">
-        <TextBox Text="{Binding NewTag, UpdateSourceTrigger=PropertyChanged}" Padding="8,4" FontSize="12"
+        <TextBox AutomationProperties.Name="New tag" Text="{Binding NewTag, UpdateSourceTrigger=PropertyChanged}" Padding="8,4" FontSize="12"
                  ToolTip="Type a new tag and press Enter to add it to this character">
           <TextBox.InputBindings>
             <KeyBinding Key="Enter" Command="{Binding DataContext.AddTagCommand, RelativeSource={RelativeSource AncestorType=Window}}"
@@ -155,7 +158,7 @@
                    Visibility="{Binding NewTag, Converter={StaticResource HiddenIfSet}}"/>
       </Grid>
       <WrapPanel Margin="0,16,0,0">
-        <Button Style="{StaticResource ButtonBase}" Padding="12,6"
+        <Button AutomationProperties.Name="Post to Discord" Style="{StaticResource ButtonBase}" Padding="12,6"
                 ToolTip="Send a card with this character's info to Discord"
                 Command="{Binding DataContext.PostCharacterCommand, RelativeSource={RelativeSource AncestorType=Window}}"
                 CommandParameter="{Binding}">
@@ -164,7 +167,7 @@
             <TextBlock Text="Post to Discord" FontSize="12" Foreground="{StaticResource TextSoft}"/>
           </StackPanel>
         </Button>
-        <Button Style="{StaticResource ButtonBase}" Padding="8,6" Margin="6,0,0,0" ToolTip="Choose what the card shows"
+        <Button Style="{StaticResource ButtonBase}" Padding="8,6" Margin="6,0,0,0" ToolTip="Choose what the card shows" AutomationProperties.Name="Card options"
                 Command="{Binding DataContext.ToggleCardOptionsCommand, RelativeSource={RelativeSource AncestorType=Window}}">
           <TextBlock Style="{StaticResource Icon}" Text="&#xE713;" FontSize="12" Foreground="{StaticResource TextSoft}"/>
         </Button>
@@ -185,7 +188,7 @@
       </Border>
       <WrapPanel Margin="-12,6,0,0" Visibility="{Binding ConfirmRemove, Converter={StaticResource Hidden}}">
         <!-- Your main (one per game, sent to the friends you share with) and pinned characters lead your lists. -->
-        <Button Style="{StaticResource GhostButton}" Padding="12,5"
+        <Button AutomationProperties.Name="Set as my main" Style="{StaticResource GhostButton}" Padding="12,5"
                 ToolTip="Make this your main on this game: it leads your list, and the friends you share with see it first on their card and list (unless they picked another one for you)"
                 Visibility="{Binding IsOwnMain, Converter={StaticResource Hidden}}"
                 Command="{Binding DataContext.OwnMainCommand, RelativeSource={RelativeSource AncestorType=Window}}" CommandParameter="{Binding}">
@@ -194,7 +197,7 @@
             <TextBlock Text="Set as my main" FontSize="12" Foreground="{DynamicResource BlueText}"/>
           </StackPanel>
         </Button>
-        <Button Style="{StaticResource GhostButton}" Padding="12,5" ToolTip="No main on this game: friends see the character you played last, as before"
+        <Button AutomationProperties.Name="Your main, click to unset" Style="{StaticResource GhostButton}" Padding="12,5" ToolTip="No main on this game: friends see the character you played last, as before"
                 Visibility="{Binding IsOwnMain, Converter={StaticResource Visible}}"
                 Command="{Binding DataContext.NotOwnMainCommand, RelativeSource={RelativeSource AncestorType=Window}}" CommandParameter="{Binding}">
           <StackPanel Orientation="Horizontal">
@@ -202,7 +205,7 @@
             <TextBlock Text="Your main, click to unset" FontSize="12" Foreground="{StaticResource Dim}"/>
           </StackPanel>
         </Button>
-        <Button Style="{StaticResource GhostButton}" Padding="12,5" ToolTip="Keep this character at the top of your list (after your main), here and in the addon"
+        <Button AutomationProperties.Name="Pin to top" Style="{StaticResource GhostButton}" Padding="12,5" ToolTip="Keep this character at the top of your list (after your main), here and in the addon"
                 Visibility="{Binding IsPinned, Converter={StaticResource Hidden}}"
                 Command="{Binding DataContext.PinCommand, RelativeSource={RelativeSource AncestorType=Window}}" CommandParameter="{Binding}">
           <StackPanel Orientation="Horizontal">
@@ -210,7 +213,7 @@
             <TextBlock Text="Pin to top" FontSize="12" Foreground="{StaticResource Dim}"/>
           </StackPanel>
         </Button>
-        <Button Style="{StaticResource GhostButton}" Padding="12,5" ToolTip="Back to its place in the list's order"
+        <Button AutomationProperties.Name="Unpin" Style="{StaticResource GhostButton}" Padding="12,5" ToolTip="Back to its place in the list's order"
                 Visibility="{Binding IsPinned, Converter={StaticResource Visible}}"
                 Command="{Binding DataContext.UnpinCommand, RelativeSource={RelativeSource AncestorType=Window}}" CommandParameter="{Binding}">
           <StackPanel Orientation="Horizontal">
@@ -218,7 +221,7 @@
             <TextBlock Text="Unpin" FontSize="12" Foreground="{StaticResource Dim}"/>
           </StackPanel>
         </Button>
-        <Button Style="{StaticResource GhostButton}" Padding="12,5"
+        <Button AutomationProperties.Name="Remove from list" Style="{StaticResource GhostButton}" Padding="12,5"
                 ToolTip="Hide this character. Playing it again brings it back."
                 Command="{Binding DataContext.AskRemoveCommand, RelativeSource={RelativeSource AncestorType=Window}}"
                 CommandParameter="{Binding}">
@@ -227,7 +230,7 @@
             <TextBlock Text="Remove from list" FontSize="12" Foreground="{StaticResource Red}"/>
           </StackPanel>
         </Button>
-        <Button Style="{StaticResource GhostButton}" Padding="12,5"
+        <Button AutomationProperties.Name="Ignore tracking" Style="{StaticResource GhostButton}" Padding="12,5"
                 ToolTip="Stop tracking this character: nothing is posted, announced or shared with friends for it, and it leaves the list. Ignored, under the list, tracks it again."
                 Command="{Binding DataContext.IgnoreCharacterCommand, RelativeSource={RelativeSource AncestorType=Window}}"
                 CommandParameter="{Binding}">
@@ -237,7 +240,7 @@
           </StackPanel>
         </Button>
         <!-- Armory proof of concept (ArmoryExport), kept quiet on purpose. -->
-        <Button Style="{StaticResource GhostButton}" Padding="12,5"
+        <Button AutomationProperties.Name="Export as JSON" Style="{StaticResource GhostButton}" Padding="12,5"
                 ToolTip="Preview: save this character as a JSON file to share on an armory site. Gold, last zone, notes, tags, bags and bank are left out."
                 Command="{Binding DataContext.ExportCharacterCommand, RelativeSource={RelativeSource AncestorType=Window}}"
                 CommandParameter="{Binding}">
@@ -273,7 +276,7 @@
       <!-- A friend's character: their main (leads their card and list) or hidden from the Friends page. Only here, nothing is sent.
            A main they marked themselves shows as such; picking another one here wins over it. -->
       <WrapPanel Margin="-12,12,0,0" Visibility="{Binding IsFriend, Converter={StaticResource Visible}}">
-        <Button Style="{StaticResource GhostButton}" Padding="12,5" ToolTip="Show this character on their card at the top and first in their list. Only for you, nothing is sent."
+        <Button AutomationProperties.Name="Set as their main" Style="{StaticResource GhostButton}" Padding="12,5" ToolTip="Show this character on their card at the top and first in their list. Only for you, nothing is sent."
                 Visibility="{Binding IsFriendMain, Converter={StaticResource Hidden}}"
                 Command="{Binding DataContext.SelectedFlavor.Friends.MainCommand, RelativeSource={RelativeSource AncestorType=Window}}" CommandParameter="{Binding}">
           <StackPanel Orientation="Horizontal">
@@ -281,7 +284,7 @@
             <TextBlock Text="Set as their main" FontSize="12" Foreground="{DynamicResource BlueText}"/>
           </StackPanel>
         </Button>
-        <Button Style="{StaticResource GhostButton}" Padding="12,5" ToolTip="Their card and list go back to the character they played last"
+        <Button AutomationProperties.Name="Their main, click to unset" Style="{StaticResource GhostButton}" Padding="12,5" ToolTip="Their card and list go back to the character they played last"
                 Visibility="{Binding ShowsUnsetFriendMain, Converter={StaticResource Visible}}"
                 Command="{Binding DataContext.SelectedFlavor.Friends.NotMainCommand, RelativeSource={RelativeSource AncestorType=Window}}" CommandParameter="{Binding}">
           <StackPanel Orientation="Horizontal">
@@ -294,7 +297,7 @@
           <Image Source="{StaticResource Crown}" Width="14" Height="11" Margin="0,0,7,0" VerticalAlignment="Center"/>
           <TextBlock Text="Their main, picked by them" FontSize="12" Foreground="{StaticResource Dim}"/>
         </StackPanel>
-        <Button Style="{StaticResource GhostButton}" Padding="12,5" ToolTip="Hide this character on the Friends page. Nothing is sent to your friend."
+        <Button AutomationProperties.Name="Hide" Style="{StaticResource GhostButton}" Padding="12,5" ToolTip="Hide this character on the Friends page. Nothing is sent to your friend."
                 Visibility="{Binding IsHiddenFriend, Converter={StaticResource Hidden}}"
                 Command="{Binding DataContext.SelectedFlavor.Friends.HideCommand, RelativeSource={RelativeSource AncestorType=Window}}" CommandParameter="{Binding}">
           <StackPanel Orientation="Horizontal">
@@ -302,7 +305,7 @@
             <TextBlock Text="Hide" FontSize="12" Foreground="{StaticResource Dim}"/>
           </StackPanel>
         </Button>
-        <Button Style="{StaticResource GhostButton}" Padding="12,5" ToolTip="Show this character on the Friends page again"
+        <Button AutomationProperties.Name="Show again" Style="{StaticResource GhostButton}" Padding="12,5" ToolTip="Show this character on the Friends page again"
                 Visibility="{Binding IsHiddenFriend, Converter={StaticResource Visible}}"
                 Command="{Binding DataContext.SelectedFlavor.Friends.UnhideCommand, RelativeSource={RelativeSource AncestorType=Window}}" CommandParameter="{Binding}">
           <StackPanel Orientation="Horizontal">
@@ -319,7 +322,7 @@
         <TextBlock Style="{StaticResource FactLabel}" Text="HIGHLIGHTS"/>
         <ItemsControl ItemsSource="{Binding RecentHighlights}" ItemTemplate="{StaticResource HighlightRowTemplate}"/>
         <!-- The rest are on the Highlights tab. -->
-        <Button Style="{StaticResource GhostButton}" Padding="12,4" Margin="-12,4,0,0" HorizontalAlignment="Left"
+        <Button AutomationProperties.Name="{Binding AllHighlightsText}" Style="{StaticResource GhostButton}" Padding="12,4" Margin="-12,4,0,0" HorizontalAlignment="Left"
                 ToolTip="Every highlight this character has, on the Highlights tab"
                 Visibility="{Binding HasMoreHighlights, Converter={StaticResource Visible}}" Command="{Binding ShowHighlightsCommand}">
           <StackPanel Orientation="Horizontal">
@@ -331,7 +334,7 @@
       <!-- Forever dual spec: the switch shows the other build in place of the active one. -->
       <StackPanel Orientation="Horizontal">
         <TextBlock Style="{StaticResource FactLabel}" Text="{Binding TalentsLabel}"/>
-        <Button Style="{StaticResource GhostButton}" Padding="8,0" Margin="8,0,0,0" VerticalAlignment="Bottom"
+        <Button AutomationProperties.Name="{Binding SwitchSpecText}" Style="{StaticResource GhostButton}" Padding="8,0" Margin="8,0,0,0" VerticalAlignment="Bottom"
                 ToolTip="Switch between your two dual spec builds"
                 Visibility="{Binding HasOtherSpec, Converter={StaticResource Visible}}" Command="{Binding SwitchSpecCommand}">
           <StackPanel Orientation="Horizontal">
@@ -345,7 +348,7 @@
       <ItemsControl ItemsSource="{Binding TalentPickList}" ItemTemplate="{StaticResource IconChipTemplate}" ItemsPanel="{StaticResource Wrap}"
                     Margin="0,6,0,0" Visibility="{Binding HasTalentPicks, Converter={StaticResource Visible}}"/>
       <WrapPanel Margin="-12,2,0,0">
-        <Button Style="{StaticResource GhostButton}" Padding="12,4"
+        <Button AutomationProperties.Name="Open in Wowhead talent calculator" Style="{StaticResource GhostButton}" Padding="12,4"
                 ToolTip="Open this build in Wowhead's talent calculator"
                 Visibility="{Binding HasTalentLink, Converter={StaticResource Visible}}"
                 Command="{Binding DataContext.OpenTalentsCommand, RelativeSource={RelativeSource AncestorType=Window}}" CommandParameter="{Binding}">
@@ -354,7 +357,7 @@
             <TextBlock Text="Open in Wowhead talent calculator" FontSize="12" Foreground="{DynamicResource BlueText}"/>
           </StackPanel>
         </Button>
-        <Button Style="{StaticResource GhostButton}" Padding="12,4" Visibility="{Binding IsOwn, Converter={StaticResource Visible}}"
+        <Button AutomationProperties.Name="Post talents to Discord" Style="{StaticResource GhostButton}" Padding="12,4" Visibility="{Binding IsOwn, Converter={StaticResource Visible}}"
                 ToolTip="Post this character's talents to Discord: level, race and class, the points per tree, the talents picked and the Wowhead calculator link"
                 Command="{Binding DataContext.PostTalentsCommand, RelativeSource={RelativeSource AncestorType=Window}}" CommandParameter="{Binding}">
           <StackPanel Orientation="Horizontal">
@@ -370,7 +373,7 @@
         <ItemsControl ItemsSource="{Binding TalentPickList}" ItemTemplate="{StaticResource IconChipTemplate}" ItemsPanel="{StaticResource Wrap}"
                       Margin="0,6,0,0" Visibility="{Binding HasTalentPicks, Converter={StaticResource Visible}}"/>
         <WrapPanel Margin="-12,2,0,0">
-          <Button Style="{StaticResource GhostButton}" Padding="12,4"
+          <Button AutomationProperties.Name="Open in Wowhead talent calculator" Style="{StaticResource GhostButton}" Padding="12,4"
                   ToolTip="Open this build in Wowhead's talent calculator"
                   Visibility="{Binding HasTalentLink, Converter={StaticResource Visible}}"
                   Command="{Binding DataContext.OpenTalentsCommand, RelativeSource={RelativeSource AncestorType=Window}}" CommandParameter="{Binding}">
@@ -379,7 +382,7 @@
               <TextBlock Text="Open in Wowhead talent calculator" FontSize="12" Foreground="{DynamicResource BlueText}"/>
             </StackPanel>
           </Button>
-          <Button Style="{StaticResource GhostButton}" Padding="12,4" Visibility="{Binding Owner.IsOwn, Converter={StaticResource Visible}}"
+          <Button AutomationProperties.Name="Post talents to Discord" Style="{StaticResource GhostButton}" Padding="12,4" Visibility="{Binding Owner.IsOwn, Converter={StaticResource Visible}}"
                   ToolTip="Post this build to Discord: level, race and class, the points per tree, the talents picked and the Wowhead calculator link"
                   Command="{Binding DataContext.PostTalentsCommand, RelativeSource={RelativeSource AncestorType=Window}}" CommandParameter="{Binding}">
             <StackPanel Orientation="Horizontal">

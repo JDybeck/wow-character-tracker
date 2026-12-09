@@ -75,11 +75,11 @@
 
       <Border Background="{DynamicResource CardHeader}" BorderBrush="{DynamicResource Line}" BorderThickness="0,0,0,1" CornerRadius="12,12,0,0" Padding="35,12,35,12">
         <DockPanel>
-          <Button DockPanel.Dock="Right" Style="{StaticResource ButtonBase}" Padding="12,6" VerticalAlignment="Top" Command="{Binding ToggleSettingsCommand}"
+          <Button AutomationProperties.LabeledBy="{Binding ElementName=SettingsLabel}" DockPanel.Dock="Right" Style="{StaticResource ButtonBase}" Padding="12,6" VerticalAlignment="Top" Command="{Binding ToggleSettingsCommand}"
                   ToolTip="Who you share with, what they get, and which of your characters">
             <StackPanel Orientation="Horizontal">
               <TextBlock Style="{StaticResource Icon}" Text="&#xE713;" FontSize="12" Foreground="{StaticResource TextSoft}" Margin="0,0,7,0"/>
-              <TextBlock FontSize="12" Foreground="{StaticResource TextSoft}">
+              <TextBlock x:Name="SettingsLabel" FontSize="12" Foreground="{StaticResource TextSoft}">
                 <TextBlock.Style>
                   <Style TargetType="TextBlock">
                     <Setter Property="Text" Value="Sharing settings"/>
@@ -102,7 +102,7 @@
               <ItemsControl.ItemTemplate>
                 <DataTemplate DataType="{x:Type vm:FriendCard}">
                   <!-- Compact: name and when they last played, then their main or the character played last; the rest is in the tooltip. -->
-                  <Button Width="200" Margin="0,0,6,6" Cursor="Hand" AllowDrop="True"
+                  <Button AutomationProperties.Name="{Binding Name}" Width="200" Margin="0,0,6,6" Cursor="Hand" AllowDrop="True" FocusVisualStyle="{x:Null}"
                           Command="{Binding DataContext.SelectFriendCommand, ElementName=FriendGrid}" CommandParameter="{Binding}"
                           PreviewMouseLeftButtonDown="Card_MouseDown" PreviewMouseLeftButtonUp="Card_MouseUp" PreviewMouseMove="Card_MouseMove" DragOver="Card_DragOver" Drop="Card_Drop">
                     <Button.ToolTip>
@@ -116,9 +116,12 @@
                     </Button.ToolTip>
                     <Button.Template>
                       <ControlTemplate TargetType="Button">
-                        <Border x:Name="Bd" CornerRadius="8" Padding="8,5" Background="{DynamicResource CardHeader}" BorderBrush="{DynamicResource Line}" BorderThickness="1">
-                          <ContentPresenter/>
-                        </Border>
+                        <Grid>
+                          <Border x:Name="Bd" CornerRadius="8" Padding="8,5" Background="{DynamicResource CardHeader}" BorderBrush="{DynamicResource Line}" BorderThickness="1">
+                            <ContentPresenter/>
+                          </Border>
+                          <Border x:Name="Ring" Style="{StaticResource FocusRingBorder}" CornerRadius="8"/>
+                        </Grid>
                         <ControlTemplate.Triggers>
                           <Trigger Property="IsMouseOver" Value="True">
                             <Setter TargetName="Bd" Property="Background" Value="{DynamicResource Hover}"/>
@@ -126,6 +129,9 @@
                           <DataTrigger Binding="{Binding IsSelected}" Value="True">
                             <Setter TargetName="Bd" Property="BorderBrush" Value="{DynamicResource BlueText}"/>
                           </DataTrigger>
+                          <Trigger Property="ui:FocusCue.Shown" Value="True">
+                            <Setter TargetName="Ring" Property="Visibility" Value="Visible"/>
+                          </Trigger>
                         </ControlTemplate.Triggers>
                       </ControlTemplate>
                     </Button.Template>
@@ -328,7 +334,7 @@
                         </TextBlock.Style>
                       </TextBlock>
                       <Grid Width="200" HorizontalAlignment="Left" Margin="0,6,0,0">
-                        <TextBox x:Name="NicknameBox" Text="{Binding Nickname, UpdateSourceTrigger=LostFocus}" Padding="8,3" FontSize="12" ToolTip="A name of your own for this friend, shown here and in game"/>
+                        <TextBox x:Name="NicknameBox" AutomationProperties.Name="Nickname" Text="{Binding Nickname, UpdateSourceTrigger=LostFocus}" Padding="8,3" FontSize="12" ToolTip="A name of your own for this friend, shown here and in game"/>
                         <TextBlock Text="Nickname" Foreground="{StaticResource Dim}" FontSize="12" Margin="10,0,0,0" VerticalAlignment="Center" IsHitTestVisible="False"
                                    Visibility="{Binding Text, ElementName=NicknameBox, Converter={StaticResource HiddenIfSet}}"/> <!-- follows what is typed, not the saved name (saved when you leave the box) -->
                       </Grid>
@@ -376,7 +382,7 @@
             <ItemsControl ItemsSource="{Binding Blocked}" ItemsPanel="{StaticResource Wrap}">
               <ItemsControl.ItemTemplate>
                 <DataTemplate>
-                  <Button Style="{StaticResource GhostButton}" Padding="10,4" Margin="0,0,6,6" ToolTip="Let them ask again"
+                  <Button AutomationProperties.Name="{Binding StringFormat='Unblock {0}'}" Style="{StaticResource GhostButton}" Padding="10,4" Margin="0,0,6,6" ToolTip="Let them ask again"
                           Command="{Binding DataContext.UnblockCommand, RelativeSource={RelativeSource AncestorType=ItemsControl}}" CommandParameter="{Binding}">
                     <StackPanel Orientation="Horizontal">
                       <TextBlock Text="{Binding}" FontSize="12" Foreground="{StaticResource TextSoft}" Margin="0,0,8,0"/>

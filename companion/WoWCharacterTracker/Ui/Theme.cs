@@ -17,7 +17,13 @@ static class Theme
     // its light and lightest text, then the second accent (chips, webhook list) from strong to lightest.
     public sealed record Palette(string Bg, string Card, string CardHeader, string Line,
         string Accent, string AccentHover, string AccentText, string AccentTextBright,
-        string Second, string SecondMid, string SecondLight, string SecondText, string SecondTextBright, string SecondDeep);
+        string Second, string SecondMid, string SecondLight, string SecondText, string SecondTextBright, string SecondDeep)
+    {
+        // The keyboard focus ring: the accent's lightest tint, so it belongs to the theme and still
+        // stands out: 14:1 or more on every theme's page and cards, 4:1 or more next to its filled
+        // accent (an open page's tab). WCAG asks 3:1 (ThemeTests).
+        public string FocusRing => AccentTextBright;
+    }
 
     public sealed record Option(string Key, string Name, string Description, Palette Colors);
 
@@ -106,7 +112,7 @@ static class Theme
         Set("Bg", p.Bg); Set("Card", p.Card); Set("CardHeader", p.CardHeader);
         Set("Line", p.Line); Set("LineSoft", p.Line, 0x80); Set("Hover", p.Line, 0x4D); Set("Selected", p.Line, 0x99);
         Set("Blue", p.Accent); Set("BlueHover", p.AccentHover); Set("BlueSoft", p.Accent, 0x33); Set("BlueLine", p.AccentHover, 0x80);
-        Set("BlueText", p.AccentText); Set("BlueTextBright", p.AccentTextBright);
+        Set("BlueText", p.AccentText); Set("BlueTextBright", p.AccentTextBright); Set("FocusRing", p.FocusRing);
         Set("IndigoStrong", p.Second); Set("IndigoMid", p.SecondMid); Set("Indigo", p.SecondLight);
         Set("IndigoChip", p.SecondMid, 0x33); Set("IndigoLine", p.SecondMid, 0x80); Set("IndigoLineSoft", p.SecondMid, 0x4D);
         Set("IndigoText", p.SecondText); Set("IndigoTextBright", p.SecondTextBright);

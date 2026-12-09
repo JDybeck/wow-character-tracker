@@ -203,16 +203,22 @@
                      Visibility="{Binding DataContext.Playing, ElementName=Root, Converter={StaticResource Visible}}"/>
             <TextBlock Style="{StaticResource FactLabel}" Text="{Binding DataContext.HeroTitle, ElementName=Root}"/>
           </StackPanel>
-          <Button Cursor="Hand" Margin="-6" ToolTip="Open on the Characters page"
+          <Button AutomationProperties.Name="{Binding FullName}" Cursor="Hand" Margin="-6" ToolTip="Open on the Characters page" FocusVisualStyle="{x:Null}"
                   Command="{Binding DataContext.OpenCharacterCommand, RelativeSource={RelativeSource AncestorType=Window}}" CommandParameter="{Binding}">
             <Button.Template>
               <ControlTemplate TargetType="Button">
-                <Border x:Name="Bd" CornerRadius="10" Padding="6" Background="Transparent">
-                  <ContentPresenter/>
-                </Border>
+                <Grid>
+                  <Border x:Name="Bd" CornerRadius="10" Padding="6" Background="Transparent">
+                    <ContentPresenter/>
+                  </Border>
+                  <Border x:Name="Ring" Style="{StaticResource FocusRingBorder}" CornerRadius="10"/>
+                </Grid>
                 <ControlTemplate.Triggers>
                   <Trigger Property="IsMouseOver" Value="True">
                     <Setter TargetName="Bd" Property="Background" Value="{DynamicResource Hover}"/>
+                  </Trigger>
+                  <Trigger Property="ui:FocusCue.Shown" Value="True">
+                    <Setter TargetName="Ring" Property="Visibility" Value="Visible"/>
                   </Trigger>
                 </ControlTemplate.Triggers>
               </ControlTemplate>
@@ -272,7 +278,7 @@
               </ItemsPanelTemplate>
             </ItemsControl.ItemsPanel>
           </ItemsControl>
-          <Button Style="{StaticResource GhostButton}" HorizontalAlignment="Left" Margin="-12,10,0,0" Padding="12,4" ToolTip="Post this character's card to Discord"
+          <Button AutomationProperties.Name="Share this character" Style="{StaticResource GhostButton}" HorizontalAlignment="Left" Margin="-12,10,0,0" Padding="12,4" ToolTip="Post this character's card to Discord"
                   Command="{Binding DataContext.PostCharacterCommand, RelativeSource={RelativeSource AncestorType=Window}}" CommandParameter="{Binding}">
             <StackPanel Orientation="Horizontal">
               <TextBlock Style="{StaticResource Icon}" Text="&#xE724;" FontSize="12" Foreground="{DynamicResource BlueText}" Margin="0,0,7,0"/>
@@ -344,16 +350,22 @@
           <ItemsControl ItemsSource="{Binding Friends}" Focusable="False">
             <ItemsControl.ItemTemplate>
               <DataTemplate DataType="{x:Type vm:CharacterRow}">
-                <Button Cursor="Hand" Margin="0,0,0,4" ToolTip="Open on the Friends page"
+                <Button AutomationProperties.Name="{Binding FullName}" Cursor="Hand" Margin="0,0,0,4" ToolTip="Open on the Friends page" FocusVisualStyle="{x:Null}"
                         Command="{Binding DataContext.OpenFriendCommand, RelativeSource={RelativeSource AncestorType=Window}}" CommandParameter="{Binding}">
                   <Button.Template>
                     <ControlTemplate TargetType="Button">
-                      <Border x:Name="Bd" CornerRadius="8" Padding="6,5" Background="Transparent">
-                        <ContentPresenter/>
-                      </Border>
+                      <Grid>
+                        <Border x:Name="Bd" CornerRadius="8" Padding="6,5" Background="Transparent">
+                          <ContentPresenter/>
+                        </Border>
+                        <Border x:Name="Ring" Style="{StaticResource FocusRingBorder}" CornerRadius="8"/>
+                      </Grid>
                       <ControlTemplate.Triggers>
                         <Trigger Property="IsMouseOver" Value="True">
                           <Setter TargetName="Bd" Property="Background" Value="{DynamicResource Hover}"/>
+                        </Trigger>
+                        <Trigger Property="ui:FocusCue.Shown" Value="True">
+                          <Setter TargetName="Ring" Property="Visibility" Value="Visible"/>
                         </Trigger>
                       </ControlTemplate.Triggers>
                     </ControlTemplate>
