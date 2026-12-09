@@ -84,14 +84,20 @@ static partial class AddonInstaller
             if (fileName.Equals("Settings.lua", StringComparison.OrdinalIgnoreCase) || fileName.Equals(AddonPortraits.IndexFile, StringComparison.OrdinalIgnoreCase)) continue;
             var path = Path.Combine(target, fileName);
             if (!File.Exists(path)) return false;
-            if (!IsText(fileName))
+            var isToc = fileName.EndsWith(".toc", StringComparison.Ordinal);
+            if (!isToc)
             {
-                if (!File.ReadAllBytes(path).AsSpan().SequenceEqual(ReadBundledBytes(fileName))) return false;
-                continue;
+                // The same bytes are the same text, so an unchanged addon (~670 KB) is settled without
+                // decoding either copy to text. Text that differs only in its encoding (a byte order
+                // mark) still counts as the same, as before, by the text compare below.
+                var bytes = File.ReadAllBytes(path);
+                var bundledBytes = ReadBundledBytes(fileName);
+                if (bytes.AsSpan().SequenceEqual(bundledBytes)) continue;
+                if (!IsText(fileName)) return false;
             }
             var bundled = ReadBundled(fileName);
             var installed = File.ReadAllText(path);
-            if (fileName.EndsWith(".toc", StringComparison.Ordinal))
+            if (isToc)
             {
                 bundled = InterfaceLine().Replace(bundled, "", 1);
                 installed = InterfaceLine().Replace(installed, "", 1);
@@ -115,12 +121,26 @@ static partial class AddonInstaller
     // appUpdate: a newer app version, which the addon mentions in chat on the next login.
     // preset: which Sharing preset the settings match (or "custom"), for the addon window's choice.
     // flavor: the game, for the Sharing table's rows and what each preset sets (the addon's Sharing tab).
+    // The app writes it through ConfigStore.SaveAddonSettings, in the background; this one writes it
+    // at once (tests).
     public static void WriteSettings(string flavorDir, FlavorSettings s, IEnumerable<GameNote>? notes = null, bool hasWebhook = false,
         IReadOnlyDictionary<string, string>? friendNames = null, Version? appUpdate = null, string? preset = null,
         IReadOnlyDictionary<string, long>? friendNamesAt = null, GameFriendOrder? friendOrder = null, Flavor? flavor = null)
     {
-        var target = TargetDir(flavorDir);
-        if (!Directory.Exists(target)) return;
+        if (!Directory.Exists(TargetDir(flavorDir))) return;
+        var lua = SettingsLua(s, notes, hasWebhook, friendNames, appUpdate, preset, friendNamesAt, friendOrder, flavor);
+        var file = SettingsFile(flavorDir);
+        if (!File.Exists(file) || File.ReadAllText(file) != lua) Files.WriteAtomic(file, lua);
+    }
+
+    public static string SettingsFile(string flavorDir) => Path.Combine(TargetDir(flavorDir), "Settings.lua");
+
+    // Settings.lua's text. Only reads the settings, so it can be built on the UI thread (a consistent
+    // copy) and written elsewhere.
+    public static string SettingsLua(FlavorSettings s, IEnumerable<GameNote>? notes = null, bool hasWebhook = false,
+        IReadOnlyDictionary<string, string>? friendNames = null, Version? appUpdate = null, string? preset = null,
+        IReadOnlyDictionary<string, long>? friendNamesAt = null, GameFriendOrder? friendOrder = null, Flavor? flavor = null)
+    {
         static string B(bool v) => v ? "true" : "false";
         static string LuaSet(IEnumerable<string> keys) => string.Join(", ", keys.Select(k => $"{k} = true"));
         var shots = string.Join(", ", EventKinds.ShotKinds.Select(k => $"{k} = {B(s.Shoots(k))}"));
@@ -186,8 +206,7 @@ static partial class AddonInstaller
                       ? $"  friendOrder = {{ {string.Concat(order.Tags.Select(t => $"{LuaString(t)}, "))}}},\n  friendOrderAt = {order.At},\n"
                       : "")
                   + "}\n";
-        var file = Path.Combine(target, "Settings.lua");
-        if (!File.Exists(file) || File.ReadAllText(file) != lua) Files.WriteAtomic(file, lua);
+        return lua;
     }
 
     static string Posts(FlavorSettings s) => string.Join(", ", Moments.All.Select(m => $"{m.Key} = {(m.GetPost(s) ? "true" : "false")}"));

@@ -25,6 +25,9 @@
     <PublishReadyToRunComposite>false</PublishReadyToRunComposite>
     <DebugType>embedded</DebugType>
     <PublishTrimmed>false</PublishTrimmed>
+    <!-- LibraryImport (GameProcesses) writes its interop code at build time, and that code uses pointers.
+         The app's own code has no unsafe blocks. -->
+    <AllowUnsafeBlocks>true</AllowUnsafeBlocks>
   </PropertyGroup>
 
   <!-- The lite exe (-p:LiteBuild=true, released as WoWCharacterTracker-lite.exe): the same app without the

@@ -61,6 +61,12 @@ record DayTotals(string Guid, string Day, double IlvlStart, double Ilvl, long Mo
     public long FromAlts { get; init; }
 }
 
+// One event from a character's game calendar (the addon's calendar[guid].events, Calendar.lua).
+// Kind: invite, guild, announcement, community, holiday or reset. Starts and Ends in Unix seconds
+// (Ends 0 when the game gave none). Type: raid, dungeon, pvp or meeting, "" otherwise. Status: the
+// character's answer ("signedup", "tentative"...), "" when there is none.
+record CalendarEvent(string Guid, string Title, string Kind, long Starts, long Ends, string Type, string Status);
+
 // Everything read for one game tab: events, character snapshots, what each character carries, and
 // the XP each level needs on that client ([level] = XP).
 record TrackerData(List<Entry> Events, List<Snapshot> Characters)
@@ -78,6 +84,7 @@ record TrackerData(List<Entry> Events, List<Snapshot> Characters)
     public List<IncognitoWindow> Incognito { get; init; } = []; // stretches of incognito: nothing from them is posted (Shared.lua)
     public List<DayTotals> Today { get; init; } = []; // each character's day so far (Today.lua)
     public List<DayTotals> Days { get; init; } = [];  // finished days, the last 8 per character (Today.lua days), for the Stats page
+    public List<CalendarEvent> Calendar { get; init; } = []; // what's coming up in each character's game calendar (Calendar.lua)
     public long CleanedAt { get; init; } // the newest Data page cleanup the addon has done (Cleanup.lua); merged: the oldest of all accounts
 
     public static TrackerData Empty { get; } = new([], []);

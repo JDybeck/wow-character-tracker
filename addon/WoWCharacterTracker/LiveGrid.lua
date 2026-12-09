@@ -11,7 +11,7 @@ local SHORT = {
   boss = "b", instance = "I", item = "m", itemId = "M", quality = "q", gold = "G", killer = "K",
   mount = "w", bought = "B", shot = "S", group = "P", groupSize = "Z", money = "N", crests = "R",
   maxLevel = "X", guild = "U", surname = "L", opponent = "O", fled = "F", rating = "T", step = "H", bracket = "D", talentExport = "J", talentCalc = "Q", region = "A", lost = "Y", opponentInfo = "V", keystone = "W", zoneType = "f",
-  mplusScore = "j", pvpRatings = "pr", faction = "fa", spellId = "sp", keyLevel = "kl", upgrades = "ku", profession = "pf", boe = "be", mat = "mt", askedKind = "ak", midBoss = "mb", run = "rn", bosses = "bs", drops = "dr", cleared = "cl", achievement = "an", achievementId = "ai", reputation = "rp", factionId = "fi", renown = "rr", quest = "qn", sell = "sv", bag = "sb", extras = "ex", pvp = "pv", -- single letters are used up, so new keys get two
+  mplusScore = "j", pvpRatings = "pr", faction = "fa", spellId = "sp", keyLevel = "kl", upgrades = "ku", profession = "pf", boe = "be", mat = "mt", askedKind = "ak", midBoss = "mb", run = "rn", bosses = "bs", drops = "dr", cleared = "cl", achievement = "an", achievementId = "ai", reputation = "rp", factionId = "fi", renown = "rr", quest = "qn", sell = "sv", bag = "sb", extras = "ex", extraIds = "ei", pvp = "pv", -- single letters are used up, so new keys get two
 }
 
 -- Too long for the data grid; these only reach the app through the saved file. (The talent
@@ -446,7 +446,7 @@ end
 
 -- How long to wait before a normal screenshot, so the moment is on screen (the ding glow, the
 -- boss corpse, the death screen).
-local SHOT_DELAY = { level = 1.0, boss = 1.5, keyrun = 2.0, loot = 0.3, mount = 0.5, death = 0.2, died = 0.2 }
+local SHOT_DELAY = { level = 1.0, boss = 1.5, keyrun = 2.0, loot = 0.3, mount = 0.5, death = 0.2, died = 0.2, pvpdied = 0.2 }
 
 -- Will the app post this event? Settings.lua carries the app's "What gets posted" choices, so
 -- the addon only sends events live (and screenshots them) when they'll actually be posted.
@@ -485,9 +485,20 @@ local function wanted(e)
 end
 ns.wanted = wanted -- the app's tests check it against FlavorSettings.Wants
 
-local function wantsScreenshot(kind)
+-- The screenshot box an event goes by: its kind, but a PvP death has its own box ("pvpdied", the
+-- app's Moments.ShotOf). Settings from an app before that have no pvpdied: those go by "died" still.
+local function shotKind(e)
+  if e.kind == "died" and e.pvp then
+    local s = ns.setting("screenshot")
+    if s and s.pvpdied ~= nil then return "pvpdied" end
+  end
+  return e.kind
+end
+ns.shotKind = shotKind -- the app's tests check it against Moments.ShotOf
+
+local function wantsScreenshot(e)
   local s = ns.setting("screenshot")
-  return s and s[kind] and type(Screenshot) == "function"
+  return s and s[shotKind(e)] and type(Screenshot) == "function"
 end
 
 -- Loot right after a boss kill (or another drop) uses the picture already on its way: one still
@@ -515,7 +526,7 @@ function ns.addEvent(e)
   if ns.announce then ns.announce(e) end -- guild/group chat (Announce.lua)
   if ns.friendMoment then ns.friendMoment(e) end -- to friends within seconds (Friends.lua)
   local posted = wanted(e)
-  local shot = posted and wantsScreenshot(e.kind)
+  local shot = posted and wantsScreenshot(e)
   if shot then e.shot = true end
   ns.sendLive(e)
   if shot and not sharedShot(e.kind) then

@@ -15,7 +15,7 @@
       <Border Background="{DynamicResource CardHeader}" BorderBrush="{DynamicResource Line}" BorderThickness="0,0,0,1"
               CornerRadius="12,12,0,0" Padding="16,12">
         <StackPanel Orientation="Horizontal">
-          <TextBlock Style="{StaticResource Icon}" Text="&#xE756;" Foreground="{StaticResource Muted}" FontSize="13" Margin="0,0,8,0"/>
+          <TextBlock Style="{StaticResource Icon}" Text="&#xE756;" Foreground="{StaticResource Muted}" FontSize="{StaticResource FontBody}" Margin="0,0,8,0"/>
           <TextBlock Style="{StaticResource ColumnHeader}" Text="CONSOLE"/>
         </StackPanel>
       </Border>
@@ -34,8 +34,8 @@
                 <ColumnDefinition Width="Auto"/>
                 <ColumnDefinition Width="*"/>
               </Grid.ColumnDefinitions>
-              <TextBlock Text="{Binding TimeText}" FontFamily="{StaticResource Mono}" FontSize="11" Foreground="{StaticResource Dim}" Margin="0,0,8,0"/>
-              <TextBlock x:Name="Msg" Grid.Column="1" Text="{Binding Text}" FontFamily="{StaticResource Mono}" FontSize="11"
+              <TextBlock Text="{Binding TimeText}" FontFamily="{StaticResource Mono}" FontSize="{StaticResource FontCaption}" Foreground="{StaticResource Dim}" Margin="0,0,8,0"/>
+              <TextBlock x:Name="Msg" Grid.Column="1" Text="{Binding Text}" FontFamily="{StaticResource Mono}" FontSize="{StaticResource FontCaption}"
                          Foreground="{StaticResource InfoText}" TextWrapping="Wrap"/>
             </Grid>
             <DataTemplate.Triggers>

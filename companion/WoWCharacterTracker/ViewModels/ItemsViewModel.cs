@@ -167,7 +167,7 @@ sealed class ItemsViewModel : Observable
             if (rows.Count == 0) continue;
             // When each character's bags were last saved (and where), so it's clear how fresh this is.
             var saved = realm.Select(c => (c, Text: CharacterGear.SavedTextOf(c.Inventory))).Where(x => x.Text.Length > 0)
-                .Select(x => new ItemPlace(x.c.FullName, x.c.ClassBrush, x.Text)).ToList();
+                .Select(x => new ItemPlace(x.c.FullName, x.c.ClassTextBrush, x.Text)).ToList();
             built.Add(new ItemGroup(new ItemHeader(realm.Key,$"{Format.Count(rows.Count, "item")}, {Format.Count(realm.Count(), "character")}", saved), rows));
         }
         groups = built;
@@ -191,7 +191,7 @@ sealed class ItemsViewModel : Observable
             if (Count("equipped") > 0) parts.Add("equipped");
             if (Count("bags") is var bags and > 0) parts.Add($"bags {bags}");
             if (Count("bank") is var bank and > 0) parts.Add($"bank {bank}");
-            return new ItemPlace(c.Key.FullName, c.Key.ClassBrush, string.Join(", ", parts));
+            return new ItemPlace(c.Key.FullName, c.Key.ClassTextBrush, string.Join(", ", parts));
         })
         .ToList();
 }
@@ -209,4 +209,4 @@ sealed record ItemRow(ItemInfo Info, int Total, IReadOnlyList<ItemPlace> Places)
     public string TotalText => Total > 1 ? $"x{Total}" : "";
 }
 
-sealed record ItemPlace(string Character, SolidColorBrush Brush, string Where);
+sealed record ItemPlace(string Character, SolidColorBrush TextBrush, string Where);

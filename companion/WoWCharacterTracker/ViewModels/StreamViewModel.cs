@@ -80,7 +80,7 @@ sealed class StreamViewModel : Observable
         {
             if (main.Config.StreamAllowLan == value) return;
             main.Config.StreamAllowLan = value;
-            main.Config.Save();
+            main.SaveConfig();
             Restart();
         }
     }
@@ -102,7 +102,7 @@ sealed class StreamViewModel : Observable
         {
             if (main.Config.StreamEnabled == value) return;
             main.Config.StreamEnabled = value;
-            main.Config.Save();
+            main.SaveConfig();
             Apply();
             Raise(nameof(Enabled));
         }
@@ -111,7 +111,7 @@ sealed class StreamViewModel : Observable
     public bool PanelOpen
     {
         get => Options.PanelOpen;
-        set { Options.PanelOpen = value; main.Config.Save(); Raise(nameof(PanelOpen)); }
+        set { Options.PanelOpen = value; main.SaveConfig(); Raise(nameof(PanelOpen)); }
     }
 
     // --- how it looks and what it shows ---
@@ -353,7 +353,7 @@ sealed class StreamViewModel : Observable
         snapshot = StreamSnapshot.Latest(latest.Values, DateTimeOffset.Now, Options, Item);
         LookUpItems();
         server.Snapshot = snapshot;
-        StreamFiles.Write(snapshot);
+        StreamFiles.Write(snapshot); // only hands the texts over: the writing happens off the UI thread
     }
 
     // The highlights' items (loot, mounts) as Wowhead knows them, for their icons and quality, from
@@ -412,7 +412,13 @@ sealed class StreamViewModel : Observable
         else Log.Warn("The clipboard was busy, so the overlay address wasn't copied. Try again.");
     }
 
-    public void Shutdown() => server?.Dispose();
+    // The last refresh's text files are still being written in the background: let them finish, so
+    // OBS shows where the session ended (2 s at most, quitting never hangs on a stuck disk).
+    public void Shutdown()
+    {
+        server?.Dispose();
+        StreamFiles.Flush();
+    }
 
     internal static StreamCharacter Character(CharacterRow r, Flavor flavor) => new(
         r.Guid, r.FullName, flavor.Name, r.Level, r.ClassName,

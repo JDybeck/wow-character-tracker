@@ -13,7 +13,7 @@ static class StartMenu
     public static void Apply()
     {
         // Tests and development builds (a folder of dlls) never get one.
-        if (Config.IsTest || !Updater.CanInstall || Environment.ProcessPath is not { } exe) return;
+        if (ConfigStore.IsTest || !Updater.CanInstall || Environment.ProcessPath is not { } exe) return;
         try
         {
             // The shell's own ShellLink object writes .lnk files (no `dynamic`, so the exe doesn't need Microsoft.CSharp).
@@ -42,7 +42,7 @@ static class StartMenu
     // Start menu) until it's told the icon changed. Called after an update (--updated).
     public static void RefreshIcon()
     {
-        if (Config.IsTest || Environment.ProcessPath is not { } exe) return;
+        if (ConfigStore.IsTest || Environment.ProcessPath is not { } exe) return;
         SHChangeNotify(SHCNE_UPDATEITEM, SHCNF_PATHW, exe, IntPtr.Zero);
         if (File.Exists(ShortcutPath)) SHChangeNotify(SHCNE_UPDATEITEM, SHCNF_PATHW, ShortcutPath, IntPtr.Zero);
         SHChangeNotify(SHCNE_ASSOCCHANGED, 0, null, IntPtr.Zero);

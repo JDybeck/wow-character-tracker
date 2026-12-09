@@ -15,7 +15,8 @@ public class LiveGridTests(ITestOutputHelper output)
 
     // The addon's toBits: magic (0xC9 now, 0xC8 before batching), 2-byte length, payload, 2-byte sum;
     // then the cells (black = 1) with the clock row and column, mirrored for the right and bottom corners.
-    static byte[] Shot(string payload, string corner, int quality = 90, int width = 1280, int height = 720, int magic = 0xC9)
+    // A JPEG like the game writes by default, or a PNG (its other screenshot format).
+    internal static byte[] Shot(string payload, string corner, int quality = 90, int width = 1280, int height = 720, int magic = 0xC9, bool png = false)
     {
         var data = Encoding.UTF8.GetBytes(payload);
         var bytes = new List<int> { magic, data.Length / 256, data.Length % 256 };
@@ -45,7 +46,7 @@ public class LiveGridTests(ITestOutputHelper output)
             }
         }
         var src = BitmapSource.Create(width, height, 96, 96, PixelFormats.Bgra32, null, px, width * 4);
-        var enc = new JpegBitmapEncoder { QualityLevel = quality };
+        BitmapEncoder enc = png ? new PngBitmapEncoder() : new JpegBitmapEncoder { QualityLevel = quality };
         enc.Frames.Add(BitmapFrame.Create(src));
         using var ms = new MemoryStream();
         enc.Save(ms);

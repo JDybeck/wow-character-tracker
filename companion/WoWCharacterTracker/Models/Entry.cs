@@ -86,6 +86,8 @@ record Entry
     public string Bag { get; init; } = "";
     public string Extras { get; init; } = "";
     public IReadOnlyList<string> ExtraList => Extras.Length == 0 ? [] : Extras.Split('^');
+    // The bonus items' ids, in the same order as Extras ("12363^8846"), for links; empty from older addons.
+    public string ExtraIds { get; init; } = "";
     public bool Boe { get; init; }               // loot: binds when equipped (from 0.29.0; older loot reads as not)
     public bool Mat { get; init; }               // loot: can't be worn, so legendary doesn't mean always posted (from 0.30.0; older loot reads as gear)
     // On the tab's followed list. Not from the addon: the app marks it from the list as it is now
@@ -197,6 +199,7 @@ record Entry
             Quest = s("quest"),
             Bag = s("bag"),
             Extras = s("extras"),
+            ExtraIds = s("extraIds"),
             Boe = s("boe") is "true" or "1",
             Mat = s("mat") is "true" or "1",
             AskedKind = s("askedKind"),

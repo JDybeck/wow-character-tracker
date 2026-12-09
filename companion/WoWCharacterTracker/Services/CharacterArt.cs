@@ -29,12 +29,13 @@ static class CharacterArt
     // On Forever the addon shows your character's own portrait in its check-in shot after login, and
     // the app keeps it here (<data dir>\portraits\<guid>.png). Only used in the app: Discord needs a
     // web address for pictures.
-    internal static string PortraitPath(string guid) => Path.Combine(Config.Dir, "portraits", string.Concat(guid.Split(Path.GetInvalidFileNameChars())) + ".png");
+    internal static string PortraitPath(string guid) => Path.Combine(ConfigStore.Dir, "portraits", string.Concat(guid.Split(Path.GetInvalidFileNameChars())) + ".png");
 
     public static string? LocalPortrait(string guid) => File.Exists(PortraitPath(guid)) ? PortraitPath(guid) : null;
 
     // One file per character, replaced by each new check-in (Files.WriteAtomic, so the app never reads
-    // half a picture and no older copies pile up).
+    // half a picture and no older copies pile up). The only writer of portrait files, so it tells
+    // ImageCache, which then reads the new one instead of checking every file's date per binding.
     public static void SavePortrait(string guid, byte[] png)
     {
         var path = PortraitPath(guid);
@@ -44,6 +45,15 @@ static class CharacterArt
             Files.WriteAtomic(path, png);
         }
         catch (Exception ex) when (ex is IOException or UnauthorizedAccessException) { }
+        finally { ImageCache.Forget(path); }
+    }
+
+    // A character the app forgets (Data page cleanup, stress test characters): its picture goes too.
+    public static void DeletePortrait(string guid)
+    {
+        var path = PortraitPath(guid);
+        Files.TryDelete(path);
+        ImageCache.Forget(path);
     }
 
     internal static async Task<bool> ExistsAsync(string url)

@@ -39,7 +39,7 @@ sealed class FlavorViewModel : Observable
         AddonStep = new SetupItem("Addon")
         {
             Detail = "Waiting for the game folder",
-            ActionCommand = new RelayCommand(_ => SetUpAddon(force: true)),
+            ActionCommand = new RelayCommand(_ => _ = InstallAddonAsync()),
             Headline = $"Install the addon for {flavor.Name}",
             Why = "The addon notices your dings, kills, loot and mounts in game and hands them to the app. Nothing is written to the game folder until you click Install.",
             Icon = "",
@@ -50,7 +50,7 @@ sealed class FlavorViewModel : Observable
         Items = new ItemsViewModel(Lookup.Item);
         Home = new HomeViewModel(flavor, Lookup);
         FollowedItems = new FollowedItemsViewModel(flavor, Lookup, () => Settings, FollowedChanged);
-        Friends = new FriendsViewModel(flavor, Lookup, main.Config, () => Settings, AddonSettingsChanged, main.Config.Save);
+        Friends = new FriendsViewModel(flavor, Lookup, main.Config, () => Settings, AddonSettingsChanged, main.SaveConfig);
         Friends.OrderChanged += main.SetFriendOrder; // dragged: every tab and every game's addon
         Friends.RowsShown += ShowProfessions;
         // Retail characters are filtered by realm, Forever ones by ruleset (hardcore, self-found...).
@@ -63,7 +63,7 @@ sealed class FlavorViewModel : Observable
     // shown if the game is running.
     void AddonSettingsChanged()
     {
-        main.Config.Save();
+        main.SaveConfig();
         WriteAddonSettings();
         HintReload();
     }
@@ -75,7 +75,8 @@ sealed class FlavorViewModel : Observable
     bool reloadNeeded;
     public bool ReloadNeeded { get => reloadNeeded; set => Set(ref reloadNeeded, value); }
     DateTime settingsWrittenAt;
-    public ICommand DismissReloadCommand => new RelayCommand(_ => ReloadNeeded = false);
+    ICommand? dismissReload;
+    public ICommand DismissReloadCommand => dismissReload ??= new RelayCommand(_ => ReloadNeeded = false);
 
     void HintReload()
     {
@@ -106,19 +107,13 @@ sealed class FlavorViewModel : Observable
         catch (Exception ex) when (ex is IOException or UnauthorizedAccessException) { return DateTime.MinValue; }
     }
 
+    // Built here (a consistent copy of the settings), written in the background (ConfigStore).
     public void WriteAddonSettings()
     {
         if (flavorDir is null) return;
-        try
-        {
-            AddonInstaller.WriteSettings(flavorDir, Settings, main.Config.Notes(), main.Config.ActiveWebhooks(Flavor).Count > 0, main.Config.FriendNicknames, main.Updates.Available,
-                SharingPresets.Detect(Settings, Flavor), main.Config.FriendNicknamesAt,
-                new GameFriendOrder(main.Config.FriendOrder, main.Config.FriendOrderAt), Flavor);
-        }
-        catch (Exception ex) when (ex is IOException or UnauthorizedAccessException)
-        {
-            Log.Warn($"[{Name}] Couldn't save the screenshot settings for the addon: {ex.Message}");
-        }
+        main.Store.SaveAddonSettings(flavorDir, AddonInstaller.SettingsLua(Settings, main.Config.Notes(), main.Config.ActiveWebhooks(Flavor).Count > 0,
+            main.Config.FriendNicknames, main.Updates.Available, SharingPresets.Detect(Settings, Flavor), main.Config.FriendNicknamesAt,
+            new GameFriendOrder(main.Config.FriendOrder, main.Config.FriendOrderAt), Flavor), Name);
     }
 
     // The addon window's portraits (AddonPortraits): your characters, newest first, then your
@@ -148,12 +143,19 @@ sealed class FlavorViewModel : Observable
                 .Take(AddonPortraits.SlotCount)
                 .Select(r => (r.Picture, r.IsFriend, Standard: standard.Contains(r.Guid), r.ArmorySd))
                 .ToList();
-            var pictures = new List<(string Guid, byte[] Tga)>();
+            var sources = new List<(string Guid, string Source, long Stamp)>();
             foreach (var c in who)
                 if (await CharacterPicture.ShownAsync(Flavor, c.Picture, c.IsFriend, c.Standard, c.ArmorySd) is { } source
-                    && await AddonPortraits.ConvertAsync(source) is { } tga)
-                    pictures.Add((c.Picture.Guid, tga));
-            var made = await Task.Run(() => AddonPortraits.Write(dir, pictures));
+                    && AddonPortraits.StampOf(source) is { } stamp)
+                    sources.Add((c.Picture.Guid, source, stamp));
+            // The same characters with the same pictures as last time (most syncs): nothing to convert or write.
+            var input = AddonPortraits.InputOf(sources);
+            if (AddonPortraits.Unchanged(dir, input)) return;
+            var pictures = new List<(string Guid, byte[] Tga)>();
+            foreach (var (guid, source, _) in sources)
+                if (await AddonPortraits.ConvertAsync(source) is { } tga) pictures.Add((guid, tga));
+            // A picture that couldn't be had (a download that failed) is tried again next time.
+            var made = await Task.Run(() => AddonPortraits.Write(dir, pictures, pictures.Count == sources.Count ? input : ""));
             if (made && Wow.IsRunning(dir))
                 Log.Info($"[{Name}] Characters' portraits are ready for the addon window. Exit the game fully and start it again once to see them (after that, new ones show on /reload).");
         }
@@ -189,7 +191,8 @@ sealed class FlavorViewModel : Observable
     public IReadOnlyList<SetupItem> Steps => [FolderStep, AddonStep, DiscordStep];
     // Without a game folder, or with the addon missing, the app can't track anything: that check gets
     // the big card over the pages (Views/SetupCard), the folder first since the addon goes into it.
-    public SetupItem? Blocker => !FolderStep.Ok ? FolderStep : !AddonStep.Ok ? AddonStep : null;
+    // Not while the start check still runs (Starting).
+    public SetupItem? Blocker => Starting ? null : !FolderStep.Ok ? FolderStep : !AddonStep.Ok ? AddonStep : null;
     // The other checks that need something done (Discord): the setup bar spells these out, all fine is
     // one quiet line. The ones with a big card (a Headline) only show as chips there.
     public IReadOnlyList<SetupItem> SetupProblems => Steps.Where(s => !s.Ok && s.Headline is null).ToList();
@@ -297,7 +300,7 @@ sealed class FlavorViewModel : Observable
     {
         if (!SharingPresets.TakeInGame(Settings, Flavor, game, out var applied)) return;
         if (applied is not null) Log.Info($"[{Name}] Sharing set to {applied} in game.");
-        main.Config.Save();
+        main.SaveConfig();
         WriteAddonSettings();
         RefreshAskSeconds();
         SharingChanged();
@@ -326,8 +329,9 @@ sealed class FlavorViewModel : Observable
 
     string? pendingPreset;
     public bool ConfirmPreset => pendingPreset is not null;
-    public ICommand ConfirmPresetCommand => new RelayCommand(_ => { if (pendingPreset is { } key) ApplyPreset(key); });
-    public ICommand CancelPresetCommand => new RelayCommand(_ => { pendingPreset = null; PresetChanged(); });
+    ICommand? confirmPreset, cancelPreset;
+    public ICommand ConfirmPresetCommand => confirmPreset ??= new RelayCommand(_ => { if (pendingPreset is { } key) ApplyPreset(key); });
+    public ICommand CancelPresetCommand => cancelPreset ??= new RelayCommand(_ => { pendingPreset = null; PresetChanged(); });
 
     void PickPreset(string key)
     {
@@ -371,15 +375,18 @@ sealed class FlavorViewModel : Observable
     }
     public bool DiscordOpen => openPlace == "discord";
     public bool StreamOpen => openPlace == "stream";
-    public ICommand TogglePlaceCommand => new RelayCommand(p => OpenPlace = OpenPlace == (string)p! ? "" : (string)p!);
+    ICommand? togglePlace;
+    public ICommand TogglePlaceCommand => togglePlace ??= new RelayCommand(p => OpenPlace = OpenPlace == (string)p! ? "" : (string)p!);
 
     // The Sharing page's fold: the table opens by itself when the choices are custom (Advanced is always open).
     bool? showCustomize;
     public bool ShowCustomize { get => showCustomize ??= IsCustom; set { showCustomize = value; Raise(nameof(ShowCustomize)); } }
-    public ICommand ToggleCustomizeCommand => new RelayCommand(_ => ShowCustomize = !ShowCustomize);
+    ICommand? toggleCustomize;
+    public ICommand ToggleCustomizeCommand => toggleCustomize ??= new RelayCommand(_ => ShowCustomize = !ShowCustomize);
 
     // Opens the kept event screenshots (EventShots) in Explorer, made first if none are kept yet.
-    public ICommand OpenShotsCommand => new RelayCommand(_ =>
+    ICommand? openShots;
+    public ICommand OpenShotsCommand => openShots ??= new RelayCommand(_ =>
     {
         if (flavorDir is null) return;
         var dir = EventShots.Dir(flavorDir);
@@ -429,7 +436,7 @@ sealed class FlavorViewModel : Observable
         set
         {
             Settings.DiscordPaused = !value;
-            main.Config.Save();
+            main.SaveConfig();
             Raise(nameof(DiscordOn));
             Log.Info(value ? $"[{Name}] Posting to Discord again." : $"[{Name}] Discord posts paused. What happens meanwhile won't be posted later.");
         }
@@ -446,7 +453,7 @@ sealed class FlavorViewModel : Observable
         {
             Settings.PostRecap = value;
             if (value) SkipToNextRecap();
-            main.Config.Save();
+            main.SaveConfig();
             Raise(nameof(PostRecap));
             Raise(nameof(RecapText));
         }
@@ -472,7 +479,7 @@ sealed class FlavorViewModel : Observable
         {
             Settings.RecapDay = d;
             SkipToNextRecap();
-            main.Config.Save();
+            main.SaveConfig();
             foreach (var c in RecapDays) c.Refresh();
             Raise(nameof(RecapText));
         }))];
@@ -503,7 +510,7 @@ sealed class FlavorViewModel : Observable
         if (await PostRecapAsync(slot) is not false)
         {
             Settings.RecapSentAt = slot.ToUnixTimeSeconds();
-            main.Config.Save();
+            main.SaveConfig();
         }
     }
 
@@ -618,7 +625,7 @@ sealed class FlavorViewModel : Observable
     void SetNameStyle(string style)
     {
         Settings.NameStyle = style;
-        main.Config.Save();
+        main.SaveConfig();
         Raise(nameof(NameFull)); Raise(nameof(NameFirst)); Raise(nameof(NameLast));
     }
 
@@ -716,8 +723,9 @@ sealed class FlavorViewModel : Observable
     public bool TrackThis { get => IsOn; set { if (value) TurnOn(); else TurnOff(); } }
     public bool CanToggle => IsOff || main.FlavorTabs.Any(t => t != this && t.IsOn);
 
-    public ICommand TurnOnCommand => new RelayCommand(_ => TurnOn());
-    public ICommand RemoveAddonCommand => new RelayCommand(_ => RemoveAddon());
+    ICommand? turnOn, removeAddon;
+    public ICommand TurnOnCommand => turnOn ??= new RelayCommand(_ => TurnOn());
+    public ICommand RemoveAddonCommand => removeAddon ??= new RelayCommand(_ => RemoveAddon());
 
     // The game is off but the addon is still in its AddOns folder (from before), so it still saves
     // data and takes instant-post shots in game. Only checked where the folder is already known.
@@ -728,7 +736,9 @@ sealed class FlavorViewModel : Observable
     {
         if (IsOff || !CanToggle) return;
         main.Config.TurnedOff.Add(Flavor.Key);
-        main.Config.Save();
+        main.SaveConfig();
+        setupRun++; // a folder check still running is dropped
+        Starting = false;
         tracker?.Dispose();
         tracker = null;
         flavorDir = null;
@@ -744,10 +754,10 @@ sealed class FlavorViewModel : Observable
     {
         if (IsOn) return;
         main.Config.TurnedOff.Remove(Flavor.Key);
-        main.Config.Save();
+        main.SaveConfig();
         Log.Info($"[{Name}] Turned on.");
         Toggled();
-        Start();
+        _ = StartAsync();
     }
 
     void RemoveAddon()
@@ -755,6 +765,7 @@ sealed class FlavorViewModel : Observable
         if (Settings.Path is not { } path) return;
         try
         {
+            main.Store.Flush(); // so no Settings.lua write is still going in the folder being deleted
             AddonInstaller.Remove(path);
             Log.Success($"[{Name}] Removed the addon from {AddonInstaller.TargetDir(path)}. The data it saved stays in the game's WTF folder.");
             if (Wow.IsRunning(path)) Log.Warn($"[{Name}] The game is running: it keeps the addon loaded until you exit it.");
@@ -777,25 +788,51 @@ sealed class FlavorViewModel : Observable
         Raise(nameof(IsOn)); Raise(nameof(IsOff)); Raise(nameof(TrackThis)); Raise(nameof(CanToggle)); Raise(nameof(AddonLeftInstalled));
     }
 
-    public void Start()
+    // Finds the game folder and checks the addon there, on the pool (AddonSetup). On the UI thread
+    // this held up the first frame: the game's build files and the addon's ~40 files (~670 KB) read
+    // and compared, per game. The tab says "Looking for the game..." meanwhile, without the big setup
+    // card, and fills in when it's done.
+    public Task StartAsync()
     {
         if (IsOff)
         {
             StatusText = $"{Name} is turned off";
-            return;
+            return Task.CompletedTask;
         }
-        var saved = Wow.IsFlavorDir(Settings.Path) ? Settings.Path : null;
-        var path = saved is not null ? Wow.NewestFolder(saved, Flavor) : Wow.Detect(Flavor);
-        if (path is null)
+        Starting = true;
+        var saved = Settings.Path;
+        return SetUpAsync(() => AddonSetup.Start(Flavor, saved, main.Store.Flush), UseFolder);
+    }
+
+    // Bumped by every folder check, by turning the game off and by quitting: a check that finishes
+    // after one of those is dropped, so a folder picked meanwhile isn't swapped back. UI thread only.
+    int setupRun;
+
+    async Task SetUpAsync(Func<AddonSetupStatus> check, Action<AddonSetupStatus> show)
+    {
+        var run = ++setupRun;
+        try
         {
-            ShowFolderMissing();
-            Log.Warn($"[{Name}] Couldn't find the game folder. Click Browse and pick your World of Warcraft folder, or the {Wow.FolderHint(Flavor)} folder inside it.");
-            return;
+            var status = await Task.Run(check);
+            if (run == setupRun && IsOn) show(status);
         }
-        // Moved on from a beta folder: the addon goes along when it was installed there (the user said yes once already).
-        var moved = saved is not null && path != saved;
-        if (moved) Log.Info($"[{Name}] Found {Path.GetFileName(path)} next to {Path.GetFileName(saved)}, using it from now on.");
-        UseFolder(path, installAddon: moved && AddonInstaller.InstalledVersion(saved!) is not null);
+        catch (Exception ex)
+        {
+            Log.Error("Something went wrong: " + ex.Message); // what the crash handler said when this ran on the UI thread
+        }
+        finally
+        {
+            if (run == setupRun) Starting = false;
+        }
+    }
+
+    // The first check is still running: the big setup card waits for it (Blocker), so it doesn't
+    // flash "Choose your folder" at every start before the folder is found.
+    bool starting;
+    bool Starting
+    {
+        get => starting;
+        set { if (starting != value) { starting = value; Raise(nameof(Blocker)); } }
     }
 
     // On an older folder for this game (Forever's beta, which is over): a banner on every tab says so
@@ -833,16 +870,26 @@ sealed class FlavorViewModel : Observable
             if (flavorDir is null) FolderStep.Detail = problem ?? FolderStep.Detail;
             return;
         }
-        UseFolder(path);
+        _ = SetUpAsync(() => AddonSetup.Check(path, force: false, main.Store.Flush), UseFolder);
     }
 
-    void UseFolder(string path, bool installAddon = false)
+    // The folder check's result: the folder and its addon in the setup checks and the console, then
+    // the tracker on it.
+    void UseFolder(AddonSetupStatus status)
     {
+        if (status.Folder is not { } path)
+        {
+            ShowFolderMissing();
+            Log.Warn($"[{Name}] Couldn't find the game folder. Click Browse and pick your World of Warcraft folder, or the {Wow.FolderHint(Flavor)} folder inside it.");
+            return;
+        }
+        if (status.MovedFrom is { } saved) Log.Info($"[{Name}] Found {Path.GetFileName(path)} next to {Path.GetFileName(saved)}, using it from now on.");
+
         flavorDir = path;
         if (Settings.Path != path)
         {
             Settings.Path = path;
-            main.Config.Save();
+            main.SaveConfig();
         }
 
         OldFolderNote = null;
@@ -852,14 +899,13 @@ sealed class FlavorViewModel : Observable
             Log.Warn($"[{Name}] {OldFolderNote}");
         }
 
-        var version = Wow.ClientVersion(path);
-        var product = Wow.Product(path);
+        var (version, product) = (status.Build.Version, status.Build.Product);
         FolderStep.Ok = true;
         FolderStep.ActionText = "Change";
         FolderStep.Detail = version is null ? path : $"{version} ({product}) in {Path.GetFileName(path)}";
         Log.Success($"[{Name}] Game folder: {path}" + (version is null ? "" : $", version {version} ({product})."));
 
-        SetUpAddon(force: installAddon && AddonInstaller.InstalledVersion(path) is null);
+        ShowAddon(status);
 
         tracker?.Dispose();
         tracker = new Tracker(Flavor, path, () => main.Config.ActiveWebhooks(Flavor), () => Settings,
@@ -889,68 +935,62 @@ sealed class FlavorViewModel : Observable
         CommandManager.InvalidateRequerySuggested();
     }
 
-    // Installs the addon when the user clicks Install in the setup checks (force), since that adds
-    // something to their game folder. An installed addon that's older than the one in this app, or the
-    // same version with other files (an app update that changed the addon without raising its version),
-    // is replaced right away, so the game always runs this app's addon. Also keeps the interface number
-    // in step with game patches, so the game doesn't call it out of date.
-    void SetUpAddon(bool force)
+    // Install (or Retry) clicked in the setup checks: that adds something to the game folder, so
+    // it's only done on a click. The copy runs on the pool like the start check.
+    async Task InstallAddonAsync()
     {
-        if (flavorDir is null) return;
-        var installed = AddonInstaller.InstalledVersion(flavorDir);
-        var bundled = AddonInstaller.BundledVersion;
-        var interfaceVersion = Wow.InterfaceVersion(flavorDir);
-
+        if (flavorDir is not { } path) return;
+        var run = setupRun; // a folder picked meanwhile wins
         try
         {
-            var compare = force ? -1 : AddonInstaller.Compare(installed, bundled);
-            var refresh = compare == 0 && !AddonInstaller.MatchesBundled(flavorDir);
-            switch (refresh ? -1 : compare)
-            {
-                case null: // not installed: waits for the user's click
-                    AddonStep.Set(ok: false, "Not installed in this game folder yet", action: "Install");
-                    Log.Info($"[{Name}] The addon isn't installed in this game folder yet. Click Install next to Addon in the setup checks to add it.");
-                    return;
-
-                case > 0: // newer than this app's (a test build, or later an addon site's update): left alone
-                    KeepInterfaceCurrent(installed!, interfaceVersion);
-                    AddonStep.Set(ok: true, $"v{installed} installed (newer than this app's v{bundled})");
-                    break;
-
-                case 0:
-                    KeepInterfaceCurrent(installed!, interfaceVersion);
-                    AddonStep.Set(ok: true, $"v{bundled} installed. Type /wct test in game to check instant posting");
-                    break;
-
-                default: // older, the same version with other files, or the user clicked
-                    AddonInstaller.Install(flavorDir, interfaceVersion);
-                    Log.Success($"[{Name}] " + (installed is null ? $"Installed the addon (v{bundled})."
-                        : refresh ? $"Refreshed the addon (v{bundled}) with this app's copy." : $"Updated the addon to v{bundled}."));
-                    if (Wow.IsRunning(flavorDir))
-                        Log.Warn(installed is null
-                            ? $"[{Name}] The game is running: exit it fully and start it again so it finds the new addon."
-                            : $"[{Name}] The game is running: type /reload in game to load the new addon version.");
-                    AddonStep.Set(ok: true, $"v{bundled} installed. Type /wct test in game to check instant posting");
-                    break;
-            }
-            WriteAddonSettings(); // installing puts the default Settings.lua back
+            var status = await Task.Run(() => AddonSetup.Check(path, force: true, main.Store.Flush));
+            if (run == setupRun && flavorDir == path && IsOn) ShowAddon(status);
         }
-        catch (UnauthorizedAccessException)
-        {
-            AddonStep.Set(ok: false, "Windows blocked writing to the AddOns folder", action: "Retry");
-            Log.Error($"[{Name}] Couldn't write to {Wow.AddOnsDir(flavorDir)}. Right-click the app and pick Run as administrator once, then it works normally.");
-        }
+        catch (Exception ex) { Log.Error("Something went wrong: " + ex.Message); }
     }
 
-    void KeepInterfaceCurrent(string installed, int? interfaceVersion)
+    // The addon's line in the setup checks and the console for a check's result.
+    void ShowAddon(AddonSetupStatus s)
     {
-        if (flavorDir is null || interfaceVersion is not int v || AddonInstaller.InstalledInterface(flavorDir) == v.ToString()) return;
-        try
+        var (installed, bundled, path) = (s.Installed, s.Bundled, s.Folder!);
+        switch (s.State)
         {
-            AddonInstaller.SetInterface(flavorDir, v);
-            Log.Info($"[{Name}] Marked the addon (v{installed}) as made for game version {v}, so the game loads it.");
+            case AddonState.NotInstalled:
+                AddonStep.Set(ok: false, "Not installed in this game folder yet", action: "Install");
+                Log.Info($"[{Name}] The addon isn't installed in this game folder yet. Click Install next to Addon in the setup checks to add it.");
+                return;
+
+            case AddonState.Blocked:
+                AddonStep.Set(ok: false, "Windows blocked writing to the AddOns folder", action: "Retry");
+                Log.Error($"[{Name}] Couldn't write to {Wow.AddOnsDir(path)}. Right-click the app and pick Run as administrator once, then it works normally.");
+                return;
+
+            case AddonState.Newer:
+                LogMarkedInterface(s);
+                AddonStep.Set(ok: true, $"v{installed} installed (newer than this app's v{bundled})");
+                break;
+
+            case AddonState.Current:
+                LogMarkedInterface(s);
+                AddonStep.Set(ok: true, $"v{bundled} installed. Type /wct test in game to check instant posting");
+                break;
+
+            default: // installed, updated or refreshed
+                Log.Success($"[{Name}] " + (s.State == AddonState.Installed ? $"Installed the addon (v{bundled})."
+                    : s.State == AddonState.Refreshed ? $"Refreshed the addon (v{bundled}) with this app's copy." : $"Updated the addon to v{bundled}."));
+                if (s.GameRunning)
+                    Log.Warn(installed is null
+                        ? $"[{Name}] The game is running: exit it fully and start it again so it finds the new addon."
+                        : $"[{Name}] The game is running: type /reload in game to load the new addon version.");
+                AddonStep.Set(ok: true, $"v{bundled} installed. Type /wct test in game to check instant posting");
+                break;
         }
-        catch (Exception ex) when (ex is IOException or UnauthorizedAccessException) { }
+        WriteAddonSettings(); // installing puts the default Settings.lua back
+    }
+
+    void LogMarkedInterface(AddonSetupStatus s)
+    {
+        if (s.MarkedInterface is int v) Log.Info($"[{Name}] Marked the addon (v{s.Installed}) as made for game version {v}, so the game loads it.");
     }
 
     public async Task CheckDiscordAsync()
@@ -1010,7 +1050,7 @@ sealed class FlavorViewModel : Observable
         CheckReloaded();
     }
 
-    DayHistory DayHistory => dayHistory ??= new(Path.Combine(Config.Dir, $"days-{Flavor.Key}.json"));
+    DayHistory DayHistory => dayHistory ??= new(Path.Combine(ConfigStore.Dir, $"days-{Flavor.Key}.json"));
     DayHistory? dayHistory;
     // The Professions page: your characters' professions and your friends' (the ones you haven't hidden),
     // by server and faction, with a switch for everyone, yours or friends'.
@@ -1063,7 +1103,7 @@ sealed class FlavorViewModel : Observable
         if (p is not string key) return;
         Sort.Click(key);
         main.Config.CharacterSort[Flavor.Key] = Sort.ToString();
-        main.Config.Save();
+        main.SaveConfig();
         ShowData(lastData);
     });
     ICommand? sortCommand;
@@ -1080,8 +1120,9 @@ sealed class FlavorViewModel : Observable
     public HomeViewModel Home { get; }
     IReadOnlyList<Entry> homeEvents = [];
     IReadOnlyList<DayTotals> homeDays = [];
+    IReadOnlyList<CalendarEvent> homeCalendar = [];
     public void RefreshHome() =>
-        Home.Show(allRows, homeEvents, homeDays, tracker?.SentIds ?? new HashSet<string>(), flavorDir is not null && Wow.IsRunning(flavorDir), Friends.Shown);
+        Home.Show(allRows, homeEvents, homeDays, tracker?.SentIds ?? new HashSet<string>(), flavorDir is not null && Wow.IsRunning(flavorDir), Friends.Shown, homeCalendar);
 
     // Every character of the tab, whatever the filter shows (posts look up the one an event is about).
     List<CharacterRow> allRows = [];
@@ -1112,16 +1153,17 @@ sealed class FlavorViewModel : Observable
                 OwnPicks = data.OwnPicks,
                 Today = data.Today,
                 Days = data.Days,
+                Calendar = data.Calendar,
             };
         }
         main.TakeGameNotes(data.Notes); // notes edited in game, newer than the app's
         main.TakeGameNicknames(data.Nicknames); // and friends' nicknames
         main.TakeGameFriendOrder(data.FriendOrder); // and their order on the Friends page
         TakeInGameSettings(data.InGame); // and the same for the In game settings
-        if (Settings.TakeOwnPicks(data.OwnPicks)) main.Config.Save(); // and your main and pinned characters
+        if (Settings.TakeOwnPicks(data.OwnPicks)) main.SaveConfig(); // and your main and pinned characters
         if (Settings.TakeShare(data.Share)) // and sharing with friends
         {
-            main.Config.Save();
+            main.SaveConfig();
             WriteAddonSettings();
         }
         Lookup.SetItemClasses(data.ItemClasses);
@@ -1149,7 +1191,7 @@ sealed class FlavorViewModel : Observable
             r.SetPortraitChoice(main.Config.StandardPortraits.Contains(r.Guid), standard =>
             {
                 main.Config.SetStandardPortrait(r.Guid, standard);
-                main.Config.Save();
+                main.SaveConfig();
             });
             Characters.Add(r);
             _ = r.LoadPictureAsync(Flavor);
@@ -1164,6 +1206,7 @@ sealed class FlavorViewModel : Observable
         Stats.Show(rows, data.Events, DayHistory.Add([.. data.Today, .. data.Days, .. ShownData.Friends.SelectMany(c => c.Days)]), Friends.Shown);
         homeEvents = data.Events;
         homeDays = data.Today;
+        homeCalendar = data.Calendar;
         RefreshHome(); // after Friends: Home lists the friends seen lately
         main.Stream.Update(Flavor, rows, Settings.MarkFollowed(data.Events));
         SelectCheckedIn(); // a character that just logged in wins
@@ -1184,8 +1227,8 @@ sealed class FlavorViewModel : Observable
     {
         if (Flavor.StressTestBefore <= 0 || Settings.StressTestCleaned || data.Characters.Count == 0) return;
         var old = StressTestCleanup.OldCharacters(data, Flavor.StressTestBefore);
-        StressTestCleanup.Apply(main.Config, Settings, old, Flavor.StressTestBefore, guid => Files.TryDelete(CharacterArt.PortraitPath(guid)));
-        main.Config.Save();
+        StressTestCleanup.Apply(main.Config, Settings, old, Flavor.StressTestBefore, CharacterArt.DeletePortrait);
+        main.SaveConfig();
         WriteAddonSettings();
         if (old.Count > 0) Log.Info($"[{Name}] Removed {Format.Count(old.Count, "character")} left from the stress test (before November 4).");
     }
@@ -1212,7 +1255,7 @@ sealed class FlavorViewModel : Observable
     public void RemoveCharacter(CharacterRow row)
     {
         Settings.Removed[row.Guid] = Math.Max(row.LastSeen, DateTimeOffset.UtcNow.ToUnixTimeSeconds());
-        main.Config.Save();
+        main.SaveConfig();
         WriteAddonSettings(); // the addon stops sharing it with friends (Settings.lua removed)
         Log.Info($"[{Name}] Removed {row.Name}. Playing it again brings it back.");
         ShowData(lastData);
@@ -1241,7 +1284,7 @@ sealed class FlavorViewModel : Observable
 
     void OwnPicksChanged(string log)
     {
-        main.Config.Save();
+        main.SaveConfig();
         WriteAddonSettings();
         Log.Info($"[{Name}] {log}");
         ShowData(lastData);
@@ -1252,10 +1295,10 @@ sealed class FlavorViewModel : Observable
     public void Clean(CleanupOrder order)
     {
         var friendGuids = ShownData.Friends.SelectMany(f => f.Characters).Where(c => DataCleanup.RemovesFriend(order, c)).Select(c => c.Guid).ToHashSet();
-        DataCleanup.Forget(main.Config, Settings, order.Chars, order.At, guid => Files.TryDelete(CharacterArt.PortraitPath(guid)));
+        DataCleanup.Forget(main.Config, Settings, order.Chars, order.At, CharacterArt.DeletePortrait);
         DayHistory.Remove(d => DataCleanup.Removes(order, d) || friendGuids.Contains(d.Guid));
         Settings.Cleanups = [.. Settings.Cleanups, order];
-        main.Config.Save();
+        main.SaveConfig();
         WriteAddonSettings();
         ShowData(lastData);
     }
@@ -1274,7 +1317,7 @@ sealed class FlavorViewModel : Observable
         var pending = DataCleanup.StillPending(Settings.Cleanups, cleanedAt);
         if (pending.Count == Settings.Cleanups.Count) return;
         Settings.Cleanups = pending;
-        main.Config.Save();
+        main.SaveConfig();
         WriteAddonSettings();
     }
 
@@ -1316,5 +1359,9 @@ sealed class FlavorViewModel : Observable
     // A sample of that kind of post for the Test buttons, with the selected (or latest) character.
     public Entry SampleEntry(string kind = "level") => SampleEvents.For(kind, Flavor, SelectedCharacter ?? Characters.FirstOrDefault(), Characters);
 
-    public void Shutdown() => tracker?.Dispose();
+    public void Shutdown()
+    {
+        setupRun++; // a folder check that ends now doesn't start a tracker
+        tracker?.Dispose();
+    }
 }

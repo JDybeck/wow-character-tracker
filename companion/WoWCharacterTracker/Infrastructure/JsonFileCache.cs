@@ -37,7 +37,7 @@ sealed class JsonFileCache<T>(string fileName, JsonSerializerOptions? json = nul
         }
     }
 
-    public string FilePath => Path.Combine(Config.Dir, fileName);
+    public string FilePath => Path.Combine(ConfigStore.Dir, fileName);
 
     // The file's text for these entries, and back (kept public for the tests of each cache's format).
     public string Serialize(Dictionary<string, T> cache) => JsonSerializer.Serialize(cache, json);

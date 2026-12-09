@@ -41,42 +41,38 @@ public class FilesAndProcessesTests
     [Fact]
     public void An_unreadable_config_is_kept_aside()
     {
-        var file = Path.Combine(Config.Dir, "config.json");
-        Directory.CreateDirectory(Config.Dir);
-        var had = File.Exists(file) ? File.ReadAllText(file) : null;
+        var dir = Directory.CreateTempSubdirectory("wct-config-");
         try
         {
+            var file = Path.Combine(dir.FullName, "config.json");
             File.WriteAllText(file, """{ "Webhooks": [ { "Name": "Guild", } """); // a hand edit gone wrong
-            var config = Config.Load();
+            var store = new ConfigStore(dir.FullName);
+            var config = store.Load();
+            store.Flush();
             Assert.Empty(config.Webhooks);
             Assert.Contains("\"Guild\"", File.ReadAllText(file + ".broken"));
         }
-        finally
-        {
-            Files.TryDelete(file + ".broken");
-            if (had is null) Files.TryDelete(file); else File.WriteAllText(file, had);
-        }
+        finally { dir.Delete(recursive: true); }
     }
 
     // A config from before the dungeon alert gets it switched on once; turned off later, it stays off.
     [Fact]
     public void The_dungeon_alert_is_switched_on_once_for_old_configs()
     {
-        var file = Path.Combine(Config.Dir, "config.json");
-        Directory.CreateDirectory(Config.Dir);
-        var had = File.Exists(file) ? File.ReadAllText(file) : null;
+        var dir = Directory.CreateTempSubdirectory("wct-config-");
         try
         {
+            var file = Path.Combine(dir.FullName, "config.json");
+            var store = new ConfigStore(dir.FullName);
             File.WriteAllText(file, """{ "StreamOptions": { "AlertKinds": ["level"] } }""");
-            Assert.Equal(["level", "bg", "keyrun", "profession", "achievement", "reputation", "weekly", "dungeon", "followed"], Config.Load().StreamOptions.AlertKinds);
+            Assert.Equal(["level", "bg", "keyrun", "profession", "achievement", "reputation", "weekly", "dungeon", "followed"], store.Load().StreamOptions.AlertKinds);
+            store.Flush(); // the moved-over settings are saved in the background
 
             File.WriteAllText(file, """{ "StreamOptions": { "AlertKinds": ["level"], "HasBattlegrounds": true, "HasKeyRuns": true, "HasProfessions": true, "HasAchievements": true, "HasReputations": true, "HasWeekly": true, "HasDungeonAlerts": true, "HasFollowed": true } }""");
-            Assert.Equal(["level"], Config.Load().StreamOptions.AlertKinds);
+            Assert.Equal(["level"], store.Load().StreamOptions.AlertKinds);
+            store.Flush();
         }
-        finally
-        {
-            if (had is null) Files.TryDelete(file); else File.WriteAllText(file, had);
-        }
+        finally { dir.Delete(recursive: true); }
     }
 
     // Data that isn't a whole picture (an error page, a cut-off download) gives no picture, never an error.
@@ -105,42 +101,71 @@ public class FilesAndProcessesTests
         finally { dir.Delete(recursive: true); }
     }
 
-    // A portrait file rewritten at a check-in shows the new picture, not the one WPF saw at that
-    // address before (it caches pictures by address).
-    [Fact]
-    public void ImageCache_shows_a_rewritten_portrait()
+    static byte[] Png(byte gray, int size = 8)
     {
-        var dir = Directory.CreateTempSubdirectory("wct-portrait-");
-        try
-        {
-            static byte[] Png(byte gray)
-            {
-                var png = new System.Windows.Media.Imaging.PngBitmapEncoder();
-                png.Frames.Add(System.Windows.Media.Imaging.BitmapFrame.Create(
-                    System.Windows.Media.Imaging.BitmapSource.Create(8, 8, 96, 96, System.Windows.Media.PixelFormats.Gray8, null, Enumerable.Repeat(gray, 64).ToArray(), 8)));
-                using var ms = new MemoryStream();
-                png.Save(ms);
-                return ms.ToArray();
-            }
-            static byte Shade(System.Windows.Media.ImageSource? img)
-            {
-                var px = new byte[4];
-                new System.Windows.Media.Imaging.FormatConvertedBitmap((System.Windows.Media.Imaging.BitmapSource)img!, System.Windows.Media.PixelFormats.Bgra32, null, 0)
-                    .CopyPixels(new System.Windows.Int32Rect(0, 0, 1, 1), px, 4, 0);
-                return px[0];
-            }
-            var file = Path.Combine(dir.FullName, "Player-1-ABC.png");
-            Files.WriteAtomic(file, Png(0));
-            File.SetLastWriteTimeUtc(file, DateTime.UtcNow.AddMinutes(-5));
-            Assert.Equal(0, Shade(WoWCharacterTracker.Ui.ImageCache.Get(file)));
-
-            Files.WriteAtomic(file, Png(255));
-            Assert.Equal(255, Shade(WoWCharacterTracker.Ui.ImageCache.Get(file)));
-        }
-        finally { dir.Delete(recursive: true); }
+        var png = new System.Windows.Media.Imaging.PngBitmapEncoder();
+        png.Frames.Add(System.Windows.Media.Imaging.BitmapFrame.Create(
+            System.Windows.Media.Imaging.BitmapSource.Create(size, size, 96, 96, System.Windows.Media.PixelFormats.Gray8, null, Enumerable.Repeat(gray, size * size).ToArray(), size)));
+        using var ms = new MemoryStream();
+        png.Save(ms);
+        return ms.ToArray();
     }
 
+    static byte Shade(System.Windows.Media.ImageSource? img)
+    {
+        var px = new byte[4];
+        new System.Windows.Media.Imaging.FormatConvertedBitmap((System.Windows.Media.Imaging.BitmapSource)img!, System.Windows.Media.PixelFormats.Bgra32, null, 0)
+            .CopyPixels(new System.Windows.Int32Rect(0, 0, 1, 1), px, 4, 0);
+        return px[0];
+    }
+
+    // Rows are rebuilt on every live event: a portrait already shown is known without the disk (here
+    // the file is even gone), and a new one saved at a check-in shows instead of the old one (not the
+    // one WPF saw at that address before: it caches pictures by address).
     [Fact]
+    public async Task ImageCache_knows_a_shown_portrait_until_a_new_one_is_saved()
+    {
+        var guid = "Player-1-" + Guid.NewGuid().ToString("N")[..8].ToUpperInvariant();
+        var file = CharacterArt.PortraitPath(guid);
+        try
+        {
+            CharacterArt.SavePortrait(guid, Png(0));
+            Assert.NotNull(WoWCharacterTracker.Ui.ImageCache.Get(file)); // the picture, or a stand-in that becomes it
+            Assert.Equal(0, Shade(await WoWCharacterTracker.Ui.ImageCache.PortraitAsync(file)));
+            Assert.Equal(0, Shade(WoWCharacterTracker.Ui.ImageCache.Get(file)));
+
+            File.Delete(file); // a second binding mustn't look at the disk
+            Assert.Equal(0, Shade(WoWCharacterTracker.Ui.ImageCache.Get(file)));
+
+            CharacterArt.SavePortrait(guid, Png(255));
+            Assert.Equal(255, Shade(await WoWCharacterTracker.Ui.ImageCache.PortraitAsync(file)));
+            Assert.Equal(255, Shade(WoWCharacterTracker.Ui.ImageCache.Get(file)));
+
+            CharacterArt.DeletePortrait(guid);
+            Assert.Null(await WoWCharacterTracker.Ui.ImageCache.PortraitAsync(file));
+        }
+        finally { Files.TryDelete(file); }
+    }
+
+    // Portraits are shown small: a big one is decoded no wider than needed, a small one as it is.
+    [Fact]
+    public async Task ImageCache_decodes_portraits_no_wider_than_shown()
+    {
+        var big = CharacterArt.PortraitPath("Player-1-BIG" + Guid.NewGuid().ToString("N")[..6].ToUpperInvariant());
+        var small = CharacterArt.PortraitPath("Player-1-SMALL" + Guid.NewGuid().ToString("N")[..6].ToUpperInvariant());
+        try
+        {
+            Directory.CreateDirectory(Path.GetDirectoryName(big)!);
+            Files.WriteAtomic(big, Png(10, 400));
+            Files.WriteAtomic(small, Png(10, 64));
+            Assert.Equal(160, (await WoWCharacterTracker.Ui.ImageCache.PortraitAsync(big))!.PixelWidth);
+            Assert.Equal(64, (await WoWCharacterTracker.Ui.ImageCache.PortraitAsync(small))!.PixelWidth);
+        }
+        finally { Files.TryDelete(big); Files.TryDelete(small); }
+    }
+
+    // The test host stands in for the game: found by its exe name (Toolhelp32 gives "testhost.exe").
+    [WindowsFact]
     public void GameProcesses_sees_running_processes_by_name()
     {
         using var me = System.Diagnostics.Process.GetCurrentProcess();
@@ -150,7 +175,7 @@ public class FilesAndProcessesTests
     }
 
     // Retail and Forever both run Wow.exe: only the one from the asked folder counts.
-    [Fact]
+    [WindowsFact]
     public void GameProcesses_tells_the_same_exe_name_apart_by_folder()
     {
         using var me = System.Diagnostics.Process.GetCurrentProcess();
@@ -159,5 +184,36 @@ public class FilesAndProcessesTests
         Assert.True(GameProcesses.IsRunningFrom(me.ProcessName, folder + Path.DirectorySeparatorChar));
         Assert.False(GameProcesses.IsRunningFrom(me.ProcessName, Path.Combine(Path.GetTempPath(), "_forever_")));
         Assert.False(GameProcesses.IsRunningFrom("NoSuchProcess-" + Guid.NewGuid(), folder));
+    }
+
+    // A process that starts or ends is seen within a look or two (the look is shared for 3 s). Windows
+    // names this one "PING.EXE", so the ".exe" goes whatever its letter case.
+    [WindowsFact]
+    public async Task GameProcesses_notices_a_process_start_and_end()
+    {
+        Assert.False(GameProcesses.IsRunning("ping"), "another ping is running, so its start can't be told apart");
+        using var p = System.Diagnostics.Process.Start(new System.Diagnostics.ProcessStartInfo("cmd.exe", "/c ping -n 30 127.0.0.1")
+        {
+            CreateNoWindow = true,
+            UseShellExecute = false,
+            RedirectStandardOutput = true,
+        })!;
+        try
+        {
+            Assert.True(await Within(TimeSpan.FromSeconds(8), () => GameProcesses.IsRunning("ping")));
+        }
+        finally { p.Kill(entireProcessTree: true); }
+        Assert.True(await Within(TimeSpan.FromSeconds(8), () => !GameProcesses.IsRunning("ping")));
+    }
+
+    static async Task<bool> Within(TimeSpan time, Func<bool> done)
+    {
+        var until = DateTime.UtcNow + time;
+        while (!done())
+        {
+            if (DateTime.UtcNow > until) return false;
+            await Task.Delay(100);
+        }
+        return true;
     }
 }

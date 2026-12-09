@@ -22,6 +22,7 @@ LiveGrid.lua
 Events.lua
 Today.lua
 Weekly.lua
+Calendar.lua
 Runs.lua
 PvP.lua
 Reputation.lua

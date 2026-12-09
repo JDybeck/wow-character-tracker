@@ -11,12 +11,12 @@
       <Setter Property="Background" Value="{DynamicResource Hover}"/>
       <Setter Property="BorderBrush" Value="{DynamicResource Line}"/>
       <Setter Property="BorderThickness" Value="1"/>
-      <Setter Property="CornerRadius" Value="10"/>
+      <Setter Property="CornerRadius" Value="{StaticResource RadiusL}"/>
       <Setter Property="Padding" Value="12,9"/>
       <Setter Property="Margin" Value="0,0,8,0"/>
     </Style>
     <Style x:Key="TileValue" TargetType="TextBlock">
-      <Setter Property="FontSize" Value="18"/>
+      <Setter Property="FontSize" Value="{StaticResource FontTitle}"/>
       <Setter Property="FontWeight" Value="SemiBold"/>
       <Setter Property="Foreground" Value="White"/>
       <Setter Property="TextTrimming" Value="CharacterEllipsis"/>
@@ -24,7 +24,7 @@
     <!-- A moment's character name (DataContext MomentRow): class colored, underlined on hover, opens the
          character on Characters, or a friend's on the Friends page. -->
     <Style x:Key="CharacterLink" TargetType="Hyperlink">
-      <Setter Property="Foreground" Value="{Binding Character.ClassBrush}"/>
+      <Setter Property="Foreground" Value="{Binding Character.ClassTextBrush}"/>
       <Setter Property="TextDecorations" Value="{x:Null}"/>
       <Setter Property="Cursor" Value="Hand"/>
       <Setter Property="ToolTip" Value="Open this character"/>
@@ -53,14 +53,14 @@
         <Setter.Value>
           <DataTemplate DataType="{x:Type vm:MomentRow}">
             <!-- A run of level-ups lists each level with its time on hover (LevelsTip; none on other rows). -->
-            <Border x:Name="Box" CornerRadius="10" Padding="10,8" Margin="0,0,6,4" BorderThickness="1" BorderBrush="Transparent" Background="Transparent"
+            <Border x:Name="Box" CornerRadius="{StaticResource RadiusL}" Padding="10,8" Margin="0,0,6,4" BorderThickness="1" BorderBrush="Transparent" Background="Transparent"
                     ToolTip="{Binding LevelsTip}">
               <DockPanel>
                 <Grid DockPanel.Dock="Left" Width="34" Height="34" Margin="0,0,12,0">
                   <!-- A moment without an item (level-up, boss kill, battleground...): the character's portrait. -->
                   <Grid DataContext="{Binding Character}" Visibility="{Binding DataContext.ShowsPortrait, RelativeSource={RelativeSource AncestorType=DockPanel}, Converter={StaticResource Visible}}">
-                    <Ellipse Fill="{Binding ClassSoftBrush}" Stroke="#1AFFFFFF"/>
-                    <TextBlock Text="{Binding Initial}" Foreground="{Binding ClassBrush}" FontSize="14" FontWeight="Bold" HorizontalAlignment="Center" VerticalAlignment="Center"/>
+                    <Ellipse Fill="{Binding ClassSoftBrush}" Stroke="{StaticResource Glint}"/>
+                    <TextBlock Text="{Binding Initial}" Foreground="{Binding ClassTextBrush}" FontSize="{StaticResource FontBody}" FontWeight="Bold" HorizontalAlignment="Center" VerticalAlignment="Center"/>
                     <Image Source="{Binding PictureUrl, Converter={StaticResource WebImage}}" Stretch="UniformToFill">
                       <Image.Clip>
                         <EllipseGeometry Center="17,17" RadiusX="17" RadiusY="17"/>
@@ -71,8 +71,8 @@
                   <!-- Loot, mounts, the weekly satchel: the item's icon, else the kind's glyph. -->
                   <Grid DataContext="{Binding Row}" ui:ItemTip.Info="{Binding Info}"
                         Visibility="{Binding DataContext.ShowsPortrait, RelativeSource={RelativeSource AncestorType=DockPanel}, Converter={StaticResource Hidden}}">
-                    <Border CornerRadius="8" Background="{DynamicResource CardHeader}"/>
-                    <TextBlock Style="{StaticResource Icon}" Text="{Binding Glyph}" Foreground="{Binding Brush}" FontSize="15" HorizontalAlignment="Center"
+                    <Border CornerRadius="{StaticResource RadiusM}" Background="{DynamicResource CardHeader}"/>
+                    <TextBlock Style="{StaticResource Icon}" Text="{Binding Glyph}" Foreground="{Binding Brush}" FontSize="{StaticResource FontHeading}" HorizontalAlignment="Center"
                                Visibility="{Binding HasIcon, Converter={StaticResource Hidden}}"/>
                     <Image Source="{Binding IconUrl, Converter={StaticResource WebImage}}" Width="30" Height="30"
                            Visibility="{Binding HasIcon, Converter={StaticResource Visible}}"/>
@@ -83,7 +83,7 @@
                      On a run of level-ups, Share opens the levels, each with its own Share. -->
                 <Grid DockPanel.Dock="Right" VerticalAlignment="Center" Margin="8,0,0,0"
                       Visibility="{Binding Character.IsOwn, Converter={StaticResource Visible}}">
-                  <TextBlock Text="&#x2713; Posted" FontSize="11" Foreground="{StaticResource Green}" VerticalAlignment="Center"
+                  <TextBlock Text="&#x2713; Posted" FontSize="{StaticResource FontCaption}" Foreground="{StaticResource Green}" VerticalAlignment="Center"
                              Visibility="{Binding Posted, Converter={StaticResource Visible}}"/>
                   <Grid x:Name="Shares" Opacity="0" IsHitTestVisible="False" Visibility="{Binding Posted, Converter={StaticResource Hidden}}">
                     <Button x:Name="Share" Style="{StaticResource ChipButton}" Content="Share" ToolTip="Post this moment to Discord"
@@ -92,20 +92,20 @@
                             Visibility="Collapsed" Click="OpenLevels" IsHitTestVisible="{Binding IsOpen, ElementName=LevelsMenu, Converter={StaticResource Not}}"/>
                     <Popup x:Name="LevelsMenu" IsOpen="{Binding ShowLevels}" StaysOpen="False" PlacementTarget="{Binding ElementName=ShareLevels}"
                            Placement="Bottom" HorizontalOffset="-180" VerticalOffset="4" AllowsTransparency="True" PopupAnimation="Fade">
-                      <Border Width="250" Padding="10,8" Background="{DynamicResource Card}" BorderBrush="{DynamicResource Line}" BorderThickness="1" CornerRadius="10">
+                      <Border Width="250" Padding="10,8" Background="{DynamicResource Card}" BorderBrush="{DynamicResource Line}" BorderThickness="1" CornerRadius="{StaticResource RadiusL}">
                         <ItemsControl ItemsSource="{Binding Levels}" Focusable="False">
                           <ItemsControl.ItemTemplate>
                             <DataTemplate DataType="{x:Type vm:MomentRow}">
                               <DockPanel Margin="0,3">
                                 <Grid DockPanel.Dock="Right" VerticalAlignment="Center" Margin="8,0,0,0">
-                                  <TextBlock Text="&#x2713; Posted" FontSize="11" Foreground="{StaticResource Green}" VerticalAlignment="Center"
+                                  <TextBlock Text="&#x2713; Posted" FontSize="{StaticResource FontCaption}" Foreground="{StaticResource Green}" VerticalAlignment="Center"
                                              Visibility="{Binding Posted, Converter={StaticResource Visible}}"/>
                                   <Button Style="{StaticResource ChipButton}" Content="Share" Margin="0,6,0,0" ToolTip="Post this level-up to Discord" Click="PostLevel"
                                           Visibility="{Binding Posted, Converter={StaticResource Hidden}}"/>
                                 </Grid>
                                 <StackPanel VerticalAlignment="Center">
-                                  <TextBlock FontSize="13" FontWeight="SemiBold" Foreground="{StaticResource Text}" Text="{Binding LevelName}"/>
-                                  <TextBlock FontSize="11" Foreground="{StaticResource Dim}" Text="{Binding LevelDetail}"/>
+                                  <TextBlock FontSize="{StaticResource FontBody}" FontWeight="SemiBold" Foreground="{StaticResource Text}" Text="{Binding LevelName}"/>
+                                  <TextBlock FontSize="{StaticResource FontCaption}" Foreground="{StaticResource Dim}" Text="{Binding LevelDetail}"/>
                                 </StackPanel>
                               </DockPanel>
                             </DataTemplate>
@@ -124,17 +124,17 @@
                      has the same tooltip as its icon. -->
                 <StackPanel VerticalAlignment="Center">
                   <DockPanel>
-                    <TextBlock DockPanel.Dock="Left" FontSize="13" FontWeight="SemiBold">
+                    <TextBlock DockPanel.Dock="Left" FontSize="{StaticResource FontBody}" FontWeight="SemiBold">
                       <Hyperlink Style="{StaticResource CharacterLink}" CommandParameter="{Binding Character}">
                         <Run Text="{Binding Character.FullName, Mode=OneWay}"/>
                       </Hyperlink>
                     </TextBlock>
-                    <TextBlock DockPanel.Dock="Left" FontSize="13" FontWeight="SemiBold" Foreground="{StaticResource Text}" Text="{Binding Verb}"/>
+                    <TextBlock DockPanel.Dock="Left" FontSize="{StaticResource FontBody}" FontWeight="SemiBold" Foreground="{StaticResource Text}" Text="{Binding Verb}"/>
                     <!-- A friend's run of the same moment ends "3 times" (MomentRuns), in the text's color. -->
-                    <TextBlock FontSize="13" FontWeight="SemiBold" TextTrimming="CharacterEllipsis" Foreground="{Binding Row.Brush}"
+                    <TextBlock FontSize="{StaticResource FontBody}" FontWeight="SemiBold" TextTrimming="CharacterEllipsis" Foreground="{Binding Row.TextBrush}"
                                HorizontalAlignment="Left" ui:ItemTip.Info="{Binding Row.Info}"><Run Text="{Binding Subject, Mode=OneWay}"/><Run Text="{Binding Tail, Mode=OneWay}" Foreground="{StaticResource Text}"/></TextBlock>
                   </DockPanel>
-                  <TextBlock FontSize="11" Foreground="{StaticResource Dim}" TextTrimming="CharacterEllipsis" Text="{Binding When}"/>
+                  <TextBlock FontSize="{StaticResource FontCaption}" Foreground="{StaticResource Dim}" TextTrimming="CharacterEllipsis" Text="{Binding When}"/>
                 </StackPanel>
               </DockPanel>
             </Border>
@@ -186,8 +186,8 @@
     <!-- Nobody yet: what will show up here. -->
     <Border Grid.ColumnSpan="3" Style="{StaticResource CardBorder}" Visibility="{Binding HasHero, Converter={StaticResource Hidden}}">
       <StackPanel VerticalAlignment="Center" HorizontalAlignment="Center" MaxWidth="440">
-        <TextBlock Style="{StaticResource Icon}" Text="&#xE80F;" FontSize="34" Foreground="{StaticResource Faint}" HorizontalAlignment="Center"/>
-        <TextBlock Text="Your adventures show up here" FontSize="16" FontWeight="SemiBold" Foreground="White" HorizontalAlignment="Center" Margin="0,12,0,6"/>
+        <TextBlock Style="{StaticResource Icon}" Text="&#xE80F;" FontSize="{StaticResource FontHero}" Foreground="{StaticResource Faint}" HorizontalAlignment="Center"/>
+        <TextBlock Text="Your adventures show up here" FontSize="{StaticResource FontHeading}" FontWeight="SemiBold" Foreground="White" HorizontalAlignment="Center" Margin="0,12,0,6"/>
         <TextBlock Style="{StaticResource Hint}" TextAlignment="Center" TextWrapping="Wrap"
                    Text="Log in with a character and it appears with its level times, and your dings, kills, loot and mounts land here, ready to share."/>
       </StackPanel>
@@ -203,24 +203,30 @@
                      Visibility="{Binding DataContext.Playing, ElementName=Root, Converter={StaticResource Visible}}"/>
             <TextBlock Style="{StaticResource FactLabel}" Text="{Binding DataContext.HeroTitle, ElementName=Root}"/>
           </StackPanel>
-          <Button Cursor="Hand" Margin="-6" ToolTip="Open on the Characters page"
+          <Button AutomationProperties.Name="{Binding FullName}" Cursor="Hand" Margin="-6" ToolTip="Open on the Characters page" FocusVisualStyle="{x:Null}"
                   Command="{Binding DataContext.OpenCharacterCommand, RelativeSource={RelativeSource AncestorType=Window}}" CommandParameter="{Binding}">
             <Button.Template>
               <ControlTemplate TargetType="Button">
-                <Border x:Name="Bd" CornerRadius="10" Padding="6" Background="Transparent">
-                  <ContentPresenter/>
-                </Border>
+                <Grid>
+                  <Border x:Name="Bd" CornerRadius="{StaticResource RadiusL}" Padding="6" Background="Transparent">
+                    <ContentPresenter/>
+                  </Border>
+                  <Border x:Name="Ring" Style="{StaticResource FocusRingBorder}" CornerRadius="{StaticResource RadiusL}"/>
+                </Grid>
                 <ControlTemplate.Triggers>
                   <Trigger Property="IsMouseOver" Value="True">
                     <Setter TargetName="Bd" Property="Background" Value="{DynamicResource Hover}"/>
+                  </Trigger>
+                  <Trigger Property="ui:FocusCue.Shown" Value="True">
+                    <Setter TargetName="Ring" Property="Visibility" Value="Visible"/>
                   </Trigger>
                 </ControlTemplate.Triggers>
               </ControlTemplate>
             </Button.Template>
           <DockPanel>
             <Grid DockPanel.Dock="Left" Width="76" Height="76" Margin="0,0,16,0">
-              <Ellipse Fill="{Binding ClassSoftBrush}" Stroke="#1AFFFFFF"/>
-              <TextBlock Text="{Binding Initial}" Foreground="{Binding ClassBrush}" FontSize="28" FontWeight="Bold" HorizontalAlignment="Center" VerticalAlignment="Center"/>
+              <Ellipse Fill="{Binding ClassSoftBrush}" Stroke="{StaticResource Glint}"/>
+              <TextBlock Text="{Binding Initial}" Foreground="{Binding ClassTextBrush}" FontSize="{StaticResource FontDisplay}" FontWeight="Bold" HorizontalAlignment="Center" VerticalAlignment="Center"/>
               <Image Source="{Binding PictureUrl, Converter={StaticResource WebImage}}" Stretch="UniformToFill">
                 <Image.Clip>
                   <EllipseGeometry Center="38,38" RadiusX="38" RadiusY="38"/>
@@ -229,16 +235,17 @@
               <Ellipse Stroke="{Binding ClassBrush}" StrokeThickness="2"/>
             </Grid>
             <StackPanel VerticalAlignment="Center">
-              <TextBlock Text="{Binding FullName}" Foreground="{Binding ClassBrush}" FontSize="24" FontWeight="SemiBold" TextTrimming="CharacterEllipsis"/>
-              <TextBlock FontSize="13" Foreground="{StaticResource TextSoft}" Margin="0,2,0,0" TextTrimming="CharacterEllipsis">
+              <TextBlock Text="{Binding FullName}" Foreground="{Binding ClassTextBrush}" FontSize="{StaticResource FontDisplay}" FontWeight="SemiBold" TextTrimming="CharacterEllipsis"/>
+              <TextBlock FontSize="{StaticResource FontBody}" Foreground="{StaticResource TextSoft}" Margin="0,2,0,0" TextTrimming="CharacterEllipsis">
                 <Run Text="Level"/> <Run Text="{Binding Level, Mode=OneWay}"/> <Run Text="{Binding Race, Mode=OneWay}"/> <Run Text="{Binding ClassName, Mode=OneWay}"/>
               </TextBlock>
-              <TextBlock Text="{Binding ZoneText}" FontSize="12" Foreground="{StaticResource Dim}" Margin="0,2,0,0" TextTrimming="CharacterEllipsis"/>
+              <TextBlock Text="{Binding ZoneText}" FontSize="{StaticResource FontSmall}" Foreground="{StaticResource Dim}" Margin="0,2,0,0" TextTrimming="CharacterEllipsis"
+                         Visibility="{Binding HasZone, Converter={StaticResource Visible}}"/>
             </StackPanel>
           </DockPanel>
           </Button>
 
-          <TextBlock Text="{Binding DataContext.PaceText, ElementName=Root}" FontSize="12" Foreground="{StaticResource TextSoft}" Margin="0,14,0,0"
+          <TextBlock Text="{Binding DataContext.PaceText, ElementName=Root}" FontSize="{StaticResource FontSmall}" Foreground="{StaticResource TextSoft}" Margin="0,14,0,0"
                      Visibility="{Binding DataContext.PaceText, ElementName=Root, Converter={StaticResource VisibleIfSet}}"/>
 
           <!-- One row; a collapsed tile (This level at max level) leaves no gap. -->
@@ -271,11 +278,11 @@
               </ItemsPanelTemplate>
             </ItemsControl.ItemsPanel>
           </ItemsControl>
-          <Button Style="{StaticResource GhostButton}" HorizontalAlignment="Left" Margin="-12,10,0,0" Padding="12,4" ToolTip="Post this character's card to Discord"
+          <Button AutomationProperties.Name="Share this character" Style="{StaticResource GhostButton}" HorizontalAlignment="Left" Margin="-12,10,0,0" Padding="12,4" ToolTip="Post this character's card to Discord"
                   Command="{Binding DataContext.PostCharacterCommand, RelativeSource={RelativeSource AncestorType=Window}}" CommandParameter="{Binding}">
             <StackPanel Orientation="Horizontal">
-              <TextBlock Style="{StaticResource Icon}" Text="&#xE724;" FontSize="12" Foreground="{DynamicResource BlueText}" Margin="0,0,7,0"/>
-              <TextBlock Text="Share this character" FontSize="13" Foreground="{DynamicResource BlueText}"/>
+              <TextBlock Style="{StaticResource Icon}" Text="&#xE724;" FontSize="{StaticResource FontSmall}" Foreground="{DynamicResource BlueText}" Margin="0,0,7,0"/>
+              <TextBlock Text="Share this character" FontSize="{StaticResource FontBody}" Foreground="{DynamicResource BlueText}"/>
             </StackPanel>
           </Button>
 
@@ -289,7 +296,7 @@
                   <DockPanel Margin="0,0,0,8">
                     <Button DockPanel.Dock="Right" Style="{StaticResource GhostButton}" Padding="8,0" Margin="0,-4,-8,-4"
                             Command="{Binding ToggleCommand}" Visibility="{Binding HasMore, Converter={StaticResource Visible}}">
-                      <TextBlock Text="{Binding ToggleText}" FontSize="12" Foreground="{DynamicResource BlueText}"/>
+                      <TextBlock Text="{Binding ToggleText}" FontSize="{StaticResource FontSmall}" Foreground="{DynamicResource BlueText}"/>
                     </Button>
                     <TextBlock Style="{StaticResource FactLabel}" VerticalAlignment="Center" Text="{Binding Title, Mode=OneWay}"/>
                   </DockPanel>
@@ -299,8 +306,8 @@
                     </ItemsControl.ItemsPanel>
                     <ItemsControl.ItemTemplate>
                       <DataTemplate>
-                        <TextBlock FontSize="13" Margin="0,0,0,4">
-                          <Run Text="{Binding Value, Mode=OneWay}" FontSize="20" FontWeight="SemiBold" Foreground="White"/>
+                        <TextBlock FontSize="{StaticResource FontBody}" Margin="0,0,0,4">
+                          <Run Text="{Binding Value, Mode=OneWay}" FontSize="{StaticResource FontTitle}" FontWeight="SemiBold" Foreground="White"/>
                           <Run Text="{Binding What, Mode=OneWay}" Foreground="{StaticResource Dim}"/>
                         </TextBlock>
                       </DataTemplate>
@@ -318,8 +325,8 @@
                 <ItemsControl ItemsSource="{Binding DataContext.OtherToday, ElementName=Root}" Focusable="False">
                   <ItemsControl.ItemTemplate>
                     <DataTemplate DataType="{x:Type vm:OtherToday}">
-                      <TextBlock FontSize="13" Margin="0,0,0,4" TextWrapping="Wrap">
-                        <Run Text="{Binding Character.FullName, Mode=OneWay}" FontWeight="SemiBold" Foreground="{Binding Character.ClassBrush, Mode=OneWay}"/>
+                      <TextBlock FontSize="{StaticResource FontBody}" Margin="0,0,0,4" TextWrapping="Wrap">
+                        <Run Text="{Binding Character.FullName, Mode=OneWay}" FontWeight="SemiBold" Foreground="{Binding Character.ClassTextBrush, Mode=OneWay}"/>
                         <Run Text="   "/>
                         <Run Text="{Binding Line, Mode=OneWay}" Foreground="{StaticResource Dim}"/>
                       </TextBlock>
@@ -343,24 +350,30 @@
           <ItemsControl ItemsSource="{Binding Friends}" Focusable="False">
             <ItemsControl.ItemTemplate>
               <DataTemplate DataType="{x:Type vm:CharacterRow}">
-                <Button Cursor="Hand" Margin="0,0,0,4" ToolTip="Open on the Friends page"
+                <Button AutomationProperties.Name="{Binding FullName}" Cursor="Hand" Margin="0,0,0,4" ToolTip="Open on the Friends page" FocusVisualStyle="{x:Null}"
                         Command="{Binding DataContext.OpenFriendCommand, RelativeSource={RelativeSource AncestorType=Window}}" CommandParameter="{Binding}">
                   <Button.Template>
                     <ControlTemplate TargetType="Button">
-                      <Border x:Name="Bd" CornerRadius="8" Padding="6,5" Background="Transparent">
-                        <ContentPresenter/>
-                      </Border>
+                      <Grid>
+                        <Border x:Name="Bd" CornerRadius="{StaticResource RadiusM}" Padding="6,5" Background="Transparent">
+                          <ContentPresenter/>
+                        </Border>
+                        <Border x:Name="Ring" Style="{StaticResource FocusRingBorder}" CornerRadius="{StaticResource RadiusM}"/>
+                      </Grid>
                       <ControlTemplate.Triggers>
                         <Trigger Property="IsMouseOver" Value="True">
                           <Setter TargetName="Bd" Property="Background" Value="{DynamicResource Hover}"/>
+                        </Trigger>
+                        <Trigger Property="ui:FocusCue.Shown" Value="True">
+                          <Setter TargetName="Ring" Property="Visibility" Value="Visible"/>
                         </Trigger>
                       </ControlTemplate.Triggers>
                     </ControlTemplate>
                   </Button.Template>
                   <DockPanel>
                     <Grid DockPanel.Dock="Left" Width="34" Height="34" Margin="0,0,12,0">
-                      <Ellipse Fill="{Binding ClassSoftBrush}" Stroke="#1AFFFFFF"/>
-                      <TextBlock Text="{Binding Initial}" Foreground="{Binding ClassBrush}" FontSize="14" FontWeight="Bold" HorizontalAlignment="Center" VerticalAlignment="Center"/>
+                      <Ellipse Fill="{Binding ClassSoftBrush}" Stroke="{StaticResource Glint}"/>
+                      <TextBlock Text="{Binding Initial}" Foreground="{Binding ClassTextBrush}" FontSize="{StaticResource FontBody}" FontWeight="Bold" HorizontalAlignment="Center" VerticalAlignment="Center"/>
                       <Image Source="{Binding PictureUrl, Converter={StaticResource WebImage}}" Stretch="UniformToFill">
                         <Image.Clip>
                           <EllipseGeometry Center="17,17" RadiusX="17" RadiusY="17"/>
@@ -369,14 +382,12 @@
                       <Ellipse Stroke="{Binding ClassBrush}" StrokeThickness="1.5"/>
                     </Grid>
                     <StackPanel DockPanel.Dock="Right" VerticalAlignment="Center" HorizontalAlignment="Right" Margin="8,0,0,0">
-                      <TextBlock Text="{Binding FriendName}" FontSize="12" Foreground="{StaticResource TextSoft}" HorizontalAlignment="Right"/>
-                      <TextBlock Text="{Binding LastSeenText}" FontSize="11" Foreground="{StaticResource Dim}" HorizontalAlignment="Right"/>
+                      <TextBlock Text="{Binding FriendName}" FontSize="{StaticResource FontSmall}" Foreground="{StaticResource TextSoft}" HorizontalAlignment="Right"/>
+                      <TextBlock Text="{Binding LastSeenText}" FontSize="{StaticResource FontCaption}" Foreground="{StaticResource Dim}" HorizontalAlignment="Right"/>
                     </StackPanel>
                     <StackPanel VerticalAlignment="Center">
-                      <TextBlock Text="{Binding FullName}" Foreground="{Binding ClassBrush}" FontSize="13" FontWeight="SemiBold" TextTrimming="CharacterEllipsis"/>
-                      <TextBlock FontSize="11" Foreground="{StaticResource Dim}" TextTrimming="CharacterEllipsis">
-                        <Run Text="Level"/> <Run Text="{Binding Level, Mode=OneWay}"/> <Run Text="{Binding ClassName, Mode=OneWay}"/><Run Text=" · "/><Run Text="{Binding ZoneText, Mode=OneWay}"/>
-                      </TextBlock>
+                      <TextBlock Text="{Binding FullName}" Foreground="{Binding ClassTextBrush}" FontSize="{StaticResource FontBody}" FontWeight="SemiBold" TextTrimming="CharacterEllipsis"/>
+                      <TextBlock Text="{Binding LevelLine}" FontSize="{StaticResource FontCaption}" Foreground="{StaticResource Dim}" TextTrimming="CharacterEllipsis"/>
                     </StackPanel>
                   </DockPanel>
                 </Button>

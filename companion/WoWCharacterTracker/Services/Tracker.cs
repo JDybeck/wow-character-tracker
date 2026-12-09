@@ -79,7 +79,7 @@ sealed class Tracker : IDisposable
         this.settings = settings;
         this.backfill = backfill;
 
-        statePath = Path.Combine(Config.Dir, $"posted-{flavor.Key}.json");
+        statePath = Path.Combine(ConfigStore.Dir, $"posted-{flavor.Key}.json");
         firstRun = !File.Exists(statePath);
 
         EventShots.Register(flavorDir);
@@ -121,6 +121,9 @@ sealed class Tracker : IDisposable
         // Off the UI thread like every later sync: reading the saved files there held up the window at startup.
         _ = Task.Run(() => SyncAsync()).ContinueWith(_ => { if (!disposed) shots.Start(); });
     }
+
+    // A game started or ended (GameWatcher): the Screenshots channel polls only while this one runs.
+    public void GamesChanged() => shots.GamesChanged();
 
     void OnLiveEntry(Entry e, DateTime shotAt, byte[]? portrait)
     {
@@ -166,7 +169,14 @@ sealed class Tracker : IDisposable
     }
 
     // report: say in the console what was read and posted (Sync now).
-    public async Task SyncAsync(bool report = false)
+    // Always runs off the caller's thread. Sync now and Add webhook call this from the UI thread, and
+    // gate.WaitAsync() finishes at once when free, so the parse of the saved file (and the start of the
+    // posting run) used to run right there: the window and the Sync now spinner froze until it was done.
+    // Callers on the pool (live events, the watcher, the minute check) need no extra hop.
+    public Task SyncAsync(bool report = false) =>
+        SynchronizationContext.Current is null ? SyncCoreAsync(report) : Task.Run(() => SyncCoreAsync(report));
+
+    async Task SyncCoreAsync(bool report)
     {
         await gate.WaitAsync();
         TrackerData? data = null;
@@ -355,10 +365,10 @@ sealed class Tracker : IDisposable
             var shown = due.Count < forThis.Count;
             var waiting = due.Where(w => failed.Contains(w.Id)).ToList();
             due = [.. due.Except(waiting)];
-            var shot = due.Count > 0 && e.Shot && s.PostsShot(e.Kind) ? await FindScreenshotAsync(e) : null;
+            var shot = due.Count > 0 && e.Shot && s.PostsShot(Moments.ShotOf(e)) ? await FindScreenshotAsync(e) : null;
             // The game only reads its screenshot settings on /reload or login, so a box ticked
             // since then posts without a picture. Say so, instead of leaving it a mystery.
-            if (due.Count > 0 && !e.Shot && s.PostsShot(e.Kind))
+            if (due.Count > 0 && !e.Shot && s.PostsShot(Moments.ShotOf(e)))
                 Log.Warn($"{Tag}No screenshot for {Describe(e)}: the game didn't take one. Screenshot settings reach the game on your next /reload.");
             var allSent = waiting.Count == 0;
             foreach (var w in due)
@@ -535,6 +545,7 @@ sealed class Tracker : IDisposable
         var incognito = new List<IncognitoWindow>();
         var today = new List<DayTotals>();
         var days = new List<DayTotals>();
+        var calendar = new List<CalendarEvent>();
         long? cleanedAt = null;
         var stamp = new System.Text.StringBuilder().Append(Volatile.Read(ref liveVersion));
         foreach (var account in Wow.Accounts(flavorDir))
@@ -563,6 +574,7 @@ sealed class Tracker : IDisposable
                 incognito.AddRange(d.Incognito);
                 today.AddRange(d.Today);
                 days.AddRange(d.Days);
+                calendar.AddRange(d.Calendar);
                 cleanedAt = Math.Min(cleanedAt ?? long.MaxValue, d.CleanedAt);
             }
             catch (Exception ex)
@@ -579,7 +591,7 @@ sealed class Tracker : IDisposable
         // A live check-in newer than the saved snapshot wins (CharacterRow picks the latest per character).
         chars.AddRange(presence.Values.Select(Snapshot.Of));
         return (new TrackerData(events.Values.ToList(), chars) { Inventories = inventories, XpTable = xpTable, ItemClasses = itemClasses, Notes = [.. notes.Values], Nicknames = [.. nicknames.Values], FriendOrder = friendOrder, OwnPicks = ownPicks, InGame = inGame,
-            Friends = FriendData.Merge(friends), Share = share, Incognito = incognito, Today = today, Days = days, CleanedAt = cleanedAt ?? 0 },
+            Friends = FriendData.Merge(friends), Share = share, Incognito = incognito, Today = today, Days = days, Calendar = calendar, CleanedAt = cleanedAt ?? 0 },
             stamp.ToString());
     }
 

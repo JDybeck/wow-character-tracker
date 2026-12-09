@@ -1,18 +1,21 @@
-using System.Text.Json;
 using System.Text.Json.Serialization;
 
 namespace WoWCharacterTracker.Models;
 
-// Settings remembered between runs, in %LOCALAPPDATA%\WoWCharacterTracker\config.json.
+// Settings remembered between runs, in %LOCALAPPDATA%\WoWCharacterTracker\config.json (loaded and
+// saved by Services/ConfigStore).
 class Config
 {
-    public List<WebhookInfo> Webhooks { get; set; } = [];
+    // Webhooks, CharacterTags (and each tab's ActiveWebhookIds, each webhook's own lists) are replaced,
+    // never changed in place: the tracker's posting thread picks webhooks from them (WebhooksFor) while
+    // the UI changes them, and a list changed mid-read failed that sync until the next one.
+    public IReadOnlyList<WebhookInfo> Webhooks { get; set; } = [];
     public Dictionary<string, FlavorSettings> Flavors { get; set; } = [];
     public string? SelectedFlavor { get; set; }
 
     // Tags the user made ("Main", "Alts", "Guild"...), and which characters (by GUID) have which.
     public List<string> Tags { get; set; } = [];
-    public Dictionary<string, List<string>> CharacterTags { get; set; } = [];
+    public IReadOnlyDictionary<string, IReadOnlyList<string>> CharacterTags { get; set; } = new Dictionary<string, IReadOnlyList<string>>();
 
     // The user's own notes per character (by GUID), written on the character's Notes tab or in game,
     // and when each was last written (unix seconds; kept for a cleared note too, so clearing wins).
@@ -41,6 +44,38 @@ class Config
 
     public IReadOnlyCollection<string> TagsOf(string guid) =>
         CharacterTags.TryGetValue(guid, out var t) ? t : [];
+
+    // Puts the tag on the character or takes it off (a character with no tags left is dropped).
+    public void SetTag(string guid, string tag, bool on) =>
+        CharacterTags = WithTags(CharacterTags, guid, Toggled(TagsOf(guid), tag, on));
+
+    // "Delete this tag everywhere": the tag, every character's and every webhook's.
+    public void DeleteTag(string tag)
+    {
+        Tags.Remove(tag);
+        CharacterTags = CharacterTags
+            .Select(kv => (kv.Key, Tags: (IReadOnlyList<string>)[.. kv.Value.Where(t => t != tag)]))
+            .Where(c => c.Tags.Count > 0)
+            .ToDictionary(c => c.Key, c => c.Tags);
+        foreach (var w in Webhooks.Where(w => w.Tags is not null)) w.Tags = [.. w.Tags!.Where(t => t != tag)];
+    }
+
+    // A removed character's tags are forgotten (Data page, stress test cleanup).
+    public void ForgetTags(string guid)
+    {
+        if (CharacterTags.ContainsKey(guid)) CharacterTags = WithTags(CharacterTags, guid, []);
+    }
+
+    static Dictionary<string, IReadOnlyList<string>> WithTags(IReadOnlyDictionary<string, IReadOnlyList<string>> all, string guid, IReadOnlyList<string> tags)
+    {
+        var copy = all.ToDictionary();
+        if (tags.Count == 0) copy.Remove(guid); else copy[guid] = tags;
+        return copy;
+    }
+
+    // A copy of the list without the key, and with it at the end when on (the order a click gives).
+    public static List<string> Toggled(IEnumerable<string>? list, string key, bool on) =>
+        [.. (list ?? []).Where(k => k != key), .. on ? [key] : Array.Empty<string>()];
 
     // Open with World of Warcraft: a tray icon starts at login and opens the window when WoW starts.
     // Null until the app has run once; it then turns this on.
@@ -186,178 +221,16 @@ class Config
     public void SetActive(Flavor f, WebhookInfo w, bool active)
     {
         var s = For(f);
-        s.ActiveWebhookIds ??= ActiveWebhooks(f).Select(x => x.Id).ToList();
-        s.ActiveWebhookIds.Remove(w.Id);
-        if (active) s.ActiveWebhookIds.Add(w.Id);
+        s.ActiveWebhookIds = Toggled(s.ActiveWebhookIds ?? ActiveWebhooks(f).Select(x => x.Id), w.Id, active);
     }
 
-    // CHARACTERTRACKER_DATA_DIR lets tests run without touching the real settings.
-    public static bool IsTest { get; } = Environment.GetEnvironmentVariable("CHARACTERTRACKER_DATA_DIR") is { Length: > 0 };
+    public void AddWebhook(WebhookInfo w) => Webhooks = [.. Webhooks, w];
 
-    public static string Dir { get; } = IsTest
-        ? Environment.GetEnvironmentVariable("CHARACTERTRACKER_DATA_DIR")!
-        : System.IO.Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.LocalApplicationData), "WoWCharacterTracker");
-
-    static string FilePath => System.IO.Path.Combine(Dir, "config.json");
-
-    static readonly JsonSerializerOptions Json = new() { WriteIndented = true };
-
-    public static Config Load()
+    // Gone from the list and from every tab that posted to it.
+    public void RemoveWebhook(WebhookInfo w)
     {
-        Directory.CreateDirectory(Dir);
-        Config config;
-        try
-        {
-            config = File.Exists(FilePath)
-                ? JsonSerializer.Deserialize<Config>(File.ReadAllText(FilePath)) ?? new Config()
-                : new Config();
-        }
-        catch (JsonException)
-        {
-            // Kept as config.json.broken, not overwritten by the next save: it has every webhook in it,
-            // and a hand edit with a typo is easy to fix and put back.
-            File.Move(FilePath, FilePath + ".broken", overwrite: true);
-            Log.Warn($"Your settings file couldn't be read, so the app started with default settings. The old one is saved as {FilePath}.broken: fix it and rename it back to config.json (with the app closed) to get your webhooks and settings back.");
-            config = new Config();
-        }
-
-        var changed = false;
-        if (!string.IsNullOrWhiteSpace(config.WebhookUrl))
-        {
-            var moved = new WebhookInfo { Name = "Discord", Url = config.WebhookUrl };
-            config.Webhooks.Add(moved);
-            config.ActiveWebhookId ??= moved.Id;
-            config.WebhookUrl = null;
-            changed = true;
-        }
-        if (config.ActiveWebhookId is not null)
-        {
-            config.For(Models.Flavors.Retail).ActiveWebhookId ??= config.ActiveWebhookId;
-            config.ActiveWebhookId = null;
-            changed = true;
-        }
-        if (!string.IsNullOrWhiteSpace(config.WowPath))
-        {
-            config.For(Models.Flavors.Retail).Path ??= System.IO.Path.Combine(config.WowPath, "_retail_");
-            config.WowPath = null;
-            changed = true;
-        }
-        if (config.StartWithWindows is not null)
-        {
-            config.OpenWithWow ??= config.StartWithWindows;
-            config.StartWithWindows = null;
-            changed = true;
-        }
-        foreach (var s in config.Flavors.Values.Where(s => s.ActiveWebhookId is not null))
-        {
-            s.ActiveWebhookIds ??= [s.ActiveWebhookId!];
-            s.ActiveWebhookId = null;
-            changed = true;
-        }
-
-        foreach (var (key, s) in config.Flavors)
-        {
-            if (s.MPlusSteps.SequenceEqual(FlavorSettings.OldMPlusSteps)) { s.MPlusSteps = [.. FlavorSettings.DefaultMPlusSteps]; changed = true; }
-            if (s.PvpSteps.SequenceEqual(FlavorSettings.OldPvpSteps)) { s.PvpSteps = [.. FlavorSettings.DefaultPvpSteps]; changed = true; }
-            // Profession steps came in 0.29.0 and differ per game: configs from before get the game's.
-            if (s.ProfessionSteps.Count == 0 && WoWCharacterTracker.Models.Flavors.All.FirstOrDefault(f => f.Key == key) is { } flavor)
-            {
-                s.ProfessionSteps = flavor.Defaults().ProfessionSteps;
-                changed = true;
-            }
-            // Asking in game came in 0.31.0, and is on by default only where moments are rare enough.
-            if (s.AskKinds is null && WoWCharacterTracker.Models.Flavors.All.FirstOrDefault(f => f.Key == key) is { } askFlavor)
-            {
-                s.AskKinds = askFlavor.Defaults().AskKinds;
-                changed = true;
-            }
-            // Guild and group chat got their own kinds in 0.32.0: the group starts with what both had.
-            if (s.AnnouncePartyKinds is null)
-            {
-                s.AnnouncePartyKinds = [.. s.AnnounceKinds];
-                changed = true;
-            }
-            // Legacy achievements came in 0.42.1: they start like the profession row.
-            if (!s.HasAchievements)
-            {
-                s.TakeAchievementsFromProfessions();
-                changed = true;
-            }
-            // Reputation milestones came after 0.42.3: they start like the profession row too.
-            if (!s.HasReputations)
-            {
-                s.TakeReputationsFromProfessions();
-                changed = true;
-            }
-            // The weekly satchel is newer: it starts like the legacy achievement row.
-            if (!s.HasWeekly)
-            {
-                s.TakeWeeklyFromAchievements();
-                changed = true;
-            }
-        }
-
-        var stream = config.StreamOptions;
-        if (!stream.HasBattlegrounds)
-        {
-            if (!stream.HighlightKinds.Contains("bg")) stream.HighlightKinds.Add("bg");
-            if (!stream.AlertKinds.Contains("bg")) stream.AlertKinds.Add("bg");
-            stream.HasBattlegrounds = true;
-            changed = true;
-        }
-        if (!stream.HasKeyRuns)
-        {
-            if (!stream.HighlightKinds.Contains("keyrun")) stream.HighlightKinds.Add("keyrun");
-            if (!stream.AlertKinds.Contains("keyrun")) stream.AlertKinds.Add("keyrun");
-            stream.HasKeyRuns = true;
-            changed = true;
-        }
-        if (!stream.HasProfessions)
-        {
-            if (!stream.HighlightKinds.Contains("profession")) stream.HighlightKinds.Add("profession");
-            if (!stream.AlertKinds.Contains("profession")) stream.AlertKinds.Add("profession");
-            stream.HasProfessions = true;
-            changed = true;
-        }
-        if (!stream.HasAchievements)
-        {
-            if (!stream.HighlightKinds.Contains("achievement")) stream.HighlightKinds.Add("achievement");
-            if (!stream.AlertKinds.Contains("achievement")) stream.AlertKinds.Add("achievement");
-            stream.HasAchievements = true;
-            changed = true;
-        }
-        if (!stream.HasReputations)
-        {
-            if (!stream.HighlightKinds.Contains("reputation")) stream.HighlightKinds.Add("reputation");
-            if (!stream.AlertKinds.Contains("reputation")) stream.AlertKinds.Add("reputation");
-            stream.HasReputations = true;
-            changed = true;
-        }
-        if (!stream.HasWeekly)
-        {
-            if (!stream.HighlightKinds.Contains("weekly")) stream.HighlightKinds.Add("weekly");
-            if (!stream.AlertKinds.Contains("weekly")) stream.AlertKinds.Add("weekly");
-            stream.HasWeekly = true;
-            changed = true;
-        }
-        if (!stream.HasDungeonAlerts)
-        {
-            if (!stream.AlertKinds.Contains("dungeon")) stream.AlertKinds.Add("dungeon");
-            stream.HasDungeonAlerts = true;
-            changed = true;
-        }
-        if (!stream.HasFollowed)
-        {
-            if (!stream.AlertKinds.Contains("followed")) stream.AlertKinds.Add("followed");
-            stream.HasFollowed = true;
-            changed = true;
-        }
-
-        if (stream.SplitHighlightsOpacity()) changed = true;
-
-        if (changed) config.Save();
-        return config;
+        Webhooks = [.. Webhooks.Where(x => x != w)];
+        foreach (var s in Flavors.Values.Where(s => s.ActiveWebhookIds is not null))
+            s.ActiveWebhookIds = [.. s.ActiveWebhookIds!.Where(id => id != w.Id)];
     }
-
-    public void Save() => Files.WriteAtomic(FilePath, JsonSerializer.Serialize(this, Json));
 }

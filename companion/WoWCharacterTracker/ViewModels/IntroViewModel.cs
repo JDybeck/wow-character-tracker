@@ -46,10 +46,12 @@ sealed class IntroViewModel(MainViewModel main) : Observable
     // One bar per step: done, the open one, or still to come.
     public IReadOnlyList<string> Progress => [.. Steps.Select((_, i) => i < index ? "done" : i == index ? "open" : "")];
 
-    public ICommand OpenCommand => new RelayCommand(_ => OpenAt(Steps[0].Key));
-    public ICommand NextCommand => new RelayCommand(_ => { if (IsLast) Close(); else Index++; });
-    public ICommand BackCommand => new RelayCommand(_ => Index--);
-    public ICommand CloseCommand => new RelayCommand(_ => Close());
+    // Built once: a getter that made a new command each time handed every binding re-read a fresh one.
+    ICommand? openCommand, nextCommand, backCommand, closeCommand;
+    public ICommand OpenCommand => openCommand ??= new RelayCommand(_ => OpenAt(Steps[0].Key));
+    public ICommand NextCommand => nextCommand ??= new RelayCommand(_ => { if (IsLast) Close(); else Index++; });
+    public ICommand BackCommand => backCommand ??= new RelayCommand(_ => Index--);
+    public ICommand CloseCommand => closeCommand ??= new RelayCommand(_ => Close());
 
     public void OpenAt(string key)
     {
@@ -64,7 +66,7 @@ sealed class IntroViewModel(MainViewModel main) : Observable
         var finished = IsLast;
         IsOpen = false;
         main.Config.IntroDone = true;
-        main.Config.Save();
+        main.SaveConfig();
         if (finished) main.Page = "home";
     }
 }

@@ -12,14 +12,14 @@ public sealed class EventShotsTests : IDisposable
     {
         Directory.CreateDirectory(Path.GetDirectoryName(SavedFile)!);
         Directory.CreateDirectory(ShotsDir);
-        Directory.CreateDirectory(Config.Dir);
-        File.Delete(Path.Combine(Config.Dir, $"posted-{flavor.Key}.json"));
+        Directory.CreateDirectory(ConfigStore.Dir);
+        File.Delete(Path.Combine(ConfigStore.Dir, $"posted-{flavor.Key}.json"));
     }
 
     public void Dispose()
     {
         Directory.Delete(dir, recursive: true);
-        File.Delete(Path.Combine(Config.Dir, $"posted-{flavor.Key}.json"));
+        File.Delete(Path.Combine(ConfigStore.Dir, $"posted-{flavor.Key}.json"));
     }
 
     static Entry Level(string name, long at) => new() { Id = "x", Kind = "level", Char = name, Level = 12, At = at, Shot = true };
@@ -78,6 +78,31 @@ public sealed class EventShotsTests : IDisposable
         Assert.Equal(kept, EventShots.Find(e));
         Assert.Equal(kept, EventShots.Find(e with { Id = "another-session" })); // found by its name
         Assert.Null(EventShots.Find(e with { Shot = false }));
+    }
+
+    // Show screenshot asks for every bound row on each live event (Home alone has up to 60), so an
+    // event's answer is remembered: Keep tells it at once, a second lookup is a dictionary hit (it
+    // still answers after the file went behind the app's back, which proves no disk probe), and a
+    // cleanup that removed pictures makes the next lookup look again.
+    [Fact]
+    public void A_lookup_is_remembered_until_a_cleanup_removes_pictures()
+    {
+        EventShots.Register(dir);
+        var e = Level("Character A", DateTimeOffset.UtcNow.ToUnixTimeSeconds()) with { Id = "remember-" + Guid.NewGuid().ToString("N") };
+        var byName = EventShots.PathFor(dir, e, "x.jpg");
+        Directory.CreateDirectory(Path.GetDirectoryName(byName)!);
+        File.WriteAllBytes(byName, [1]);
+
+        var kept = EventShots.Keep(dir, Picture("k.jpg", DateTime.Now), [e])[e.Id]; // " (2).jpg": the name is taken
+        Assert.Equal(kept, EventShots.Find(e));
+        File.Delete(kept);
+        Assert.Equal(kept, EventShots.Find(e));
+
+        var old = Path.Combine(EventShots.Dir(dir), "Character A", "old.jpg");
+        File.WriteAllBytes(old, [1]);
+        File.SetLastWriteTimeUtc(old, DateTime.UtcNow.AddDays(-40));
+        Assert.Equal(1, EventShots.Purge(dir, days: 30, maxGb: 0));
+        Assert.Equal(byName, EventShots.Find(e)); // looked again: found by its name
     }
 
     [Fact]

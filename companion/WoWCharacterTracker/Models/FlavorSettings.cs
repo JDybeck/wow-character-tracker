@@ -8,8 +8,8 @@ class FlavorSettings
     public string? Path { get; set; }
 
     // Webhooks this tab posts to. Null means never chosen: the first webhook is used.
-    // An empty list means the user turned them all off.
-    public List<string>? ActiveWebhookIds { get; set; }
+    // An empty list means the user turned them all off. Replaced, never changed in place (Config.Webhooks).
+    public IReadOnlyList<string>? ActiveWebhookIds { get; set; }
 
     // From before several webhooks could be active. Moved into ActiveWebhookIds on load.
     [JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)]
@@ -75,14 +75,14 @@ class FlavorSettings
 
     // Profession milestones: a primary profession's skill passing one of the steps. The defaults
     // depend on the game (Flavor.Defaults: the Classic rank caps on Forever, the max of 100 on
-    // Retail); empty means not set yet, which Config.Load fills in from the game's defaults.
+    // Retail); empty means not set yet, which ConfigStore.Load fills in from the game's defaults.
     public bool PostProfessions { get; set; } = true;
     public List<int> ProfessionSteps { get; set; } = [];
     public static readonly int[] ClassicProfessionSteps = [75, 150, 225, 300];
     public static readonly int[] RetailProfessionSteps = [100];
 
     // Forever's legacy achievements (raids, dungeons, PvP, adventures; not the level or profession ones).
-    // Configs from before 0.42.1 get the profession row's choices once (Config.Load, HasAchievements),
+    // Configs from before 0.42.1 get the profession row's choices once (ConfigStore.Load, HasAchievements),
     // which has the same defaults, so a Quiet, Normal or Everything config stays that preset.
     public bool PostAchievements { get; set; } = true;
     public bool HasAchievements { get; set; }
@@ -100,7 +100,7 @@ class FlavorSettings
 
     // Reputation milestones: a faction reaching ReputationFrom (5 Friendly to 8 Exalted) or higher, each
     // standing once per character and faction, and a Retail renown faction reaching its top renown.
-    // Configs from before get the profession row's choices once (Config.Load, HasReputations), like
+    // Configs from before get the profession row's choices once (ConfigStore.Load, HasReputations), like
     // legacy achievements, so a Quiet, Normal or Everything config stays that preset.
     public bool PostReputations { get; set; } = true;
     public int ReputationFrom { get; set; } = Reputations.Exalted;
@@ -118,7 +118,7 @@ class FlavorSettings
     }
 
     // Forever's weekly In Demand satchel: what came out of it and what it sells for. Configs from before it
-    // came get the legacy achievement row's choices once (Config.Load, HasWeekly), same defaults.
+    // came get the legacy achievement row's choices once (ConfigStore.Load, HasWeekly), same defaults.
     public bool PostWeekly { get; set; } = true;
     public bool HasWeekly { get; set; }
 
@@ -131,6 +131,17 @@ class FlavorSettings
         if (AnnouncePartyKinds?.Contains("achievement") == true && !AnnouncePartyKinds.Contains("weekly")) AnnouncePartyKinds = [.. AnnouncePartyKinds, "weekly"];
         if (AskKinds?.Contains("achievement") == true && !AskKinds.Contains("weekly")) AskKinds = [.. AskKinds, "weekly"];
         HasWeekly = true;
+    }
+
+    // PvP deaths got their own screenshot box (they shared "died" before). Configs from before get the
+    // "died" box's choices once (Config.Load, HasPvpDiedShot), so nothing changes until it's ticked.
+    public bool HasPvpDiedShot { get; set; }
+
+    public void TakePvpDiedShotFromDied()
+    {
+        if (Screenshot.TryGetValue("died", out var shot)) Screenshot = new(Screenshot) { [EventKinds.PvpDied] = shot };
+        if (PostScreenshot.TryGetValue("died", out var attach)) PostScreenshot = new(PostScreenshot) { [EventKinds.PvpDied] = attach };
+        HasPvpDiedShot = true;
     }
 
     // Duels, hardcore Mak'gora, battleground wins, and retail rating milestones (posted when a step is passed).
@@ -204,7 +215,7 @@ class FlavorSettings
     // The addon tells the guild and/or the group in game chat (Announce.lua), each its own kinds:
     // level, maxlevel, boss, keyrun, loot (epic and better, as a link), followed, mount, duel, makgora, bg, profession, mplus, pvp, death.
     // AnnounceKinds is guild chat's. The group's is null in configs from before 0.32.0 (both shared
-    // one list), and Config.Load copies the guild's.
+    // one list), and ConfigStore.Load copies the guild's.
     public bool AnnounceGuild { get; set; }
     public bool AnnounceParty { get; set; }
     // Guild chat is hidden in the app and off in the addon (Announce.lua GUILD_CHAT_ON) until we know
@@ -215,7 +226,7 @@ class FlavorSettings
     public static readonly string[] DefaultAnnounceKinds = ["level", "maxlevel", "boss", "loot", "mount", "profession", "achievement", "reputation", "weekly", "mplus", "pvp"];
 
     // Highlights no setting posts that the addon offers to post (Ask.lua): boss, rare, epic. Null until
-    // chosen; Config.Load fills it from the game's defaults.
+    // chosen; ConfigStore.Load fills it from the game's defaults.
     public List<string>? AskKinds { get; set; }
     public static readonly string[] AllAskKinds = ["boss", "rare", "epic"];
 

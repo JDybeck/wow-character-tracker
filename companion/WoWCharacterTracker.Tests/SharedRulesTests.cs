@@ -271,6 +271,82 @@ public class SharedRulesTests
         Assert.Equal(posted, AddonWants(s, e));
     }
 
+    // Deaths and PvP deaths have a screenshot box each: ticking one leaves the other as it was.
+    [Fact]
+    public void Deaths_and_pvp_deaths_have_their_own_screenshot_box()
+    {
+        var died = Moments.All.Single(m => m.Key == "died");
+        var pvpDied = Moments.All.Single(m => m.Key == "pvpdied");
+        Assert.NotEqual(died.Shot, pvpDied.Shot);
+        Assert.Contains(pvpDied.Shot, EventKinds.ShotKinds);
+        Assert.Equal("pvpdied", Moments.ShotOf(new Entry { Kind = "died", Pvp = true }));
+        Assert.Equal("died", Moments.ShotOf(new Entry { Kind = "died" }));
+        Assert.Equal("loot", Moments.ShotOf(new Entry { Kind = "loot", Quality = 4 }));
+
+        var s = new FlavorSettings();
+        s.SetShot(died.Shot!, true);
+        Assert.True(s.Shoots("died"));
+        Assert.False(s.Shoots("pvpdied"));
+        s.SetShot(pvpDied.Shot!, true);
+        s.SetShot(died.Shot!, false);
+        Assert.False(s.Shoots("died"));
+        Assert.True(s.Shoots("pvpdied"));
+    }
+
+    // Configs from before keep what the shared box said, for both rows.
+    [Theory]
+    [InlineData(true, true)]
+    [InlineData(true, false)]
+    [InlineData(false, false)]
+    public void Pvp_death_screenshots_start_like_the_death_box(bool shot, bool attach)
+    {
+        var s = new FlavorSettings
+        {
+            Screenshot = new() { ["died"] = shot, ["level"] = true },
+            PostScreenshot = new() { ["died"] = attach },
+        };
+        s.TakePvpDiedShotFromDied();
+        Assert.True(s.HasPvpDiedShot);
+        Assert.Equal(shot, s.Shoots("pvpdied"));
+        Assert.Equal(shot && attach, s.PostsShot("pvpdied"));
+        Assert.Equal(s.Shoots("died"), s.Shoots("pvpdied"));
+
+        var fresh = new FlavorSettings(); // no "died" box yet: both stay off
+        fresh.TakePvpDiedShotFromDied();
+        Assert.False(fresh.Shoots("pvpdied"));
+    }
+
+    // The addon screenshots a death by the same box as the app; with Settings.lua from an app before
+    // the split (no pvpdied), a PvP death still goes by "died".
+    [Theory]
+    [InlineData(false, false, "died")]
+    [InlineData(true, false, "pvpdied")]
+    [InlineData(true, true, "died")]
+    public void The_addon_picks_the_death_screenshot_box_like_the_app(bool pvp, bool oldSettings, string expected)
+    {
+        var s = new FlavorSettings();
+        s.SetShot("died", true);
+        var dir = Path.Combine(Path.GetTempPath(), "wct-shot-" + Guid.NewGuid().ToString("N"));
+        Directory.CreateDirectory(Path.Combine(dir, "Interface", "AddOns", "WoWCharacterTracker"));
+        try
+        {
+            AddonInstaller.WriteSettings(dir, s);
+            var settings = File.ReadAllText(Path.Combine(dir, "Interface", "AddOns", "WoWCharacterTracker", "Settings.lua"));
+            Assert.Contains("pvpdied = false", settings);
+            var script = new Script();
+            script.DoString(settings);
+            if (oldSettings) script.DoString("WoWCharacterTrackerSettings.screenshot.pvpdied = nil");
+            script.DoString("WoWCharacterTrackerDB = { events = {}, live = false } function CreateFrame() return { SetScript = function() end } end Screenshot = nil");
+            var ns = new Table(script);
+            foreach (var file in new[] { "Shared.lua", "LiveGrid.lua" })
+                script.Call(script.LoadString(AddonFile(file)), "WoWCharacterTracker", ns);
+            var ev = script.DoString($"return {{ kind = 'died', level = 20, pvp = {(pvp ? "true" : "nil")} }}");
+            Assert.Equal(expected, script.Call(ns.Get("shotKind"), ev).String);
+            if (!oldSettings) Assert.Equal(Moments.ShotOf(new Entry { Kind = "died", Pvp = pvp }), expected);
+        }
+        finally { Directory.Delete(dir, recursive: true); }
+    }
+
     [Fact]
     public void Moments_name_the_row_an_event_belongs_to()
     {
@@ -293,7 +369,7 @@ public class SharedRulesTests
         var config = new Config();
         var all = new WebhookInfo { Name = "all" };
         var deaths = new WebhookInfo { Name = "deaths", Moments = ["death", "died"] };
-        config.Webhooks.AddRange([all, deaths]);
+        config.Webhooks = [all, deaths];
         foreach (var w in config.Webhooks) config.SetActive(Flavors.Forever, w, true);
 
         Assert.Equal(["all", "deaths"], config.WebhooksFor(Flavors.Forever, "x", "Normal", false, "died").Select(w => w.Name));
@@ -320,9 +396,9 @@ public class SharedRulesTests
         var all = new WebhookInfo { Name = "all" };
         var hardcore = new WebhookInfo { Name = "hc", ForeverRulesets = ["Hardcore"] };
         var mains = new WebhookInfo { Name = "mains", Tags = ["Main"] };
-        config.Webhooks.AddRange([all, hardcore, mains]);
+        config.Webhooks = [all, hardcore, mains];
         foreach (var w in config.Webhooks) { config.SetActive(Flavors.Forever, w, true); config.SetActive(Flavors.Retail, w, true); }
-        config.CharacterTags["main"] = ["Main"];
+        config.SetTag("main", "Main", true);
 
         Assert.Equal(["all", "hc"], config.WebhooksFor(Flavors.Forever, "alt", "", hardcore: true).Select(w => w.Name));
         Assert.Equal(["all", "mains"], config.WebhooksFor(Flavors.Forever, "main", "Normal", hardcore: false).Select(w => w.Name));
@@ -363,7 +439,7 @@ public class SharedRulesTests
         var e = new Entry { Group = "Dreadus~90~DEMONHUNTER~Demon Hunter~Night Elf~ArgentDawn~Havoc,Renniz~90~PRIEST~Priest~Troll~Stormscale" };
         var parts = GroupPart.Of(e.Members);
         Assert.Equal(["With Dreadus (90 Havoc),", "Renniz (90 Priest)"], parts.Select(p => p.Lead + p.Name + p.Rest));
-        Assert.Equal(Color.FromRgb(0xA3, 0x30, 0xC9), parts[0].Brush.Color);
+        Assert.Equal(Color.FromRgb(0xA3, 0x30, 0xC9), parts[0].TextBrush.Color);
     }
 
     [Fact]
