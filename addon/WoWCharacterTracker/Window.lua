@@ -92,7 +92,7 @@ local function buildIncognito(p, anchor)
   off:SetPoint("LEFT", last, "RIGHT", 12, 0)
   local status = ui.text(p, "GameFontHighlightSmall")
   status:SetPoint("LEFT", off, "RIGHT", 10, 0)
-  local friends = ui.checkbox(p, "Keep highlights from that time from friends too", nil,
+  local friends = ui.checkbox(p, "Friends too: hide it from them, and mute their notifications", nil,
     function()
       local w = ns.incognitoActive()
       if w then return w.friends == true end
@@ -364,7 +364,7 @@ local function buildSharingTab(p)
   end
   buildPostsView(panes.posts)
   local friendsLast = buildShareDefaults(panes.friends)
-  if ns.hasApp() then syncNote(panes.friends, friendsLast, -4) end
+  if ns.hasApp() then syncNote(panes.friends, friendsLast) end
   show("posts")
   ui.onRefresh(p, function() show(p.view) end)
 end
@@ -2245,7 +2245,22 @@ buildShareDefaults = function(p, anchor, x)
   local rate = ui.choice(p, { { 5, "Live" }, { 60, "Every minute" }, { 300, "Every 5 min" } }, function() return ns.shareSettings().mapRate or 5 end,
     function(n) ns.editShare(function(s) s.mapRate = n end) end, 100)
   rate:SetPoint("LEFT", rateLabel, "LEFT", 110, 0)
-  return rateLabel
+  -- What you get from friends, apart from what you share (Friends.lua, ns.fromFriends).
+  local fromTitle = ui.heading(p, "What you get from friends")
+  fromTitle:SetPoint("TOPLEFT", rateLabel, "BOTTOMLEFT", -4, -ui.SECTION_GAP)
+  local from = ui.choice(p, { { "all", "Everything" }, { "quiet", "No notifications" }, { "none", "Nothing" } },
+    ns.fromFriends, function(key) ns.setFromFriends(key) ui.refresh(p) end, 130)
+  from:SetPoint("TOPLEFT", fromTitle, "BOTTOMLEFT", 0, -10)
+  local fromHint = ui.text(p, "GameFontDisableSmall")
+  fromHint:SetPoint("TOPLEFT", from, "BOTTOMLEFT", 0, -6)
+  ui.wrap(fromHint)
+  local FROM_HINTS = {
+    all = "Their level-ups, boss kills and loot show in your chat, and their requests pop up.",
+    quiet = "Their characters still come in, without chat lines or pop-ups. Requests wait on the Friends tab.",
+    none = "Nothing they send is kept or shown on your map, and their requests are dropped. They still get what you share.",
+  }
+  ui.onRefresh(p, function() fromHint:SetText(FROM_HINTS[ns.fromFriends()]) end)
+  return fromHint
 end
 
 -- App -------------------------------------------------------------------------------------------

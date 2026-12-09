@@ -107,6 +107,7 @@ function ns.goIncognito(seconds, friends)
       ns.endIncognito()
       ns.say("Incognito is off. New moments post and share as usual; what happened meanwhile stays unposted.")
     end
+    ns.showNextFriendRequest() -- requests that waited while friends were kept out
     return
   end
   ns.startIncognito(seconds, friends)
@@ -118,6 +119,7 @@ function ns.goIncognito(seconds, friends)
       w.said = true
       ns.say("Incognito is over. New moments post and share as usual.")
     end
+    ns.showNextFriendRequest()
   end)
 end
 
