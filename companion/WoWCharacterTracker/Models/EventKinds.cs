@@ -30,8 +30,10 @@ static class EventKinds
         new("pvp", "PvP rating", Highlight: true, RatingsOnly: true),
     ];
 
-    // The kinds that can get a screenshot, as the addon names them.
-    public static readonly string[] ShotKinds = [.. All.Where(k => k.Shot).Select(k => k.Key)];
+    // The kinds that can get a screenshot, as the addon names them. A PvP death is a "died" event, but
+    // its screenshot box is its own ("pvpdied", Moments.ShotOf), so ticking one death row doesn't tick both.
+    public const string PvpDied = "pvpdied";
+    public static readonly string[] ShotKinds = [.. All.Where(k => k.Shot).SelectMany(k => k.Key == "died" ? [k.Key, PvpDied] : new[] { k.Key })];
 
     // The kinds that are highlights (level-ups aren't, they have their own lists).
     public static readonly string[] Highlights = [.. All.Where(k => k.Highlight).Select(k => k.Key)];

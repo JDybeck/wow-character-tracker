@@ -133,6 +133,17 @@ class FlavorSettings
         HasWeekly = true;
     }
 
+    // PvP deaths got their own screenshot box (they shared "died" before). Configs from before get the
+    // "died" box's choices once (Config.Load, HasPvpDiedShot), so nothing changes until it's ticked.
+    public bool HasPvpDiedShot { get; set; }
+
+    public void TakePvpDiedShotFromDied()
+    {
+        if (Screenshot.TryGetValue("died", out var shot)) Screenshot = new(Screenshot) { [EventKinds.PvpDied] = shot };
+        if (PostScreenshot.TryGetValue("died", out var attach)) PostScreenshot = new(PostScreenshot) { [EventKinds.PvpDied] = attach };
+        HasPvpDiedShot = true;
+    }
+
     // Duels, hardcore Mak'gora, battleground wins, and retail rating milestones (posted when a step is passed).
     public bool PostDuels { get; set; }
     public bool PostMakgora { get; set; } = true;

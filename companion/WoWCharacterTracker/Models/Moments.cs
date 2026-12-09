@@ -3,7 +3,7 @@ namespace WoWCharacterTracker.Models;
 // The Sharing table: one row per moment, a column per place it can go. Each row reads and writes the
 // FlavorSettings fields and kind lists that already exist, so configs and Settings.lua don't change.
 // Shot: the screenshot kind (shared where the moment is the same event: max level is a level-up, epic
-// and rare are both loot). Announce/Ask: the addon's
+// and rare are both loot; a PvP death has its own, see ShotOf). Announce/Ask: the addon's
 // kind keys. Alert: the stream overlay's alert key. Test: the sample post (SampleEvents).
 sealed record Moment(string Key, string Name, string Tip,
     Func<FlavorSettings, bool> GetPost, Action<FlavorSettings, bool> SetPost,
@@ -36,7 +36,7 @@ static class Moments
         new("died", "Deaths", "Any death of a character that isn't hardcore: what killed them and where. Not PvP deaths, those have their own row.",
             s => s.PostDied, (s, on) => s.PostDied = on, Shot: "died", Test: "died"),
         new("pvpdied", "PvP deaths", "Killed by another player, or dying in a battleground or arena, on a character that isn't hardcore",
-            s => s.PostPvpDied, (s, on) => s.PostPvpDied = on, Shot: "died", Test: "pvpdied"),
+            s => s.PostPvpDied, (s, on) => s.PostPvpDied = on, Shot: EventKinds.PvpDied, Test: "pvpdied"),
         new("duel", "Duels won", "Who you beat, or who ran away", s => s.PostDuels, (s, on) => s.PostDuels = on,
             Shot: "duel", Announce: "duel", AnnounceSample: "\"Won a duel against Grimtusk.\"", Ask: "duel", Alert: "duel", Test: "duel"),
         new("makgora", "Mak'gora won", "The hardcore duel to the death", s => s.PostMakgora, (s, on) => s.PostMakgora = on,
@@ -75,6 +75,9 @@ static class Moments
             _ => e.Kind,
         };
     }
+
+    // The screenshot box an event goes by: its kind, but a PvP death has its own box apart from other deaths.
+    public static string ShotOf(Entry e) => e.Kind == "died" && e.Pvp ? EventKinds.PvpDied : e.Kind;
 
     // The weekly recap isn't a moment, but a webhook can be picked for it the same way.
     public const string Recap = "recap";

@@ -120,6 +120,12 @@ sealed class ConfigStore(string dir, WriteQueue writes)
                 s.TakeWeeklyFromAchievements();
                 changed = true;
             }
+            // PvP deaths got their own screenshot box: it starts like the "died" one they shared.
+            if (!s.HasPvpDiedShot)
+            {
+                s.TakePvpDiedShotFromDied();
+                changed = true;
+            }
         }
 
         var stream = config.StreamOptions;
