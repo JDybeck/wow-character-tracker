@@ -1,64 +1,119 @@
 using System.Collections.Concurrent;
+using System.IO.Enumeration;
 
 namespace WoWCharacterTracker.Services.LiveChannel;
 
 // Reads the addon's live events from the game's Screenshots folder. For each event the addon
 // draws a black and white grid in a corner (Settings.lua gridCorner) and takes a screenshot (see
 // the addon's "Live channel"). This finds those pictures, reads the grid, and deletes them.
-// A folder watcher reacts the moment the game writes a picture; a slow poll is the safety net. A
-// picture still being written (locked, or too new to read whole) is tried again shortly after.
-sealed class ScreenshotChannel(string flavorDir, Func<string> corner) : IDisposable
+// A folder watcher reacts the moment the game writes a picture (~40 ms); a poll is the safety net.
+// The poll runs only while this game does (only it writes data shots; GameWatcher says when a game
+// starts or ends), every 10 seconds, or every second for a few seconds after the watcher saw a
+// picture, while one is still being written and while there's no watcher. Each poll lists the folder once and looks only at pictures
+// written since the last one: it used to list it twice a second, every path of a folder that can hold
+// thousands of screenshots. A picture still being written (locked, or too new to read whole) is
+// tried again shortly after.
+sealed class ScreenshotChannel(string flavorDir, Func<string> corner, Func<bool>? isRunning = null) : IDisposable
 {
     readonly string dir = Path.Combine(flavorDir, "Screenshots");
+    readonly Func<bool> gameRunning = isRunning ?? (() => Wow.IsRunning(flavorDir));
     readonly ConcurrentDictionary<string, bool> seen = new(StringComparer.OrdinalIgnoreCase);
     readonly object pollLock = new();
-    Timer? timer;
+    readonly object timerLock = new();
+    readonly object watchLock = new();
+    volatile Timer? timer; // the safety poll: one run at a time, set again after each poll
     Timer? retry;
-    FileSystemWatcher? watcher;
+    volatile FileSystemWatcher? watcher;
+    volatile bool watcherBroken; // it reported an error (folder gone, too many changes at once): made again
+    volatile bool running; // this game runs, so the safety poll does too
+    volatile bool waiting; // the last poll found a picture still being written
+    long fastUntil; // UTC ticks: poll every second until then (the watcher just saw a picture)
+    DateTime since = DateTime.MinValue; // under pollLock: pictures written before this were looked at
 
     // A picture the game may still be writing isn't given up on until it's this old.
     static readonly TimeSpan Settle = TimeSpan.FromSeconds(2);
+
+    internal static readonly TimeSpan Fast = TimeSpan.FromSeconds(1);
+    internal static readonly TimeSpan Slow = TimeSpan.FromSeconds(10);
+    static readonly TimeSpan FastFor = TimeSpan.FromSeconds(5);
+
+    // A picture can turn up with a write time a little before the last poll (written under another
+    // name and then renamed, or its folder entry updated late), so each poll looks back this far.
+    // seen skips the ones already looked at, so it costs a lookup per recent picture, nothing more.
+    static readonly TimeSpan LookBack = TimeSpan.FromMinutes(1);
 
     // With when the game took the picture, and the character's portrait from a check-in or new-look shot (or null).
     public event Action<Entry, DateTime, byte[]?>? EntryReceived;
     public event Action<string>? Unreadable; // looked like a data grid but didn't check out
 
+    // Tests turn it off to show the safety poll finds a picture alone.
+    internal bool UseWatcher { get; init; } = true;
+
+    // When the safety poll runs next (after each poll, and when a game starts or ends); null while stopped.
+    internal TimeSpan? NextPoll { get; private set; }
+
     public void Start()
     {
-        // Anything already there is old.
-        if (Directory.Exists(dir))
-            foreach (var f in Directory.EnumerateFiles(dir)) seen[f] = true;
+        lock (pollLock)
+        {
+            // Anything already there is old.
+            var startedAt = DateTime.UtcNow;
+            if (Directory.Exists(dir))
+                foreach (var (file, _) in Pictures(dir, DateTime.MinValue)) seen[file] = true;
+            since = startedAt - LookBack;
+        }
         retry = new Timer(_ => Poll());
-        timer = new Timer(_ => { Watch(); if (GameRunning()) Poll(); }, null, TimeSpan.FromMilliseconds(500), TimeSpan.FromSeconds(1));
+        timer = new Timer(_ => { Watch(); Poll(); });
+        running = gameRunning();
         Watch();
+        Soon(); // one look now, for a picture written between the listing above and the watcher
     }
 
-    // The steady poll only runs while the game does (only it writes data shots), so a closed game
-    // costs nothing; the folder watcher still reacts at any time. Asked every few seconds, not every tick.
-    static readonly TimeSpan RunningCheck = TimeSpan.FromSeconds(5);
-    bool gameRunning;
-    DateTime runningCheckedAt = DateTime.MinValue;
-
-    bool GameRunning()
+    // GameWatcher saw a game start or end (any game: Retail and Forever both run Wow.exe, so each
+    // channel asks about its own folder). Before Start there's nothing to do: Start asks itself.
+    public void GamesChanged()
     {
-        if (DateTime.UtcNow - runningCheckedAt < RunningCheck) return gameRunning;
-        runningCheckedAt = DateTime.UtcNow;
-        return gameRunning = Wow.IsRunning(flavorDir);
+        if (disposed || timer is null) return;
+        running = gameRunning();
+        Watch();
+        Arm();
     }
 
     // The game makes the Screenshots folder on its first screenshot, so the watcher starts once it's there.
     void Watch()
     {
-        if (watcher is not null || !Directory.Exists(dir)) return;
-        try
+        if (!UseWatcher) return;
+        lock (watchLock)
         {
-            watcher = new FileSystemWatcher(dir) { NotifyFilter = NotifyFilters.FileName | NotifyFilters.LastWrite | NotifyFilters.Size };
-            watcher.Created += (_, _) => Soon();
-            watcher.Changed += (_, _) => Soon();
-            watcher.Renamed += (_, _) => Soon();
-            watcher.EnableRaisingEvents = true;
+            if (watcherBroken)
+            {
+                watcher?.Dispose();
+                watcher = null;
+                watcherBroken = false;
+            }
+            if (disposed || watcher is not null || !Directory.Exists(dir)) return;
+            FileSystemWatcher? w = null;
+            try
+            {
+                w = new FileSystemWatcher(dir) { NotifyFilter = NotifyFilters.FileName | NotifyFilters.LastWrite | NotifyFilters.Size };
+                w.Created += (_, _) => SawPicture();
+                w.Changed += (_, _) => SawPicture();
+                w.Renamed += (_, _) => SawPicture();
+                // Missed changes or a folder that went away: look now, and make a new watcher on the next poll.
+                w.Error += (_, _) => { watcherBroken = true; SawPicture(); };
+                w.EnableRaisingEvents = true;
+                watcher = w;
+            }
+            catch (Exception ex) when (ex is IOException or ArgumentException or UnauthorizedAccessException) { w?.Dispose(); }
         }
-        catch (Exception ex) when (ex is IOException or ArgumentException or UnauthorizedAccessException) { watcher = null; }
+    }
+
+    // The watcher saw something: read it in a moment. The game is writing pictures right now, so for
+    // a few seconds the safety poll runs every second, in case the watcher misses the next one.
+    void SawPicture()
+    {
+        Volatile.Write(ref fastUntil, (DateTime.UtcNow + FastFor).Ticks);
+        Soon();
     }
 
     // From the watcher's own thread, where an exception would end the app: a timer that went with
@@ -69,6 +124,30 @@ sealed class ScreenshotChannel(string flavorDir, Func<string> corner) : IDisposa
         try { retry?.Change(ms, Timeout.Infinite); }
         catch (ObjectDisposedException) { }
     }
+
+    // Sets the safety poll after each poll and when a game starts or ends. Stopped while the game is
+    // closed: only the game writes data shots, and the app sits in the tray all day.
+    void Arm()
+    {
+        lock (timerLock)
+        {
+            if (disposed || timer is null) return;
+            TimeSpan? next = running
+                ? PollEvery(watching: watcher is not null && !watcherBroken, waiting, justSaw: DateTime.UtcNow.Ticks < Volatile.Read(ref fastUntil))
+                : null;
+            try
+            {
+                timer.Change(next ?? Timeout.InfiniteTimeSpan, Timeout.InfiniteTimeSpan);
+                NextPoll = next;
+            }
+            catch (ObjectDisposedException) { }
+        }
+    }
+
+    // Every second while the watcher can't be trusted to see a picture (none yet, a picture still
+    // being written, or it just saw one), otherwise every 10 seconds.
+    internal static TimeSpan PollEvery(bool watching, bool waiting, bool justSaw) =>
+        watching && !waiting && !justSaw ? Slow : Fast;
 
     volatile bool disposed;
 
@@ -81,54 +160,90 @@ sealed class ScreenshotChannel(string flavorDir, Func<string> corner) : IDisposa
 
     void Poll()
     {
-        if (!Monitor.TryEnter(pollLock)) return;
-        var waiting = false;
+        if (!Monitor.TryEnter(pollLock)) return; // the running poll sets the timer again
+        var wait = false;
         try
         {
-            if (!Directory.Exists(dir)) return;
-            foreach (var file in Directory.EnumerateFiles(dir, "*.jp*g").Concat(Directory.EnumerateFiles(dir, "*.png")))
+            if (Directory.Exists(dir))
             {
-                if (seen.ContainsKey(file)) continue;
-                var age = DateTime.Now - SafeWriteTime(file);
-                // Still being written: locked, or empty so far.
-                if (!TryRead(file, out var bytes)) { waiting = true; continue; }
-
-                var preferred = corner();
-                var frame = GridDecoder.Load(bytes);
-                string? payload = null;
-                double cellSize = 0;
-                var where = preferred;
-                var result = frame is null ? GridResult.NotAGrid : GridDecoder.Decode(frame, out payload, out cellSize, out where, preferred);
-                switch (result)
+                var startedAt = DateTime.UtcNow;
+                var oldestWaiting = startedAt;
+                // Never later than a minute ago: after the clock was set back (a time sync after sleep),
+                // new pictures carry times from before the last poll.
+                var from = since < startedAt - LookBack ? since : startedAt - LookBack;
+                foreach (var (file, written) in Pictures(dir, from))
                 {
-                    case GridResult.Ok:
-                        seen[file] = true;
-                        var shotAt = File.GetCreationTime(file);
-                        Forget(file);
-                        foreach (var entry in Payload.ParseAll(payload!))
-                            EntryReceived?.Invoke(entry, shotAt, entry.Kind is "snapshot" or "portrait" ? GridDecoder.CropPortrait(frame!, cellSize, where) : null);
-                        break;
-                    case GridResult.Damaged when age < Settle:
-                        waiting = true; // maybe read half-written: once more in a moment
-                        break;
-                    case GridResult.Damaged:
-                        seen[file] = true;
-                        // The addon's own shot (it has the grid's start), just unreadable: the event
-                        // comes with the next save anyway, so it doesn't stay in the Screenshots folder.
-                        Forget(file);
-                        Unreadable?.Invoke(file);
-                        break;
-                    default:
-                        // Not ours (a normal screenshot), unless it was cut short while being written.
-                        if (age < Settle) waiting = true; else seen[file] = true;
-                        break;
+                    if (seen.ContainsKey(file) || Read(file)) continue;
+                    // Still being written: once more in a moment, and in the next listing whatever its time.
+                    wait = true;
+                    if (written < oldestWaiting) oldestWaiting = written;
                 }
+                since = oldestWaiting - LookBack;
             }
         }
         catch (Exception ex) { Log.Warn("Couldn't check the Screenshots folder: " + ex.Message); }
         finally { Monitor.Exit(pollLock); }
-        if (waiting) Soon(100);
+        waiting = wait;
+        if (wait) Soon(100);
+        Arm();
     }
+
+    // One new picture: a data shot gives its entries and is deleted, any other picture is only marked
+    // seen. False while the game may still be writing it. (Apart from Poll, so the listing and timer
+    // code doesn't load the imaging code, which only Windows has, until a picture turns up.)
+    bool Read(string file)
+    {
+        var age = DateTime.Now - SafeWriteTime(file);
+        // Still being written: locked, or empty so far.
+        if (!TryRead(file, out var bytes)) return false;
+
+        var preferred = corner();
+        var frame = GridDecoder.Load(bytes);
+        string? payload = null;
+        double cellSize = 0;
+        var where = preferred;
+        var result = frame is null ? GridResult.NotAGrid : GridDecoder.Decode(frame, out payload, out cellSize, out where, preferred);
+        switch (result)
+        {
+            case GridResult.Ok:
+                seen[file] = true;
+                var shotAt = File.GetCreationTime(file);
+                Forget(file);
+                foreach (var entry in Payload.ParseAll(payload!))
+                    EntryReceived?.Invoke(entry, shotAt, entry.Kind is "snapshot" or "portrait" ? GridDecoder.CropPortrait(frame!, cellSize, where) : null);
+                return true;
+            case GridResult.Damaged when age < Settle:
+                return false; // maybe read half-written: once more in a moment
+            case GridResult.Damaged:
+                seen[file] = true;
+                // The addon's own shot (it has the grid's start), just unreadable: the event
+                // comes with the next save anyway, so it doesn't stay in the Screenshots folder.
+                Forget(file);
+                Unreadable?.Invoke(file);
+                return true;
+            default:
+                // Not ours (a normal screenshot), unless it was cut short while being written.
+                if (age < Settle) return false;
+                seen[file] = true;
+                return true;
+        }
+    }
+
+    static readonly EnumerationOptions AllFiles = new() { AttributesToSkip = 0 }; // hidden ones too, as before
+
+    // The folder's pictures (.jpg, .jpeg, .png) written at or after since, with their write time, from
+    // one listing. Name and time come with the listing itself (no call per file) and are compared
+    // in place, so only the few matches become strings.
+    internal static IEnumerable<(string File, DateTime Written)> Pictures(string dir, DateTime since) =>
+        new FileSystemEnumerable<(string, DateTime)>(dir, (ref FileSystemEntry e) => (e.ToFullPath(), e.LastWriteTimeUtc.UtcDateTime), AllFiles)
+        {
+            ShouldIncludePredicate = (ref FileSystemEntry e) => !e.IsDirectory && e.LastWriteTimeUtc.UtcDateTime >= since && IsPicture(e.FileName),
+        };
+
+    static bool IsPicture(ReadOnlySpan<char> name) =>
+        name.EndsWith(".jpg", StringComparison.OrdinalIgnoreCase)
+        || name.EndsWith(".jpeg", StringComparison.OrdinalIgnoreCase)
+        || name.EndsWith(".png", StringComparison.OrdinalIgnoreCase);
 
     static DateTime SafeWriteTime(string file)
     {
@@ -152,8 +267,8 @@ sealed class ScreenshotChannel(string flavorDir, Func<string> corner) : IDisposa
     public void Dispose()
     {
         disposed = true;
-        watcher?.Dispose(); // first, so no new event reaches the timers below
-        timer?.Dispose();
+        lock (watchLock) watcher?.Dispose(); // first, so no new event reaches the timers below
+        lock (timerLock) timer?.Dispose();
         retry?.Dispose();
     }
 }
