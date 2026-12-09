@@ -166,6 +166,34 @@ public class CalendarTests
             "Stranglethorn Fishing Extravaganza: Sun 13 Dec 14:00-16:00 icon", rows);
     }
 
+    // The Darkmoon Faire says where it is, from the holiday's description, in the saved title (so
+    // the app and the addon window both show it).
+    [Fact]
+    public void The_darkmoon_faire_says_where_it_is()
+    {
+        var script = new Script();
+        script.Globals["NOW"] = Now;
+        script.DoString("""
+            function time(t) if t then return os.time(t) end return NOW end
+            local function at(d, h) return { year = 2026, month = 12, monthDay = d, hour = h, minute = 0 } end
+            C_DateAndTime = { GetCurrentCalendarTime = function() return at(9, 12) end }
+            local faire = { title = "Darkmoon Faire", calendarType = "HOLIDAY", startTime = at(11, 4), endTime = at(17, 23) }
+            C_Calendar = {
+              GetMonthInfo = function(o) if o == 0 then return { month = 12, year = 2026, numDays = 31 } end end,
+              GetNumDayEvents = function(o, d) return (o == 0 and d >= 11 and d <= 17) and 1 or 0 end,
+              GetDayEvent = function() return faire end,
+              GetHolidayInfo = function() return { name = "Darkmoon Faire", description = "The Darkmoon Faire has come to Mulgore! Visit the faire near Thunder Bluff." } end,
+            }
+            """);
+        var ns = new Table(script);
+        foreach (var file in new[] { "Shared.lua", "Calendar.lua" })
+            script.Call(script.LoadString(File.ReadAllText(Path.Combine(AddonLuaTests.AddonDir, file))), "WoWCharacterTracker", ns);
+        var events = script.Call(ns.Get("readCalendar")).Table;
+        Assert.Equal(1, events.Length);
+        Assert.Equal("Darkmoon Faire (Mulgore)", events.Get(1).Table.Get("title").String);
+        Assert.Equal("inv_misc_ticket_darkmoon_01", UpcomingEvents.HolidayIcon("Darkmoon Faire (Mulgore)"));
+    }
+
     [Fact]
     public void Nothing_is_saved_before_the_server_answers()
     {

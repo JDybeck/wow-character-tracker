@@ -49,6 +49,24 @@ local function call(fn, ...)
   if ok then return v end
 end
 
+-- Holidays held in more than one place (Classic's Darkmoon Faire: Elwynn Forest or Mulgore, and
+-- Terokkar Forest in TBC) get the place in their title, "Darkmoon Faire (Mulgore)", from the
+-- holiday's own description when the title doesn't say it. Every calendar shows the same title.
+local PLACES = { "Elwynn Forest", "Mulgore", "Terokkar Forest" }
+local function placed(title, month, day, i)
+  if not string.find(string.lower(title), "darkmoon", 1, true) then return title end
+  for _, place in ipairs(PLACES) do
+    if string.find(title, place, 1, true) then return title end
+  end
+  local info = call(C_Calendar.GetHolidayInfo, month, day, i)
+  local text = type(info) == "table" and ns.plain(info.description)
+  if type(text) ~= "string" then return title end
+  for _, place in ipairs(PLACES) do
+    if string.find(text, place, 1, true) then return title .. " (" .. place .. ")" end
+  end
+  return title
+end
+
 -- The events from today to DAYS_AHEAD days out, each once (a holiday is on every one of its days).
 -- nil when the game has no calendar.
 function ns.readCalendar()
@@ -70,6 +88,7 @@ function ns.readCalendar()
             local title = kind and ns.plain(e.title)
             local starts = title and stamp(e.startTime)
             if type(title) == "string" and title ~= "" and starts then
+              if kind == "holiday" then title = placed(title, month, day, i) end
               starts = starts + offset
               local ends = stamp(e.endTime)
               ends = ends and ends + offset > starts and ends + offset or nil
