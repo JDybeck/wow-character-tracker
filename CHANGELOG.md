@@ -2,6 +2,26 @@
 
 The app shows the notes for a new version when it finds an update, and the newest three under **What's new**. Each release takes its notes from its section here. A section has an optional intro, then `### New` for features and `### Fixes and tweaks` for the rest, leave out the one that's empty.
 
+## v0.47.1
+
+Update the addon with the app (it does this by itself) and /reload in game.
+
+### New
+
+- **The calendar in the addon window.** On Home and Characters, the right of the window's header shows the next guild event or invite of any character on your account, with when it is and where your sign-up stands, plus the icons of the holidays on now or soon. Click it for the whole list. The app shows its calendar on Characters too, not just Home.
+- **Where the Darkmoon Faire is.** The calendar says "Darkmoon Faire (Mulgore)" or "(Elwynn Forest)", in the app and in the addon, when the game's holiday description names the place.
+- **Choose what you get from friends.** On the addon's Sharing tab, Friends view: **Everything**, **No notifications** (their characters and map spots still come, requests wait on the Friends tab), or **Nothing**. Also `/wct friends from all|quiet|none`. Incognito's friends box now mutes their notifications too.
+
+### Fixes and tweaks
+
+- **Account gold is right again.** Gold spent just before logging out was still counted. Characters saved wrong are fixed at the next login or /reload.
+- **Party inspects** no longer get confused by an inspect you open yourself.
+- **Two quick dings** both get logged; the first is no longer overwritten.
+- **The ask box mid-boss** respects your ignore list, and only says "Sent to the app" when something was sent.
+- **Realm names** on servers where the game gives an empty normalized name are saved correctly.
+- **Shared level history** keeps the newest levels when it's long.
+- The weekly satchel's saved data is removed with its character, and recipe skill levels show on the right game versions.
+
 ## v0.47.0
 
 Update the addon with the app (it does this by itself) and /reload in game.
