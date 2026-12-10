@@ -1169,6 +1169,31 @@ public class AddonLuaTests
         Assert.Equal(round ? 1 : 0, script.Globals.Get("portraitTex").Number);
     }
 
+    // The picture goes right after the loading screen, on its own and right away (not after the
+    // usual few seconds of batching), and the check-in 15 s later then carries none. With no style
+    // picked yet, or Armory, nothing is sent.
+    [Theory]
+    [InlineData("clearhd", true)]
+    [InlineData("round", true)]
+    [InlineData("ask", false)]
+    [InlineData("none", false)]
+    public void The_picture_goes_right_after_login_and_the_check_in_carries_none(string style, bool sent)
+    {
+        var (script, ns) = LiveScript();
+        script.DoString($"WoWCharacterTrackerSettings.portraitStyle = '{style}'");
+        ns["characterInfo"] = script.DoString("return function() return { guid = 'Player-1-ABC', level = 12 } end");
+        ns["playedNow"] = script.DoString("return function() return 5000 end");
+        script.Call(ns.Get("sendPortrait"));
+        script.DoString("for i = 1, 150 do if shots > 0 then break end frame(0.016) end"); // frames only: no timer ran
+        Assert.Equal(sent ? 1 : 0, script.Globals.Get("shots").Number); // no batching wait
+        script.Call(ns.Get("onScreenshotEvent"), true);
+
+        script.DoString("snap = { kind = 'snapshot', id = 'snap', guid = 'Player-1-ABC' }");
+        script.DoString("wait(1)");
+        script.Call(ns.Get("sendLive"), script.Globals.Get("snap"));
+        Assert.Equal(sent ? "none" : style, script.DoString("return snap.picture").String);
+    }
+
     // The check-in's portrait is the app's picture until the next login, so a new look mid-session
     // sends it again: a changed sex or race, or anything the barbershop applied. Zoning and the like
     // (the same look) don't, and before the check-in there's nothing to send.

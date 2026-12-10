@@ -80,6 +80,7 @@ function on.PLAYER_ENTERING_WORLD(isInitialLogin)
   if not enteredWorld then
     enteredWorld = true
     C_Timer.After(1, ns.askPortraitStyle) -- right away, until a picture style is picked (PortraitChoice.lua)
+    C_Timer.After(1, ns.sendPortrait) -- the app's picture of the character, while the screen is still settling (LiveGrid.lua)
     C_Timer.After(10, ns.saveSnapshot)
     C_Timer.After(10, ns.scanInventory)
     C_Timer.After(12, ns.checkProfessions) -- the baseline, and anything learned while logged out

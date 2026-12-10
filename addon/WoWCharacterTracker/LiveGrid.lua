@@ -148,7 +148,7 @@ end
 -- picture meanwhile. Without the setting (an older app, a game without in-game portraits) it's
 -- "round", as before.
 local CLEAR_SIZES = { clear = 128, clearhd = 192 }
-local CLEAR_PAD, CLEAR_WAIT = 4, 0.4
+local CLEAR_PAD, CLEAR_WAIT = 4, 2 -- unseen while loading, so a slow load right after the loading screen can take its time
 
 function ns.portraitStyle()
   local style = ns.setting("portraitStyle")
@@ -559,11 +559,17 @@ local function scheduleBatch()
   end)
 end
 
-function ns.sendLive(e)
+-- Whether this session's picture went already (ns.sendPortrait, right after the loading screen):
+-- the check-in 15 s later then carries none, so nothing big shows on screen then.
+local portraitSent = false
+
+-- now: the event goes out right away instead of waiting for others to join it (the picture).
+function ns.sendLive(e, now)
   -- Without the app, nobody reads the grid and its screenshots would just pile up.
   if ns.loggingOut or not ns.hasApp() or WoWCharacterTrackerDB.live == false or type(Screenshot) ~= "function" then return end
   if e and ns.isIgnored(e.guid) then return end -- Ignore tracking: not even the check-in
-  if e.kind == "snapshot" or e.kind == "portrait" then e.picture = ns.portraitStyle() end
+  if e.kind == "portrait" or (e.kind == "snapshot" and not portraitSent) then e.picture = ns.portraitStyle()
+  elseif e.kind == "snapshot" then e.picture = "none" end
   local line = encode(e)
   if #batch > 0 and batchBytes + 1 + #line > BATCH_BYTES then queueBatch() end
   if #batch == 0 then batchStarted = time() end
@@ -571,11 +577,12 @@ function ns.sendLive(e)
   batch[#batch + 1] = line
   -- The check-in and a new look carry the character's picture, unless none is to be taken ("none",
   -- or "ask" until picked); the event says which, so the app doesn't cut one from an empty spot.
-  if e.kind == "snapshot" or e.kind == "portrait" then
-    local style = ns.portraitStyle()
-    if style ~= "none" and style ~= "ask" then batchPortrait = true end
-  end
+  if e.picture and e.picture ~= "none" and e.picture ~= "ask" then batchPortrait = true end
   scheduleBatch()
+  if now then
+    batchDue = true
+    ns.flushLive()
+  end
 end
 
 -- How long to wait before a normal screenshot, so the moment is on screen (the ding glow, the
@@ -706,17 +713,23 @@ function ns.refreshPortrait(appearanceApplied)
   portraitTimer = portraitTimer + 1
   local mine = portraitTimer
   C_Timer.After(1, function()
-    if mine ~= portraitTimer then return end
+    if mine ~= portraitTimer or not checkedIn then return end
     ns.sendPortrait()
   end)
 end
 
--- A "portrait" event: a new picture for the app (a new look, or a picture style just picked).
+-- A "portrait" event: a new picture for the app, sent right away. Right after the loading screen at
+-- login or /reload (so the picture's one frame comes while the screen is still settling, not 15 s
+-- in with the check-in), after a new look, and when a picture style is picked. Not when none is to
+-- be taken, and not in a fight (then the check-in carries it).
 function ns.sendPortrait()
-  if ns.loggingOut or not checkedIn then return end
-  local e = ns.liveEvent("portrait")
+  local style = ns.portraitStyle()
+  if ns.loggingOut or style == "none" or style == "ask" or InCombatLockdown() then return end
+  local ok, e = pcall(ns.liveEvent, "portrait")
+  if not ok or not e or not e.guid then return end
   e.played = ns.playedNow()
-  ns.sendLive(e)
+  portraitSent = true
+  ns.sendLive(e, true)
 end
 
 -- An event that only goes live, never into the saved file (the check-in, /wct test), with
