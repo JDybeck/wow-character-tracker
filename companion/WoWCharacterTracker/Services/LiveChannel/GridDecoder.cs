@@ -218,10 +218,12 @@ static class GridDecoder
     {
         // Where it's drawn, soft edges too: rows and columns with a fair few pixels, so the odd stray one (a
         // JPEG's ringing at the box's edge) doesn't count.
+        // The outer few pixels don't count: a JPEG smears the box's magenta edge into whole lines there.
         var rows = new int[size];
         var cols = new int[size];
-        for (var y = 0; y < size; y++)
-            for (var x = 0; x < size; x++)
+        var edge = Math.Max(2, size / 64);
+        for (var y = edge; y < size - edge; y++)
+            for (var x = edge; x < size - edge; x++)
                 if (px[(y * size + x) * 4 + 3] > 40) { rows[y]++; cols[x]++; }
         var least = Math.Max(2, size / 40);
         int left = Array.FindIndex(cols, c => c >= least), right = Array.FindLastIndex(cols, c => c >= least), top = Array.FindIndex(rows, r => r >= least);
