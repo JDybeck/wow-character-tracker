@@ -87,9 +87,9 @@ static partial class AddonPortraits
 
     public static byte[] Blank { get; } = Tga(new byte[Size * Size * 4], Size);
 
-    // A picture as the addon's TGA: the middle square, scaled, and cut round unless it already has
-    // see-through corners (an in-game portrait of the character alone keeps its shape). Frozen
-    // pictures (ImageCache's) can be read on any thread.
+    // A picture as the addon's TGA: the middle square, scaled, and cut round. A see-through portrait
+    // (the character alone) is cut round too: its square edges would otherwise show inside the
+    // addon's circle, so it wouldn't fill it. Frozen pictures (ImageCache's) can be read on any thread.
     public static byte[] FromPicture(BitmapSource picture)
     {
         BitmapSource src = picture;
@@ -101,7 +101,7 @@ static partial class AddonPortraits
         if (src.Format != PixelFormats.Bgra32) src = new FormatConvertedBitmap(src, PixelFormats.Bgra32, null, 0);
         var pixels = new byte[Size * Size * 4];
         src.CopyPixels(new Int32Rect(0, 0, Size, Size), pixels, Size * 4, 0);
-        if (OpaqueCorners(pixels, Size)) RoundOff(pixels, Size);
+        RoundOff(pixels, Size);
         return Tga(pixels, Size);
     }
 

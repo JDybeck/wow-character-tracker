@@ -50,6 +50,37 @@ static class CharacterArt
         finally { ImageCache.Forget(path); }
     }
 
+    // True when a fallback round portrait came in for a see-through style ("clear", "clearhd") and the
+    // character's kept picture is already see-through: that one stays.
+    public static bool KeepSeeThrough(string guid, string style, byte[] png)
+    {
+        if (style is not ("clear" or "clearhd") || IsSeeThrough(png) != false) return false;
+        try { return LocalPortrait(guid) is { } path && IsSeeThrough(File.ReadAllBytes(path)) == true; }
+        catch (Exception ex) when (ex is IOException or UnauthorizedAccessException) { return false; }
+    }
+
+    // A see-through picture (the character alone) has see-through spots inside its circle; the game's
+    // round portrait is solid there (its corners only are cut off). Null when it can't be read.
+    internal static bool? IsSeeThrough(byte[] png)
+    {
+        try
+        {
+            using var ms = new MemoryStream(png);
+            BitmapSource src = BitmapDecoder.Create(ms, BitmapCreateOptions.PreservePixelFormat, BitmapCacheOption.OnLoad).Frames[0];
+            if (src.Format != PixelFormats.Bgra32) src = new FormatConvertedBitmap(src, PixelFormats.Bgra32, null, 0);
+            int w = src.PixelWidth, h = src.PixelHeight;
+            var px = new byte[w * h * 4];
+            src.CopyPixels(px, w * 4, 0);
+            double cx = w / 2.0, cy = h / 2.0, r = Math.Min(w, h) / 2.0 * 0.85;
+            var clear = 0;
+            for (var y = 0; y < h; y++)
+                for (var x = 0; x < w; x++)
+                    if (Math.Pow(x + 0.5 - cx, 2) + Math.Pow(y + 0.5 - cy, 2) <= r * r && px[(y * w + x) * 4 + 3] < 128) clear++;
+            return clear > w * h / 50; // more than 2% of the picture
+        }
+        catch (Exception ex) when (ex is NotSupportedException or ArgumentException or InvalidOperationException or FileFormatException or IOException) { return null; }
+    }
+
     // Portraits from before the app rounded them off (0.47.1 and older) are square, with the game world
     // in the corners, which shows wherever a picture isn't cut round (a Discord post's thumbnail).
     // Rounds those off once, in place; a rounded one has see-through corners and is left alone.

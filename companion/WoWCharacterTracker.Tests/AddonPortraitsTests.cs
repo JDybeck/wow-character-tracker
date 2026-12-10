@@ -1,3 +1,6 @@
+using System.Windows.Media;
+using System.Windows.Media.Imaging;
+
 namespace WoWCharacterTracker.Tests;
 
 // The characters' pictures for the addon window: slot files in the addon's Portraits folder and
@@ -35,16 +38,50 @@ public class AddonPortraitsTests
         Assert.Empty(AddonPortraits.ReadIndex(File.ReadAllText(Path.Combine(AddonLuaTests.AddonDir, "Portraits.lua"))));
     }
 
-    // Only a picture with solid corners (a photo-like square) is cut round; an in-game portrait of the
-    // character alone keeps its shape.
+    // Every picture is cut round for the addon, a see-through one (the character alone) too, so its
+    // square edges don't show inside the addon's circle.
     [Fact]
-    public void Only_square_pictures_are_cut_round()
+    public void A_see_through_picture_is_cut_round_too()
     {
-        const int size = 4;
-        var solid = Enumerable.Repeat((byte)255, size * size * 4).ToArray();
-        Assert.True(AddonPortraits.OpaqueCorners(solid, size));
-        solid[3] = 0;
-        Assert.False(AddonPortraits.OpaqueCorners(solid, size));
+        const int n = 32;
+        var px = new byte[n * n * 4];
+        for (var y = 0; y < n; y++)
+            for (var x = 0; x < n; x++)
+                if (x < n / 2) (px[(y * n + x) * 4 + 1], px[(y * n + x) * 4 + 3]) = (200, 255); // drawn on the left half only
+        var pic = BitmapSource.Create(n, n, 96, 96, PixelFormats.Bgra32, null, px, n * 4);
+        pic.Freeze();
+        var tga = AddonPortraits.FromPicture(pic);
+        int Alpha(int x, int y) => tga[18 + ((AddonPortraits.Size - 1 - y) * AddonPortraits.Size + x) * 4 + 3];
+        Assert.Equal(0, Alpha(0, 0)); // the drawn corner is cut off
+        Assert.Equal(255, Alpha(4, AddonPortraits.Size / 2)); // the drawn side's middle stays
+        Assert.Equal(0, Alpha(AddonPortraits.Size - 4, AddonPortraits.Size / 2)); // still see-through where nothing was drawn
+    }
+
+    // A see-through picture (the character alone) is told apart from the game's round portrait, so a
+    // round fallback at login doesn't replace a kept see-through picture (CharacterArt.KeepSeeThrough).
+    [Fact]
+    public void A_see_through_picture_is_told_from_the_round_portrait()
+    {
+        static byte[] Png(Func<int, int, byte> alpha)
+        {
+            const int n = 64;
+            var px = new byte[n * n * 4];
+            for (var y = 0; y < n; y++)
+                for (var x = 0; x < n; x++)
+                    (px[(y * n + x) * 4 + 2], px[(y * n + x) * 4 + 3]) = (180, alpha(x, y));
+            var enc = new PngBitmapEncoder();
+            enc.Frames.Add(BitmapFrame.Create(BitmapSource.Create(n, n, 96, 96, PixelFormats.Bgra32, null, px, n * 4)));
+            using var ms = new MemoryStream();
+            enc.Save(ms);
+            return ms.ToArray();
+        }
+        var round = new byte[64 * 64 * 4];
+        Array.Fill(round, (byte)255);
+        AddonPortraits.RoundOff(round, 64);
+        Assert.False(CharacterArt.IsSeeThrough(Png((x, y) => round[(y * 64 + x) * 4 + 3])));
+        Assert.False(CharacterArt.IsSeeThrough(Png((_, _) => 255))); // an old square one
+        Assert.True(CharacterArt.IsSeeThrough(Png((x, y) => (byte)(x > 20 && x < 44 && y > 10 ? 255 : 0)))); // a bust
+        Assert.Null(CharacterArt.IsSeeThrough([1, 2, 3]));
     }
 
     // Plain 32-bit TGA, rows from the bottom; round, so the corners are see-through and the middle isn't.

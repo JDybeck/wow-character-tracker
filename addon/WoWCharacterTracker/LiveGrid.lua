@@ -148,7 +148,7 @@ end
 -- picture meanwhile. Without the setting (an older app, a game without in-game portraits) it's
 -- "round", as before.
 local CLEAR_SIZES = { clear = 128, clearhd = 192 }
-local CLEAR_PAD, CLEAR_WAIT = 4, 2 -- unseen while loading, so a slow load right after the loading screen can take its time
+local CLEAR_PAD, CLEAR_WAIT = 4, 4 -- unseen while loading, so a slow load right after the loading screen can take its time
 
 function ns.portraitStyle()
   local style = ns.setting("portraitStyle")
@@ -473,7 +473,7 @@ ns.processShots = function()
   shotBusy = true
   item.inCombat = InCombatLockdown() and true or nil
   -- Never wait forever on a screenshot event that doesn't come (that counts as failed).
-  C_Timer.After(5 + (item.delay or 0), function() if shotItem == item then ns.shotDone(false) end end)
+  C_Timer.After(5 + (item.delay or 0) + (item.portrait and CLEAR_WAIT or 0), function() if shotItem == item then ns.shotDone(false) end end)
 
   if item.bits then
     ns.doing("data grid screenshot")
