@@ -46,6 +46,7 @@ public class LiveGridTests(ITestOutputHelper output)
             }
         }
         draw?.Invoke(px, width, height);
+        draw?.Invoke(px, width, height);
         var src = BitmapSource.Create(width, height, 96, 96, PixelFormats.Bgra32, null, px, width * 4);
         BitmapEncoder enc = png ? new PngBitmapEncoder() : new JpegBitmapEncoder { QualityLevel = quality };
         enc.Frames.Add(BitmapFrame.Create(src));
@@ -97,61 +98,83 @@ public class LiveGridTests(ITestOutputHelper output)
             Assert.Equal(GridResult.Ok, GridDecoder.Decode(Shot(Level, corner, quality, 2568, 1360), out _, out _, out _, corner));
     }
 
-    // The check-in shot's portrait: a round face on a magenta square beside the grid (LiveGrid.lua),
-    // drawn a few pixels off where it should be, over a noisy world. It comes back whole, round, with
-    // see-through corners and none of the magenta or the world in it.
+    // The check-in shot's portrait (LiveGrid.lua): the character drawn twice, on black and on white,
+    // in a magenta box beside the grid, a few pixels off where it should be, over a noisy world. It
+    // comes back as the character alone: solid where it's drawn, see-through around it, half see-
+    // through at a soft edge, and none of the magenta in it.
     [Theory]
-    [InlineData("TOPLEFT", 0, true)] // the addon takes portrait shots as PNG
+    [InlineData("TOPLEFT", 0, true)] // the addon takes this shot as a PNG
     [InlineData("TOPRIGHT", 5, true)]
-    [InlineData("BOTTOMLEFT", -7, false)] // and a JPEG works too
-    [InlineData("BOTTOMRIGHT", 3, false)]
-    public void The_portrait_is_cut_round_from_its_backing(string corner, int off, bool png)
+    [InlineData("BOTTOMLEFT", -7, true)]
+    [InlineData("BOTTOMRIGHT", 3, false)] // a JPEG still comes out
+    public void The_portrait_comes_out_without_its_background(string corner, int off, bool asPng)
     {
-        const int width = 1920, height = 1080, face = 128, pad = 6, back = face + 2 * pad;
+        const int width = 1920, height = 1080, face = 192, pad = 6, boxW = 2 * face + 3 * pad, boxH = face + 2 * pad;
         bool right = corner.Contains("RIGHT"), bottom = corner.Contains("BOTTOM");
         var bx = 160 * 2 + 4 + 230 + 4 + off;
-        if (right) bx = width - bx - back;
-        var by = bottom ? height - back : 0;
+        if (right) bx = width - bx - boxW;
+        var by = bottom ? height - boxH : 0;
+        // The "character": a green disc of radius 60 in the middle, its outer 4 px half see-through.
         void Draw(byte[] px, int w, int h)
         {
-            for (var y = 0; y < back; y++)
-                for (var x = 0; x < back; x++)
+            for (var y = 0; y < boxH; y++)
+                for (var x = 0; x < boxW; x++)
                 {
                     var i = ((by + y) * w + bx + x) * 4;
-                    double fx = x - pad - face / 2.0 + 0.5, fy = y - pad - face / 2.0 + 0.5;
-                    var inFace = x >= pad && y >= pad && x < pad + face && y < pad + face && fx * fx + fy * fy <= face * face / 4.0;
-                    // The face: a dark disc with a light-green stripe, so it has some variety.
-                    (px[i], px[i + 1], px[i + 2]) = inFace ? (Math.Abs(fy) < 20 ? ((byte)80, (byte)200, (byte)90) : ((byte)10, (byte)10, (byte)12)) : ((byte)255, (byte)0, (byte)255);
+                    var inY = y >= pad && y < pad + face;
+                    var square = !inY ? -1 : x >= pad && x < pad + face ? 0 : x >= 2 * pad + face && x < 2 * pad + 2 * face ? 1 : -1;
+                    if (square < 0) { (px[i], px[i + 1], px[i + 2]) = ((byte)255, (byte)0, (byte)255); continue; }
+                    var shade = square * 255;
+                    double fx = x - pad - square * (face + pad) - face / 2.0 + 0.5, fy = y - pad - face / 2.0 + 0.5;
+                    var d = Math.Sqrt(fx * fx + fy * fy);
+                    var a = d <= 56 ? 1.0 : d <= 60 ? 0.5 : 0;
+                    (byte B, byte G, byte R) fg = (40, 200, 60);
+                    px[i] = (byte)Math.Round(fg.B * a + shade * (1 - a));
+                    px[i + 1] = (byte)Math.Round(fg.G * a + shade * (1 - a));
+                    px[i + 2] = (byte)Math.Round(fg.R * a + shade * (1 - a));
                 }
         }
-        var frame = GridDecoder.Load(Shot(Level, corner, 95, width, height, png: png, draw: Draw))!;
+        var frame = GridDecoder.Load(Shot(Level, corner, 95, width, height, png: asPng, draw: Draw))!;
         Assert.Equal(GridResult.Ok, GridDecoder.Decode(frame, out _, out var cell, out var found, corner));
-        var png = GridDecoder.CropPortrait(frame, cell, found);
-        Assert.NotNull(png);
+        var cut = GridDecoder.CropPortrait(frame, cell, found);
+        Assert.NotNull(cut);
 
-        var pic = GridDecoder.Load(png!)!;
+        var pic = GridDecoder.Load(cut!)!;
         Assert.InRange(pic.PixelWidth, face - 4, face + 4);
         Assert.Equal(pic.PixelWidth, pic.PixelHeight);
         var n = pic.PixelWidth;
         var px = new byte[n * n * 4];
         new FormatConvertedBitmap(pic, PixelFormats.Bgra32, null, 0).CopyPixels(px, n * 4, 0);
-        Assert.Equal(0, px[3]); // corners see-through
-        Assert.Equal(0, px[(n * n - 1) * 4 + 3]);
-        for (var y = 0; y < n; y++)
-            for (var x = 0; x < n; x++)
-            {
-                var i = (y * n + x) * 4;
-                if (px[i + 3] < 128) continue;
-                Assert.False(px[i + 2] > 120 && px[i] > 120 && px[i + 1] < 120, $"magenta left at {x},{y}");
-            }
-        var mid = (n / 2 * n + n / 2) * 4;
+        int At(int x, int y) => (y * n + x) * 4;
+        Assert.Equal(0, px[At(0, 0) + 3]); // the background is see-through
+        Assert.Equal(0, px[At(n - 1, n / 2) + 3]);
+        Assert.Equal(0, px[At(n / 2, n - 1) + 3]);
+        var mid = At(n / 2, n / 2);
         Assert.Equal(255, px[mid + 3]);
-        Assert.True(px[mid + 1] > 150, "the face's middle stripe"); // green
+        Assert.InRange(px[mid + 1], 185, 215); // green as drawn
+        Assert.InRange(px[mid + 2], 45, 75);
+        Assert.InRange(px[At(n / 2 + 58, n / 2) + 3], 90, 165); // the soft edge stays soft
+        for (var i = 0; i < px.Length; i += 4)
+            if (px[i + 3] > 60) Assert.False(px[i + 2] > 150 && px[i] > 150 && px[i + 1] < 110, "magenta left in the portrait");
     }
 
-    // An older addon's portrait (64, no backing): cut out where it always was, and still rounded off.
+    // Lift on its own: on black a pixel is color x alpha, on white plus 255 x (1 - alpha).
     [Fact]
-    public void An_old_portrait_is_rounded_off_too()
+    public void Black_and_white_give_the_color_and_how_solid_it_is()
+    {
+        byte[] Px(params byte[] bgr) => [bgr[0], bgr[1], bgr[2], 255];
+        var onBlack = Px(0, 0, 0).Concat(Px(20, 100, 50)).Concat(Px(10, 50, 25)).ToArray();
+        var onWhite = Px(255, 255, 255).Concat(Px(20, 100, 50)).Concat(Px(138, 178, 153)).ToArray();
+        var lifted = GridDecoder.Lift(onBlack, onWhite);
+        Assert.Equal(0, lifted[3]); // background
+        Assert.Equal(new byte[] { 20, 100, 50, 255 }, lifted[4..8]); // solid
+        Assert.InRange(lifted[11], 125, 130); // half
+        Assert.InRange(lifted[9], 98, 102); // its color, not darkened
+    }
+
+    // An older addon's portrait (64, no box): cut out where it always was, and rounded off.
+    [Fact]
+    public void An_old_portrait_is_rounded_off()
     {
         const int width = 1280, height = 720, x0 = 160 * 2 + 4 + 230 + 4;
         void Draw(byte[] px, int w, int h)

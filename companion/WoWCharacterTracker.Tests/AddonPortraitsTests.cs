@@ -35,6 +35,18 @@ public class AddonPortraitsTests
         Assert.Empty(AddonPortraits.ReadIndex(File.ReadAllText(Path.Combine(AddonLuaTests.AddonDir, "Portraits.lua"))));
     }
 
+    // Only a picture with solid corners (a photo-like square) is cut round; an in-game portrait of the
+    // character alone keeps its shape.
+    [Fact]
+    public void Only_square_pictures_are_cut_round()
+    {
+        const int size = 4;
+        var solid = Enumerable.Repeat((byte)255, size * size * 4).ToArray();
+        Assert.True(AddonPortraits.OpaqueCorners(solid, size));
+        solid[3] = 0;
+        Assert.False(AddonPortraits.OpaqueCorners(solid, size));
+    }
+
     // Plain 32-bit TGA, rows from the bottom; round, so the corners are see-through and the middle isn't.
     [Fact]
     public void A_portrait_is_a_round_tga()
@@ -114,7 +126,7 @@ public class AddonPortraitsTests
     }
 
     // A portrait file is rewritten at every check-in: its new conversion replaces the old one instead
-    // of adding another (16 KB each) for the rest of the session. (Decodes with WPF: Windows only.)
+    // of adding another (64 KB each) for the rest of the session. (Decodes with WPF: Windows only.)
     [Fact]
     public async Task A_rewritten_portrait_replaces_its_old_conversion()
     {

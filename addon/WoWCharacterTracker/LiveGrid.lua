@@ -79,11 +79,13 @@ local function corner()
 end
 
 local grid, gridWhite, gridPortrait, gridLabel
+local portraitModels = {}
 -- Where the portrait goes, in screen pixels from the grid's corner, right of its 160 columns with
--- room for the label. It's drawn big (128) on a magenta square PORTRAIT_PAD wider on each side: the
--- app finds that square near this spot, cuts the portrait out of it and rounds it off, so nothing of
--- the game world behind ends up in the picture (GridDecoder.CropPortrait keeps the same numbers).
-local PORTRAIT_X, PORTRAIT_SIZE, PORTRAIT_PAD = 160 * 2 + 4 + 230 + 4, 128, 6
+-- room for the label. The character is drawn twice as a 3D model, side by side, on black and on
+-- white, inside a magenta box PORTRAIT_PAD wide around and between them. The app finds the box near
+-- this spot, and from the two pictures works out the character alone, with no background
+-- (GridDecoder.CropPortrait keeps the same numbers).
+local PORTRAIT_X, PORTRAIT_SIZE, PORTRAIT_PAD = 160 * 2 + 4 + 230 + 4, 192, 6
 local gridTextures = {}
 
 -- A frame without a parent stays visible when the UI is hidden (Alt+Z). Its scale is set so one
@@ -112,29 +114,51 @@ local function gridFrame()
   title:SetPoint("CENTER")
   title:SetText("Character Tracker  /wct")
 
-  -- The character's portrait (what the unit frame shows), at a fixed spot beside the grid, only in
-  -- the check-in shot after login: the app cuts it out and uses it as the character's picture.
+  -- The character's portrait, at a fixed spot beside the grid, only in the check-in shot after
+  -- login (and after a new look): the app cuts it out and uses it as the character's picture.
   -- (drawGrid places it, and the label, on the inner side of the corner in use.)
   local portraitFrame = CreateFrame("Frame", nil, grid)
-  portraitFrame:SetSize(PORTRAIT_SIZE + 2 * PORTRAIT_PAD, PORTRAIT_SIZE + 2 * PORTRAIT_PAD)
-  local backing = portraitFrame:CreateTexture(nil, "BACKGROUND")
+  portraitFrame:SetSize(2 * PORTRAIT_SIZE + 3 * PORTRAIT_PAD, PORTRAIT_SIZE + 2 * PORTRAIT_PAD)
+  local backing = portraitFrame:CreateTexture(nil, "BACKGROUND", nil, -8)
   backing:SetColorTexture(1, 0, 1, 1)
   backing:SetAllPoints()
-  gridPortrait = portraitFrame:CreateTexture(nil, "ARTWORK")
-  gridPortrait:SetPoint("TOPLEFT", PORTRAIT_PAD, -PORTRAIT_PAD)
-  gridPortrait:SetPoint("BOTTOMRIGHT", -PORTRAIT_PAD, PORTRAIT_PAD)
+  portraitModels = {}
+  for i, shade in ipairs({ 0, 1 }) do
+    local x = PORTRAIT_PAD + (i - 1) * (PORTRAIT_SIZE + PORTRAIT_PAD)
+    local bg = portraitFrame:CreateTexture(nil, "BACKGROUND", nil, 0)
+    bg:SetColorTexture(shade, shade, shade, 1)
+    bg:SetPoint("TOPLEFT", x, -PORTRAIT_PAD)
+    bg:SetSize(PORTRAIT_SIZE, PORTRAIT_SIZE)
+    local ok, model = pcall(CreateFrame, "PlayerModel", nil, portraitFrame)
+    if ok and model then
+      model:SetPoint("TOPLEFT", x, -PORTRAIT_PAD)
+      model:SetSize(PORTRAIT_SIZE, PORTRAIT_SIZE)
+      portraitModels[i] = model
+    end
+  end
   portraitFrame:Hide()
-  gridPortrait.frame = portraitFrame
+  gridPortrait = portraitFrame
   return grid
 end
 
+-- Both models show you the same way: your current look (forms too), close up like a portrait,
+-- held still on the same frame so the two pictures match pixel for pixel.
 local function showPortrait(on)
   if not gridPortrait then return end
-  if on and SetPortraitTexture and pcall(SetPortraitTexture, gridPortrait, "player") then
-    gridPortrait.frame:Show()
-  else
-    gridPortrait.frame:Hide()
+  local shown = on and #portraitModels == 2
+  if shown then
+    for _, m in ipairs(portraitModels) do
+      shown = shown and pcall(function()
+        m:ClearModel()
+        m:SetUnit("player")
+        m:SetPortraitZoom(1)
+        m:SetRotation(0)
+        if m.FreezeAnimation then m:FreezeAnimation(0, 0, 0) end
+      end)
+    end
   end
+  gridPortrait:SetShown(shown and true or false)
+  return shown
 end
 
 local function pixelScale()
@@ -160,9 +184,9 @@ local function drawGrid(bits)
   gridLabel:ClearAllPoints()
   if right then gridLabel:SetPoint(edge .. "RIGHT", f, edge .. "LEFT", -4, 0) else gridLabel:SetPoint(edge .. "LEFT", f, edge .. "RIGHT", 4, 0) end
   gridLabel:SetShown(ns.setting("gridLabel") ~= false)
-  gridPortrait.frame:ClearAllPoints()
-  if right then gridPortrait.frame:SetPoint(edge .. "RIGHT", f, edge .. "RIGHT", -PORTRAIT_X, 0)
-  else gridPortrait.frame:SetPoint(edge .. "LEFT", f, edge .. "LEFT", PORTRAIT_X, 0) end
+  gridPortrait:ClearAllPoints()
+  if right then gridPortrait:SetPoint(edge .. "RIGHT", f, edge .. "RIGHT", -PORTRAIT_X, 0)
+  else gridPortrait:SetPoint(edge .. "LEFT", f, edge .. "LEFT", PORTRAIT_X, 0) end
 
   local used = 0
   local function black(x, y, cells)
@@ -384,10 +408,12 @@ ns.processShots = function()
   if item.bits then
     ns.doing("data grid screenshot")
     drawGrid(item.bits)
-    showPortrait(item.portrait)
-    useGridShotSettings(item.portrait)
+    local portrait = showPortrait(item.portrait)
+    useGridShotSettings(portrait)
     grid:Show()
-    onNextFrame(function() takeShot(item) end) -- let the grid be drawn once first
+    -- Let the grid be drawn once first; the models get a moment more to load.
+    if portrait then C_Timer.After(0.4, function() onNextFrame(function() takeShot(item) end) end)
+    else onNextFrame(function() takeShot(item) end) end
   else
     C_Timer.After(item.delay or 0.5, function()
       ns.doing("event screenshot")
