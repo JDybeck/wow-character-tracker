@@ -1109,10 +1109,11 @@ sealed class FlavorViewModel : Observable
     ICommand? sortCommand;
 
     // Home: rebuilt with the character list, and when the game starts or stops (playing now or not).
-    // Every level time of your characters and the shown friends', so each chart bar can list the others.
+    // Every level time of your characters and the shown friends', so each chart bar can list the others
+    // (full names: Forever surnames too).
     static void AddLevelBoard(IReadOnlyList<CharacterRow> rows)
     {
-        var board = LevelRace.Board(rows.Select(r => (r.Guid, r.IsFriend ? $"{r.Name} ({r.FriendName})" : r.Name,
+        var board = LevelRace.Board(rows.Select(r => (r.Guid, r.IsFriend ? $"{r.FullName} ({r.FriendName})" : r.FullName,
             (IReadOnlyList<LevelStats.Level>)LevelStats.Timed(r.Events))));
         foreach (var r in rows) r.Leveling.AddOthers(r.Guid, board);
     }
