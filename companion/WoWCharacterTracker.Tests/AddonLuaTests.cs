@@ -1113,38 +1113,59 @@ public class AddonLuaTests
     static void SendLive(Script script, Table ns, string kind) =>
         script.Call(ns.Get("sendLive"), script.DoString($"return {{ kind = '{kind}', id = 'x{kind}', level = 12 }}"));
 
-    // "See-through portrait" on: the check-in's shot waits (unseen) for the two models, then is
-    // taken with them; a fight starting while they load gets the game's own portrait instead.
+    // A data grid is on screen for the captured frame only: put up unseen (alpha 0) first, shown and
+    // captured in one frame, and gone at the start of the next, before the game has written the file.
+    // See-through (portraitStyle "clear") waits, unseen, for its two models first; a fight starting
+    // while they load gets the game's own portrait instead. "none" and "ask" take no picture.
     [Theory]
-    [InlineData(false)]
-    [InlineData(true)]
-    public void A_see_through_portrait_waits_for_its_models(bool fightStarts)
+    [InlineData("round", false)]
+    [InlineData("clear", false)]
+    [InlineData("clear", true)]
+    [InlineData("none", false)]
+    [InlineData("ask", false)]
+    public void A_grid_shows_for_the_captured_frame_only(string style, bool fightStarts)
     {
         var (script, ns) = LiveScript();
-        script.DoString("""
-            WoWCharacterTrackerSettings.clearPortrait = true
-            models, portraitTex = {}, 0
+        script.DoString($$"""
+            WoWCharacterTrackerSettings.portraitStyle = '{{style}}'
+            models, portraitTex, frames, shotAlpha = {}, 0, {}, nil
             local function any() return setmetatable({}, { __index = function() return function() return any() end end }) end
-            CreateFrame = function(kind)
-              local f = {}
+            CreateFrame = function(kind, _, parent)
+              local f = { shown = false, alpha = 1 }
               if kind == 'PlayerModel' then table.insert(models, f) end
+              if kind == 'Frame' and parent == nil then table.insert(frames, f) end
               return setmetatable(f, { __index = function(_, k)
                 if k == 'SetScript' then return function(self, name, fn) if name == 'OnUpdate' then scripts.OnUpdate = fn else rawset(self, name, fn) end end end
+                if k == 'Show' then return function(self) rawset(self, 'shown', true) end end
+                if k == 'Hide' then return function(self) rawset(self, 'shown', false) end end
+                if k == 'SetAlpha' then return function(self, a) rawset(self, 'alpha', a) end end
                 if k == 'loaded' or k == 'OnModelLoaded' then return nil end
                 return function() return any() end
               end })
             end
             function SetPortraitTexture() portraitTex = portraitTex + 1 return true end
+            function Screenshot() shots = shots + 1 shotAlpha = frames[1] and frames[1].alpha end
             """);
         SendLive(script, ns, "snapshot");
-        script.DoString("wait(3.5) frame() frame()");
-        Assert.Equal(0, script.Globals.Get("shots").Number); // loading, unseen
-        Assert.Equal(2, script.DoString("return #models").Number);
-        if (fightStarts) script.DoString("inCombat = true");
-        else script.DoString("for _, m in ipairs(models) do m.OnModelLoaded(m) end");
-        script.DoString("for i = 1, 40 do frame(0.016) end");
+        script.DoString("wait(3.5)");
+        bool GridShown() => script.DoString("return frames[1].shown and frames[1].alpha == 1").Boolean;
+        Assert.False(GridShown()); // put up unseen
+        if (style == "clear")
+        {
+            script.DoString("frame() frame()");
+            Assert.Equal(0, script.Globals.Get("shots").Number); // the models load, unseen
+            Assert.Equal(2, script.DoString("return #models").Number);
+            if (fightStarts) script.DoString("inCombat = true frame()");
+            else script.DoString("for _, m in ipairs(models) do m.OnModelLoaded(m) end");
+        }
+        for (var i = 0; i < 5 && script.Globals.Get("shots").Number == 0; i++) script.DoString("frame()");
         Assert.Equal(1, script.Globals.Get("shots").Number);
-        Assert.Equal(fightStarts ? 1 : 0, script.Globals.Get("portraitTex").Number);
+        Assert.Equal(1, script.Globals.Get("shotAlpha").Number); // seen in the captured frame
+        Assert.True(GridShown());
+        script.DoString("frame()");
+        Assert.False(GridShown()); // gone the next frame, the game hasn't even answered yet
+        var round = style == "round" || (style == "clear" && fightStarts);
+        Assert.Equal(round ? 1 : 0, script.Globals.Get("portraitTex").Number);
     }
 
     // The check-in's portrait is the app's picture until the next login, so a new look mid-session

@@ -96,7 +96,7 @@ static class SavedVariables
             Lua.Str(t, "preset"),
             ReadFilters(t.Get("filters")),
             Switches(t.Get("posts")), Switches(t.Get("screenshot")),
-            Lua.Str(t, "distanceUnit"));
+            Lua.Str(t, "distanceUnit"), Lua.Str(t, "portraitStyle"));
     }
 
     // { key = true/false }: the Sharing table's Discord and screenshot boxes, off ones included.

@@ -182,7 +182,7 @@ static class GridDecoder
     // model, on black above and on white below, inside a magenta box ClearPad wide around and between
     // them, halfway down the screen's edge on the grid's side. The two pictures give the character
     // alone (Lift), with a see-through background. Null when there's no such box.
-    const int ClearSize = 96, ClearPad = 4;
+    const int ClearSize = 80, ClearPad = 4;
     static byte[]? ClearPortrait(BitmapSource frame, double scale, string corner)
     {
         if (FindClearBox(frame, scale, corner) is not { } box) return null;

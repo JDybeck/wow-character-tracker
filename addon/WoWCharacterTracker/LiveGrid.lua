@@ -138,13 +138,21 @@ local function pixelScale()
   return 768 / height
 end
 
--- "See-through portrait" (the app's Settings.lua clearPortrait, off by default): instead of the
--- game's portrait, the character is drawn twice as a 3D model, on black above and on white below,
--- inside a magenta box, and the app works out the character alone from the two (GridDecoder,
--- same numbers). The box sits halfway down the screen's edge on the grid's side, away from the
--- middle of the screen. The models load unseen (alpha 0), out of combat only, and the box is on
--- screen for the shot's frames only (about three), not until the game has written the file.
-local CLEAR_SIZE, CLEAR_PAD, CLEAR_WAIT = 96, 4, 0.4
+-- The picture of the character the check-in shot carries, an In game setting (portraitStyle):
+-- "round", the game's round portrait (gridPortrait); "clear", see-through: the character drawn
+-- twice as a 3D model, on black above and on white below, inside a magenta box, and the app works
+-- out the character alone from the two (GridDecoder, same numbers), the box halfway down the
+-- screen's edge on the grid's side, away from the middle of the screen, its models loaded unseen
+-- (alpha 0) and out of combat only; "none", no picture (the app shows the armory's); "ask" until the
+-- player picks one in the box at login (PortraitChoice.lua), and no picture meanwhile. Without the
+-- setting (an older app, a game without in-game portraits) it's "round", as before.
+function ns.portraitStyle()
+  local style = ns.setting("portraitStyle")
+  if style == "clear" or style == "none" or style == "ask" then return style end
+  return "round"
+end
+
+local CLEAR_SIZE, CLEAR_PAD, CLEAR_WAIT = 80, 4, 0.4
 local clearBox, clearModels
 
 local function clearFrame()
@@ -182,8 +190,7 @@ end
 
 -- Starts loading the two models unseen; false when they can't be (no model frames, or a fight).
 local function loadClear()
-  local s = WoWCharacterTrackerSettings
-  if not (s and s.clearPortrait) or InCombatLockdown() then return false end
+  if InCombatLockdown() then return false end
   local box = clearFrame()
   if #clearModels ~= 2 then return false end
   box:SetScale(pixelScale())
@@ -206,6 +213,13 @@ local function loadClear()
   box:SetAlpha(0)
   box:Show()
   return true
+end
+
+-- A data grid (and its portrait) is on screen for the frame the game captures only: it goes again
+-- at the start of the next frame, not when the game has written the file.
+local function hideGrid()
+  if grid then grid:Hide() end
+  hideClear()
 end
 
 local function clearLoaded()
@@ -385,8 +399,7 @@ function ns.shotDone(ok)
   lastShotSecond = math.max(lastShotSecond, time())
   local item = shotItem
   if item and item.bits then
-    if grid then grid:Hide() end
-    hideClear()
+    hideGrid()
     -- A fight can start between the shot and the game's answer: no CVar changes in combat, so
     -- the player's settings come back once it's over (processShots on PLAYER_REGEN_ENABLED).
     if not InCombatLockdown() then restoreShotSettings() end
@@ -412,16 +425,15 @@ function ns.onScreenshotEvent(ok)
   ns.shotDone(ok)
 end
 
-local function takeShot(item, clear)
+local function takeShot(item)
   item.taken = true
   if not item.bits then lastEventShot = time() end
   Screenshot()
   -- The game captures at the end of this frame, so the next frame's start says how long it held.
   onNextFrame(function(elapsed)
+    if item.bits then hideGrid() end
     item.frameMs = math.floor((elapsed or 0) * 1000 + 0.5)
     if item.logWhenTimed ~= nil then logShot(item, item.logWhenTimed) end -- the game answered first
-    -- The see-through portrait goes one frame later still, not when the file is written.
-    if clear then onNextFrame(hideClear) end
   end)
 end
 
@@ -454,26 +466,35 @@ ns.processShots = function()
   if item.bits then
     ns.doing("data grid screenshot")
     drawGrid(item.bits)
-    useGridShotSettings(item.portrait)
-    if item.portrait and loadClear() then
-      -- The see-through portrait: wait (unseen, at most CLEAR_WAIT) for both models, then show the
-      -- box and the grid for the shot. A fight starting meanwhile gets the game's portrait instead.
-      local waited = 0
-      local function ready(elapsed)
-        waited = waited + (elapsed or 0)
-        if waited < CLEAR_WAIT and not clearLoaded() and not InCombatLockdown() then onNextFrame(ready) return end
-        local clear = clearLoaded() and not InCombatLockdown()
-        if clear then clearBox:SetAlpha(1) else hideClear() end
-        showPortrait(not clear)
-        grid:Show()
-        onNextFrame(function() takeShot(item, clear) end) -- drawn once first
-      end
-      onNextFrame(ready)
-    else
-      showPortrait(item.portrait)
-      grid:Show()
-      onNextFrame(function() takeShot(item) end) -- let the grid be drawn once first
+    local style = item.portrait and ns.portraitStyle() or "none"
+    local clear = style == "clear" and loadClear()
+    local round = style == "round" or (style == "clear" and not clear)
+    showPortrait(round)
+    useGridShotSettings(clear or round)
+    -- Everything is put up unseen first (alpha 0: the portrait texture, the see-through models,
+    -- at most CLEAR_WAIT for those), then shown and captured in one frame, and hidden the next.
+    grid:SetAlpha(0)
+    grid:Show()
+    local waited = 0
+    local function shoot()
+      grid:SetAlpha(1)
+      if clear then clearBox:SetAlpha(1) end
+      takeShot(item)
     end
+    local function ready(elapsed)
+      waited = waited + (elapsed or 0)
+      if clear and not clearLoaded() and waited < CLEAR_WAIT and not InCombatLockdown() then onNextFrame(ready) return end
+      if clear and (not clearLoaded() or InCombatLockdown()) then
+        -- Not loaded in time, or a fight started: the game's portrait, drawn unseen once first.
+        clear = false
+        hideClear()
+        showPortrait(true)
+        onNextFrame(shoot)
+        return
+      end
+      shoot()
+    end
+    onNextFrame(ready)
   else
     C_Timer.After(item.delay or 0.5, function()
       ns.doing("event screenshot")
@@ -667,11 +688,17 @@ function ns.refreshPortrait(appearanceApplied)
   portraitTimer = portraitTimer + 1
   local mine = portraitTimer
   C_Timer.After(1, function()
-    if mine ~= portraitTimer or ns.loggingOut then return end
-    local e = ns.liveEvent("portrait")
-    e.played = ns.playedNow()
-    ns.sendLive(e)
+    if mine ~= portraitTimer then return end
+    ns.sendPortrait()
   end)
+end
+
+-- A "portrait" event: a new picture for the app (a new look, or a picture style just picked).
+function ns.sendPortrait()
+  if ns.loggingOut or not checkedIn then return end
+  local e = ns.liveEvent("portrait")
+  e.played = ns.playedNow()
+  ns.sendLive(e)
 end
 
 -- An event that only goes live, never into the saved file (the check-in, /wct test), with

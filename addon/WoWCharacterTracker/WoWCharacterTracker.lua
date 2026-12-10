@@ -84,6 +84,7 @@ function on.PLAYER_ENTERING_WORLD(isInitialLogin)
     C_Timer.After(12, ns.checkProfessions) -- the baseline, and anything learned while logged out
     C_Timer.After(14, ns.checkReputations) -- the same for reputations
     C_Timer.After(15, ns.checkIn)
+    C_Timer.After(20, ns.askPortraitStyle) -- once, until a picture style is picked (PortraitChoice.lua)
     C_Timer.After(20, ns.startFriends) -- after the snapshot, which is what friends get
     C_Timer.After(25, ns.requestCalendar) -- the app's Upcoming list (Calendar.lua)
     if ns.IS_RETAIL and type(RequestRatedInfo) == "function" then RequestRatedInfo() end -- answered with PVP_RATED_STATS_UPDATE

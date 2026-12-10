@@ -2346,6 +2346,16 @@ local function buildSettings(p)
       function(on) ns.editSettings(function(s) s.gridLabel = on end) end)
     gridLabel:SetPoint("TOPLEFT", cornerLabel, "BOTTOMLEFT", -6, -10)
     last = gridLabel
+    -- The picture of your character the app takes at login (PortraitChoice.lua), where the app uses one.
+    if ns.setting("portraitStyle") ~= nil then
+      local styles = {}
+      for i, style in ipairs(ns.PORTRAIT_STYLES) do styles[i] = { style[1], style[2] } end
+      last = ui.labeledChoice(p, gridLabel, 6, -14, "Character picture", styles, ns.portraitStyle,
+        function(key)
+          ns.editSettings(function(s) s.portraitStyle = key end)
+          if key ~= "none" then ns.sendPortrait() end
+        end, 96)
+    end
   end
 
   local appTitle = ui.heading(p, "Character Tracker app", last, ui.gapAfter(last))

@@ -134,7 +134,7 @@ public class LiveGridTests(ITestOutputHelper output)
     [InlineData("BOTTOMRIGHT", 3, false)] // a JPEG still finds it, if not as clean at the box's edges
     public void A_see_through_portrait_comes_out_without_its_background(string corner, int off, bool asPng)
     {
-        const int width = 1920, height = 1080, face = 96, pad = 4, boxW = face + 2 * pad, boxH = 2 * face + 3 * pad;
+        const int width = 1920, height = 1080, face = 80, pad = 4, boxW = face + 2 * pad, boxH = 2 * face + 3 * pad;
         var bx = corner.Contains("RIGHT") ? width - boxW : 0;
         var by = (height - boxH) / 2 + off;
         // The "character": a green disc of radius 30 in the middle, its outer 3 px half see-through.

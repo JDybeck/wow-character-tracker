@@ -26,6 +26,7 @@ sealed class FlavorViewModel : Observable
     {
         this.main = main;
         Flavor = flavor;
+        CharacterPicture.SetArmoryOnly(flavor, Settings.PortraitStyle == "none");
         FolderStep = new SetupItem("Game folder")
         {
             Detail = "Looking for the game...",
@@ -283,8 +284,27 @@ sealed class FlavorViewModel : Observable
 
     public bool HideChatInShots { get => Settings.HideChatInShots; set { Settings.HideChatInShots = value; Changed(); } }
     public bool HideUiInShots { get => Settings.HideUiInShots; set { Settings.HideUiInShots = value; Changed(); } }
-    public bool ClearPortrait { get => Settings.ClearPortrait; set { Settings.ClearPortrait = value; Changed(); } }
     public bool HasInGamePortraits => Flavor.HasInGamePortraits;
+    // Which picture of your character the app takes at login (an In game setting, FlavorSettings.PortraitStyle).
+    public bool PortraitRound { get => Settings.PortraitStyle == "round"; set { if (value) SetPortraitStyle("round"); } }
+    public bool PortraitClear { get => Settings.PortraitStyle == "clear"; set { if (value) SetPortraitStyle("clear"); } }
+    public bool PortraitArmory { get => Settings.PortraitStyle == "none"; set { if (value) SetPortraitStyle("none"); } }
+    void SetPortraitStyle(string style)
+    {
+        if (Settings.PortraitStyle == style) return;
+        Settings.PortraitStyle = style;
+        PortraitStyleChanged();
+        InGameChanged(nameof(PortraitStyle));
+    }
+    public string? PortraitStyle => Settings.PortraitStyle;
+    // Pictures follow it: "none" shows the armory picture instead of the in-game one (CharacterPicture).
+    void PortraitStyleChanged()
+    {
+        CharacterPicture.SetArmoryOnly(Flavor, Settings.PortraitStyle == "none");
+        Raise(nameof(PortraitRound)); Raise(nameof(PortraitClear)); Raise(nameof(PortraitArmory));
+        foreach (var r in allRows) if (!r.IsTest) _ = r.LoadPictureAsync(Flavor);
+        QueueAddonPortraits();
+    }
     public bool AdvancedCombatLog { get => Settings.AdvancedCombatLog == true; set { Settings.AdvancedCombatLog = value; Changed(); } }
     public bool KeepAllHistory { get => Settings.KeepAllHistory; set { Settings.KeepAllHistory = value; InGameChanged(); } }
 
@@ -312,6 +332,7 @@ sealed class FlavorViewModel : Observable
             nameof(DistanceAuto), nameof(DistanceMeters), nameof(DistanceYards),
             nameof(LevelSplit), nameof(LevelEveryBefore), nameof(LevelEveryAfter), nameof(LevelPreview), nameof(RareBoeOnly), nameof(FirstBossKillOnly) })
             Raise(name);
+        PortraitStyleChanged();
         Log.Info($"[{Name}] Took the In game settings you changed in the game.");
     }
 

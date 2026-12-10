@@ -36,6 +36,7 @@ MapPins.lua
 MapPins.xml
 NoteBox.lua
 Ui.lua
+PortraitChoice.lua
 RecipeSkills.lua
 RecipeWindow.lua
 ReputationWindow.lua
