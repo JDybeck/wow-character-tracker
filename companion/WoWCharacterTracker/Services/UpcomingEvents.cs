@@ -100,7 +100,15 @@ static class UpcomingEvents
         ("midsummer", "spell_fire_fire"),
     ];
 
-    static DateTime Local(long unix, DateTimeOffset now) => DateTimeOffset.FromUnixTimeSeconds(unix).ToOffset(now.Offset).DateTime;
+    // The event's wall-clock time. Events are up to 4 weeks ahead, so a summer/winter time change can
+    // fall in between: when `now` is the PC's own time, the event gets the offset of its own day, not
+    // today's. A `now` with another offset (tests, a fixed zone) keeps that offset.
+    internal static DateTime Local(long unix, DateTimeOffset now, TimeZoneInfo? zone = null)
+    {
+        var at = DateTimeOffset.FromUnixTimeSeconds(unix);
+        zone ??= now.Offset == TimeZoneInfo.Local.GetUtcOffset(now) ? TimeZoneInfo.Local : null;
+        return (zone is null ? at.ToOffset(now.Offset) : TimeZoneInfo.ConvertTime(at, zone)).DateTime;
+    }
 
     // "Today 20:00", "Tomorrow 20:00", "Wed 17 Dec 20:00".
     internal static string Time(long unix, DateTimeOffset now)

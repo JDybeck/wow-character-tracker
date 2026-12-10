@@ -18,7 +18,7 @@ local DAY = 86400
 
 local KINDS = {
   PLAYER = "invite", GUILD_EVENT = "guild", GUILD_ANNOUNCEMENT = "announcement",
-  COMMUNITY_EVENT = "community", HOLIDAY = "holiday", RAID_RESETS = "reset",
+  COMMUNITY_EVENT = "community", HOLIDAY = "holiday", RAID_RESET = "reset",
 }
 -- Enum.CalendarEventType, for events players made.
 local TYPES = { [0] = "raid", [1] = "dungeon", [2] = "pvp", [3] = "meeting" }
@@ -68,14 +68,22 @@ local function placed(title, month, day, i)
 end
 
 -- The events from today to DAYS_AHEAD days out, each once (a holiday is on every one of its days).
--- nil when the game has no calendar.
+-- nil when the game has no calendar, or its window shows another month.
 function ns.readCalendar()
   local cal = C_Calendar
   if type(cal) ~= "table" or type(cal.GetDayEvent) ~= "function" then return nil end
+  -- Months are counted from the one the calendar shows, which the game's calendar window can move.
+  -- Paged away from this month (the player looked ahead), the months read wouldn't be the next
+  -- four weeks: nil, so the last good list stays (it's read again at the next login).
+  local shown = call(cal.GetMonthInfo, 0)
+  local ok, today = pcall(C_DateAndTime and C_DateAndTime.GetCurrentCalendarTime)
+  if ok and type(today) == "table" and type(shown) == "table" and today.month and shown.month
+    and (today.month ~= shown.month or (today.year and shown.year and today.year ~= shown.year)) then
+    return nil
+  end
   local now, offset = time(), serverOffset()
   local last = now + DAYS_AHEAD * DAY
   local out, seen = {}, {}
-  -- Months are counted from the one the calendar shows, which the game's calendar window can move.
   for month = -1, 2 do
     local m = call(cal.GetMonthInfo, month)
     if type(m) == "table" and m.numDays and m.month and m.year then

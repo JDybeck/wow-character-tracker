@@ -420,6 +420,8 @@ function ns.shotDone(ok)
   end
   if item then
     if item.taken and not item.frameMs then item.logWhenTimed = ok ~= false else logShot(item, ok ~= false) end
+    -- A grid that carried this session's picture and failed: the check-in carries it again.
+    if ok == false and item.bits and item.portrait and ns.portraitShotFailed then ns.portraitShotFailed() end
     if ok == false and not item.bits and not item.retried then
       item.retried, item.afterCombat, item.delay = true, true, 0.3
       table.insert(shotQueue, 1, item)
@@ -562,6 +564,7 @@ end
 -- Whether this session's picture went already (ns.sendPortrait, right after the loading screen):
 -- the check-in 15 s later then carries none, so nothing big shows on screen then.
 local portraitSent = false
+function ns.portraitShotFailed() portraitSent = false end
 
 -- now: the event goes out right away instead of waiting for others to join it (the picture).
 function ns.sendLive(e, now)
@@ -721,10 +724,13 @@ end
 -- A "portrait" event: a new picture for the app, sent right away. Right after the loading screen at
 -- login or /reload (so the picture's one frame comes while the screen is still settling, not 15 s
 -- in with the check-in), after a new look, and when a picture style is picked. Not when none is to
--- be taken, and not in a fight (then the check-in carries it).
+-- be taken, and not in a fight (then the check-in carries it). Not without the portraitStyle
+-- setting either (Retail, or an older app): the app doesn't use a picture of its own then, so the
+-- check-in carries the picture as before, and no extra grid shot is taken.
 function ns.sendPortrait()
   local style = ns.portraitStyle()
   if ns.loggingOut or style == "none" or style == "ask" or InCombatLockdown() then return end
+  if ns.setting("portraitStyle") == nil then return end
   local ok, e = pcall(ns.liveEvent, "portrait")
   if not ok or not e or not e.guid then return end
   e.played = ns.playedNow()

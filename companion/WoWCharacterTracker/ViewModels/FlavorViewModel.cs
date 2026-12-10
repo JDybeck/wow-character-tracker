@@ -321,6 +321,7 @@ sealed class FlavorViewModel : Observable
     // The In game settings as changed in the addon's options page, when that's the newest change.
     void TakeInGameSettings(InGameSettings? game)
     {
+        var style = Settings.PortraitStyle;
         if (!SharingPresets.TakeInGame(Settings, Flavor, game, out var applied)) return;
         if (applied is not null) Log.Info($"[{Name}] Sharing set to {applied} in game.");
         main.SaveConfig();
@@ -333,7 +334,8 @@ sealed class FlavorViewModel : Observable
             nameof(DistanceAuto), nameof(DistanceMeters), nameof(DistanceYards),
             nameof(LevelSplit), nameof(LevelEveryBefore), nameof(LevelEveryAfter), nameof(LevelPreview), nameof(RareBoeOnly), nameof(FirstBossKillOnly) })
             Raise(name);
-        PortraitStyleChanged();
+        // Only a new style reloads every row's picture (armory checks, addon portraits queued).
+        if (Settings.PortraitStyle != style) PortraitStyleChanged();
         Log.Info($"[{Name}] Took the In game settings you changed in the game.");
     }
 
@@ -987,6 +989,11 @@ sealed class FlavorViewModel : Observable
             case AddonState.Blocked:
                 AddonStep.Set(ok: false, "Windows blocked writing to the AddOns folder", action: "Retry");
                 Log.Error($"[{Name}] Couldn't write to {Wow.AddOnsDir(path)}. Right-click the app and pick Run as administrator once, then it works normally.");
+                return;
+
+            case AddonState.Locked:
+                AddonStep.Set(ok: false, "A file in the AddOns folder was in use", action: "Retry");
+                Log.Error($"[{Name}] Couldn't update the addon in {Wow.AddOnsDir(path)}: a file was in use (the game or a virus scanner). Click Retry in the setup checks, or close the game and start the app again.");
                 return;
 
             case AddonState.Newer:

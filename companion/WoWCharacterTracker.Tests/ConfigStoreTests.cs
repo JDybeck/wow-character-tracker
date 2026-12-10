@@ -40,6 +40,27 @@ public sealed class ConfigStoreTests : IDisposable
 
     // --- the file itself ---
 
+    // A config made fresh already has today's defaults: what the player picks in the first session
+    // survives the next start (the one-time moves are for configs from before only).
+    [Fact]
+    public void A_fresh_configs_first_choices_survive_the_next_start()
+    {
+        var store = new ConfigStore(dir.FullName);
+        var config = store.Load();
+        var forever = config.For(Flavors.Forever);
+        forever.AskKinds = [.. forever.AskKinds!, "boss"];
+        forever.Screenshot = new(forever.Screenshot) { ["died"] = false, [EventKinds.PvpDied] = true };
+        store.Save(config);
+        store.Flush();
+
+        var next = new ConfigStore(dir.FullName);
+        var again = next.Load().For(Flavors.Forever);
+        next.Flush();
+        Assert.Contains("boss", again.AskKinds!);
+        Assert.True(again.Screenshot[EventKinds.PvpDied]);
+        Assert.False(again.Screenshot["died"]);
+    }
+
     [Fact]
     public void Todays_config_loads_unchanged()
     {

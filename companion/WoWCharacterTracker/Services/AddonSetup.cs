@@ -13,6 +13,7 @@ enum AddonState
     Updated,      // an older version replaced, or Install clicked
     Refreshed,    // the same version with other files replaced with this app's copy
     Blocked,      // Windows didn't let the app write to the AddOns folder
+    Locked,       // a file was in use (the game or a virus scanner had it open): Retry tries again
 }
 
 // What a check found for one game: the folder, the game's build and the addon's state. Made on the
@@ -57,11 +58,14 @@ static class AddonSetup
         // One check per folder at a time: a click on Install while the start check copies files waits for it.
         lock (Gates.GetOrAdd(folder, _ => new object()))
         {
-            var build = Wow.ReadBuild(folder, readLines);
-            var installed = AddonInstaller.InstalledVersion(folder);
-            var status = new AddonSetupStatus(folder, build, AddonState.NotInstalled, installed, AddonInstaller.BundledVersion);
+            // A file in use can fail any read or copy here. The status still names the folder, so the
+            // tab uses it and starts tracking; only the addon line asks for a Retry.
+            var status = new AddonSetupStatus(folder, new GameBuild(null, null), AddonState.NotInstalled, null, AddonInstaller.BundledVersion);
             try
             {
+                var build = Wow.ReadBuild(folder, readLines);
+                var installed = AddonInstaller.InstalledVersion(folder);
+                status = status with { Build = build, Installed = installed };
                 var compare = force ? -1 : AddonInstaller.Compare(installed, status.Bundled);
                 var refresh = compare == 0 && !AddonInstaller.MatchesBundled(folder);
                 switch (refresh ? -1 : compare)
@@ -82,6 +86,10 @@ static class AddonSetup
             catch (UnauthorizedAccessException)
             {
                 return status with { State = AddonState.Blocked };
+            }
+            catch (IOException)
+            {
+                return status with { State = AddonState.Locked };
             }
         }
     }

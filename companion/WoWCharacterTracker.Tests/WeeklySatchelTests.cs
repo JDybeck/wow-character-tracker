@@ -232,6 +232,42 @@ public class WeeklySatchelTests
         Assert.Equal("Blue Blade", Assert.Single(recorded).Get("extras").String);
     }
 
+    // A satchel without a valuable makes no moment, so nothing names its items: an epic out of it
+    // still gets its own loot post (it's no longer held back as "satchel").
+    [Fact]
+    public void Without_a_valuable_its_items_post_on_their_own()
+    {
+        var (script, ns, recorded, _) = Load("""
+            loot = { '|cffa335ee|Hitem:18001::::::::|h[Purple Blade]|h|r' }
+            quantities = { 1 }
+            """);
+        TurnIn(script, ns);
+        script.Call(ns.Get("onWeeklyLootOpened"));
+        Assert.Equal("pending", script.Call(ns.Get("weeklyItemState"), 18001).String);
+        script.DoString("bags[271994] = 0");
+        script.Call(ns.Get("checkWeeklySatchel"));
+        Assert.Empty(recorded);
+        Assert.Equal(DataType.Nil, script.Call(ns.Get("weeklyItemState"), 18001).Type);
+    }
+
+    // Another container opened right after the satchel (a lockbox) isn't the satchel: its epic
+    // stays out of the satchel's bonus and gets its own post.
+    [Fact]
+    public void A_lockbox_opened_right_after_is_not_part_of_the_satchel()
+    {
+        var (script, ns, recorded, _) = Load();
+        TurnIn(script, ns);
+        script.Call(ns.Get("onWeeklyLootOpened"));
+        script.DoString("source = 'Item-1-0-LOCKBOX'; loot = { '|cffa335ee|Hitem:18002::::::::|h[Purple Axe]|h|r' }; quantities = { 1 }");
+        script.Call(ns.Get("onWeeklyLootOpened"));
+        Assert.Equal(DataType.Nil, script.Call(ns.Get("weeklyItemState"), 18002).Type);
+        script.DoString("bags[271994] = 0");
+        script.Call(ns.Get("checkWeeklySatchel"));
+        var e = Assert.Single(recorded);
+        Assert.Equal("Gold Ring", e.Get("item").String);
+        Assert.Equal("Thorium Bar x3", e.Get("extras").String);
+    }
+
     // The guild/party line: the valuable with its price, then the bonus.
     [Fact]
     public void The_chat_line_names_the_bonus()

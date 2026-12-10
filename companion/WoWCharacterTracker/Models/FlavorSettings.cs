@@ -155,6 +155,15 @@ class FlavorSettings
         HasPvpDiedShot = true;
     }
 
+    // A config made fresh (new install, or a game seen for the first time) already has today's defaults,
+    // so the one-time ConfigStore.Load migrations above must never run on it: they'd undo what the
+    // player picked in the first session (a ticked boss Ask, a PvP death box set apart from "died").
+    public FlavorSettings Migrated()
+    {
+        HasAchievements = HasReputations = HasWeekly = HasQuietAsk = HasPvpDiedShot = true;
+        return this;
+    }
+
     // Duels, hardcore Mak'gora, battleground wins, and retail rating milestones (posted when a step is passed).
     public bool PostDuels { get; set; }
     public bool PostMakgora { get; set; } = true;

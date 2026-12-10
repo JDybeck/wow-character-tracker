@@ -24,8 +24,8 @@ public class CalendarTests
         add(0, 10, { title = "Not going", calendarType = "PLAYER", eventType = 1, inviteStatus = 2, startTime = at(2026, 12, 10, 19) })
         add(0, 11, { title = "Guild meeting", calendarType = "GUILD_ANNOUNCEMENT", eventType = 3, inviteStatus = 7, startTime = at(2026, 12, 11, 18) })
         for _, d in ipairs({ 15, 22 }) do
-          add(0, d, { title = "Molten Core", calendarType = "RAID_RESETS", startTime = at(2026, 12, d, 8) })
-          add(0, d, { title = "Onyxia's Lair", calendarType = "RAID_RESETS", startTime = at(2026, 12, d, 8) })
+          add(0, d, { title = "Molten Core", calendarType = "RAID_RESET", startTime = at(2026, 12, d, 8) })
+          add(0, d, { title = "Onyxia's Lair", calendarType = "RAID_RESET", startTime = at(2026, 12, d, 8) })
         end
         for d = 16, 31 do add(0, d, { title = "Feast of Winter Veil", calendarType = "HOLIDAY", startTime = at(2026, 12, 16, 7), endTime = at(2027, 1, 2, 7) }) end
         add(1, 1, { title = "Feast of Winter Veil", calendarType = "HOLIDAY", startTime = at(2026, 12, 16, 7), endTime = at(2027, 1, 2, 7) })
@@ -131,6 +131,17 @@ public class CalendarTests
         Assert.Null(UpcomingEvents.HolidayIcon("Children's Week"));
     }
 
+    // An event after a summer/winter time change shows the clock time of its own day, not today's
+    // offset: 19:00 on Sun 1 Nov is 18:00 UTC (winter time), even though 20 Oct is summer time.
+    [Fact]
+    public void An_event_after_the_clock_change_keeps_its_own_time()
+    {
+        var stockholm = TimeZoneInfo.FindSystemTimeZoneById("Europe/Stockholm");
+        var now = new DateTimeOffset(2026, 10, 20, 12, 0, 0, TimeSpan.FromHours(2));
+        var raid = new DateTimeOffset(2026, 11, 1, 18, 0, 0, TimeSpan.Zero).ToUnixTimeSeconds();
+        Assert.Equal(new DateTime(2026, 11, 1, 19, 0, 0), UpcomingEvents.Local(raid, now, stockholm));
+    }
+
     // The addon window's Calendar card says the same as the app's: one line per event, its answer
     // only when every character agrees, and holidays with their hours.
     [Fact]
@@ -192,6 +203,26 @@ public class CalendarTests
         Assert.Equal(1, events.Length);
         Assert.Equal("Darkmoon Faire (Mulgore)", events.Get(1).Table.Get("title").String);
         Assert.Equal("inv_misc_ticket_darkmoon_01", UpcomingEvents.HolidayIcon("Darkmoon Faire (Mulgore)"));
+    }
+
+    // The player paged the game's calendar to another month: what it shows isn't the next four
+    // weeks, so nothing is read and the last good list stays.
+    [Fact]
+    public void A_calendar_paged_to_another_month_is_not_read()
+    {
+        var script = new Script();
+        script.DoString("""
+            function time(t) if t then return os.time(t) end return 1000 end
+            C_DateAndTime = { GetCurrentCalendarTime = function() return { year = 2026, month = 12, monthDay = 9, hour = 12, minute = 0 } end }
+            C_Calendar = {
+              GetMonthInfo = function(o) return { month = 3 + o, year = 2027, numDays = 31 } end,
+              GetNumDayEvents = function() return 0 end, GetDayEvent = function() end,
+            }
+            """);
+        var ns = new Table(script);
+        foreach (var file in new[] { "Shared.lua", "Calendar.lua" })
+            script.Call(script.LoadString(File.ReadAllText(Path.Combine(AddonLuaTests.AddonDir, file))), "WoWCharacterTracker", ns);
+        Assert.Equal(DataType.Nil, script.Call(ns.Get("readCalendar")).Type);
     }
 
     [Fact]
