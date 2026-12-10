@@ -1,4 +1,6 @@
 using System.Collections.Concurrent;
+using System.Windows.Media;
+using System.Windows.Media.Imaging;
 
 namespace WoWCharacterTracker.Services;
 
@@ -46,6 +48,38 @@ static class CharacterArt
         }
         catch (Exception ex) when (ex is IOException or UnauthorizedAccessException) { }
         finally { ImageCache.Forget(path); }
+    }
+
+    // Portraits from before the app rounded them off (0.47.1 and older) are square, with the game world
+    // in the corners, which shows wherever a picture isn't cut round (a Discord post's thumbnail).
+    // Rounds those off once, in place; a rounded one has see-through corners and is left alone.
+    public static void RoundOffOldPortraits()
+    {
+        var dir = Path.GetDirectoryName(PortraitPath("x"))!;
+        if (!Directory.Exists(dir)) return;
+        foreach (var path in Directory.EnumerateFiles(dir, "*.png"))
+        {
+            try
+            {
+                BitmapSource src;
+                using (var fs = File.OpenRead(path))
+                    src = BitmapDecoder.Create(fs, BitmapCreateOptions.PreservePixelFormat, BitmapCacheOption.OnLoad).Frames[0];
+                if (src.PixelWidth != src.PixelHeight || src.PixelWidth < 16) continue;
+                if (src.Format != PixelFormats.Bgra32) src = new FormatConvertedBitmap(src, PixelFormats.Bgra32, null, 0);
+                var size = src.PixelWidth;
+                var px = new byte[size * size * 4];
+                src.CopyPixels(px, size * 4, 0);
+                if (px[3] < 255) continue; // already round
+                AddonPortraits.RoundOff(px, size, inset: Math.Max(1, size / 40.0));
+                var png = new PngBitmapEncoder();
+                png.Frames.Add(BitmapFrame.Create(BitmapSource.Create(size, size, 96, 96, PixelFormats.Bgra32, null, px, size * 4)));
+                using var ms = new MemoryStream();
+                png.Save(ms);
+                Files.WriteAtomic(path, ms.ToArray());
+                ImageCache.Forget(path);
+            }
+            catch (Exception ex) when (ex is IOException or UnauthorizedAccessException or NotSupportedException or ArgumentException or InvalidOperationException or FileFormatException) { }
+        }
     }
 
     // A character the app forgets (Data page cleanup, stress test characters): its picture goes too.

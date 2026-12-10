@@ -145,37 +145,95 @@ static class GridDecoder
         return GridResult.Ok;
     }
 
-    // The addon's check-in shot also shows the character's portrait at a fixed spot beside the grid,
-    // on the inner side of its corner (PORTRAIT_X in LiveGrid.lua, in screen pixels from the corner;
-    // a cell is 2 of them). Returns it as a PNG, or null when the spot is empty (an older addon, or
-    // the portrait didn't draw).
-    const int PortraitX = 160 * 2 + 4 + 230 + 4, PortraitSize = 64;
+    // The addon's check-in shot also shows the character's portrait beside the grid, on the inner
+    // side of its corner (PORTRAIT_X in LiveGrid.lua, in screen pixels from the corner; a cell is 2
+    // of them). The addon draws it at 128 on a magenta square PortraitPad wider on each side, and the
+    // square is what's looked for near that spot, so a picture scaled a bit off still comes out whole
+    // and without the game world behind. Older addons drew it at 64 straight on the world, cut out at
+    // the spot as it is. Either way it comes back round with see-through corners, as a PNG, or null
+    // when nothing was drawn there.
+    const int PortraitX = 160 * 2 + 4 + 230 + 4, PortraitSize = 128, PortraitPad = 6, OldPortraitSize = 64;
     public static byte[]? CropPortrait(BitmapSource frame, double cellSize, string corner = "TOPLEFT")
     {
         try
         {
             var scale = cellSize / 2;
-            int x = (int)Math.Round(PortraitX * scale), size = (int)Math.Round(PortraitSize * scale);
-            if (corner.Contains("RIGHT")) x = frame.PixelWidth - x - size;
-            var y = corner.Contains("BOTTOM") ? frame.PixelHeight - size : 0;
-            var rect = new System.Windows.Int32Rect(x, y, size, size);
-            if (size < 16 || x < 0 || y < 0 || x + size > frame.PixelWidth || y + size > frame.PixelHeight) return null;
-            var crop = new FormatConvertedBitmap(new CroppedBitmap(frame, rect), PixelFormats.Bgra32, null, 0);
-
-            // Something drawn there has some variety; a blank spot is one flat color.
+            var rect = FindBacking(frame, scale, corner) is { } backing ? Inset(backing, PortraitPad / (double)(PortraitSize + 2 * PortraitPad)) : OldSpot(frame, scale, corner);
+            if (rect is not { } r || r.Width < 16) return null;
+            var crop = new FormatConvertedBitmap(new CroppedBitmap(frame, r), PixelFormats.Bgra32, null, 0);
+            var size = r.Width;
             var px = new byte[size * size * 4];
             crop.CopyPixels(px, size * 4, 0);
+
+            // Something drawn there has some variety; a blank spot is one flat color.
             var lums = Enumerable.Range(0, size * size).Select(i => Luminance(px, i)).ToList();
             var mean = lums.Average();
             if (lums.Average(l => Math.Abs(l - mean)) < 6) return null;
 
+            // The game's own round edge is soft and has the backing (or the world) in it: cut just inside.
+            AddonPortraits.RoundOff(px, size, inset: Math.Max(1, size / 40.0));
             var png = new PngBitmapEncoder();
-            png.Frames.Add(BitmapFrame.Create(crop));
+            png.Frames.Add(BitmapFrame.Create(BitmapSource.Create(size, size, 96, 96, PixelFormats.Bgra32, null, px, size * 4)));
             using var outMs = new MemoryStream();
             png.Save(outMs);
             return outMs.ToArray();
         }
         catch (Exception) { return null; }
+    }
+
+    // The magenta square around the portrait: the rows and columns with a fair run of it, in an area
+    // a good deal bigger than where it should be. Null when it isn't there (an older addon) or isn't
+    // the square it should be.
+    static System.Windows.Int32Rect? FindBacking(BitmapSource frame, double scale, string corner)
+    {
+        var expected = (PortraitSize + 2 * PortraitPad) * scale;
+        int margin = (int)Math.Round(24 * scale), w = (int)Math.Round(expected) + 2 * margin, h = (int)Math.Round(expected) + margin;
+        var x = (int)Math.Round(PortraitX * scale) - margin;
+        if (corner.Contains("RIGHT")) x = frame.PixelWidth - x - w;
+        var y = corner.Contains("BOTTOM") ? frame.PixelHeight - h : 0;
+        x = Math.Max(0, x); y = Math.Max(0, y);
+        w = Math.Min(w, frame.PixelWidth - x); h = Math.Min(h, frame.PixelHeight - y);
+        if (w < 16 || h < 16) return null;
+
+        var area = new FormatConvertedBitmap(new CroppedBitmap(frame, new System.Windows.Int32Rect(x, y, w, h)), PixelFormats.Bgra32, null, 0);
+        var px = new byte[w * h * 4];
+        area.CopyPixels(px, w * 4, 0);
+        var rows = new int[h];
+        var cols = new int[w];
+        for (var j = 0; j < h; j++)
+            for (var i = 0; i < w; i++)
+            {
+                var k = (j * w + i) * 4;
+                if (IsBacking(px[k + 2], px[k + 1], px[k])) { rows[j]++; cols[i]++; }
+            }
+        // Every row and column through the square has at least its two padded sides of it.
+        var least = Math.Max(2, (int)(PortraitPad * scale));
+        int top = Array.FindIndex(rows, n => n >= least), bottom = Array.FindLastIndex(rows, n => n >= least);
+        int left = Array.FindIndex(cols, n => n >= least), right = Array.FindLastIndex(cols, n => n >= least);
+        if (top < 0 || left < 0) return null;
+        int bw = right - left + 1, bh = bottom - top + 1;
+        if (Math.Abs(bw - expected) > expected * 0.25 || Math.Abs(bh - bw) > Math.Max(3, bw * 0.06)) return null;
+        var side = Math.Min(bw, bh);
+        return new System.Windows.Int32Rect(x + left, y + top, side, side);
+    }
+
+    // Magenta after a JPEG: strong red and blue, little green.
+    static bool IsBacking(byte r, byte g, byte b) => r > 150 && b > 150 && g < 110 && Math.Abs(r - b) < 90;
+
+    static System.Windows.Int32Rect Inset(System.Windows.Int32Rect r, double fraction)
+    {
+        var by = (int)Math.Round(r.Width * fraction);
+        return new System.Windows.Int32Rect(r.X + by, r.Y + by, r.Width - 2 * by, r.Width - 2 * by);
+    }
+
+    // Where older addons drew the portrait (64, no backing), or null when that's off the picture.
+    static System.Windows.Int32Rect? OldSpot(BitmapSource frame, double scale, string corner)
+    {
+        int x = (int)Math.Round(PortraitX * scale), size = (int)Math.Round(OldPortraitSize * scale);
+        if (corner.Contains("RIGHT")) x = frame.PixelWidth - x - size;
+        var y = corner.Contains("BOTTOM") ? frame.PixelHeight - size : 0;
+        if (size < 16 || x < 0 || y < 0 || x + size > frame.PixelWidth || y + size > frame.PixelHeight) return null;
+        return new System.Windows.Int32Rect(x, y, size, size);
     }
 
     // Brightness 0-255 of pixel number index in BGRA bytes.

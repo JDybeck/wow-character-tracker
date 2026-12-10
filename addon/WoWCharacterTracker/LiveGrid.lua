@@ -80,8 +80,10 @@ end
 
 local grid, gridWhite, gridPortrait, gridLabel
 -- Where the portrait goes, in screen pixels from the grid's corner, right of its 160 columns with
--- room for the label. The app cuts it out at this same spot (GridDecoder.CropPortrait), so it stays put.
-local PORTRAIT_X, PORTRAIT_SIZE = 160 * 2 + 4 + 230 + 4, 64
+-- room for the label. It's drawn big (128) on a magenta square PORTRAIT_PAD wider on each side: the
+-- app finds that square near this spot, cuts the portrait out of it and rounds it off, so nothing of
+-- the game world behind ends up in the picture (GridDecoder.CropPortrait keeps the same numbers).
+local PORTRAIT_X, PORTRAIT_SIZE, PORTRAIT_PAD = 160 * 2 + 4 + 230 + 4, 128, 6
 local gridTextures = {}
 
 -- A frame without a parent stays visible when the UI is hidden (Alt+Z). Its scale is set so one
@@ -114,9 +116,13 @@ local function gridFrame()
   -- the check-in shot after login: the app cuts it out and uses it as the character's picture.
   -- (drawGrid places it, and the label, on the inner side of the corner in use.)
   local portraitFrame = CreateFrame("Frame", nil, grid)
-  portraitFrame:SetSize(PORTRAIT_SIZE, PORTRAIT_SIZE)
+  portraitFrame:SetSize(PORTRAIT_SIZE + 2 * PORTRAIT_PAD, PORTRAIT_SIZE + 2 * PORTRAIT_PAD)
+  local backing = portraitFrame:CreateTexture(nil, "BACKGROUND")
+  backing:SetColorTexture(1, 0, 1, 1)
+  backing:SetAllPoints()
   gridPortrait = portraitFrame:CreateTexture(nil, "ARTWORK")
-  gridPortrait:SetAllPoints()
+  gridPortrait:SetPoint("TOPLEFT", PORTRAIT_PAD, -PORTRAIT_PAD)
+  gridPortrait:SetPoint("BOTTOMRIGHT", -PORTRAIT_PAD, PORTRAIT_PAD)
   portraitFrame:Hide()
   gridPortrait.frame = portraitFrame
   return grid
@@ -218,11 +224,13 @@ local setCVar = (C_CVar and C_CVar.SetCVar) or SetCVar
 -- 10 is the game's best quality (about JPEG 100, ~4 MB at 2568x1360); 3 is its default (about
 -- JPEG 81, ~0.7 MB), and the black and white 2 px cells read back cleanly far below that (tested
 -- down to JPEG 20). TGA can't be read by the app. The player's own settings come back right after.
-local function useGridShotSettings()
+-- A shot with the portrait (once per login, and after a new look) goes at the best quality, since
+-- the app keeps that picture: at 3 its colors smear into blocks.
+local function useGridShotSettings(portrait)
   -- Still set from a grid shot that ended in combat: what's saved is the player's own.
   savedCVars = savedCVars or { format = getCVar("screenshotFormat"), quality = getCVar("screenshotQuality") }
   pcall(setCVar, "screenshotFormat", "jpeg")
-  pcall(setCVar, "screenshotQuality", "3")
+  pcall(setCVar, "screenshotQuality", portrait and "10" or "3")
   if ActionStatus and ActionStatus.UnregisterEvent then ActionStatus:UnregisterEvent("SCREENSHOT_SUCCEEDED") end
 end
 
@@ -376,7 +384,7 @@ ns.processShots = function()
     ns.doing("data grid screenshot")
     drawGrid(item.bits)
     showPortrait(item.portrait)
-    useGridShotSettings()
+    useGridShotSettings(item.portrait)
     grid:Show()
     onNextFrame(function() takeShot(item) end) -- let the grid be drawn once first
   else

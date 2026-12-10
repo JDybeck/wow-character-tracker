@@ -66,14 +66,16 @@ static partial class AddonPortraits
         return tga;
     }
 
-    // Cuts the square into a circle like the game's portraits, with a soft one-pixel edge.
-    public static void RoundOff(byte[] bgra, int size)
+    // Cuts the square into a circle like the game's portraits, with a soft one-pixel edge, inset
+    // pixels in from the square's sides.
+    public static void RoundOff(byte[] bgra, int size, double inset = 0)
     {
-        var r = size / 2.0;
+        var c = size / 2.0;
+        var r = c - inset;
         for (var y = 0; y < size; y++)
             for (var x = 0; x < size; x++)
             {
-                var d = Math.Sqrt(Math.Pow(x + 0.5 - r, 2) + Math.Pow(y + 0.5 - r, 2));
+                var d = Math.Sqrt(Math.Pow(x + 0.5 - c, 2) + Math.Pow(y + 0.5 - c, 2));
                 var cover = Math.Clamp(r - d, 0, 1);
                 var i = (y * size + x) * 4 + 3;
                 bgra[i] = (byte)Math.Round(bgra[i] * cover);

@@ -16,7 +16,7 @@ public class LiveGridTests(ITestOutputHelper output)
     // The addon's toBits: magic (0xC9 now, 0xC8 before batching), 2-byte length, payload, 2-byte sum;
     // then the cells (black = 1) with the clock row and column, mirrored for the right and bottom corners.
     // A JPEG like the game writes by default, or a PNG (its other screenshot format).
-    internal static byte[] Shot(string payload, string corner, int quality = 90, int width = 1280, int height = 720, int magic = 0xC9, bool png = false)
+    internal static byte[] Shot(string payload, string corner, int quality = 90, int width = 1280, int height = 720, int magic = 0xC9, bool png = false, Action<byte[], int, int>? draw = null)
     {
         var data = Encoding.UTF8.GetBytes(payload);
         var bytes = new List<int> { magic, data.Length / 256, data.Length % 256 };
@@ -45,6 +45,7 @@ public class LiveGridTests(ITestOutputHelper output)
                 px[i] = px[i + 1] = px[i + 2] = (byte)(black == 1 ? 0 : 255);
             }
         }
+        draw?.Invoke(px, width, height);
         var src = BitmapSource.Create(width, height, 96, 96, PixelFormats.Bgra32, null, px, width * 4);
         BitmapEncoder enc = png ? new PngBitmapEncoder() : new JpegBitmapEncoder { QualityLevel = quality };
         enc.Frames.Add(BitmapFrame.Create(src));
@@ -94,6 +95,82 @@ public class LiveGridTests(ITestOutputHelper output)
     {
         foreach (var corner in GridDecoder.Corners)
             Assert.Equal(GridResult.Ok, GridDecoder.Decode(Shot(Level, corner, quality, 2568, 1360), out _, out _, out _, corner));
+    }
+
+    // The check-in shot's portrait: a round face on a magenta square beside the grid (LiveGrid.lua),
+    // drawn a few pixels off where it should be, over a noisy world. It comes back whole, round, with
+    // see-through corners and none of the magenta or the world in it.
+    [Theory]
+    [InlineData("TOPLEFT", 0)]
+    [InlineData("TOPRIGHT", 5)]
+    [InlineData("BOTTOMLEFT", -7)]
+    [InlineData("BOTTOMRIGHT", 3)]
+    public void The_portrait_is_cut_round_from_its_backing(string corner, int off)
+    {
+        const int width = 1920, height = 1080, face = 128, pad = 6, back = face + 2 * pad;
+        bool right = corner.Contains("RIGHT"), bottom = corner.Contains("BOTTOM");
+        var bx = 160 * 2 + 4 + 230 + 4 + off;
+        if (right) bx = width - bx - back;
+        var by = bottom ? height - back : 0;
+        void Draw(byte[] px, int w, int h)
+        {
+            for (var y = 0; y < back; y++)
+                for (var x = 0; x < back; x++)
+                {
+                    var i = ((by + y) * w + bx + x) * 4;
+                    double fx = x - pad - face / 2.0 + 0.5, fy = y - pad - face / 2.0 + 0.5;
+                    var inFace = x >= pad && y >= pad && x < pad + face && y < pad + face && fx * fx + fy * fy <= face * face / 4.0;
+                    // The face: a dark disc with a light-green stripe, so it has some variety.
+                    (px[i], px[i + 1], px[i + 2]) = inFace ? (Math.Abs(fy) < 20 ? ((byte)80, (byte)200, (byte)90) : ((byte)10, (byte)10, (byte)12)) : ((byte)255, (byte)0, (byte)255);
+                }
+        }
+        var frame = GridDecoder.Load(Shot(Level, corner, 95, width, height, draw: Draw))!;
+        Assert.Equal(GridResult.Ok, GridDecoder.Decode(frame, out _, out var cell, out var found, corner));
+        var png = GridDecoder.CropPortrait(frame, cell, found);
+        Assert.NotNull(png);
+
+        var pic = GridDecoder.Load(png!)!;
+        Assert.InRange(pic.PixelWidth, face - 4, face + 4);
+        Assert.Equal(pic.PixelWidth, pic.PixelHeight);
+        var n = pic.PixelWidth;
+        var px = new byte[n * n * 4];
+        new FormatConvertedBitmap(pic, PixelFormats.Bgra32, null, 0).CopyPixels(px, n * 4, 0);
+        Assert.Equal(0, px[3]); // corners see-through
+        Assert.Equal(0, px[(n * n - 1) * 4 + 3]);
+        for (var y = 0; y < n; y++)
+            for (var x = 0; x < n; x++)
+            {
+                var i = (y * n + x) * 4;
+                if (px[i + 3] < 128) continue;
+                Assert.False(px[i + 2] > 120 && px[i] > 120 && px[i + 1] < 120, $"magenta left at {x},{y}");
+            }
+        var mid = (n / 2 * n + n / 2) * 4;
+        Assert.Equal(255, px[mid + 3]);
+        Assert.True(px[mid + 1] > 150, "the face's middle stripe"); // green
+    }
+
+    // An older addon's portrait (64, no backing): cut out where it always was, and still rounded off.
+    [Fact]
+    public void An_old_portrait_is_rounded_off_too()
+    {
+        const int width = 1280, height = 720, x0 = 160 * 2 + 4 + 230 + 4;
+        void Draw(byte[] px, int w, int h)
+        {
+            for (var y = 0; y < 64; y++)
+                for (var x = 0; x < 64; x++)
+                {
+                    var i = (y * w + x0 + x) * 4;
+                    px[i] = px[i + 1] = px[i + 2] = (byte)(y < 32 ? 20 : 220);
+                }
+        }
+        var frame = GridDecoder.Load(Shot(Level, "TOPLEFT", 95, width, height, draw: Draw))!;
+        Assert.Equal(GridResult.Ok, GridDecoder.Decode(frame, out _, out var cell, out _, "TOPLEFT"));
+        var pic = GridDecoder.Load(GridDecoder.CropPortrait(frame, cell)!)!;
+        Assert.Equal(64, pic.PixelWidth);
+        var px = new byte[64 * 64 * 4];
+        new FormatConvertedBitmap(pic, PixelFormats.Bgra32, null, 0).CopyPixels(px, 64 * 4, 0);
+        Assert.Equal(0, px[3]);
+        Assert.Equal(255, px[(32 * 64 + 32) * 4 + 3]);
     }
 
     // The addon sends a few seconds of events in one grid, one per line; a line break inside a value
