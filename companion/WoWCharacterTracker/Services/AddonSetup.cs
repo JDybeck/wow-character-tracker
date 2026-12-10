@@ -13,7 +13,7 @@ enum AddonState
     Updated,      // an older version replaced, or Install clicked
     Refreshed,    // the same version with other files replaced with this app's copy
     Blocked,      // Windows didn't let the app write to the AddOns folder
-    Locked,       // a file was in use (the game or a virus scanner had it open): Retry tries again
+    Locked,       // reading or copying a file failed (in use by the game or a virus scanner, a full disk): Retry checks again
 }
 
 // What a check found for one game: the folder, the game's build and the addon's state. Made on the
@@ -26,7 +26,8 @@ sealed record AddonSetupStatus(
     string Bundled,          // this app's addon version
     string? MovedFrom = null,     // start only: the saved older folder (Forever's beta) it moved on from
     int? MarkedInterface = null,  // the .toc's interface number was set to this game version's
-    bool GameRunning = false);    // after a copy: the game is running and has to load it
+    bool GameRunning = false,     // after a copy: the game is running and has to load it
+    string? Error = null);        // Locked: what Windows said
 
 // The disk side of a game tab's setup: finding the folder, reading the game's version, comparing the
 // installed addon with this app's (about 40 files, ~670 KB) and installing or updating it. It ran on
@@ -87,9 +88,9 @@ static class AddonSetup
             {
                 return status with { State = AddonState.Blocked };
             }
-            catch (IOException)
+            catch (IOException ex)
             {
-                return status with { State = AddonState.Locked };
+                return status with { State = AddonState.Locked, Error = ex.Message };
             }
         }
     }

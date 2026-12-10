@@ -140,6 +140,8 @@ public class CalendarTests
         var now = new DateTimeOffset(2026, 10, 20, 12, 0, 0, TimeSpan.FromHours(2));
         var raid = new DateTimeOffset(2026, 11, 1, 18, 0, 0, TimeSpan.Zero).ToUnixTimeSeconds();
         Assert.Equal(new DateTime(2026, 11, 1, 19, 0, 0), UpcomingEvents.Local(raid, now, stockholm));
+        Assert.Equal("Sun 1 Nov 19:00", UpcomingEvents.Time(raid, now, stockholm));
+        Assert.Equal(new DateTime(2026, 11, 1, 20, 0, 0), UpcomingEvents.Local(raid, now)); // no zone: today's offset stays
     }
 
     // The addon window's Calendar card says the same as the app's: one line per event, its answer
@@ -223,6 +225,10 @@ public class CalendarTests
         foreach (var file in new[] { "Shared.lua", "Calendar.lua" })
             script.Call(script.LoadString(File.ReadAllText(Path.Combine(AddonLuaTests.AddonDir, file))), "WoWCharacterTracker", ns);
         Assert.Equal(DataType.Nil, script.Call(ns.Get("readCalendar")).Type);
+
+        // A month behind is how it stays when a new month starts mid-session: still read.
+        script.DoString("local m = { [-1] = { 10, 2026 }, [0] = { 11, 2026 }, [1] = { 12, 2026 }, [2] = { 1, 2027 } } C_Calendar.GetMonthInfo = function(o) return { month = m[o][1], year = m[o][2], numDays = 28 } end");
+        Assert.Equal(DataType.Table, script.Call(ns.Get("readCalendar")).Type);
     }
 
     [Fact]

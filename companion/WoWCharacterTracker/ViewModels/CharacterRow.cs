@@ -426,7 +426,7 @@ sealed class CharacterRow : Observable
             // None captured yet: the armory picture, when it has one.
             var armory = inGame ? null : await CharacterPicture.ArmoryAsync(flavor, Picture, ArmorySd);
             if (load != pictureLoad) return;
-            ArmoryStyle = CharacterPicture.IsArmoryOnly(flavor);
+            ArmoryStyle = CharacterPicture.IsArmoryOnly(flavor) ? "armory" : CharacterPicture.IsUnpicked(flavor) ? "ask" : null;
             (HasGamePortrait, FromArmory) = (inGame || armory is not null, !inGame && armory is not null);
             if (armory is not null && !useStandard) { PictureUrl = armory; return; }
         }
@@ -445,11 +445,13 @@ sealed class CharacterRow : Observable
     bool fromArmory;
     public bool FromArmory { get => fromArmory; private set { if (Set(ref fromArmory, value)) { Raise(nameof(GamePortraitLabel)); Raise(nameof(GamePortraitTip)); } } }
     public string GamePortraitLabel => FromArmory ? "Armory" : "In-game";
-    // With Armory picked as the picture style, no in-game portrait is ever captured.
-    bool armoryStyle;
-    bool ArmoryStyle { get => armoryStyle; set { if (armoryStyle != value) { armoryStyle = value; Raise(nameof(GamePortraitTip)); } } }
+    // Why no in-game portrait is captured: "armory" (Armory picked as the character picture) or
+    // "ask" (no picture picked yet), else null (one comes at the next login).
+    string? armoryStyle;
+    string? ArmoryStyle { get => armoryStyle; set { if (armoryStyle != value) { armoryStyle = value; Raise(nameof(GamePortraitTip)); } } }
     public string GamePortraitTip => !FromArmory ? "The portrait your character has in game, captured when you log in"
-        : ArmoryStyle ? "The armory picture: Armory is picked as the character picture, so no in-game portrait is captured"
+        : ArmoryStyle == "armory" ? "The armory picture: Armory is picked as the character picture, so no in-game portrait is captured"
+        : ArmoryStyle == "ask" ? "The armory picture, until you pick a character picture in game (the box at login)"
         : "The armory picture, until the in-game portrait is captured at your next login";
     public bool UseGamePortrait { get => !useStandard; set { if (value) ChoosePortrait(false); } }
     public bool UseStandardPortrait { get => useStandard; set { if (value) ChoosePortrait(true); } }

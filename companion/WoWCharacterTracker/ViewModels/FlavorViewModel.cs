@@ -27,6 +27,7 @@ sealed class FlavorViewModel : Observable
         this.main = main;
         Flavor = flavor;
         CharacterPicture.SetArmoryOnly(flavor, Settings.PortraitStyle == "none");
+        CharacterPicture.SetUnpicked(flavor, FlavorSettings.PortraitStyleOrNull(Settings.PortraitStyle) is null);
         FolderStep = new SetupItem("Game folder")
         {
             Detail = "Looking for the game...",
@@ -302,6 +303,7 @@ sealed class FlavorViewModel : Observable
     void PortraitStyleChanged()
     {
         CharacterPicture.SetArmoryOnly(Flavor, Settings.PortraitStyle == "none");
+        CharacterPicture.SetUnpicked(Flavor, FlavorSettings.PortraitStyleOrNull(Settings.PortraitStyle) is null);
         Raise(nameof(PortraitRound)); Raise(nameof(PortraitClear)); Raise(nameof(PortraitClearHd)); Raise(nameof(PortraitArmory));
         foreach (var r in allRows) if (!r.IsTest) _ = r.LoadPictureAsync(Flavor);
         QueueAddonPortraits();
@@ -961,6 +963,8 @@ sealed class FlavorViewModel : Observable
         CommandManager.InvalidateRequerySuggested();
     }
 
+    bool retryForce = true; // false after a Locked check of an installed addon (ShowAddon)
+
     // Install (or Retry) clicked in the setup checks: that adds something to the game folder, so
     // it's only done on a click. The copy runs on the pool like the start check.
     async Task InstallAddonAsync()
@@ -969,7 +973,9 @@ sealed class FlavorViewModel : Observable
         var run = setupRun; // a folder picked meanwhile wins
         try
         {
-            var status = await Task.Run(() => AddonSetup.Check(path, force: true, main.Store.Flush));
+            var force = retryForce;
+            retryForce = true;
+            var status = await Task.Run(() => AddonSetup.Check(path, force, main.Store.Flush));
             if (run == setupRun && flavorDir == path && IsOn) ShowAddon(status);
         }
         catch (Exception ex) { Log.Error("Something went wrong: " + ex.Message); }
@@ -992,9 +998,12 @@ sealed class FlavorViewModel : Observable
                 return;
 
             case AddonState.Locked:
-                AddonStep.Set(ok: false, "A file in the AddOns folder was in use", action: "Retry");
-                Log.Error($"[{Name}] Couldn't update the addon in {Wow.AddOnsDir(path)}: a file was in use (the game or a virus scanner). Click Retry in the setup checks, or close the game and start the app again.");
-                return;
+                // Retry runs the same check again: forced only for a first install, so a newer addon
+                // found there is never replaced by this app's older one.
+                retryForce = installed is null;
+                AddonStep.Set(ok: false, "Couldn't update the addon files", action: "Retry");
+                Log.Error($"[{Name}] Couldn't update the addon in {Wow.AddOnsDir(path)}: {s.Error} A file may be in use (the game or a virus scanner): click Retry in the setup checks, or close the game and start the app again.");
+                break; // a copy that stopped halfway may have put the default Settings.lua back
 
             case AddonState.Newer:
                 LogMarkedInterface(s);

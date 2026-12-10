@@ -117,13 +117,15 @@ function ns.onWeeklyLootOpened()
   if type(source) ~= "string" or source == "" then source = nil end -- an emptied window says none
   if source and not source:find("^Item") then pending = nil return end -- a corpse, chest or node
   local same = pending and not pending.done and time() - pending.at <= 2
-  if same and source and pending.source and source ~= pending.source then return end
+  if same and source and pending.source and source ~= pending.source then
+    pending.foreign = true -- its loot chat lines aren't the satchel's either
+    return
+  end
   if not same then pending = nil end
   local ids = satchelIds()
   local counts, total = held(ids)
   if not GetNumLootItems or (total == 0 and not same) then return end
   if not same then pending = { items = {}, counts = counts, ids = ids, at = time(), source = source } end
-  pending.source = pending.source or source
   for slot = 1, GetNumLootItems() do
     local link = GetLootSlotLink and plain(GetLootSlotLink(slot))
     if idOf(link) then
@@ -153,7 +155,7 @@ end
 -- CHAT_MSG_LOOT: "You receive loot: [Gold Ring]." while a satchel is being opened.
 function ns.onWeeklyChatLoot(text)
   local p = pending
-  if not p or time() - p.at > 10 or not ns.selfLootLink then return end
+  if not p or p.foreign or time() - p.at > 10 or not ns.selfLootLink then return end
   ns.addWeeklyItem(ns.selfLootLink(plain(text)))
 end
 
@@ -203,9 +205,12 @@ function ns.weeklyItemState(itemId)
   end
   if lastOpened and time() - lastOpened.at <= 15 and has(lastOpened) then return "satchel" end
   local p = pending
-  -- Opened, but the moment is only settled a second later (recordOpened): still "pending", so a
-  -- satchel without a valuable, which makes no moment, doesn't swallow its items' own posts.
-  if p and time() - p.at <= 60 and has(p) then return "pending" end
+  -- Opened, and the moment is recorded a second later (recordOpened): "satchel" when a valuable
+  -- came out, so it's named there only. Without one there's no moment to name it: it posts itself.
+  if p and time() - p.at <= 60 and has(p) then
+    if not p.done then return "pending" end
+    return ns.weeklyReward(p.items) and "satchel" or nil
+  end
   return nil
 end
 

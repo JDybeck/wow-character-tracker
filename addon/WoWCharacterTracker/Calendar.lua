@@ -74,12 +74,14 @@ function ns.readCalendar()
   if type(cal) ~= "table" or type(cal.GetDayEvent) ~= "function" then return nil end
   -- Months are counted from the one the calendar shows, which the game's calendar window can move.
   -- Paged away from this month (the player looked ahead), the months read wouldn't be the next
-  -- four weeks: nil, so the last good list stays (it's read again at the next login).
+  -- four weeks: nil, so the last good list stays (it's read again at the next login). Shown a month
+  -- behind is fine: the calendar stays on its month when a new one starts mid-session, and -1..2
+  -- around it still covers the next four weeks.
   local shown = call(cal.GetMonthInfo, 0)
   local ok, today = pcall(C_DateAndTime and C_DateAndTime.GetCurrentCalendarTime)
-  if ok and type(today) == "table" and type(shown) == "table" and today.month and shown.month
-    and (today.month ~= shown.month or (today.year and shown.year and today.year ~= shown.year)) then
-    return nil
+  if ok and type(today) == "table" and type(shown) == "table" and today.month and today.year and shown.month and shown.year then
+    local behind = (today.year * 12 + today.month) - (shown.year * 12 + shown.month)
+    if behind ~= 0 and behind ~= 1 then return nil end
   end
   local now, offset = time(), serverOffset()
   local last = now + DAYS_AHEAD * DAY

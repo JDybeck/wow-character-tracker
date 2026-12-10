@@ -268,6 +268,25 @@ public class WeeklySatchelTests
         Assert.Equal("Thorium Bar x3", e.Get("extras").String);
     }
 
+    // With auto-loot the lockbox's items come as chat lines too: they stay out of the satchel's.
+    [Fact]
+    public void A_lockboxs_loot_chat_line_is_not_part_of_the_satchel()
+    {
+        var (script, ns, recorded, _) = Load("""
+            LOOT_ITEM_SELF = 'You receive loot: %s.'
+            LOOT_ITEM_SELF_MULTIPLE = 'You receive loot: %sx%d.'
+            """);
+        TurnIn(script, ns);
+        script.Call(ns.Get("onWeeklyLootOpened"));
+        script.DoString("source = 'Item-1-0-LOCKBOX'; loot = {}; quantities = {}");
+        script.Call(ns.Get("onWeeklyLootOpened"));
+        script.Call(ns.Get("onWeeklyChatLoot"), "You receive loot: |cffa335ee|Hitem:18002::::::::|h[Purple Axe]|h|r.");
+        Assert.Equal(DataType.Nil, script.Call(ns.Get("weeklyItemState"), 18002).Type);
+        script.DoString("bags[271994] = 0");
+        script.Call(ns.Get("checkWeeklySatchel"));
+        Assert.Equal("Thorium Bar x3", Assert.Single(recorded).Get("extras").String);
+    }
+
     // The guild/party line: the valuable with its price, then the bonus.
     [Fact]
     public void The_chat_line_names_the_bonus()

@@ -1216,15 +1216,16 @@ public class AddonLuaTests
         Assert.Equal("round", script.DoString("return snap.picture").String);
     }
 
-    // Without the portraitStyle setting (Retail, or an older app) no picture of its own is sent:
-    // the check-in carries it as before, so no extra grid shot is taken.
+    // Without the portraitStyle setting (Retail, or an older app) no picture of its own is sent at
+    // login: the check-in carries it as before, so no extra grid shot is taken. (A new look still
+    // sends one: A_new_look_sends_the_portrait_again has no setting either.)
     [Fact]
     public void Without_the_setting_the_check_in_carries_the_picture()
     {
         var (script, ns) = LiveScript();
         ns["characterInfo"] = script.DoString("return function() return { guid = 'Player-1-ABC', level = 12 } end");
         ns["playedNow"] = script.DoString("return function() return 5000 end");
-        script.Call(ns.Get("sendPortrait"));
+        script.Call(ns.Get("sendPortrait"), true); // the one right after the loading screen
         script.DoString("for i = 1, 150 do frame(0.016) end wait(5)");
         Assert.Equal(0, script.Globals.Get("shots").Number);
 
@@ -1241,7 +1242,6 @@ public class AddonLuaTests
     {
         var (script, ns) = LiveScript();
         script.DoString("""
-            WoWCharacterTrackerSettings.portraitStyle = 'round'
             sex = 3
             function UnitSex() return sex end
             function UnitRace() return 'Blood Elf', 'BloodElf' end

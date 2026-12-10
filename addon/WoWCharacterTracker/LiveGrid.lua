@@ -724,13 +724,13 @@ end
 -- A "portrait" event: a new picture for the app, sent right away. Right after the loading screen at
 -- login or /reload (so the picture's one frame comes while the screen is still settling, not 15 s
 -- in with the check-in), after a new look, and when a picture style is picked. Not when none is to
--- be taken, and not in a fight (then the check-in carries it). Not without the portraitStyle
--- setting either (Retail, or an older app): the app doesn't use a picture of its own then, so the
--- check-in carries the picture as before, and no extra grid shot is taken.
-function ns.sendPortrait()
+-- be taken, and not in a fight (then the check-in carries it). At login (atLogin) not without the
+-- portraitStyle setting either (Retail, or an older app): the check-in carries the picture as
+-- before, so no extra grid shot is taken. A new look still goes: the check-in has been already.
+function ns.sendPortrait(atLogin)
   local style = ns.portraitStyle()
   if ns.loggingOut or style == "none" or style == "ask" or InCombatLockdown() then return end
-  if ns.setting("portraitStyle") == nil then return end
+  if atLogin == true and ns.setting("portraitStyle") == nil then return end
   local ok, e = pcall(ns.liveEvent, "portrait")
   if not ok or not e or not e.guid then return end
   e.played = ns.playedNow()

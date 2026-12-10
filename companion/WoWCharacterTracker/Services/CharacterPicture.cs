@@ -36,6 +36,14 @@ static class CharacterPicture
         if (on) ArmoryOnly[flavor.Key] = true; else ArmoryOnly.TryRemove(flavor.Key, out _);
     }
 
+    // Games where no picture style is picked yet ("ask"): no in-game portrait is taken until one is.
+    static readonly System.Collections.Concurrent.ConcurrentDictionary<string, bool> Unpicked = new();
+    public static bool IsUnpicked(Flavor flavor) => Unpicked.ContainsKey(flavor.Key);
+    public static void SetUnpicked(Flavor flavor, bool on)
+    {
+        if (on) Unpicked[flavor.Key] = true; else Unpicked.TryRemove(flavor.Key, out _);
+    }
+
     // The picture by the rule above once it's all looked up (no class icon placeholder), for the
     // addon's portraits (AddonPortraits).
     public static async Task<string?> ShownAsync(Flavor flavor, PictureSubject who, bool friend, bool standardChosen, bool armorySd)
