@@ -125,10 +125,10 @@ local function gridFrame()
   portraitModels = {}
   for i, shade in ipairs({ 0, 1 }) do
     local x = PORTRAIT_PAD + (i - 1) * (PORTRAIT_SIZE + PORTRAIT_PAD)
-    local bg = portraitFrame:CreateTexture(nil, "BACKGROUND", nil, 0)
-    bg:SetColorTexture(shade, shade, shade, 1)
-    bg:SetPoint("TOPLEFT", x, -PORTRAIT_PAD)
-    bg:SetSize(PORTRAIT_SIZE, PORTRAIT_SIZE)
+    local shadeBg = portraitFrame:CreateTexture(nil, "BACKGROUND", nil, 0)
+    shadeBg:SetColorTexture(shade, shade, shade, 1)
+    shadeBg:SetPoint("TOPLEFT", x, -PORTRAIT_PAD)
+    shadeBg:SetSize(PORTRAIT_SIZE, PORTRAIT_SIZE)
     local ok, model = pcall(CreateFrame, "PlayerModel", nil, portraitFrame)
     if ok and model then
       model:SetPoint("TOPLEFT", x, -PORTRAIT_PAD)
