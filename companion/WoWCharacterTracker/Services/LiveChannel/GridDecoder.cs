@@ -152,7 +152,7 @@ static class GridDecoder
     // comes out whole, and the two pictures give the character alone (Lift), with see-through
     // background. Older addons drew the round game portrait at 64 straight on the world, cut out at
     // the spot as it is and rounded off. Returns a PNG, or null when nothing was drawn there.
-    const int PortraitX = 160 * 2 + 4 + 230 + 4, PortraitSize = 192, PortraitPad = 6, OldPortraitSize = 64;
+    const int PortraitX = 160 * 2 + 4 + 230 + 4, PortraitSize = 128, PortraitPad = 6, OldPortraitSize = 64;
     public static byte[]? CropPortrait(BitmapSource frame, double cellSize, string corner = "TOPLEFT")
     {
         try

@@ -85,7 +85,7 @@ local portraitModels = {}
 -- white, inside a magenta box PORTRAIT_PAD wide around and between them. The app finds the box near
 -- this spot, and from the two pictures works out the character alone, with no background
 -- (GridDecoder.CropPortrait keeps the same numbers).
-local PORTRAIT_X, PORTRAIT_SIZE, PORTRAIT_PAD = 160 * 2 + 4 + 230 + 4, 192, 6
+local PORTRAIT_X, PORTRAIT_SIZE, PORTRAIT_PAD = 160 * 2 + 4 + 230 + 4, 128, 6
 local gridTextures = {}
 
 -- A frame without a parent stays visible when the UI is hidden (Alt+Z). Its scale is set so one
@@ -133,6 +133,7 @@ local function gridFrame()
     if ok and model then
       model:SetPoint("TOPLEFT", x, -PORTRAIT_PAD)
       model:SetSize(PORTRAIT_SIZE, PORTRAIT_SIZE)
+      pcall(model.SetScript, model, "OnModelLoaded", function(self) self.loaded = true end)
       portraitModels[i] = model
     end
   end
@@ -148,6 +149,7 @@ local function showPortrait(on)
   local shown = on and #portraitModels == 2
   if shown then
     for _, m in ipairs(portraitModels) do
+      m.loaded = false
       shown = shown and pcall(function()
         m:ClearModel()
         m:SetUnit("player")
@@ -411,9 +413,27 @@ ns.processShots = function()
     local portrait = showPortrait(item.portrait)
     useGridShotSettings(portrait)
     grid:Show()
-    -- Let the grid be drawn once first; the models get a moment more to load.
-    if portrait then C_Timer.After(0.4, function() onNextFrame(function() takeShot(item) end) end)
-    else onNextFrame(function() takeShot(item) end) end
+    if portrait then
+      -- The models load unseen (the grid at alpha 0, up to 0.4 s), so the box is on screen for the
+      -- shot's frame only, like the rest of the grid.
+      grid:SetAlpha(0)
+      local waited = 0
+      local function ready()
+        waited = waited + 0.05
+        if waited < 0.4 and not (portraitModels[1].loaded and portraitModels[2].loaded) then
+          C_Timer.After(0.05, ready)
+          return
+        end
+        onNextFrame(function()
+          grid:SetAlpha(1)
+          onNextFrame(function() takeShot(item) end) -- drawn once at full alpha first
+        end)
+      end
+      C_Timer.After(0.05, ready)
+    else
+      grid:SetAlpha(1)
+      onNextFrame(function() takeShot(item) end) -- let the grid be drawn once first
+    end
   else
     C_Timer.After(item.delay or 0.5, function()
       ns.doing("event screenshot")

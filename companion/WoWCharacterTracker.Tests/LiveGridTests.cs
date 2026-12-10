@@ -109,12 +109,12 @@ public class LiveGridTests(ITestOutputHelper output)
     [InlineData("BOTTOMRIGHT", 3, false)] // a JPEG still finds it, if not as clean at the box's edges
     public void The_portrait_comes_out_without_its_background(string corner, int off, bool asPng)
     {
-        const int width = 1920, height = 1080, face = 192, pad = 6, boxW = 2 * face + 3 * pad, boxH = face + 2 * pad;
+        const int width = 1920, height = 1080, face = 128, pad = 6, boxW = 2 * face + 3 * pad, boxH = face + 2 * pad;
         bool right = corner.Contains("RIGHT"), bottom = corner.Contains("BOTTOM");
         var bx = 160 * 2 + 4 + 230 + 4 + off;
         if (right) bx = width - bx - boxW;
         var by = bottom ? height - boxH : 0;
-        // The "character": a green disc of radius 60 in the middle, its outer 4 px half see-through.
+        // The "character": a green disc of radius 40 in the middle, its outer 4 px half see-through.
         void Draw(byte[] px, int w, int h)
         {
             for (var y = 0; y < boxH; y++)
@@ -127,7 +127,7 @@ public class LiveGridTests(ITestOutputHelper output)
                     var shade = square * 255;
                     double fx = x - pad - square * (face + pad) - face / 2.0 + 0.5, fy = y - pad - face / 2.0 + 0.5;
                     var d = Math.Sqrt(fx * fx + fy * fy);
-                    var a = d <= 56 ? 1.0 : d <= 60 ? 0.5 : 0;
+                    var a = d <= 36 ? 1.0 : d <= 40 ? 0.5 : 0;
                     (byte B, byte G, byte R) fg = (40, 200, 60);
                     px[i] = (byte)Math.Round(fg.B * a + shade * (1 - a));
                     px[i + 1] = (byte)Math.Round(fg.G * a + shade * (1 - a));
@@ -154,7 +154,7 @@ public class LiveGridTests(ITestOutputHelper output)
         Assert.Equal(0, px[At(n - 1, n / 2) + 3]);
         Assert.Equal(0, px[At(n / 2, n - 1) + 3]);
         Assert.InRange(px[mid + 2], 45, 75);
-        Assert.InRange(px[At(n / 2 + 58, n / 2) + 3], 90, 165); // the soft edge stays soft
+        Assert.InRange(px[At(n / 2 + 38, n / 2) + 3], 90, 165); // the soft edge stays soft
         for (var i = 0; i < px.Length; i += 4)
             if (px[i + 3] > 60) Assert.False(px[i + 2] > 150 && px[i] > 150 && px[i + 1] < 110, "magenta left in the portrait");
     }
