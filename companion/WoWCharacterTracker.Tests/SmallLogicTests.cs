@@ -439,8 +439,18 @@ public class RatingTests
     [Fact]
     public void Asking_defaults_differ_per_game()
     {
-        Assert.Equal(FlavorSettings.AllAskKinds, Flavors.Forever.Defaults().AskKinds);
+        Assert.Equal(["rare", "epic"], Flavors.Forever.Defaults().AskKinds); // bosses asked 3 to 5 times a dungeon
         Assert.Empty(Flavors.Retail.Defaults().AskKinds!);
+    }
+
+    // Forever configs from before stop asking about bosses once; a boss box ticked after that stays.
+    [Fact]
+    public void Old_configs_stop_asking_about_bosses_once()
+    {
+        var s = new FlavorSettings { AskKinds = ["boss", "rare", "level"] };
+        s.StopAskingAboutBosses();
+        Assert.Equal(["rare", "level"], s.AskKinds);
+        Assert.True(s.HasQuietAsk);
     }
 
     [Fact]

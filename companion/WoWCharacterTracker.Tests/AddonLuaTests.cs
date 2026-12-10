@@ -300,6 +300,7 @@ public class AddonLuaTests
             ? "C_ChallengeMode.GetChallengeCompletionInfo = function() return { mapChallengeModeID = 503, level = 12, time = 1601500, onTime = true, keystoneUpgradeLevels = 2, practiceRun = practice, newOverallDungeonScore = 2847.6 } end"
             : "C_ChallengeMode.GetCompletionInfo = function() return 503, 12, 2400000, false, 0, practice, 2800, 2810 end");
         var ns = new Table(script);
+        script.Globals["ns"] = ns;
         var recorded = new List<Table>();
         ns["say"] = (Action<string>)(_ => { });
         ns["characterInfo"] = (Func<Table>)(() => script.DoString("return { guid = 'Player-1', level = 90 }").Table);
@@ -737,6 +738,7 @@ public class AddonLuaTests
             """);
         script.DoString("WoWCharacterTrackerSettings = " + settings);
         var ns = new Table(script);
+        script.Globals["ns"] = ns; // Stop asking's test reaches it
         var recorded = new List<Table>();
         ns["say"] = (Action<string>)(_ => { });
         foreach (var file in new[] { "Shared.lua", "Announce.lua", "Ask.lua" })
@@ -745,6 +747,39 @@ public class AddonLuaTests
         ns["addEvent"] = (Action<Table>)recorded.Add;
         script.Call(ns.Get("offerAsk"), script.DoString("return " + ABoss));
         return (script, recorded);
+    }
+
+    // Stop asking skips the moment, turns its kind's Ask first off (an In game change the app picks up),
+    // drops what's waiting of that kind and says where to turn it back on. Other kinds still ask.
+    [Fact]
+    public void Stop_asking_turns_that_kind_off()
+    {
+        var (script, recorded) = AskBox(AskAll);
+        var ns = script.Globals.Get("ns").Table;
+        var said = new List<string>();
+        ns["say"] = (Action<string>)said.Add;
+        ns["characterInfo"] = (Func<Table>)(() => script.DoString("return { guid = 'Player-1', level = 50 }").Table);
+        script.Call(ns.Get("offerAsk"), script.DoString("return " + ABoss.Replace("Rethilgore", "Razorclaw")));
+        script.Call(ns.Get("offerAsk"), script.DoString("return { kind = 'loot', item = 'X', itemId = 1, quality = 3, at = 6000 }"));
+        Assert.True(script.DoString("return box.stop.shown").Boolean);
+
+        script.Call(ns.Get("stopAsking"));
+        Assert.Empty(recorded);
+        Assert.Equal(["Won't ask about boss kills again. Turn it back on in the Sharing tab's Ask first column."], said);
+        Assert.Equal(DynValue.Nil, script.DoString("return ns.setting('ask').boss"));
+        Assert.True(script.DoString("return ns.setting('ask').rare").Boolean);
+        Assert.True(script.DoString("return WoWCharacterTrackerDB.gameSettings.ask.rare").Boolean); // saved for the app
+
+        // The second boss was dropped: the blue item is next, and still asked.
+        Assert.True(script.DoString("return box.shown").Boolean);
+        script.Call(ns.Get("answerAsk"), true);
+        Assert.Equal(3, Assert.Single(recorded).Get("quality").Number);
+        said.Clear();
+
+        // A new boss kill gets no box now.
+        script.Call(ns.Get("offerAsk"), script.DoString("return " + ABoss));
+        script.Call(ns.Get("answerAsk"), true);
+        Assert.Single(recorded);
     }
 
     // Nothing to post to, or switched off: no box, so even an answer records nothing.

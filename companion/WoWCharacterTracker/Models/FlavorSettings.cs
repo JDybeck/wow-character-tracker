@@ -133,6 +133,17 @@ class FlavorSettings
         HasWeekly = true;
     }
 
+    // Forever asked about every boss before a dungeon's last one by default, 3 to 5 boxes a dungeon, and
+    // players skipped them. Configs from before stop asking about bosses once (ConfigStore.Load,
+    // HasQuietAsk); the Ask first box brings it back.
+    public bool HasQuietAsk { get; set; }
+
+    public void StopAskingAboutBosses()
+    {
+        AskKinds?.Remove("boss");
+        HasQuietAsk = true;
+    }
+
     // PvP deaths got their own screenshot box (they shared "died" before). Configs from before get the
     // "died" box's choices once (Config.Load, HasPvpDiedShot), so nothing changes until it's ticked.
     public bool HasPvpDiedShot { get; set; }
