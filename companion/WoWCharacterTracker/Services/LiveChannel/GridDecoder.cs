@@ -201,11 +201,41 @@ static class GridDecoder
         var onWhite = Pixels(frame, new System.Windows.Int32Rect(box.X + pad, box.Y + second, size, size));
         var px = Lift(onBlack, onWhite);
         if (!Enumerable.Range(0, size * size).Any(i => px[i * 4 + 3] > 128)) return null; // the model didn't draw
+        var (framed, n) = Frame(px, size);
         var png = new PngBitmapEncoder();
-        png.Frames.Add(BitmapFrame.Create(BitmapSource.Create(size, size, 96, 96, PixelFormats.Bgra32, null, px, size * 4)));
+        png.Frames.Add(BitmapFrame.Create(BitmapSource.Create(n, n, 96, 96, PixelFormats.Bgra32, null, framed, n * 4)));
         using var outMs = new MemoryStream();
         png.Save(outMs);
         return outMs.ToArray();
+    }
+
+    // The see-through character framed for a round picture: the game's portrait zoom puts the head
+    // high and off to one side, so the circle would cut off hair and ears. On a bigger see-through
+    // square (FrameRoom more), it's centered across on what's drawn and moved down so the top of it
+    // sits FrameTop from the top; the bottom (shoulders) may still run off, as on a bust.
+    const double FrameRoom = 0.3, FrameTop = 0.12;
+    internal static (byte[] Pixels, int Size) Frame(byte[] px, int size)
+    {
+        int left = size, right = -1, top = size;
+        for (var y = 0; y < size; y++)
+            for (var x = 0; x < size; x++)
+                if (px[(y * size + x) * 4 + 3] > 40) { left = Math.Min(left, x); right = Math.Max(right, x); top = Math.Min(top, y); }
+        if (right < 0) return (px, size);
+        var n = (int)Math.Round(size * (1 + FrameRoom));
+        int dx = (int)Math.Round(n / 2.0 - (left + right + 1) / 2.0), dy = (int)Math.Round(n * FrameTop) - top;
+        var outPx = new byte[n * n * 4];
+        for (var y = 0; y < size; y++)
+        {
+            var ty = y + dy;
+            if (ty < 0 || ty >= n) continue;
+            for (var x = 0; x < size; x++)
+            {
+                var tx = x + dx;
+                if (tx < 0 || tx >= n) continue;
+                Array.Copy(px, (y * size + x) * 4, outPx, (ty * n + tx) * 4, 4);
+            }
+        }
+        return (outPx, n);
     }
 
     static byte[] Pixels(BitmapSource frame, System.Windows.Int32Rect r)

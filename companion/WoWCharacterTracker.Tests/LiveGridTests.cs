@@ -164,21 +164,24 @@ public class LiveGridTests(ITestOutputHelper output)
         Assert.NotNull(cut);
 
         var pic = GridDecoder.Load(cut!)!;
-        Assert.InRange(pic.PixelWidth, face - 4, face + 4);
+        Assert.InRange(pic.PixelWidth, face * 1.3 - 6, face * 1.3 + 6); // framed with room around it
         Assert.Equal(pic.PixelWidth, pic.PixelHeight);
         var n = pic.PixelWidth;
         var px = new byte[n * n * 4];
         new FormatConvertedBitmap(pic, PixelFormats.Bgra32, null, 0).CopyPixels(px, n * 4, 0);
         int At(int x, int y) => (y * n + x) * 4;
-        var mid = At(n / 2, n / 2);
+        // The disc (radius 30), centered across and moved so its top is 12% down.
+        int cy = (int)Math.Round(n * 0.12) + 30;
+        var mid = At(n / 2, cy);
         Assert.Equal(255, px[mid + 3]);
         Assert.InRange(px[mid + 1], 185, 215); // green as drawn
         if (!asPng) return;
         Assert.Equal(0, px[At(0, 0) + 3]); // the background is see-through
-        Assert.Equal(0, px[At(n - 1, n / 2) + 3]);
+        Assert.Equal(0, px[At(n - 1, cy) + 3]);
         Assert.Equal(0, px[At(n / 2, n - 1) + 3]);
         Assert.InRange(px[mid + 2], 45, 75);
-        Assert.InRange(px[At(n / 2 + 28, n / 2) + 3], 90, 165); // the soft edge stays soft
+        Assert.Equal(0, px[At(n / 2, (int)Math.Round(n * 0.12) - 3) + 3]); // room above it
+        Assert.InRange(px[At(n / 2 + 28, cy) + 3], 90, 165); // the soft edge stays soft
         for (var i = 0; i < px.Length; i += 4)
             if (px[i + 3] > 60) Assert.False(px[i + 2] > 150 && px[i] > 150 && px[i + 1] < 110, "magenta left in the portrait");
     }
@@ -196,6 +199,24 @@ public class LiveGridTests(ITestOutputHelper output)
     {
         var e = Payload.Parse("g=4619-00B6511D;i=:snap;k=snapshot;l=22;n=Ronnie" + picture)!;
         Assert.Equal(carries, e.CarriesPicture);
+    }
+
+    // Framing on its own: a head drawn high and to the left comes out centered across with room on top.
+    [Fact]
+    public void A_see_through_picture_is_framed_for_a_circle()
+    {
+        const int size = 100;
+        var px = new byte[size * size * 4];
+        for (var y = 0; y < 40; y++) for (var x = 5; x < 45; x++) px[(y * size + x) * 4 + 3] = 255; // top left
+        var (framed, n) = GridDecoder.Frame(px, size);
+        Assert.Equal(130, n);
+        int Alpha(int x, int y) => framed[(y * n + x) * 4 + 3];
+        Assert.Equal(255, Alpha(65, 16)); // top 12% down, centered: x 45..84, y 16..55
+        Assert.Equal(0, Alpha(65, 14));
+        Assert.Equal(255, Alpha(45, 30));
+        Assert.Equal(0, Alpha(44, 30));
+        Assert.Equal(255, Alpha(84, 30));
+        Assert.Equal(0, Alpha(85, 30));
     }
 
     // Lift on its own: on black a pixel is color x alpha, on white plus 255 x (1 - alpha).
