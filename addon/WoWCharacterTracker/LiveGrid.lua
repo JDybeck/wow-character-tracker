@@ -138,6 +138,80 @@ local function pixelScale()
   return 768 / height
 end
 
+-- "See-through portrait" (the app's Settings.lua clearPortrait, off by default): instead of the
+-- game's portrait, the character is drawn twice as a 3D model, on black above and on white below,
+-- inside a magenta box, and the app works out the character alone from the two (GridDecoder,
+-- same numbers). The box sits halfway down the screen's edge on the grid's side, away from the
+-- middle of the screen. The models load unseen (alpha 0), out of combat only, and the box is on
+-- screen for the shot's frames only (about three), not until the game has written the file.
+local CLEAR_SIZE, CLEAR_PAD, CLEAR_WAIT = 96, 4, 0.4
+local clearBox, clearModels
+
+local function clearFrame()
+  if clearBox then return clearBox end
+  clearBox = CreateFrame("Frame", nil, nil) -- no parent: stays up with the UI hidden, like the grid
+  clearBox:SetFrameStrata("TOOLTIP")
+  clearBox:SetFrameLevel(10000)
+  clearBox:EnableMouse(false)
+  clearBox:SetSize(CLEAR_SIZE + 2 * CLEAR_PAD, 2 * CLEAR_SIZE + 3 * CLEAR_PAD)
+  local backing = clearBox:CreateTexture(nil, "BACKGROUND", nil, -8)
+  backing:SetColorTexture(1, 0, 1, 1)
+  backing:SetAllPoints()
+  clearModels = {}
+  for i, shade in ipairs({ 0, 1 }) do
+    local y = -(CLEAR_PAD + (i - 1) * (CLEAR_SIZE + CLEAR_PAD))
+    local bg = clearBox:CreateTexture(nil, "BACKGROUND", nil, 0)
+    bg:SetColorTexture(shade, shade, shade, 1)
+    bg:SetPoint("TOPLEFT", CLEAR_PAD, y)
+    bg:SetSize(CLEAR_SIZE, CLEAR_SIZE)
+    local ok, model = pcall(CreateFrame, "PlayerModel", nil, clearBox)
+    if ok and model then
+      model:SetPoint("TOPLEFT", CLEAR_PAD, y)
+      model:SetSize(CLEAR_SIZE, CLEAR_SIZE)
+      pcall(model.SetScript, model, "OnModelLoaded", function(self) self.loaded = true end)
+      clearModels[i] = model
+    end
+  end
+  clearBox:Hide()
+  return clearBox
+end
+
+local function hideClear()
+  if clearBox then clearBox:Hide() end
+end
+
+-- Starts loading the two models unseen; false when they can't be (no model frames, or a fight).
+local function loadClear()
+  local s = WoWCharacterTrackerSettings
+  if not (s and s.clearPortrait) or InCombatLockdown() then return false end
+  local box = clearFrame()
+  if #clearModels ~= 2 then return false end
+  box:SetScale(pixelScale())
+  box:ClearAllPoints()
+  local side = corner():find("RIGHT") and "RIGHT" or "LEFT"
+  box:SetPoint(side, nil, side, 0, 0)
+  for _, m in ipairs(clearModels) do
+    m.loaded = false
+    -- Your current look (forms too), close up like a portrait, held still on the same frame so
+    -- the two pictures match pixel for pixel.
+    local ok = pcall(function()
+      m:ClearModel()
+      m:SetUnit("player")
+      m:SetPortraitZoom(1)
+      m:SetRotation(0)
+      if m.FreezeAnimation then m:FreezeAnimation(0, 0, 0) end
+    end)
+    if not ok then return false end
+  end
+  box:SetAlpha(0)
+  box:Show()
+  return true
+end
+
+local function clearLoaded()
+  return clearModels and clearModels[1].loaded and clearModels[2].loaded
+end
+
 -- Draws the bits. Black cells in a row are merged into one texture each, and textures are reused.
 local function drawGrid(bits)
   local f = gridFrame()
@@ -312,6 +386,7 @@ function ns.shotDone(ok)
   local item = shotItem
   if item and item.bits then
     if grid then grid:Hide() end
+    hideClear()
     -- A fight can start between the shot and the game's answer: no CVar changes in combat, so
     -- the player's settings come back once it's over (processShots on PLAYER_REGEN_ENABLED).
     if not InCombatLockdown() then restoreShotSettings() end
@@ -337,7 +412,7 @@ function ns.onScreenshotEvent(ok)
   ns.shotDone(ok)
 end
 
-local function takeShot(item)
+local function takeShot(item, clear)
   item.taken = true
   if not item.bits then lastEventShot = time() end
   Screenshot()
@@ -345,6 +420,8 @@ local function takeShot(item)
   onNextFrame(function(elapsed)
     item.frameMs = math.floor((elapsed or 0) * 1000 + 0.5)
     if item.logWhenTimed ~= nil then logShot(item, item.logWhenTimed) end -- the game answered first
+    -- The see-through portrait goes one frame later still, not when the file is written.
+    if clear then onNextFrame(hideClear) end
   end)
 end
 
@@ -377,10 +454,26 @@ ns.processShots = function()
   if item.bits then
     ns.doing("data grid screenshot")
     drawGrid(item.bits)
-    showPortrait(item.portrait)
     useGridShotSettings(item.portrait)
-    grid:Show()
-    onNextFrame(function() takeShot(item) end) -- let the grid be drawn once first
+    if item.portrait and loadClear() then
+      -- The see-through portrait: wait (unseen, at most CLEAR_WAIT) for both models, then show the
+      -- box and the grid for the shot. A fight starting meanwhile gets the game's portrait instead.
+      local waited = 0
+      local function ready(elapsed)
+        waited = waited + (elapsed or 0)
+        if waited < CLEAR_WAIT and not clearLoaded() and not InCombatLockdown() then onNextFrame(ready) return end
+        local clear = clearLoaded() and not InCombatLockdown()
+        if clear then clearBox:SetAlpha(1) else hideClear() end
+        showPortrait(not clear)
+        grid:Show()
+        onNextFrame(function() takeShot(item, clear) end) -- drawn once first
+      end
+      onNextFrame(ready)
+    else
+      showPortrait(item.portrait)
+      grid:Show()
+      onNextFrame(function() takeShot(item) end) -- let the grid be drawn once first
+    end
   else
     C_Timer.After(item.delay or 0.5, function()
       ns.doing("event screenshot")

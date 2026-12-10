@@ -1113,6 +1113,40 @@ public class AddonLuaTests
     static void SendLive(Script script, Table ns, string kind) =>
         script.Call(ns.Get("sendLive"), script.DoString($"return {{ kind = '{kind}', id = 'x{kind}', level = 12 }}"));
 
+    // "See-through portrait" on: the check-in's shot waits (unseen) for the two models, then is
+    // taken with them; a fight starting while they load gets the game's own portrait instead.
+    [Theory]
+    [InlineData(false)]
+    [InlineData(true)]
+    public void A_see_through_portrait_waits_for_its_models(bool fightStarts)
+    {
+        var (script, ns) = LiveScript();
+        script.DoString("""
+            WoWCharacterTrackerSettings.clearPortrait = true
+            models, portraitTex = {}, 0
+            local function any() return setmetatable({}, { __index = function() return function() return any() end end }) end
+            CreateFrame = function(kind)
+              local f = {}
+              if kind == 'PlayerModel' then table.insert(models, f) end
+              return setmetatable(f, { __index = function(_, k)
+                if k == 'SetScript' then return function(self, name, fn) if name == 'OnUpdate' then scripts.OnUpdate = fn else rawset(self, name, fn) end end end
+                if k == 'loaded' or k == 'OnModelLoaded' then return nil end
+                return function() return any() end
+              end })
+            end
+            function SetPortraitTexture() portraitTex = portraitTex + 1 return true end
+            """);
+        SendLive(script, ns, "snapshot");
+        script.DoString("wait(3.5) frame() frame()");
+        Assert.Equal(0, script.Globals.Get("shots").Number); // loading, unseen
+        Assert.Equal(2, script.DoString("return #models").Number);
+        if (fightStarts) script.DoString("inCombat = true");
+        else script.DoString("for _, m in ipairs(models) do m.OnModelLoaded(m) end");
+        script.DoString("for i = 1, 40 do frame(0.016) end");
+        Assert.Equal(1, script.Globals.Get("shots").Number);
+        Assert.Equal(fightStarts ? 1 : 0, script.Globals.Get("portraitTex").Number);
+    }
+
     // The check-in's portrait is the app's picture until the next login, so a new look mid-session
     // sends it again: a changed sex or race, or anything the barbershop applied. Zoning and the like
     // (the same look) don't, and before the check-in there's nothing to send.

@@ -424,6 +424,10 @@
             <CheckBox IsChecked="{Binding HideUiInShots}" ToolTip="Just your character and the world: action bars, minimap, chat and frames are hidden for a split second. Nameplates stay.">
               <TextBlock Style="{StaticResource OptionTitle}" Text="Hide the whole interface in screenshots (like Alt+Z)"/>
             </CheckBox>
+            <CheckBox IsChecked="{Binding ClearPortrait}" Margin="0,10,0,0" Visibility="{Binding HasInGamePortraits, Converter={StaticResource Visible}}"
+                      ToolTip="Your character alone, with no background, as its picture. At login (out of combat) it's drawn twice at the left or right edge of the screen for a few frames while the picture is taken. Off: the game's round portrait.">
+              <TextBlock Style="{StaticResource OptionTitle}" Text="See-through portrait (shows briefly at the screen's edge at login)"/>
+            </CheckBox>
             <CheckBox IsChecked="{Binding KeepShots}" Margin="0,10,0,0" ToolTip="Each event screenshot is moved to Screenshots\WoW Character Tracker, a folder per character, named by date and what happened. Off: they stay in the game's Screenshots folder, and pictures of moments that weren't posted are deleted.">
               <TextBlock Style="{StaticResource OptionTitle}" Text="Keep every event screenshot, a folder per character"/>
             </CheckBox>

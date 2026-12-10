@@ -214,6 +214,9 @@ class FlavorSettings
     public Dictionary<string, bool> PostScreenshot { get; set; } = [];
     public bool HideChatInShots { get; set; } = true; // chat made see-through while a screenshot is taken
     public bool HideUiInShots { get; set; } // the whole interface hidden for the shot, like Alt+Z
+    // Forever: the login portrait with no background (two 3D models on black and white, shown for the
+    // shot's frames only, at the screen's edge), instead of the game's round portrait.
+    public bool ClearPortrait { get; set; }
     // Every event screenshot kept in Screenshots\WoW Character Tracker (EventShots), and the cleanup:
     // days to keep (0 = forever) and the most GB to keep (0 = no limit), oldest go first.
     public bool KeepShots { get; set; } = true;

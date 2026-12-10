@@ -283,6 +283,8 @@ sealed class FlavorViewModel : Observable
 
     public bool HideChatInShots { get => Settings.HideChatInShots; set { Settings.HideChatInShots = value; Changed(); } }
     public bool HideUiInShots { get => Settings.HideUiInShots; set { Settings.HideUiInShots = value; Changed(); } }
+    public bool ClearPortrait { get => Settings.ClearPortrait; set { Settings.ClearPortrait = value; Changed(); } }
+    public bool HasInGamePortraits => Flavor.HasInGamePortraits;
     public bool AdvancedCombatLog { get => Settings.AdvancedCombatLog == true; set { Settings.AdvancedCombatLog = value; Changed(); } }
     public bool KeepAllHistory { get => Settings.KeepAllHistory; set { Settings.KeepAllHistory = value; InGameChanged(); } }
 
@@ -1189,6 +1191,7 @@ sealed class FlavorViewModel : Observable
         {
             r.TagOptions = main.TagOptionsFor(r.Guid);
             r.SetNote(main.NoteFor(r.Guid), text => main.SaveNote(r.Guid, text));
+            r.SetArmoryChoice(main.Config.ArmorySd, null, _ => { }); // the armory picture before an in-game one: the Friends page's HD/SD switch
             r.SetPortraitChoice(main.Config.StandardPortraits.Contains(r.Guid), standard =>
             {
                 main.Config.SetStandardPortrait(r.Guid, standard);

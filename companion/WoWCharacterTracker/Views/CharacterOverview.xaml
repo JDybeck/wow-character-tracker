@@ -96,12 +96,12 @@
           <TextBlock Style="{StaticResource FactValue}" Text="{Binding KeystoneText}" ToolTip="The Mythic Keystone in your bags, as of the last save or check-in"/>
         </StackPanel>
       </WrapPanel>
-      <!-- Forever: the in-game portrait from the login check-in (a friend's: the armory picture), or the standard one. -->
+      <!-- Forever: the in-game portrait from the login check-in (before one, or a friend's: the armory picture), or the standard one. -->
       <StackPanel Visibility="{Binding HasGamePortrait, Converter={StaticResource Visible}}">
         <TextBlock Style="{StaticResource FactLabel}" Text="PORTRAIT"/>
         <WrapPanel>
-          <CheckBox Style="{StaticResource OptionChip}" Content="In-game" IsChecked="{Binding UseGamePortrait}" Margin="0,0,6,0"
-                    ToolTip="The portrait your character has in game, captured when you log in" Visibility="{Binding IsOwn, Converter={StaticResource Visible}}"/>
+          <CheckBox Style="{StaticResource OptionChip}" Content="{Binding GamePortraitLabel}" IsChecked="{Binding UseGamePortrait}" Margin="0,0,6,0"
+                    ToolTip="{Binding GamePortraitTip}" Visibility="{Binding IsOwn, Converter={StaticResource Visible}}"/>
           <CheckBox Style="{StaticResource OptionChip}" Content="HD" IsChecked="{Binding UseArmoryHd}" Margin="0,0,6,0"
                     ToolTip="The armory picture with the new character models, for this character only. The HD/SD switch at the top sets it for all"
                     Visibility="{Binding IsFriend, Converter={StaticResource Visible}}"/>

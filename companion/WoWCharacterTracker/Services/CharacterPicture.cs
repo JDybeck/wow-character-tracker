@@ -6,7 +6,9 @@ sealed record PictureSubject(string Guid, string Region, string Realm, string Na
 // The one rule for a character's picture, used everywhere it shows (the character list and details,
 // Discord posts, character cards), so they always agree:
 // - Forever: the in-game portrait from the character's last check-in, unless the user picked the
-//   standard picture for it (Config.StandardPortraits).
+//   standard picture for it (Config.StandardPortraits). Before there's one (or with an older addon),
+//   its armory picture when the armory has one: what the game shows comes first, as the armory's
+//   models can look different.
 // - A friend's character, where the game has Blizzard's armory: its armory picture (there are no
 //   check-ins of theirs here), unless the user picked the standard picture for it.
 // - Otherwise the standard picture: on Retail the character's render from Raider.IO (needs the
@@ -30,12 +32,12 @@ static class CharacterPicture
     // addon's portraits (AddonPortraits).
     public static async Task<string?> ShownAsync(Flavor flavor, PictureSubject who, bool friend, bool standardChosen, bool armorySd)
     {
-        if (friend) { if (!standardChosen && await ArmoryAsync(flavor, who, armorySd) is { } armory) return armory; }
-        else if (GamePortrait(flavor, who.Guid, standardChosen) is { } own) return own;
+        if (!friend && GamePortrait(flavor, who.Guid, standardChosen) is { } own) return own;
+        if (!standardChosen && await ArmoryAsync(flavor, who, armorySd) is { } armory) return armory;
         return await StandardAsync(flavor, who);
     }
 
-    // A friend's armory picture (sd: old models, Config.ArmorySd) when the armory has one, else null.
+    // The armory picture (a friend's, or yours before an in-game portrait; sd: old models, Config.ArmorySd) when the armory has one, else null.
     public static async Task<string?> ArmoryAsync(Flavor flavor, PictureSubject who, bool sd) =>
         BlizzardArmory.AvatarUrl(flavor.ArmoryGame, who.Region, who.Guid, sd) is { } url && await CharacterArt.ExistsAsync(url) ? url : null;
 }
