@@ -40,11 +40,10 @@ public class MomentRunsTests
     }
 
     [Fact]
-    public void Another_characters_moments_in_between_dont_break_a_run()
+    public void Another_characters_moment_in_between_breaks_a_run()
     {
         var runs = MomentRuns.Of([Bg("p", false), Loot("q", "Felvine Seed"), Bg("p", false)]);
-        Assert.Equal(["p", "q"], runs.Select(r => r[0].Guid));
-        Assert.Equal(2, runs[0].Count);
+        Assert.Equal([1, 1, 1], runs.Select(r => r.Count));
     }
 
     [Fact]
@@ -74,10 +73,10 @@ public class MomentRunsTests
     [Fact]
     public void Level_ups_one_after_another_are_one_row()
     {
-        var runs = MomentRuns.Of([Level("p", 6), Loot("q", "Felvine Seed"), Level("p", 5), Level("p", 4), Level("p", 2)]);
-        Assert.Equal([3, 1, 1], runs.Select(r => r.Count));
+        var runs = MomentRuns.Of([Level("p", 6), Level("p", 5), Level("p", 4), Level("p", 2)]);
+        Assert.Equal([3, 1], runs.Select(r => r.Count));
         Assert.Equal("reached levels 4 to 6", Line(runs[0]));
-        Assert.Equal("reached level 2", Line(runs[2])); // a gap starts a new row
+        Assert.Equal("reached level 2", Line(runs[1])); // a gap starts a new row
     }
 
     [Fact]

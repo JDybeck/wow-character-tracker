@@ -237,7 +237,7 @@ public class AddonWindowTests
     }
 
     // Level-ups one after another are one row in Latest moments, each level with its time on hover; a
-    // break in the levels or another moment of the character's in between starts a new row.
+    // break in the levels or any other moment in between (another character's too) starts a new row.
     [Fact]
     public void Home_groups_level_ups_one_after_another()
     {
@@ -246,13 +246,14 @@ public class AddonWindowTests
               { kind = 'level', guid = 'Player-1-0000000A', char = 'Aria', level = 2, seconds = 300, at = 5 },
               { kind = 'boss', guid = 'Player-1-0000000A', char = 'Aria', level = 2, boss = 'Hogger', instance = 'Elwynn', at = 6 },
               { kind = 'level', guid = 'Player-1-0000000A', char = 'Aria', level = 4, seconds = 600, at = 10 },
-              { kind = 'level', guid = 'Player-1-0000000B', char = 'Bram', level = 9, at = 15 },
               { kind = 'level', guid = 'Player-1-0000000A', char = 'Aria', level = 5, seconds = 900, at = 20 },
-              { kind = 'level', guid = 'Player-1-0000000A', char = 'Aria', level = 6, at = 30 } } }
+              { kind = 'level', guid = 'Player-1-0000000A', char = 'Aria', level = 6, at = 30 },
+              { kind = 'level', guid = 'Player-1-0000000B', char = 'Bram', level = 9, at = 35 },
+              { kind = 'level', guid = 'Player-1-0000000A', char = 'Aria', level = 7, at = 40 } } }
             """);
         c.Lua("""
             function UnitName() return 'Aria' end
-            function UnitLevel() return 6 end
+            function UnitLevel() return 7 end
             function UnitClass() return 'Warrior', 'WARRIOR' end
             function date() return { year = 2026, month = 11, day = 9 } end
             ns.playedNow = function() return 100000 end
@@ -264,7 +265,8 @@ public class AddonWindowTests
 
         Assert.True(Bool(c, "shownText('Ding! Levels 4 to 6.') ~= nil"));
         Assert.True(Bool(c, "find('Ding! Level 5. 4 to 5 took 15m 0s.') == nil"));
-        Assert.True(Bool(c, "shownText('Ding! Level 9.') ~= nil")); // another character's in between doesn't break it
+        Assert.True(Bool(c, "shownText('Ding! Level 9.') ~= nil"));
+        Assert.True(Bool(c, "shownText('Ding! Level 7.') ~= nil")); // another character's in between breaks it
         Assert.True(Bool(c, "shownText('Ding! Level 2. 1 to 2 took 5m 0s.') ~= nil")); // the boss after it does
         c.Lua("r = shownText('Ding! Levels 4 to 6.').owner; r.scripts.OnEnter(r)");
         Assert.Equal("Aria: Ding! Levels 4 to 6.", c.Lua("return GameTooltip.text").String);

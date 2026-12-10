@@ -257,7 +257,7 @@ local function fillColumn(col, list)
 end
 
 -- Friends' moments come in bursts (a battleground won ten times in an evening): a character's run of
--- the same line, with nothing else of theirs in between, is one item at its newest, with how many it
+-- the same line, with nothing else in between (theirs or anyone's), is one item at its newest, with how many it
 -- stands for (the app's MomentRuns). Level-ups one after another (6, 5, 4) are one item too, its
 -- levels in item.levels; a max-level ding and deaths are each their own. list: newest first.
 -- levelsOnly: only level-ups group (your own moments).
@@ -267,11 +267,11 @@ local function runKey(e, levelsOnly)
   return ns.momentLine(e)
 end
 local function runs(list, levelsOnly)
-  local out, open = {}, {}
+  local out, last = {}, nil
   for _, item in ipairs(list) do
     local e = item.e
     local key = runKey(e, levelsOnly)
-    local last = open[e.guid or ""]
+    if last and last.guid ~= (e.guid or "") then last = nil end
     local levels = last and last.item.levels or (last and { last.item.e })
     if key and last and last.key == key and (key ~= "level" or levels[#levels].level == e.level + 1) then
       last.item.count = last.item.count + 1
@@ -282,7 +282,7 @@ local function runs(list, levelsOnly)
     else
       item.count = 1
       out[#out + 1] = item
-      open[e.guid or ""] = { key = key, item = item }
+      last = { key = key, item = item, guid = e.guid or "" }
     end
   end
   return out
