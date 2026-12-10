@@ -2,6 +2,21 @@
 
 The app shows the notes for a new version when it finds an update, and the newest three under **What's new**. Each release takes its notes from its section here. A section has an optional intro, then `### New` for features and `### Fixes and tweaks` for the rest, leave out the one that's empty.
 
+## v0.47.2
+
+Update the addon with the app (it does this by itself) and /reload in game.
+
+### New
+
+- **"Stop asking" on the Post to Discord? box.** Next to Skip: it skips this one and stops asking about that kind of moment from now on (In game changes, the app's Sharing table follows). Chat says where to turn it back on.
+
+### Fixes and tweaks
+
+- **Fewer boxes on Forever.** Ask first is now only for gear (rare, epic) by default, so bosses before a dungeon's last one no longer ask. Existing Forever setups drop the boss box once; tick it again and it stays.
+- **Cleaner in-game portraits.** Your character's portrait from the login is round with see-through corners, so Discord posts no longer show bits of the game world around it, and it's saved without JPEG blur. Portraits saved before are rounded off when the app starts.
+- **Level chart tooltips** show full character names (first name and surname).
+- **Recent moments** only group a character's level-ups (and friends' repeated moments) when nothing else came in between, so one row no longer spans days of play.
+
 ## v0.47.1
 
 Update the addon with the app (it does this by itself) and /reload in game.
