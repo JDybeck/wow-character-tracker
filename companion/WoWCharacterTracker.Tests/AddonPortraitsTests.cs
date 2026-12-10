@@ -126,7 +126,7 @@ public class AddonPortraitsTests
     }
 
     // A portrait file is rewritten at every check-in: its new conversion replaces the old one instead
-    // of adding another (64 KB each) for the rest of the session. (Decodes with WPF: Windows only.)
+    // of adding another (16 KB each) for the rest of the session. (Decodes with WPF: Windows only.)
     [Fact]
     public async Task A_rewritten_portrait_replaces_its_old_conversion()
     {

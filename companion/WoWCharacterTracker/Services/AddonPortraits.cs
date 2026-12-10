@@ -8,7 +8,7 @@ namespace WoWCharacterTracker.Services;
 
 // The characters' pictures for the addon window (your characters and your friends'): the app can't
 // send the game a picture, but an addon can show a texture file from its own folder. So the app
-// keeps 128x128 TGA files in the addon's Portraits folder and an index (Portraits.lua, by GUID)
+// keeps round 64x64 TGA files in the addon's Portraits folder and an index (Portraits.lua, by GUID)
 // that the addon reads when it loads (ui.setPortrait in Ui.lua).
 // The game only finds files that were there when it started: a file added while it runs stays
 // blank until a restart, while a changed one loads on /reload. So the folder holds a fixed set of
@@ -16,8 +16,8 @@ namespace WoWCharacterTracker.Services;
 // slot while it has a picture. New faces then only need a /reload.
 static partial class AddonPortraits
 {
-    public const int Size = 128;     // a power of two, as the game wants; sharp up to Home's 68 px card at any UI scale
-    public const int SlotCount = 128; // 64 KB each
+    public const int Size = 64;      // a power of two, as the game wants
+    public const int SlotCount = 128; // 16 KB each
     public const string IndexFile = "Portraits.lua";
 
     public static string Dir(string flavorDir) => Path.Combine(AddonInstaller.TargetDir(flavorDir), "Portraits");
@@ -107,7 +107,7 @@ static partial class AddonPortraits
 
     // Converted pictures by source (a file or an address), with the file's write time, so a sync that
     // changes nothing reads and converts nothing. One per source: a portrait file rewritten at every
-    // check-in replaces its old conversion instead of adding one (64 KB each) for the whole session.
+    // check-in replaces its old conversion instead of adding one (16 KB each) for the whole session.
     static readonly ConcurrentDictionary<string, (long Stamp, byte[] Tga)> Converted = new();
     internal static int ConvertedCount => Converted.Count;
 

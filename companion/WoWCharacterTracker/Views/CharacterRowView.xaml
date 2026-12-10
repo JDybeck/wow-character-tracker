@@ -22,7 +22,7 @@
                 <DockPanel>
                   <Grid DockPanel.Dock="Left" Width="42" Height="42" Margin="0,0,12,0">
                     <Ellipse Fill="{Binding ClassSoftBrush}" Stroke="{StaticResource Glint}"/>
-                    <TextBlock Text="{Binding Initial}" Visibility="{Binding PictureUrl, Converter={StaticResource HiddenIfSet}}" Foreground="{Binding ClassTextBrush}" FontSize="{StaticResource FontHeading}" FontWeight="Bold"
+                    <TextBlock Text="{Binding Initial}" Foreground="{Binding ClassTextBrush}" FontSize="{StaticResource FontHeading}" FontWeight="Bold"
                                HorizontalAlignment="Center" VerticalAlignment="Center"/>
                     <Image Source="{Binding PictureUrl, Converter={StaticResource WebImage}}" Stretch="UniformToFill">
                       <Image.Clip>
