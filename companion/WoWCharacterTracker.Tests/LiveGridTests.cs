@@ -182,6 +182,20 @@ public class LiveGridTests(ITestOutputHelper output)
             if (px[i + 3] > 60) Assert.False(px[i + 2] > 150 && px[i] > 150 && px[i + 1] < 110, "magenta left in the portrait");
     }
 
+    // A check-in says which picture its shot carries: with none picked yet ("ask") or "none", the app
+    // cuts nothing from the empty spot (it would be the game world); an older addon always had one.
+    [Theory]
+    [InlineData("", true)]
+    [InlineData(";pc=round", true)]
+    [InlineData(";pc=clear", true)]
+    [InlineData(";pc=ask", false)]
+    [InlineData(";pc=none", false)]
+    public void A_check_in_says_whether_its_shot_has_a_picture(string picture, bool carries)
+    {
+        var e = Payload.Parse("g=4619-00B6511D;i=:snap;k=snapshot;l=22;n=Ronnie" + picture)!;
+        Assert.Equal(carries, e.CarriesPicture);
+    }
+
     // Lift on its own: on black a pixel is color x alpha, on white plus 255 x (1 - alpha).
     [Fact]
     public void Black_and_white_give_the_color_and_how_solid_it_is()

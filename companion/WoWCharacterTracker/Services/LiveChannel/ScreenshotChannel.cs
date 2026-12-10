@@ -210,7 +210,7 @@ sealed class ScreenshotChannel(string flavorDir, Func<string> corner, Func<bool>
                 var shotAt = File.GetCreationTime(file);
                 Forget(file);
                 foreach (var entry in Payload.ParseAll(payload!))
-                    EntryReceived?.Invoke(entry, shotAt, entry.Kind is "snapshot" or "portrait" ? GridDecoder.CropPortrait(frame!, cellSize, where) : null);
+                    EntryReceived?.Invoke(entry, shotAt, entry.Kind is "snapshot" or "portrait" && entry.CarriesPicture ? GridDecoder.CropPortrait(frame!, cellSize, where) : null);
                 return true;
             case GridResult.Damaged when age < Settle:
                 return false; // maybe read half-written: once more in a moment

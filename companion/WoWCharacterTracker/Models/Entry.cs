@@ -56,6 +56,10 @@ record Entry
     public bool Fled { get; init; }              // duel: the loser ran away (the opponent, or this character when Lost)
     public bool Lost { get; init; }              // duel / makgora: this character lost
     public bool Pvp { get; init; }               // died: another player got the killing blow (or it was in a battleground or arena)
+    // snapshot / portrait from the live grid: the picture its shot carries (the addon's portraitStyle:
+    // "round", "clear", or "none"/"ask" for no picture); "" from an older addon, which always had one.
+    public string Picture { get; init; } = "";
+    public bool CarriesPicture => Picture is "" or "round" or "clear";
     public string OpponentInfo { get; init; } = ""; // duel / makgora: "level~CLASSFILE~Class~Race" (from 0.16.0)
 
     // "level 21 Human Warrior", or "" when the addon couldn't see the opponent.
@@ -185,6 +189,7 @@ record Entry
             Fled = s("fled") is "true" or "1",
             Lost = s("lost") is "true" or "1",
             Pvp = s("pvp") is "true" or "1",
+            Picture = s("picture"),
             OpponentInfo = s("opponentInfo"),
             Rating = (int)n("rating"),
             Step = (int)n("step"),

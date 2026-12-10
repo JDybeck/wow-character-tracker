@@ -11,7 +11,7 @@ local SHORT = {
   boss = "b", instance = "I", item = "m", itemId = "M", quality = "q", gold = "G", killer = "K",
   mount = "w", bought = "B", shot = "S", group = "P", groupSize = "Z", money = "N", crests = "R",
   maxLevel = "X", guild = "U", surname = "L", opponent = "O", fled = "F", rating = "T", step = "H", bracket = "D", talentExport = "J", talentCalc = "Q", region = "A", lost = "Y", opponentInfo = "V", keystone = "W", zoneType = "f",
-  mplusScore = "j", pvpRatings = "pr", faction = "fa", spellId = "sp", keyLevel = "kl", upgrades = "ku", profession = "pf", boe = "be", mat = "mt", askedKind = "ak", midBoss = "mb", run = "rn", bosses = "bs", drops = "dr", cleared = "cl", achievement = "an", achievementId = "ai", reputation = "rp", factionId = "fi", renown = "rr", quest = "qn", sell = "sv", bag = "sb", extras = "ex", extraIds = "ei", pvp = "pv", -- single letters are used up, so new keys get two
+  mplusScore = "j", pvpRatings = "pr", faction = "fa", spellId = "sp", keyLevel = "kl", upgrades = "ku", profession = "pf", boe = "be", mat = "mt", askedKind = "ak", midBoss = "mb", run = "rn", bosses = "bs", drops = "dr", cleared = "cl", achievement = "an", achievementId = "ai", reputation = "rp", factionId = "fi", renown = "rr", quest = "qn", sell = "sv", bag = "sb", extras = "ex", extraIds = "ei", pvp = "pv", picture = "pc", -- single letters are used up, so new keys get two
 }
 
 -- Too long for the data grid; these only reach the app through the saved file. (The talent
@@ -551,12 +551,18 @@ function ns.sendLive(e)
   -- Without the app, nobody reads the grid and its screenshots would just pile up.
   if ns.loggingOut or not ns.hasApp() or WoWCharacterTrackerDB.live == false or type(Screenshot) ~= "function" then return end
   if e and ns.isIgnored(e.guid) then return end -- Ignore tracking: not even the check-in
+  if e.kind == "snapshot" or e.kind == "portrait" then e.picture = ns.portraitStyle() end
   local line = encode(e)
   if #batch > 0 and batchBytes + 1 + #line > BATCH_BYTES then queueBatch() end
   if #batch == 0 then batchStarted = time() end
   batchBytes = batchBytes + (#batch > 0 and 1 or 0) + #line
   batch[#batch + 1] = line
-  if e.kind == "snapshot" or e.kind == "portrait" then batchPortrait = true end
+  -- The check-in and a new look carry the character's picture, unless none is to be taken ("none",
+  -- or "ask" until picked); the event says which, so the app doesn't cut one from an empty spot.
+  if e.kind == "snapshot" or e.kind == "portrait" then
+    local style = ns.portraitStyle()
+    if style == "round" or style == "clear" then batchPortrait = true end
+  end
   scheduleBatch()
 end
 

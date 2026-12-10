@@ -1,7 +1,7 @@
 -- The box at login that asks which picture of your character the app should use (the In game
 -- setting portraitStyle, LiveGrid.lua ns.portraitStyle): the game's round portrait, see-through, or
 -- the armory's. It shows while the app says "ask" (it hasn't been picked since this choice came),
--- with a live preview of the first two, out of combat, a few seconds after the check-in. Picked
+-- with a live preview of the first two, out of combat, right after login. Picked
 -- once, here or in the app or the addon's Settings tab, it never shows again. Closing it without a
 -- pick asks again at the next login.
 local ADDON, ns = ...
