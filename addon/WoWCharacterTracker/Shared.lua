@@ -97,7 +97,7 @@ end
 -- inGameAt) wins over it.
 local IN_GAME = { announce = true, ask = true,
   gridCorner = true, gridLabel = true, keepAllHistory = true, askSeconds = true, ignored = true, preset = true, filters = true,
-  posts = true, screenshot = true, distanceUnit = true }
+  posts = true, screenshot = true, distanceUnit = true, portraitStyle = true }
 
 local function changedInGame()
   local changed = WoWCharacterTrackerDB and WoWCharacterTrackerDB.gameSettings

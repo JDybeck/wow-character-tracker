@@ -2,6 +2,21 @@
 
 The app shows the notes for a new version when it finds an update, and the newest three under **What's new**. Each release takes its notes from its section here. A section has an optional intro, then `### New` for features and `### Fixes and tweaks` for the rest, leave out the one that's empty.
 
+## v0.47.3
+
+Update the addon with the app (it does this by itself), then restart the game once (a /reload isn't enough this time: the addon has a new file).
+
+### New
+
+- **Pick your character's picture.** At your first login after the update, a box asks which picture the app should use: the game's **Round** portrait, **See-through** (just your character, no background), **See-through HD** (the same, sharper) or **Armory** (Blizzard's armory picture, nothing taken in game). Change it later under Sharing > Screenshots in the app, or on the addon's Settings tab.
+
+### Fixes and tweaks
+
+- **Much shorter flash.** The data pattern and the picture are on screen for the one frame the screenshot is taken, not until the game has saved the file.
+- **The picture comes right after the loading screen**, on its own, instead of with the check-in 15 seconds later.
+- **See-through pictures fit the circle**, centered with room above the head.
+- **Your own characters show their armory picture** when the game hasn't given the app one.
+
 ## v0.47.2
 
 Update the addon with the app (it does this by itself) and /reload in game.

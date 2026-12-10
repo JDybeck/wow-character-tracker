@@ -6,7 +6,8 @@ sealed record PictureSubject(string Guid, string Region, string Realm, string Na
 // The one rule for a character's picture, used everywhere it shows (the character list and details,
 // Discord posts, character cards), so they always agree:
 // - Forever: the in-game portrait from the character's last check-in, unless the user picked the
-//   standard picture for it (Config.StandardPortraits).
+//   standard picture for it (Config.StandardPortraits). With the picture style "none" (Armory, no
+//   picture taken in game), or before there's one, its armory picture when the armory has one.
 // - A friend's character, where the game has Blizzard's armory: its armory picture (there are no
 //   check-ins of theirs here), unless the user picked the standard picture for it.
 // - Otherwise the standard picture: on Retail the character's render from Raider.IO (needs the
@@ -24,18 +25,26 @@ static class CharacterPicture
 
     // The in-game portrait file when that's the one to show, else null.
     public static string? GamePortrait(Flavor flavor, string guid, bool standardChosen) =>
-        flavor.HasInGamePortraits && !standardChosen ? CharacterArt.LocalPortrait(guid) : null;
+        flavor.HasInGamePortraits && !standardChosen && !ArmoryOnly.ContainsKey(flavor.Key) ? CharacterArt.LocalPortrait(guid) : null;
+
+    // Games where the picture style is "none" (FlavorSettings.PortraitStyle): the armory picture,
+    // never the in-game one. Set by the game's tab when its settings load or change.
+    static readonly System.Collections.Concurrent.ConcurrentDictionary<string, bool> ArmoryOnly = new();
+    public static void SetArmoryOnly(Flavor flavor, bool on)
+    {
+        if (on) ArmoryOnly[flavor.Key] = true; else ArmoryOnly.TryRemove(flavor.Key, out _);
+    }
 
     // The picture by the rule above once it's all looked up (no class icon placeholder), for the
     // addon's portraits (AddonPortraits).
     public static async Task<string?> ShownAsync(Flavor flavor, PictureSubject who, bool friend, bool standardChosen, bool armorySd)
     {
-        if (friend) { if (!standardChosen && await ArmoryAsync(flavor, who, armorySd) is { } armory) return armory; }
-        else if (GamePortrait(flavor, who.Guid, standardChosen) is { } own) return own;
+        if (!friend && GamePortrait(flavor, who.Guid, standardChosen) is { } own) return own;
+        if (!standardChosen && await ArmoryAsync(flavor, who, armorySd) is { } armory) return armory;
         return await StandardAsync(flavor, who);
     }
 
-    // A friend's armory picture (sd: old models, Config.ArmorySd) when the armory has one, else null.
+    // The armory picture (a friend's, or yours before an in-game portrait; sd: old models, Config.ArmorySd) when the armory has one, else null.
     public static async Task<string?> ArmoryAsync(Flavor flavor, PictureSubject who, bool sd) =>
         BlizzardArmory.AvatarUrl(flavor.ArmoryGame, who.Region, who.Guid, sd) is { } url && await CharacterArt.ExistsAsync(url) ? url : null;
 }

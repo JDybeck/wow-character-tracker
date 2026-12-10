@@ -123,6 +123,117 @@ public class LiveGridTests(ITestOutputHelper output)
         Assert.Equal(255, px[(32 * 64 + 32) * 4 + 3]);
     }
 
+    // "See-through portrait" (LiveGrid.lua loadClear): the character drawn twice, on black above and
+    // on white below, in a magenta box halfway down the screen's edge on the grid's side, a few pixels
+    // off, over a noisy world. It comes back as the character alone: solid where it's drawn,
+    // see-through around it, half see-through at a soft edge, and none of the magenta in it.
+    [Theory]
+    [InlineData("TOPLEFT", 0, true, 128)] // the addon takes this shot as a PNG
+    [InlineData("TOPRIGHT", 5, true, 192)] // See-through HD
+    [InlineData("BOTTOMLEFT", -7, true, 128)]
+    [InlineData("BOTTOMRIGHT", 3, false, 192)] // a JPEG still finds it, if not as clean at the box's edges
+    public void A_see_through_portrait_comes_out_without_its_background(string corner, int off, bool asPng, int face)
+    {
+        const int width = 1920, height = 1080, pad = 4;
+        int boxW = face + 2 * pad, boxH = 2 * face + 3 * pad;
+        var bx = corner.Contains("RIGHT") ? width - boxW : 0;
+        var by = (height - boxH) / 2 + off;
+        // The "character": a green disc of radius 30 in the middle, its outer 3 px half see-through.
+        void Draw(byte[] px, int w, int h)
+        {
+            for (var y = 0; y < boxH; y++)
+                for (var x = 0; x < boxW; x++)
+                {
+                    var i = ((by + y) * w + bx + x) * 4;
+                    var inX = x >= pad && x < pad + face;
+                    var square = !inX ? -1 : y >= pad && y < pad + face ? 0 : y >= 2 * pad + face && y < 2 * pad + 2 * face ? 1 : -1;
+                    if (square < 0) { (px[i], px[i + 1], px[i + 2]) = ((byte)255, (byte)0, (byte)255); continue; }
+                    var shade = square * 255;
+                    double fx = x - pad - face / 2.0 + 0.5, fy = y - pad - square * (face + pad) - face / 2.0 + 0.5;
+                    var d = Math.Sqrt(fx * fx + fy * fy);
+                    var a = d <= 27 ? 1.0 : d <= 30 ? 0.5 : 0;
+                    (byte B, byte G, byte R) fg = (40, 200, 60);
+                    px[i] = (byte)Math.Round(fg.B * a + shade * (1 - a));
+                    px[i + 1] = (byte)Math.Round(fg.G * a + shade * (1 - a));
+                    px[i + 2] = (byte)Math.Round(fg.R * a + shade * (1 - a));
+                }
+        }
+        var frame = GridDecoder.Load(Shot(Level, corner, 95, width, height, png: asPng, draw: Draw))!;
+        Assert.Equal(GridResult.Ok, GridDecoder.Decode(frame, out _, out var cell, out var found, corner));
+        var cut = GridDecoder.CropPortrait(frame, cell, found);
+        Assert.NotNull(cut);
+
+        var pic = GridDecoder.Load(cut!)!;
+        Assert.InRange(pic.PixelWidth, face * 1.3 - 6, face * 1.3 + 6); // framed with room around it
+        Assert.Equal(pic.PixelWidth, pic.PixelHeight);
+        var n = pic.PixelWidth;
+        var px = new byte[n * n * 4];
+        new FormatConvertedBitmap(pic, PixelFormats.Bgra32, null, 0).CopyPixels(px, n * 4, 0);
+        int At(int x, int y) => (y * n + x) * 4;
+        // The disc (radius 30), centered across and moved so its top is 12% down.
+        int cy = (int)Math.Round(n * 0.12) + 30;
+        var mid = At(n / 2, cy);
+        Assert.Equal(255, px[mid + 3]);
+        Assert.InRange(px[mid + 1], 185, 215); // green as drawn
+        if (!asPng) return;
+        Assert.Equal(0, px[At(0, 0) + 3]); // the background is see-through
+        Assert.Equal(0, px[At(n - 1, cy) + 3]);
+        Assert.Equal(0, px[At(n / 2, n - 1) + 3]);
+        Assert.InRange(px[mid + 2], 45, 75);
+        Assert.Equal(0, px[At(n / 2, (int)Math.Round(n * 0.12) - 3) + 3]); // room above it
+        Assert.InRange(px[At(n / 2 + 28, cy) + 3], 90, 165); // the soft edge stays soft
+        for (var i = 0; i < px.Length; i += 4)
+            if (px[i + 3] > 60) Assert.False(px[i + 2] > 150 && px[i] > 150 && px[i + 1] < 110, "magenta left in the portrait");
+    }
+
+    // A check-in says which picture its shot carries: with none picked yet ("ask") or "none", the app
+    // cuts nothing from the empty spot (it would be the game world); an older addon always had one.
+    [Theory]
+    [InlineData("", true)]
+    [InlineData(";pc=round", true)]
+    [InlineData(";pc=clear", true)]
+    [InlineData(";pc=clearhd", true)]
+    [InlineData(";pc=ask", false)]
+    [InlineData(";pc=none", false)]
+    public void A_check_in_says_whether_its_shot_has_a_picture(string picture, bool carries)
+    {
+        var e = Payload.Parse("g=4619-00B6511D;i=:snap;k=snapshot;l=22;n=Ronnie" + picture)!;
+        Assert.Equal(carries, e.CarriesPicture);
+    }
+
+    // Framing on its own: a head drawn high and to the left comes out centered across with room on top.
+    [Fact]
+    public void A_see_through_picture_is_framed_for_a_circle()
+    {
+        const int size = 100;
+        var px = new byte[size * size * 4];
+        for (var y = 4; y < 44; y++) for (var x = 5; x < 45; x++) px[(y * size + x) * 4 + 3] = 255; // top left
+        foreach (var (x, y) in new[] { (0, 0), (99, 1), (98, 99), (60, 2) }) px[(y * size + x) * 4 + 3] = 200; // stray pixels
+        var (framed, n) = GridDecoder.Frame(px, size);
+        Assert.Equal(130, n);
+        int Alpha(int x, int y) => framed[(y * n + x) * 4 + 3];
+        Assert.Equal(255, Alpha(65, 16)); // top 12% down, centered: x 45..84, y 16..55
+        Assert.Equal(0, Alpha(65, 14));
+        Assert.Equal(255, Alpha(45, 30));
+        Assert.Equal(0, Alpha(44, 30));
+        Assert.Equal(255, Alpha(84, 30));
+        Assert.Equal(0, Alpha(85, 30));
+    }
+
+    // Lift on its own: on black a pixel is color x alpha, on white plus 255 x (1 - alpha).
+    [Fact]
+    public void Black_and_white_give_the_color_and_how_solid_it_is()
+    {
+        byte[] Px(params byte[] bgr) => [bgr[0], bgr[1], bgr[2], 255];
+        var onBlack = Px(0, 0, 0).Concat(Px(20, 100, 50)).Concat(Px(10, 50, 25)).ToArray();
+        var onWhite = Px(255, 255, 255).Concat(Px(20, 100, 50)).Concat(Px(138, 178, 153)).ToArray();
+        var lifted = GridDecoder.Lift(onBlack, onWhite);
+        Assert.Equal(0, lifted[3]); // background
+        Assert.Equal(new byte[] { 20, 100, 50, 255 }, lifted[4..8]); // solid
+        Assert.InRange(lifted[11], 125, 130); // half
+        Assert.InRange(lifted[9], 98, 102); // its color, not darkened
+    }
+
     // The addon sends a few seconds of events in one grid, one per line; a line break inside a value
     // comes as %0A.
     [Fact]

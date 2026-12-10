@@ -1113,6 +1113,87 @@ public class AddonLuaTests
     static void SendLive(Script script, Table ns, string kind) =>
         script.Call(ns.Get("sendLive"), script.DoString($"return {{ kind = '{kind}', id = 'x{kind}', level = 12 }}"));
 
+    // A data grid is on screen for the captured frame only: put up unseen (alpha 0) first, shown and
+    // captured in one frame, and gone at the start of the next, before the game has written the file.
+    // See-through (portraitStyle "clear") waits, unseen, for its two models first; a fight starting
+    // while they load gets the game's own portrait instead. "none" and "ask" take no picture.
+    [Theory]
+    [InlineData("round", false)]
+    [InlineData("clear", false)]
+    [InlineData("clear", true)]
+    [InlineData("clearhd", false)]
+    [InlineData("none", false)]
+    [InlineData("ask", false)]
+    public void A_grid_shows_for_the_captured_frame_only(string style, bool fightStarts)
+    {
+        var (script, ns) = LiveScript();
+        script.DoString($$"""
+            WoWCharacterTrackerSettings.portraitStyle = '{{style}}'
+            models, portraitTex, frames, shotAlpha = {}, 0, {}, nil
+            local function any() return setmetatable({}, { __index = function() return function() return any() end end }) end
+            CreateFrame = function(kind, _, parent)
+              local f = { shown = false, alpha = 1 }
+              if kind == 'PlayerModel' then table.insert(models, f) end
+              if kind == 'Frame' and parent == nil then table.insert(frames, f) end
+              return setmetatable(f, { __index = function(_, k)
+                if k == 'SetScript' then return function(self, name, fn) if name == 'OnUpdate' then scripts.OnUpdate = fn else rawset(self, name, fn) end end end
+                if k == 'Show' then return function(self) rawset(self, 'shown', true) end end
+                if k == 'Hide' then return function(self) rawset(self, 'shown', false) end end
+                if k == 'SetAlpha' then return function(self, a) rawset(self, 'alpha', a) end end
+                if k == 'loaded' or k == 'OnModelLoaded' then return nil end
+                return function() return any() end
+              end })
+            end
+            function SetPortraitTexture() portraitTex = portraitTex + 1 return true end
+            function Screenshot() shots = shots + 1 shotAlpha = frames[1] and frames[1].alpha end
+            """);
+        SendLive(script, ns, "snapshot");
+        script.DoString("wait(3.5)");
+        bool GridShown() => script.DoString("return frames[1].shown and frames[1].alpha == 1").Boolean;
+        Assert.False(GridShown()); // put up unseen
+        if (style.StartsWith("clear", StringComparison.Ordinal))
+        {
+            script.DoString("frame() frame()");
+            Assert.Equal(0, script.Globals.Get("shots").Number); // the models load, unseen
+            Assert.Equal(2, script.DoString("return #models").Number);
+            if (fightStarts) script.DoString("inCombat = true frame()");
+            else script.DoString("for _, m in ipairs(models) do m.OnModelLoaded(m) end");
+        }
+        for (var i = 0; i < 5 && script.Globals.Get("shots").Number == 0; i++) script.DoString("frame()");
+        Assert.Equal(1, script.Globals.Get("shots").Number);
+        Assert.Equal(1, script.Globals.Get("shotAlpha").Number); // seen in the captured frame
+        Assert.True(GridShown());
+        script.DoString("frame()");
+        Assert.False(GridShown()); // gone the next frame, the game hasn't even answered yet
+        var round = style == "round" || (style.StartsWith("clear", StringComparison.Ordinal) && fightStarts);
+        Assert.Equal(round ? 1 : 0, script.Globals.Get("portraitTex").Number);
+    }
+
+    // The picture goes right after the loading screen, on its own and right away (not after the
+    // usual few seconds of batching), and the check-in 15 s later then carries none. With no style
+    // picked yet, or Armory, nothing is sent.
+    [Theory]
+    [InlineData("clearhd", true)]
+    [InlineData("round", true)]
+    [InlineData("ask", false)]
+    [InlineData("none", false)]
+    public void The_picture_goes_right_after_login_and_the_check_in_carries_none(string style, bool sent)
+    {
+        var (script, ns) = LiveScript();
+        script.DoString($"WoWCharacterTrackerSettings.portraitStyle = '{style}'");
+        ns["characterInfo"] = script.DoString("return function() return { guid = 'Player-1-ABC', level = 12 } end");
+        ns["playedNow"] = script.DoString("return function() return 5000 end");
+        script.Call(ns.Get("sendPortrait"));
+        script.DoString("for i = 1, 150 do if shots > 0 then break end frame(0.016) end"); // frames only: no timer ran
+        Assert.Equal(sent ? 1 : 0, script.Globals.Get("shots").Number); // no batching wait
+        script.Call(ns.Get("onScreenshotEvent"), true);
+
+        script.DoString("snap = { kind = 'snapshot', id = 'snap', guid = 'Player-1-ABC' }");
+        script.DoString("wait(1)");
+        script.Call(ns.Get("sendLive"), script.Globals.Get("snap"));
+        Assert.Equal(sent ? "none" : style, script.DoString("return snap.picture").String);
+    }
+
     // The check-in's portrait is the app's picture until the next login, so a new look mid-session
     // sends it again: a changed sex or race, or anything the barbershop applied. Zoning and the like
     // (the same look) don't, and before the check-in there's nothing to send.

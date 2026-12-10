@@ -145,7 +145,8 @@ static class GridDecoder
         return GridResult.Ok;
     }
 
-    // The addon's check-in shot also shows the character's round portrait at a fixed spot beside the
+    // The addon's check-in shot also shows the character's portrait: see-through when that setting is
+    // on (ClearPortrait below), else the game's round portrait at a fixed spot beside the
     // grid, on the inner side of its corner (PORTRAIT_X in LiveGrid.lua, in screen pixels from the
     // corner; a cell is 2 of them). Cut out there and rounded off with see-through corners, so none of
     // the game world behind it comes along. Returns it as a PNG, or null when the spot is empty (an
@@ -155,6 +156,7 @@ static class GridDecoder
     {
         try
         {
+            if (ClearPortrait(frame, cellSize / 2, corner) is { } clear) return clear;
             if (PortraitSpot(frame, cellSize / 2, corner) is not { } r) return null;
             var size = r.Width;
             var px = new byte[size * size * 4];
@@ -175,6 +177,141 @@ static class GridDecoder
         }
         catch (Exception) { return null; }
     }
+
+    // The "See-through portrait" setting (LiveGrid.lua loadClear): the character drawn twice as a 3D
+    // model, on black above and on white below, inside a magenta box ClearPad wide around and between
+    // them, halfway down the screen's edge on the grid's side. The two pictures give the character
+    // alone (Lift), with a see-through background. Null when there's no such box.
+    // Drawn at 128 ("clear") or 192 ("clearhd"): whichever box is there.
+    static readonly int[] ClearSizes = [128, 192];
+    const int ClearPad = 4;
+    static byte[]? ClearPortrait(BitmapSource frame, double scale, string corner)
+    {
+        foreach (var clearSize in ClearSizes)
+            if (FindClearBox(frame, scale, corner, clearSize) is { } box) return LiftBox(frame, box, clearSize);
+        return null;
+    }
+
+    static byte[]? LiftBox(BitmapSource frame, System.Windows.Int32Rect box, int clearSize)
+    {
+        var s = box.Width / (double)(clearSize + 2 * ClearPad);
+        int size = (int)Math.Round(clearSize * s), pad = (int)Math.Round(ClearPad * s), second = (int)Math.Round((2 * ClearPad + clearSize) * s);
+        if (size < 16 || box.Y + second + size > frame.PixelHeight || box.X + pad + size > frame.PixelWidth) return null;
+        var onBlack = Pixels(frame, new System.Windows.Int32Rect(box.X + pad, box.Y + pad, size, size));
+        var onWhite = Pixels(frame, new System.Windows.Int32Rect(box.X + pad, box.Y + second, size, size));
+        var px = Lift(onBlack, onWhite);
+        if (!Enumerable.Range(0, size * size).Any(i => px[i * 4 + 3] > 128)) return null; // the model didn't draw
+        var (framed, n) = Frame(px, size);
+        var png = new PngBitmapEncoder();
+        png.Frames.Add(BitmapFrame.Create(BitmapSource.Create(n, n, 96, 96, PixelFormats.Bgra32, null, framed, n * 4)));
+        using var outMs = new MemoryStream();
+        png.Save(outMs);
+        return outMs.ToArray();
+    }
+
+    // The see-through character framed for a round picture: the game's portrait zoom puts the head
+    // high and off to one side, so the circle would cut off hair and ears. On a bigger see-through
+    // square (FrameRoom more), it's centered across on what's drawn and moved down so the top of it
+    // sits FrameTop from the top; the bottom (shoulders) may still run off, as on a bust.
+    const double FrameRoom = 0.3, FrameTop = 0.12;
+    internal static (byte[] Pixels, int Size) Frame(byte[] px, int size)
+    {
+        // Where it's drawn, soft edges too: rows and columns with a fair few pixels, so the odd stray one (a
+        // JPEG's ringing at the box's edge) doesn't count.
+        // The outer few pixels don't count: a JPEG smears the box's magenta edge into whole lines there.
+        var rows = new int[size];
+        var cols = new int[size];
+        var edge = Math.Max(2, size / 64);
+        for (var y = edge; y < size - edge; y++)
+            for (var x = edge; x < size - edge; x++)
+                if (px[(y * size + x) * 4 + 3] > 40) { rows[y]++; cols[x]++; }
+        var least = Math.Max(2, size / 40);
+        int left = Array.FindIndex(cols, c => c >= least), right = Array.FindLastIndex(cols, c => c >= least), top = Array.FindIndex(rows, r => r >= least);
+        if (left < 0 || top < 0) return (px, size);
+        var n = (int)Math.Round(size * (1 + FrameRoom));
+        int dx = (int)Math.Round(n / 2.0 - (left + right + 1) / 2.0), dy = (int)Math.Round(n * FrameTop) - top;
+        var outPx = new byte[n * n * 4];
+        for (var y = 0; y < size; y++)
+        {
+            var ty = y + dy;
+            if (ty < 0 || ty >= n) continue;
+            for (var x = 0; x < size; x++)
+            {
+                var tx = x + dx;
+                if (tx < 0 || tx >= n) continue;
+                Array.Copy(px, (y * size + x) * 4, outPx, (ty * n + tx) * 4, 4);
+            }
+        }
+        return (outPx, n);
+    }
+
+    static byte[] Pixels(BitmapSource frame, System.Windows.Int32Rect r)
+    {
+        var px = new byte[r.Width * r.Height * 4];
+        new FormatConvertedBitmap(new CroppedBitmap(frame, r), PixelFormats.Bgra32, null, 0).CopyPixels(px, r.Width * 4, 0);
+        return px;
+    }
+
+    // The same picture drawn on black and on white gives it alone: where they differ the background
+    // shows through (on black a pixel is color x alpha, on white the same plus 255 x (1 - alpha)).
+    // Faint differences (a little compression or the odd light) count as solid or as nothing.
+    internal static byte[] Lift(byte[] onBlack, byte[] onWhite)
+    {
+        var px = new byte[onBlack.Length];
+        for (var i = 0; i < px.Length; i += 4)
+        {
+            var diff = (onWhite[i] - onBlack[i] + onWhite[i + 1] - onBlack[i + 1] + onWhite[i + 2] - onBlack[i + 2]) / 3.0;
+            var alpha = Math.Clamp(1 - diff / 255, 0, 1);
+            if (alpha < 0.06) continue;
+            if (alpha > 0.94) alpha = 1;
+            for (var c = 0; c < 3; c++) px[i + c] = (byte)Math.Clamp(Math.Round(onBlack[i + c] / alpha), 0, 255);
+            px[i + 3] = (byte)Math.Round(alpha * 255);
+        }
+        return px;
+    }
+
+    // The magenta box: the rows and columns with a long run of it, in a strip along the screen's
+    // edge around its middle. Its top and bottom are long runs across, its sides and middle long
+    // runs down; the world has the odd magenta-ish pixel, never that many in a row. Null when it
+    // isn't there or isn't the shape it should be.
+    static System.Windows.Int32Rect? FindClearBox(BitmapSource frame, double scale, string corner, int clearSize)
+    {
+        double expectedW = (clearSize + 2 * ClearPad) * scale, expectedH = (2 * clearSize + 3 * ClearPad) * scale;
+        int margin = (int)Math.Round(24 * scale), w = (int)Math.Round(expectedW) + margin, h = (int)Math.Round(expectedH) + 2 * margin;
+        var x = corner.Contains("RIGHT") ? frame.PixelWidth - w : 0;
+        var y = (frame.PixelHeight - h) / 2;
+        x = Math.Max(0, x); y = Math.Max(0, y);
+        w = Math.Min(w, frame.PixelWidth - x); h = Math.Min(h, frame.PixelHeight - y);
+        if (w < 16 || h < 16) return null;
+
+        var px = Pixels(frame, new System.Windows.Int32Rect(x, y, w, h));
+        var key = new bool[w * h];
+        for (var k = 0; k < key.Length; k++) key[k] = IsBacking(px[k * 4 + 2], px[k * 4 + 1], px[k * 4]);
+        var rows = new int[h];
+        var cols = new int[w];
+        for (var j = 0; j < h; j++)
+            for (int i = 0, run = 0; i < w; i++)
+            {
+                run = key[j * w + i] ? run + 1 : 0;
+                rows[j] = Math.Max(rows[j], run);
+            }
+        for (var i = 0; i < w; i++)
+            for (int j = 0, run = 0; j < h; j++)
+            {
+                run = key[j * w + i] ? run + 1 : 0;
+                cols[i] = Math.Max(cols[i], run);
+            }
+        int across = (int)(expectedW / 2), down = (int)(expectedH / 2);
+        int top = Array.FindIndex(rows, n => n >= across), bottom = Array.FindLastIndex(rows, n => n >= across);
+        int left = Array.FindIndex(cols, n => n >= down), right = Array.FindLastIndex(cols, n => n >= down);
+        if (top < 0 || left < 0) return null;
+        int bw = right - left + 1, bh = bottom - top + 1;
+        if (Math.Abs(bw - expectedW) > expectedW * 0.25 || Math.Abs(bh * expectedW / expectedH - bw) > Math.Max(4, bw * 0.06)) return null;
+        return new System.Windows.Int32Rect(x + left, y + top, bw, bh);
+    }
+
+    // Magenta after a JPEG: strong red and blue, little green.
+    static bool IsBacking(byte r, byte g, byte b) => r > 150 && b > 150 && g < 110 && Math.Abs(r - b) < 90;
 
     // Where the addon draws the portrait, or null when that's off the picture.
     static System.Windows.Int32Rect? PortraitSpot(BitmapSource frame, double scale, string corner)

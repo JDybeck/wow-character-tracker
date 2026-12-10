@@ -32,7 +32,7 @@ record SpecBuild(int Group, string Talents, string Spec, string TalentPicks, str
 record InGameSettings(long At, bool? AnnounceGuild, bool? AnnounceParty, List<string>? AnnounceKinds, List<string>? AnnouncePartyKinds, List<string>? AskKinds,
     string? GridCorner, bool? GridLabel, bool? KeepAllHistory, int? AskSeconds = null, List<string>? Ignored = null,
     string? Preset = null, GameFilters? Filters = null,
-    IReadOnlyDictionary<string, bool>? Posts = null, IReadOnlyDictionary<string, bool>? Shots = null, string? DistanceUnit = null);
+    IReadOnlyDictionary<string, bool>? Posts = null, IReadOnlyDictionary<string, bool>? Shots = null, string? DistanceUnit = null, string? PortraitStyle = null);
 
 // The Sharing page's level steps and filters as changed in game (Settings.lua `filters`); null = not in the change.
 record GameFilters(int? Split, int? Before, int? After, bool? RareBoe, bool? FirstKill);

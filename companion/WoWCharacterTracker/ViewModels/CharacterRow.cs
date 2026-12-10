@@ -415,9 +415,13 @@ sealed class CharacterRow : Observable
         }
         else
         {
-            HasGamePortrait = CharacterPicture.GamePortrait(flavor, Guid, standardChosen: false) is not null;
-            if (CharacterPicture.GamePortrait(flavor, Guid, useStandard) is { } own) { PictureUrl = own; return; }
-            PictureUrl = CharacterArt.ClassIconUrl(ClassFile);
+            var inGame = CharacterPicture.GamePortrait(flavor, Guid, standardChosen: false) is not null;
+            if (CharacterPicture.GamePortrait(flavor, Guid, useStandard) is { } own) { (HasGamePortrait, FromArmory) = (true, false); PictureUrl = own; return; }
+            PictureUrl ??= CharacterArt.ClassIconUrl(ClassFile);
+            // None captured yet: the armory picture, when it has one.
+            var armory = inGame ? null : await CharacterPicture.ArmoryAsync(flavor, Picture, ArmorySd);
+            (HasGamePortrait, FromArmory) = (inGame || armory is not null, !inGame && armory is not null);
+            if (armory is not null && !useStandard) { PictureUrl = armory; return; }
         }
         if (await CharacterPicture.StandardAsync(flavor, Picture) is { } url) PictureUrl = url;
     }
@@ -430,6 +434,13 @@ sealed class CharacterRow : Observable
     Action<bool>? portraitChosen;
     bool hasGamePortrait;
     public bool HasGamePortrait { get => hasGamePortrait; private set => Set(ref hasGamePortrait, value); }
+    // Yours: the armory picture stands in until an in-game portrait is captured (the chip says so).
+    bool fromArmory;
+    public bool FromArmory { get => fromArmory; private set { if (Set(ref fromArmory, value)) { Raise(nameof(GamePortraitLabel)); Raise(nameof(GamePortraitTip)); } } }
+    public string GamePortraitLabel => FromArmory ? "Armory" : "In-game";
+    public string GamePortraitTip => FromArmory
+        ? "The armory picture, until the in-game portrait is captured at your next login"
+        : "The portrait your character has in game, captured when you log in";
     public bool UseGamePortrait { get => !useStandard; set { if (value) ChoosePortrait(false); } }
     public bool UseStandardPortrait { get => useStandard; set { if (value) ChoosePortrait(true); } }
 
