@@ -232,18 +232,27 @@ static class GridDecoder
         if (w < 16 || h < 16) return null;
 
         var px = Pixels(frame, new System.Windows.Int32Rect(x, y, w, h));
+        var key = new bool[w * h];
+        for (var k = 0; k < key.Length; k++) key[k] = IsBacking(px[k * 4 + 2], px[k * 4 + 1], px[k * 4]);
+        // The box's top and bottom edges are long runs of it across, its sides and middle long runs
+        // down; the world has the odd magenta-ish pixel, never that many in a row.
         var rows = new int[h];
         var cols = new int[w];
         for (var j = 0; j < h; j++)
-            for (var i = 0; i < w; i++)
+            for (int i = 0, run = 0; i < w; i++)
             {
-                var k = (j * w + i) * 4;
-                if (IsBacking(px[k + 2], px[k + 1], px[k])) { rows[j]++; cols[i]++; }
+                run = key[j * w + i] ? run + 1 : 0;
+                rows[j] = Math.Max(rows[j], run);
             }
-        // Every row and column through the box has at least its padded sides of it.
-        var least = Math.Max(2, (int)(PortraitPad * scale));
-        int top = Array.FindIndex(rows, n => n >= least), bottom = Array.FindLastIndex(rows, n => n >= least);
-        int left = Array.FindIndex(cols, n => n >= least), right = Array.FindLastIndex(cols, n => n >= least);
+        for (var i = 0; i < w; i++)
+            for (int j = 0, run = 0; j < h; j++)
+            {
+                run = key[j * w + i] ? run + 1 : 0;
+                cols[i] = Math.Max(cols[i], run);
+            }
+        int across = (int)(expectedW / 2), down = (int)(expectedH / 2);
+        int top = Array.FindIndex(rows, n => n >= across), bottom = Array.FindLastIndex(rows, n => n >= across);
+        int left = Array.FindIndex(cols, n => n >= down), right = Array.FindLastIndex(cols, n => n >= down);
         if (top < 0 || left < 0) return null;
         int bw = right - left + 1, bh = bottom - top + 1;
         if (Math.Abs(bw - expectedW) > expectedW * 0.25 || Math.Abs(bh * expectedW / expectedH - bw) > Math.Max(4, bw * 0.06)) return null;
