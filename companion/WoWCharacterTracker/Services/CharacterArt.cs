@@ -59,6 +59,21 @@ static class CharacterArt
         catch (Exception ex) when (ex is IOException or UnauthorizedAccessException) { return false; }
     }
 
+    // IsSeeThrough for a kept portrait file, remembered by its write time (the app's views ask on every refresh).
+    static readonly ConcurrentDictionary<string, (DateTime Stamp, bool SeeThrough)> SeeThroughFiles = new();
+    public static bool IsSeeThroughFile(string path)
+    {
+        try
+        {
+            var stamp = File.GetLastWriteTimeUtc(path);
+            if (SeeThroughFiles.TryGetValue(path, out var known) && known.Stamp == stamp) return known.SeeThrough;
+            var seeThrough = IsSeeThrough(File.ReadAllBytes(path)) == true;
+            SeeThroughFiles[path] = (stamp, seeThrough);
+            return seeThrough;
+        }
+        catch (Exception ex) when (ex is IOException or UnauthorizedAccessException) { return false; }
+    }
+
     // A see-through picture (the character alone) has see-through spots inside its circle; the game's
     // round portrait is solid there (its corners only are cut off). Null when it can't be read.
     internal static bool? IsSeeThrough(byte[] png)

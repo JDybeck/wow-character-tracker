@@ -400,6 +400,10 @@ sealed class CharacterRow : Observable
     string? pictureUrl;
     public string? PictureUrl { get => pictureUrl; set => Set(ref pictureUrl, value); }
 
+    // The picture is your see-through in-game portrait (the character alone): shown whole, not cut to the circle.
+    bool pictureWhole;
+    public bool PictureWhole { get => pictureWhole; private set => Set(ref pictureWhole, value); }
+
     public PictureSubject Picture => new(Guid, Region, Realm, Name, RaceFile, Sex, ClassFile);
 
     // The picture by the one rule (CharacterPicture); the class icon while the rest is looked up.
@@ -416,7 +420,15 @@ sealed class CharacterRow : Observable
         else
         {
             var inGame = CharacterPicture.GamePortrait(flavor, Guid, standardChosen: false) is not null;
-            if (CharacterPicture.GamePortrait(flavor, Guid, useStandard) is { } own) { (HasGamePortrait, FromArmory) = (true, false); PictureUrl = own; return; }
+            if (CharacterPicture.GamePortrait(flavor, Guid, useStandard) is { } own)
+            {
+                (HasGamePortrait, FromArmory) = (true, false);
+                var whole = await Task.Run(() => CharacterArt.IsSeeThroughFile(own));
+                PictureUrl = own;
+                PictureWhole = whole;
+                return;
+            }
+            PictureWhole = false;
             PictureUrl ??= CharacterArt.ClassIconUrl(ClassFile);
             // None captured yet: the armory picture, when it has one.
             var armory = inGame ? null : await CharacterPicture.ArmoryAsync(flavor, Picture, ArmorySd);
