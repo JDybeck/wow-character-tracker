@@ -218,10 +218,12 @@ local setCVar = (C_CVar and C_CVar.SetCVar) or SetCVar
 -- 10 is the game's best quality (about JPEG 100, ~4 MB at 2568x1360); 3 is its default (about
 -- JPEG 81, ~0.7 MB), and the black and white 2 px cells read back cleanly far below that (tested
 -- down to JPEG 20). TGA can't be read by the app. The player's own settings come back right after.
-local function useGridShotSettings()
+-- A shot with the portrait (once per login, and after a new look) is a PNG, since the app keeps
+-- that picture: a JPEG smears its colors into blocks.
+local function useGridShotSettings(portrait)
   -- Still set from a grid shot that ended in combat: what's saved is the player's own.
   savedCVars = savedCVars or { format = getCVar("screenshotFormat"), quality = getCVar("screenshotQuality") }
-  pcall(setCVar, "screenshotFormat", "jpeg")
+  pcall(setCVar, "screenshotFormat", portrait and "png" or "jpeg")
   pcall(setCVar, "screenshotQuality", "3")
   if ActionStatus and ActionStatus.UnregisterEvent then ActionStatus:UnregisterEvent("SCREENSHOT_SUCCEEDED") end
 end
@@ -376,7 +378,7 @@ ns.processShots = function()
     ns.doing("data grid screenshot")
     drawGrid(item.bits)
     showPortrait(item.portrait)
-    useGridShotSettings()
+    useGridShotSettings(item.portrait)
     grid:Show()
     onNextFrame(function() takeShot(item) end) -- let the grid be drawn once first
   else

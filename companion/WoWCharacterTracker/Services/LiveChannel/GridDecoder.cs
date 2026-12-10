@@ -145,37 +145,45 @@ static class GridDecoder
         return GridResult.Ok;
     }
 
-    // The addon's check-in shot also shows the character's portrait at a fixed spot beside the grid,
-    // on the inner side of its corner (PORTRAIT_X in LiveGrid.lua, in screen pixels from the corner;
-    // a cell is 2 of them). Returns it as a PNG, or null when the spot is empty (an older addon, or
-    // the portrait didn't draw).
+    // The addon's check-in shot also shows the character's round portrait at a fixed spot beside the
+    // grid, on the inner side of its corner (PORTRAIT_X in LiveGrid.lua, in screen pixels from the
+    // corner; a cell is 2 of them). Cut out there and rounded off with see-through corners, so none of
+    // the game world behind it comes along. Returns it as a PNG, or null when the spot is empty (an
+    // older addon, or the portrait didn't draw).
     const int PortraitX = 160 * 2 + 4 + 230 + 4, PortraitSize = 64;
     public static byte[]? CropPortrait(BitmapSource frame, double cellSize, string corner = "TOPLEFT")
     {
         try
         {
-            var scale = cellSize / 2;
-            int x = (int)Math.Round(PortraitX * scale), size = (int)Math.Round(PortraitSize * scale);
-            if (corner.Contains("RIGHT")) x = frame.PixelWidth - x - size;
-            var y = corner.Contains("BOTTOM") ? frame.PixelHeight - size : 0;
-            var rect = new System.Windows.Int32Rect(x, y, size, size);
-            if (size < 16 || x < 0 || y < 0 || x + size > frame.PixelWidth || y + size > frame.PixelHeight) return null;
-            var crop = new FormatConvertedBitmap(new CroppedBitmap(frame, rect), PixelFormats.Bgra32, null, 0);
+            if (PortraitSpot(frame, cellSize / 2, corner) is not { } r) return null;
+            var size = r.Width;
+            var px = new byte[size * size * 4];
+            new FormatConvertedBitmap(new CroppedBitmap(frame, r), PixelFormats.Bgra32, null, 0).CopyPixels(px, size * 4, 0);
 
             // Something drawn there has some variety; a blank spot is one flat color.
-            var px = new byte[size * size * 4];
-            crop.CopyPixels(px, size * 4, 0);
             var lums = Enumerable.Range(0, size * size).Select(i => Luminance(px, i)).ToList();
             var mean = lums.Average();
             if (lums.Average(l => Math.Abs(l - mean)) < 6) return null;
 
+            // The game's own round edge is soft and has the world in it: cut just inside.
+            AddonPortraits.RoundOff(px, size, inset: Math.Max(1, size / 40.0));
             var png = new PngBitmapEncoder();
-            png.Frames.Add(BitmapFrame.Create(crop));
+            png.Frames.Add(BitmapFrame.Create(BitmapSource.Create(size, size, 96, 96, PixelFormats.Bgra32, null, px, size * 4)));
             using var outMs = new MemoryStream();
             png.Save(outMs);
             return outMs.ToArray();
         }
         catch (Exception) { return null; }
+    }
+
+    // Where the addon draws the portrait, or null when that's off the picture.
+    static System.Windows.Int32Rect? PortraitSpot(BitmapSource frame, double scale, string corner)
+    {
+        int x = (int)Math.Round(PortraitX * scale), size = (int)Math.Round(PortraitSize * scale);
+        if (corner.Contains("RIGHT")) x = frame.PixelWidth - x - size;
+        var y = corner.Contains("BOTTOM") ? frame.PixelHeight - size : 0;
+        if (size < 16 || x < 0 || y < 0 || x + size > frame.PixelWidth || y + size > frame.PixelHeight) return null;
+        return new System.Windows.Int32Rect(x, y, size, size);
     }
 
     // Brightness 0-255 of pixel number index in BGRA bytes.

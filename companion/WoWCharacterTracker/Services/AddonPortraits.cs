@@ -66,24 +66,30 @@ static partial class AddonPortraits
         return tga;
     }
 
-    // Cuts the square into a circle like the game's portraits, with a soft one-pixel edge.
-    public static void RoundOff(byte[] bgra, int size)
+    // Cuts the square into a circle like the game's portraits, with a soft one-pixel edge, inset
+    // pixels in from the square's sides.
+    public static void RoundOff(byte[] bgra, int size, double inset = 0)
     {
-        var r = size / 2.0;
+        var c = size / 2.0;
+        var r = c - inset;
         for (var y = 0; y < size; y++)
             for (var x = 0; x < size; x++)
             {
-                var d = Math.Sqrt(Math.Pow(x + 0.5 - r, 2) + Math.Pow(y + 0.5 - r, 2));
+                var d = Math.Sqrt(Math.Pow(x + 0.5 - c, 2) + Math.Pow(y + 0.5 - c, 2));
                 var cover = Math.Clamp(r - d, 0, 1);
                 var i = (y * size + x) * 4 + 3;
                 bgra[i] = (byte)Math.Round(bgra[i] * cover);
             }
     }
 
+    public static bool OpaqueCorners(byte[] bgra, int size) =>
+        new[] { 0, size - 1, size * (size - 1), size * size - 1 }.All(i => bgra[i * 4 + 3] == 255);
+
     public static byte[] Blank { get; } = Tga(new byte[Size * Size * 4], Size);
 
-    // A picture as the addon's round TGA: the middle square, scaled. Frozen pictures (ImageCache's)
-    // can be read on any thread.
+    // A picture as the addon's TGA: the middle square, scaled, and cut round unless it already has
+    // see-through corners (an in-game portrait of the character alone keeps its shape). Frozen
+    // pictures (ImageCache's) can be read on any thread.
     public static byte[] FromPicture(BitmapSource picture)
     {
         BitmapSource src = picture;
@@ -95,7 +101,7 @@ static partial class AddonPortraits
         if (src.Format != PixelFormats.Bgra32) src = new FormatConvertedBitmap(src, PixelFormats.Bgra32, null, 0);
         var pixels = new byte[Size * Size * 4];
         src.CopyPixels(new Int32Rect(0, 0, Size, Size), pixels, Size * 4, 0);
-        RoundOff(pixels, Size);
+        if (OpaqueCorners(pixels, Size)) RoundOff(pixels, Size);
         return Tga(pixels, Size);
     }
 

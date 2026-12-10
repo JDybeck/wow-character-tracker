@@ -264,6 +264,7 @@ sealed class MainViewModel : Observable
         foreach (var tab in FlavorTabs) _ = tab.StartAsync();
         StartRecapTimer();
         _ = Task.Run(ExtractedFiles.CleanUp); // what older versions unpacked into %TEMP%
+        _ = Task.Run(CharacterArt.RoundOffOldPortraits); // square in-game portraits from older versions
         if (Config.Webhooks.Count == 0)
             Log.Warn("No Discord webhook yet. Add one on Sharing so posts can go out.");
         await Task.WhenAll(FlavorTabs.Where(t => t.IsOn).Select(t => t.CheckDiscordAsync()));
