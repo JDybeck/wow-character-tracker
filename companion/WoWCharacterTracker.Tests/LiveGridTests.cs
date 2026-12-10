@@ -101,11 +101,11 @@ public class LiveGridTests(ITestOutputHelper output)
     // drawn a few pixels off where it should be, over a noisy world. It comes back whole, round, with
     // see-through corners and none of the magenta or the world in it.
     [Theory]
-    [InlineData("TOPLEFT", 0)]
-    [InlineData("TOPRIGHT", 5)]
-    [InlineData("BOTTOMLEFT", -7)]
-    [InlineData("BOTTOMRIGHT", 3)]
-    public void The_portrait_is_cut_round_from_its_backing(string corner, int off)
+    [InlineData("TOPLEFT", 0, true)] // the addon takes portrait shots as PNG
+    [InlineData("TOPRIGHT", 5, true)]
+    [InlineData("BOTTOMLEFT", -7, false)] // and a JPEG works too
+    [InlineData("BOTTOMRIGHT", 3, false)]
+    public void The_portrait_is_cut_round_from_its_backing(string corner, int off, bool png)
     {
         const int width = 1920, height = 1080, face = 128, pad = 6, back = face + 2 * pad;
         bool right = corner.Contains("RIGHT"), bottom = corner.Contains("BOTTOM");
@@ -124,7 +124,7 @@ public class LiveGridTests(ITestOutputHelper output)
                     (px[i], px[i + 1], px[i + 2]) = inFace ? (Math.Abs(fy) < 20 ? ((byte)80, (byte)200, (byte)90) : ((byte)10, (byte)10, (byte)12)) : ((byte)255, (byte)0, (byte)255);
                 }
         }
-        var frame = GridDecoder.Load(Shot(Level, corner, 95, width, height, draw: Draw))!;
+        var frame = GridDecoder.Load(Shot(Level, corner, 95, width, height, png: png, draw: Draw))!;
         Assert.Equal(GridResult.Ok, GridDecoder.Decode(frame, out _, out var cell, out var found, corner));
         var png = GridDecoder.CropPortrait(frame, cell, found);
         Assert.NotNull(png);
