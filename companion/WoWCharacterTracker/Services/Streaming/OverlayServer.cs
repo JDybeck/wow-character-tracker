@@ -11,9 +11,12 @@ namespace WoWCharacterTracker.Services.Streaming;
 // "Allow from LAN" is on (a streaming PC running OBS next to the gaming PC): then it listens on every
 // address. Windows only lets a normal user do that after a one-time URL reservation, which
 // LanAccess.AllowAsync makes (with a firewall rule for the local network) after an admin OK.
+// That reservation stays after Allow from LAN is turned off again, and while it's there Windows
+// refuses a plain localhost address with "access denied". Then the overlay listens on the reserved
+// address instead and answers only this PC (LocalOnly).
 sealed class OverlayServer : IDisposable
 {
-    readonly HttpListener listener = new();
+    HttpListener listener = new();
     static readonly JsonSerializerOptions Json = new(JsonSerializerDefaults.Web);
     static readonly Lazy<byte[]> Page = new(() =>
     {
@@ -41,13 +44,19 @@ sealed class OverlayServer : IDisposable
     public bool Lan { get; }
     // Start failed because Windows hasn't reserved the LAN address for this user yet (LanAccess).
     public bool NeedsLanAccess { get; private set; }
+    // Listening on every address only because a leftover LAN reservation blocks localhost: other PCs get 403.
+    public bool LocalOnly { get; private set; }
+    readonly int port;
 
     public OverlayServer(int port, bool lan = false)
     {
+        this.port = port;
         Lan = lan;
         Url = $"http://localhost:{port}/";
-        listener.Prefixes.Add(lan ? $"http://+:{port}/" : Url);
+        listener.Prefixes.Add(lan ? LanPrefix(port) : Url);
     }
+
+    static string LanPrefix(int port) => $"http://+:{port}/";
 
     const int AccessDenied = 5;
 
@@ -63,6 +72,20 @@ sealed class OverlayServer : IDisposable
             NeedsLanAccess = true;
             Log.Warn("The stream overlay can't listen on your network yet: Windows needs an admin OK once. Click Allow on this PC under Allow from LAN.");
             return false;
+        }
+        catch (HttpListenerException ex) when (!Lan && ex.ErrorCode == AccessDenied)
+        {
+            // Allow from LAN was on once: its reservation (http://+:port/) still holds the port.
+            listener.Close();
+            listener = new HttpListener();
+            listener.Prefixes.Add(LanPrefix(port));
+            try { listener.Start(); }
+            catch (HttpListenerException)
+            {
+                Log.Warn($"Couldn't start the stream overlay on {Url} ({ex.Message}). Another program or Windows user may have reserved that port.");
+                return false;
+            }
+            LocalOnly = true;
         }
         catch (HttpListenerException ex)
         {
@@ -103,6 +126,12 @@ sealed class OverlayServer : IDisposable
     {
         var res = ctx.Response;
         res.Headers["Cache-Control"] = "no-store";
+        if (LocalOnly && !ctx.Request.IsLocal)
+        {
+            res.StatusCode = 403;
+            res.Close();
+            return;
+        }
         var (body, type, status) = ctx.Request.Url?.AbsolutePath switch
         {
             "/" or "/index.html" => (Page.Value, "text/html; charset=utf-8", 200),
