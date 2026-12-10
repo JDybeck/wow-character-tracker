@@ -207,7 +207,7 @@ public class LiveGridTests(ITestOutputHelper output)
     {
         const int size = 100;
         var px = new byte[size * size * 4];
-        for (var y = 0; y < 40; y++) for (var x = 5; x < 45; x++) px[(y * size + x) * 4 + 3] = 255; // top left
+        for (var y = 4; y < 44; y++) for (var x = 5; x < 45; x++) px[(y * size + x) * 4 + 3] = 255; // top left
         foreach (var (x, y) in new[] { (0, 0), (99, 1), (98, 99), (60, 2) }) px[(y * size + x) * 4 + 3] = 200; // stray pixels
         var (framed, n) = GridDecoder.Frame(px, size);
         Assert.Equal(130, n);
