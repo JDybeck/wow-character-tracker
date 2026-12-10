@@ -139,21 +139,24 @@ local function pixelScale()
 end
 
 -- The picture of the character the check-in shot carries, an In game setting (portraitStyle):
--- "round", the game's round portrait (gridPortrait); "clear", see-through: the character drawn
--- twice as a 3D model, on black above and on white below, inside a magenta box, and the app works
--- out the character alone from the two (GridDecoder, same numbers), the box halfway down the
--- screen's edge on the grid's side, away from the middle of the screen, its models loaded unseen
--- (alpha 0) and out of combat only; "none", no picture (the app shows the armory's); "ask" until the
--- player picks one in the box at login (PortraitChoice.lua), and no picture meanwhile. Without the
--- setting (an older app, a game without in-game portraits) it's "round", as before.
+-- "round", the game's round portrait (gridPortrait); "clear" (128 px) or "clearhd" (192 px),
+-- see-through: the character drawn twice as a 3D model, on black above and on white below, inside a
+-- magenta box, and the app works out the character alone from the two (GridDecoder, same numbers),
+-- the box halfway down the screen's edge on the grid's side, away from the middle of the screen,
+-- its models loaded unseen (alpha 0) and out of combat only; "none", no picture (the app shows the
+-- armory's); "ask" until the player picks one in the box at login (PortraitChoice.lua), and no
+-- picture meanwhile. Without the setting (an older app, a game without in-game portraits) it's
+-- "round", as before.
+local CLEAR_SIZES = { clear = 128, clearhd = 192 }
+local CLEAR_PAD, CLEAR_WAIT = 4, 0.4
+
 function ns.portraitStyle()
   local style = ns.setting("portraitStyle")
-  if style == "clear" or style == "none" or style == "ask" then return style end
+  if CLEAR_SIZES[style] or style == "none" or style == "ask" then return style end
   return "round"
 end
 
-local CLEAR_SIZE, CLEAR_PAD, CLEAR_WAIT = 80, 4, 0.4
-local clearBox, clearModels
+local clearBox, clearModels, clearBacks
 
 local function clearFrame()
   if clearBox then return clearBox end
@@ -161,21 +164,16 @@ local function clearFrame()
   clearBox:SetFrameStrata("TOOLTIP")
   clearBox:SetFrameLevel(10000)
   clearBox:EnableMouse(false)
-  clearBox:SetSize(CLEAR_SIZE + 2 * CLEAR_PAD, 2 * CLEAR_SIZE + 3 * CLEAR_PAD)
   local backing = clearBox:CreateTexture(nil, "BACKGROUND", nil, -8)
   backing:SetColorTexture(1, 0, 1, 1)
   backing:SetAllPoints()
-  clearModels = {}
+  clearModels, clearBacks = {}, {}
   for i, shade in ipairs({ 0, 1 }) do
-    local y = -(CLEAR_PAD + (i - 1) * (CLEAR_SIZE + CLEAR_PAD))
     local bg = clearBox:CreateTexture(nil, "BACKGROUND", nil, 0)
     bg:SetColorTexture(shade, shade, shade, 1)
-    bg:SetPoint("TOPLEFT", CLEAR_PAD, y)
-    bg:SetSize(CLEAR_SIZE, CLEAR_SIZE)
+    clearBacks[i] = bg
     local ok, model = pcall(CreateFrame, "PlayerModel", nil, clearBox)
     if ok and model then
-      model:SetPoint("TOPLEFT", CLEAR_PAD, y)
-      model:SetSize(CLEAR_SIZE, CLEAR_SIZE)
       pcall(model.SetScript, model, "OnModelLoaded", function(self) self.loaded = true end)
       clearModels[i] = model
     end
@@ -184,15 +182,29 @@ local function clearFrame()
   return clearBox
 end
 
+-- The box and the two pictures at size (CLEAR_SIZES).
+local function layoutClear(size)
+  clearBox:SetSize(size + 2 * CLEAR_PAD, 2 * size + 3 * CLEAR_PAD)
+  for i = 1, 2 do
+    local y = -(CLEAR_PAD + (i - 1) * (size + CLEAR_PAD))
+    for _, part in ipairs({ clearBacks[i], clearModels[i] }) do
+      part:ClearAllPoints()
+      part:SetPoint("TOPLEFT", CLEAR_PAD, y)
+      part:SetSize(size, size)
+    end
+  end
+end
+
 local function hideClear()
   if clearBox then clearBox:Hide() end
 end
 
 -- Starts loading the two models unseen; false when they can't be (no model frames, or a fight).
-local function loadClear()
+local function loadClear(size)
   if InCombatLockdown() then return false end
   local box = clearFrame()
   if #clearModels ~= 2 then return false end
+  layoutClear(size)
   box:SetScale(pixelScale())
   box:ClearAllPoints()
   local side = corner():find("RIGHT") and "RIGHT" or "LEFT"
@@ -467,8 +479,8 @@ ns.processShots = function()
     ns.doing("data grid screenshot")
     drawGrid(item.bits)
     local style = item.portrait and ns.portraitStyle() or "none"
-    local clear = style == "clear" and loadClear()
-    local round = style == "round" or (style == "clear" and not clear)
+    local clear = CLEAR_SIZES[style] and loadClear(CLEAR_SIZES[style])
+    local round = style == "round" or (CLEAR_SIZES[style] and not clear)
     showPortrait(round)
     useGridShotSettings(clear or round)
     -- Everything is put up unseen first (alpha 0: the portrait texture, the see-through models,
@@ -561,7 +573,7 @@ function ns.sendLive(e)
   -- or "ask" until picked); the event says which, so the app doesn't cut one from an empty spot.
   if e.kind == "snapshot" or e.kind == "portrait" then
     local style = ns.portraitStyle()
-    if style == "round" or style == "clear" then batchPortrait = true end
+    if style ~= "none" and style ~= "ask" then batchPortrait = true end
   end
   scheduleBatch()
 end

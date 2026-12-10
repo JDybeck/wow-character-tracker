@@ -2354,7 +2354,7 @@ local function buildSettings(p)
         function(key)
           ns.editSettings(function(s) s.portraitStyle = key end)
           if key ~= "none" then ns.sendPortrait() end
-        end, 96)
+        end, 104)
     end
   end
 

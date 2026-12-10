@@ -128,13 +128,14 @@ public class LiveGridTests(ITestOutputHelper output)
     // off, over a noisy world. It comes back as the character alone: solid where it's drawn,
     // see-through around it, half see-through at a soft edge, and none of the magenta in it.
     [Theory]
-    [InlineData("TOPLEFT", 0, true)] // the addon takes this shot as a PNG
-    [InlineData("TOPRIGHT", 5, true)]
-    [InlineData("BOTTOMLEFT", -7, true)]
-    [InlineData("BOTTOMRIGHT", 3, false)] // a JPEG still finds it, if not as clean at the box's edges
-    public void A_see_through_portrait_comes_out_without_its_background(string corner, int off, bool asPng)
+    [InlineData("TOPLEFT", 0, true, 128)] // the addon takes this shot as a PNG
+    [InlineData("TOPRIGHT", 5, true, 192)] // See-through HD
+    [InlineData("BOTTOMLEFT", -7, true, 128)]
+    [InlineData("BOTTOMRIGHT", 3, false, 192)] // a JPEG still finds it, if not as clean at the box's edges
+    public void A_see_through_portrait_comes_out_without_its_background(string corner, int off, bool asPng, int face)
     {
-        const int width = 1920, height = 1080, face = 80, pad = 4, boxW = face + 2 * pad, boxH = 2 * face + 3 * pad;
+        const int width = 1920, height = 1080, pad = 4;
+        int boxW = face + 2 * pad, boxH = 2 * face + 3 * pad;
         var bx = corner.Contains("RIGHT") ? width - boxW : 0;
         var by = (height - boxH) / 2 + off;
         // The "character": a green disc of radius 30 in the middle, its outer 3 px half see-through.
@@ -188,6 +189,7 @@ public class LiveGridTests(ITestOutputHelper output)
     [InlineData("", true)]
     [InlineData(";pc=round", true)]
     [InlineData(";pc=clear", true)]
+    [InlineData(";pc=clearhd", true)]
     [InlineData(";pc=ask", false)]
     [InlineData(";pc=none", false)]
     public void A_check_in_says_whether_its_shot_has_a_picture(string picture, bool carries)

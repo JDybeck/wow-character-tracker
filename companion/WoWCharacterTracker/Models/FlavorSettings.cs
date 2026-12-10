@@ -215,11 +215,11 @@ class FlavorSettings
     public bool HideChatInShots { get; set; } = true; // chat made see-through while a screenshot is taken
     public bool HideUiInShots { get; set; } // the whole interface hidden for the shot, like Alt+Z
     // Games with in-game portraits: which picture of your character the app takes at login, an In game
-    // setting (the addon's ns.portraitStyle): "round" (the game's portrait), "clear" (see-through: two
-    // 3D models on black and white at the screen's edge for one frame) or "none" (the armory picture,
+    // setting (the addon's ns.portraitStyle): "round" (the game's portrait), "clear" / "clearhd"
+    // (see-through: two 3D models on black and white at the screen's edge for one frame, 128 / 192 px) or "none" (the armory picture,
     // nothing shown in game). Null until picked: the addon then asks at login (PortraitChoice.lua).
     public string? PortraitStyle { get; set; }
-    public static readonly string[] PortraitStyles = ["round", "clear", "none"];
+    public static readonly string[] PortraitStyles = ["round", "clear", "clearhd", "none"];
     public static string? PortraitStyleOrNull(string? style) => PortraitStyles.Contains(style) ? style : null;
     // Every event screenshot kept in Screenshots\WoW Character Tracker (EventShots), and the cleanup:
     // days to keep (0 = forever) and the most GB to keep (0 = no limit), oldest go first.

@@ -182,12 +182,20 @@ static class GridDecoder
     // model, on black above and on white below, inside a magenta box ClearPad wide around and between
     // them, halfway down the screen's edge on the grid's side. The two pictures give the character
     // alone (Lift), with a see-through background. Null when there's no such box.
-    const int ClearSize = 80, ClearPad = 4;
+    // Drawn at 128 ("clear") or 192 ("clearhd"): whichever box is there.
+    static readonly int[] ClearSizes = [128, 192];
+    const int ClearPad = 4;
     static byte[]? ClearPortrait(BitmapSource frame, double scale, string corner)
     {
-        if (FindClearBox(frame, scale, corner) is not { } box) return null;
-        var s = box.Width / (double)(ClearSize + 2 * ClearPad);
-        int size = (int)Math.Round(ClearSize * s), pad = (int)Math.Round(ClearPad * s), second = (int)Math.Round((2 * ClearPad + ClearSize) * s);
+        foreach (var clearSize in ClearSizes)
+            if (FindClearBox(frame, scale, corner, clearSize) is { } box) return LiftBox(frame, box, clearSize);
+        return null;
+    }
+
+    static byte[]? LiftBox(BitmapSource frame, System.Windows.Int32Rect box, int clearSize)
+    {
+        var s = box.Width / (double)(clearSize + 2 * ClearPad);
+        int size = (int)Math.Round(clearSize * s), pad = (int)Math.Round(ClearPad * s), second = (int)Math.Round((2 * ClearPad + clearSize) * s);
         if (size < 16 || box.Y + second + size > frame.PixelHeight || box.X + pad + size > frame.PixelWidth) return null;
         var onBlack = Pixels(frame, new System.Windows.Int32Rect(box.X + pad, box.Y + pad, size, size));
         var onWhite = Pixels(frame, new System.Windows.Int32Rect(box.X + pad, box.Y + second, size, size));
@@ -229,9 +237,9 @@ static class GridDecoder
     // edge around its middle. Its top and bottom are long runs across, its sides and middle long
     // runs down; the world has the odd magenta-ish pixel, never that many in a row. Null when it
     // isn't there or isn't the shape it should be.
-    static System.Windows.Int32Rect? FindClearBox(BitmapSource frame, double scale, string corner)
+    static System.Windows.Int32Rect? FindClearBox(BitmapSource frame, double scale, string corner, int clearSize)
     {
-        double expectedW = (ClearSize + 2 * ClearPad) * scale, expectedH = (2 * ClearSize + 3 * ClearPad) * scale;
+        double expectedW = (clearSize + 2 * ClearPad) * scale, expectedH = (2 * clearSize + 3 * ClearPad) * scale;
         int margin = (int)Math.Round(24 * scale), w = (int)Math.Round(expectedW) + margin, h = (int)Math.Round(expectedH) + 2 * margin;
         var x = corner.Contains("RIGHT") ? frame.PixelWidth - w : 0;
         var y = (frame.PixelHeight - h) / 2;

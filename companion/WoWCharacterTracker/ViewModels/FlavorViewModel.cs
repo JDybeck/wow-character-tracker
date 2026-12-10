@@ -288,6 +288,7 @@ sealed class FlavorViewModel : Observable
     // Which picture of your character the app takes at login (an In game setting, FlavorSettings.PortraitStyle).
     public bool PortraitRound { get => Settings.PortraitStyle == "round"; set { if (value) SetPortraitStyle("round"); } }
     public bool PortraitClear { get => Settings.PortraitStyle == "clear"; set { if (value) SetPortraitStyle("clear"); } }
+    public bool PortraitClearHd { get => Settings.PortraitStyle == "clearhd"; set { if (value) SetPortraitStyle("clearhd"); } }
     public bool PortraitArmory { get => Settings.PortraitStyle == "none"; set { if (value) SetPortraitStyle("none"); } }
     void SetPortraitStyle(string style)
     {
@@ -301,7 +302,7 @@ sealed class FlavorViewModel : Observable
     void PortraitStyleChanged()
     {
         CharacterPicture.SetArmoryOnly(Flavor, Settings.PortraitStyle == "none");
-        Raise(nameof(PortraitRound)); Raise(nameof(PortraitClear)); Raise(nameof(PortraitArmory));
+        Raise(nameof(PortraitRound)); Raise(nameof(PortraitClear)); Raise(nameof(PortraitClearHd)); Raise(nameof(PortraitArmory));
         foreach (var r in allRows) if (!r.IsTest) _ = r.LoadPictureAsync(Flavor);
         QueueAddonPortraits();
     }

@@ -429,7 +429,9 @@
               <RadioButton Style="{StaticResource DetailTab}" Content="Round" IsChecked="{Binding PortraitRound}" Margin="0,0,6,0" GroupName="PortraitStyle"
                            ToolTip="The game's round portrait, from a screenshot at login (a small one shows at the top of the screen for one frame)"/>
               <RadioButton Style="{StaticResource DetailTab}" Content="See-through" IsChecked="{Binding PortraitClear}" Margin="0,0,6,0" GroupName="PortraitStyle"
-                           ToolTip="Just your character with no background (two small ones show at the side of the screen for one frame at login, out of combat)"/>
+                           ToolTip="Just your character with no background, drawn at 128 px (two show at the side of the screen for one frame at login, out of combat)"/>
+              <RadioButton Style="{StaticResource DetailTab}" Content="See-through HD" IsChecked="{Binding PortraitClearHd}" Margin="0,0,6,0" GroupName="PortraitStyle"
+                           ToolTip="The same, sharper: drawn at 192 px, so the two at the side of the screen are bigger for that one frame"/>
               <RadioButton Style="{StaticResource DetailTab}" Content="Armory" IsChecked="{Binding PortraitArmory}" GroupName="PortraitStyle"
                            ToolTip="Blizzard's armory picture: nothing shows in game, but it can be days old and new characters may have none"/>
             </StackPanel>

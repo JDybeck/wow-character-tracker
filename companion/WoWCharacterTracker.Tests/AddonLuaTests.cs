@@ -1121,6 +1121,7 @@ public class AddonLuaTests
     [InlineData("round", false)]
     [InlineData("clear", false)]
     [InlineData("clear", true)]
+    [InlineData("clearhd", false)]
     [InlineData("none", false)]
     [InlineData("ask", false)]
     public void A_grid_shows_for_the_captured_frame_only(string style, bool fightStarts)
@@ -1150,7 +1151,7 @@ public class AddonLuaTests
         script.DoString("wait(3.5)");
         bool GridShown() => script.DoString("return frames[1].shown and frames[1].alpha == 1").Boolean;
         Assert.False(GridShown()); // put up unseen
-        if (style == "clear")
+        if (style.StartsWith("clear", StringComparison.Ordinal))
         {
             script.DoString("frame() frame()");
             Assert.Equal(0, script.Globals.Get("shots").Number); // the models load, unseen
@@ -1164,7 +1165,7 @@ public class AddonLuaTests
         Assert.True(GridShown());
         script.DoString("frame()");
         Assert.False(GridShown()); // gone the next frame, the game hasn't even answered yet
-        var round = style == "round" || (style == "clear" && fightStarts);
+        var round = style == "round" || (style.StartsWith("clear", StringComparison.Ordinal) && fightStarts);
         Assert.Equal(round ? 1 : 0, script.Globals.Get("portraitTex").Number);
     }
 

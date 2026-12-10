@@ -11,6 +11,7 @@ local C = ui.COLOR
 ns.PORTRAIT_STYLES = {
   { "round", "Round", "The game's round portrait. A small one shows at the top of the screen for one frame at login." },
   { "clear", "See-through", "Just your character, no background. Two small ones show at the side of the screen for one frame at login." },
+  { "clearhd", "See-through HD", "The same, sharper. Two bigger ones show at the side of the screen for one frame at login." },
   { "none", "Armory", "Blizzard's armory picture. Nothing shows in game, but it can be days old and new characters may have none." },
 }
 
@@ -24,12 +25,12 @@ local function pick(style)
   if style ~= "none" and ns.sendPortrait then ns.sendPortrait() end
 end
 
-local CARD_W, PREVIEW = 150, 64
+local CARD_W, PREVIEW = 140, 64
 
 local function buildBox()
   if box then return box end
   box = CreateFrame("Frame", nil, UIParent)
-  box:SetSize(3 * CARD_W + 4 * 10, 236)
+  box:SetSize(#ns.PORTRAIT_STYLES * (CARD_W + 10) + 10, 236)
   box:SetFrameStrata("DIALOG")
   box:SetClampedToScreen(true)
   box:EnableMouse(true)
@@ -56,7 +57,7 @@ local function buildBox()
     if style[1] == "round" then
       spot.tex = spot:CreateTexture(nil, "ARTWORK")
       spot.tex:SetAllPoints()
-    elseif style[1] == "clear" then
+    elseif style[1] == "clear" or style[1] == "clearhd" then
       local ok, model = pcall(CreateFrame, "PlayerModel", nil, spot)
       if ok and model then
         model:SetAllPoints()
