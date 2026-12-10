@@ -216,11 +216,16 @@ static class GridDecoder
     const double FrameRoom = 0.3, FrameTop = 0.12;
     internal static (byte[] Pixels, int Size) Frame(byte[] px, int size)
     {
-        int left = size, right = -1, top = size;
+        // Where it's drawn: rows and columns with a fair few solid pixels, so the odd stray one (a
+        // JPEG's ringing at the box's edge) doesn't count.
+        var rows = new int[size];
+        var cols = new int[size];
         for (var y = 0; y < size; y++)
             for (var x = 0; x < size; x++)
-                if (px[(y * size + x) * 4 + 3] > 40) { left = Math.Min(left, x); right = Math.Max(right, x); top = Math.Min(top, y); }
-        if (right < 0) return (px, size);
+                if (px[(y * size + x) * 4 + 3] > 128) { rows[y]++; cols[x]++; }
+        var least = Math.Max(2, size / 40);
+        int left = Array.FindIndex(cols, c => c >= least), right = Array.FindLastIndex(cols, c => c >= least), top = Array.FindIndex(rows, r => r >= least);
+        if (left < 0 || top < 0) return (px, size);
         var n = (int)Math.Round(size * (1 + FrameRoom));
         int dx = (int)Math.Round(n / 2.0 - (left + right + 1) / 2.0), dy = (int)Math.Round(n * FrameTop) - top;
         var outPx = new byte[n * n * 4];
