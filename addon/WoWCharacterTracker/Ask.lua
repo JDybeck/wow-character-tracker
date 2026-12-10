@@ -105,11 +105,11 @@ local function buildBox()
   box.both:SetText("Both")
   box.guild = button(64, false, true)
   box.discord = button(64, true, false)
-  -- Bottom left, away from Post, so it isn't hit by accident.
+  -- Next to Skip, both "no" answers on the right; Post is alone on the left.
   box.stop = CreateFrame("Button", nil, box, "UIPanelButtonTemplate")
   box.stop:SetSize(92, 22)
   box.stop:SetText("Stop asking")
-  box.stop:SetPoint("BOTTOMLEFT", box, "BOTTOMLEFT", 8, 7)
+  box.stop:SetPoint("RIGHT", box.skip, "LEFT", -6, 0)
   box.stop:SetScript("OnClick", function() ns.stopAsking() end)
   box:Hide()
   return box
@@ -142,10 +142,13 @@ local function fill(entry)
   f.both:Hide()
   f.guild:Hide()
   f.discord:Hide()
-  local anchor = f.skip
-  for _, b in ipairs(shown) do
+  -- The yes buttons from the left edge: Post, or Discord, Guild and Both.
+  local anchor
+  for i = #shown, 1, -1 do
+    local b = shown[i]
     b:ClearAllPoints()
-    b:SetPoint("RIGHT", anchor, "LEFT", -6, 0)
+    if anchor then b:SetPoint("LEFT", anchor, "RIGHT", 6, 0)
+    else b:SetPoint("BOTTOMLEFT", f, "BOTTOMLEFT", 8, 7) end
     b:Show()
     anchor = b
   end
