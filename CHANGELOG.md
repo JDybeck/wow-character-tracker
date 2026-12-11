@@ -2,6 +2,12 @@
 
 The app shows the notes for a new version when it finds an update, and the newest three under **What's new**. Each release takes its notes from its section here. A section has an optional intro, then `### New` for features and `### Fixes and tweaks` for the rest, leave out the one that's empty.
 
+## v0.47.4
+
+### Fixes and tweaks
+
+- **The stream overlay starts again after you turn Allow from LAN off.** Windows kept the address it reserved for LAN, and that made the overlay refuse to start on `localhost` (OBS showed "connection refused"). It now starts anyway, and still only answers this PC.
+
 ## v0.47.3
 
 Update the addon with the app (it does this by itself), then restart the game once (a /reload isn't enough this time: the addon has a new file).
