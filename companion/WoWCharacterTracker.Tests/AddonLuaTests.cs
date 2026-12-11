@@ -1184,7 +1184,7 @@ public class AddonLuaTests
         ns["characterInfo"] = script.DoString("return function() return { guid = 'Player-1-ABC', level = 12 } end");
         ns["playedNow"] = script.DoString("return function() return 5000 end");
         script.Call(ns.Get("sendPortrait"));
-        script.DoString("for i = 1, 150 do if shots > 0 then break end frame(0.016) end"); // frames only: no timer ran
+        script.DoString("for i = 1, 300 do if shots > 0 then break end frame(0.016) end"); // frames only (past CLEAR_WAIT): no timer ran
         Assert.Equal(sent ? 1 : 0, script.Globals.Get("shots").Number); // no batching wait
         script.Call(ns.Get("onScreenshotEvent"), true);
 

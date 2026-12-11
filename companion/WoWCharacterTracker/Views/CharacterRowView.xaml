@@ -24,12 +24,14 @@
                     <Ellipse Fill="{Binding ClassSoftBrush}" Stroke="{StaticResource Glint}"/>
                     <TextBlock Text="{Binding Initial}" Foreground="{Binding ClassTextBrush}" FontSize="{StaticResource FontHeading}" FontWeight="Bold"
                                HorizontalAlignment="Center" VerticalAlignment="Center"/>
-                    <Image Source="{Binding PictureUrl, Converter={StaticResource WebImage}}" Stretch="UniformToFill">
+                    <Image Source="{Binding PictureUrl, Converter={StaticResource WebImage}}" Stretch="UniformToFill" Visibility="{Binding PictureWhole, Converter={StaticResource Hidden}}">
                       <Image.Clip>
                         <EllipseGeometry Center="21,21" RadiusX="21" RadiusY="21"/>
                       </Image.Clip>
                     </Image>
                     <Ellipse Stroke="{Binding ClassBrush}" StrokeThickness="1.5" Opacity="0.7"/>
+                    <!-- A see-through picture (the character alone) whole, over the ring: not cut to the circle. -->
+                    <Image Source="{Binding PictureUrl, Converter={StaticResource WebImage}}" Stretch="Uniform" Visibility="{Binding PictureWhole, Converter={StaticResource Visible}}"/>
                     <!-- The faction crest as a small badge on the portrait's lower right, ringed in the row color. -->
                     <Grid Width="18" Height="18" Margin="0,0,-5,-3" HorizontalAlignment="Right" VerticalAlignment="Bottom" ToolTip="{Binding Faction}"
                           Visibility="{Binding FactionCrestUrl, Converter={StaticResource VisibleIfSet}}">

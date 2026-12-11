@@ -61,12 +61,14 @@
                   <Grid DataContext="{Binding Character}" Visibility="{Binding DataContext.ShowsPortrait, RelativeSource={RelativeSource AncestorType=DockPanel}, Converter={StaticResource Visible}}">
                     <Ellipse Fill="{Binding ClassSoftBrush}" Stroke="{StaticResource Glint}"/>
                     <TextBlock Text="{Binding Initial}" Foreground="{Binding ClassTextBrush}" FontSize="{StaticResource FontBody}" FontWeight="Bold" HorizontalAlignment="Center" VerticalAlignment="Center"/>
-                    <Image Source="{Binding PictureUrl, Converter={StaticResource WebImage}}" Stretch="UniformToFill">
+                    <Image Source="{Binding PictureUrl, Converter={StaticResource WebImage}}" Stretch="UniformToFill" Visibility="{Binding PictureWhole, Converter={StaticResource Hidden}}">
                       <Image.Clip>
                         <EllipseGeometry Center="17,17" RadiusX="17" RadiusY="17"/>
                       </Image.Clip>
                     </Image>
                     <Ellipse Stroke="{Binding ClassBrush}" StrokeThickness="1.5"/>
+                    <!-- A see-through picture (the character alone) whole, over the ring: not cut to the circle. -->
+                    <Image Source="{Binding PictureUrl, Converter={StaticResource WebImage}}" Stretch="Uniform" Visibility="{Binding PictureWhole, Converter={StaticResource Visible}}"/>
                   </Grid>
                   <!-- Loot, mounts, the weekly satchel: the item's icon, else the kind's glyph. -->
                   <Grid DataContext="{Binding Row}" ui:ItemTip.Info="{Binding Info}"
@@ -227,12 +229,14 @@
             <Grid DockPanel.Dock="Left" Width="76" Height="76" Margin="0,0,16,0">
               <Ellipse Fill="{Binding ClassSoftBrush}" Stroke="{StaticResource Glint}"/>
               <TextBlock Text="{Binding Initial}" Foreground="{Binding ClassTextBrush}" FontSize="{StaticResource FontDisplay}" FontWeight="Bold" HorizontalAlignment="Center" VerticalAlignment="Center"/>
-              <Image Source="{Binding PictureUrl, Converter={StaticResource WebImage}}" Stretch="UniformToFill">
+              <Image Source="{Binding PictureUrl, Converter={StaticResource WebImage}}" Stretch="UniformToFill" Visibility="{Binding PictureWhole, Converter={StaticResource Hidden}}">
                 <Image.Clip>
                   <EllipseGeometry Center="38,38" RadiusX="38" RadiusY="38"/>
                 </Image.Clip>
               </Image>
               <Ellipse Stroke="{Binding ClassBrush}" StrokeThickness="2"/>
+              <!-- A see-through picture (the character alone) whole, over the ring: not cut to the circle. -->
+              <Image Source="{Binding PictureUrl, Converter={StaticResource WebImage}}" Stretch="Uniform" VerticalAlignment="Bottom" Margin="-4,-10,-4,0" Visibility="{Binding PictureWhole, Converter={StaticResource Visible}}"/>
             </Grid>
             <StackPanel VerticalAlignment="Center">
               <TextBlock Text="{Binding FullName}" Foreground="{Binding ClassTextBrush}" FontSize="{StaticResource FontDisplay}" FontWeight="SemiBold" TextTrimming="CharacterEllipsis"/>
@@ -374,12 +378,14 @@
                     <Grid DockPanel.Dock="Left" Width="34" Height="34" Margin="0,0,12,0">
                       <Ellipse Fill="{Binding ClassSoftBrush}" Stroke="{StaticResource Glint}"/>
                       <TextBlock Text="{Binding Initial}" Foreground="{Binding ClassTextBrush}" FontSize="{StaticResource FontBody}" FontWeight="Bold" HorizontalAlignment="Center" VerticalAlignment="Center"/>
-                      <Image Source="{Binding PictureUrl, Converter={StaticResource WebImage}}" Stretch="UniformToFill">
+                      <Image Source="{Binding PictureUrl, Converter={StaticResource WebImage}}" Stretch="UniformToFill" Visibility="{Binding PictureWhole, Converter={StaticResource Hidden}}">
                         <Image.Clip>
                           <EllipseGeometry Center="17,17" RadiusX="17" RadiusY="17"/>
                         </Image.Clip>
                       </Image>
                       <Ellipse Stroke="{Binding ClassBrush}" StrokeThickness="1.5"/>
+                      <!-- A see-through picture (the character alone) whole, over the ring: not cut to the circle. -->
+                      <Image Source="{Binding PictureUrl, Converter={StaticResource WebImage}}" Stretch="Uniform" Visibility="{Binding PictureWhole, Converter={StaticResource Visible}}"/>
                     </Grid>
                     <StackPanel DockPanel.Dock="Right" VerticalAlignment="Center" HorizontalAlignment="Right" Margin="8,0,0,0">
                       <TextBlock Text="{Binding FriendName}" FontSize="{StaticResource FontSmall}" Foreground="{StaticResource TextSoft}" HorizontalAlignment="Right"/>
