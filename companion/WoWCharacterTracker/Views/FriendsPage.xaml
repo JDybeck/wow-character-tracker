@@ -207,8 +207,9 @@
                     <Setter.Value>
                       <ControlTemplate TargetType="GroupItem">
                         <StackPanel>
-                          <ContentPresenter/>
-                          <ItemsPresenter Visibility="{Binding Items[0].FriendOpen, Converter={StaticResource Visible}}"/>
+                          <!-- PART_Header: the virtualizing panel measures the header by this name (pixel scrolling) -->
+                          <ContentPresenter x:Name="PART_Header"/>
+                          <ItemsPresenter x:Name="ItemsPresenter" Visibility="{Binding Items[0].FriendOpen, Converter={StaticResource Visible}}"/>
                         </StackPanel>
                       </ControlTemplate>
                     </Setter.Value>

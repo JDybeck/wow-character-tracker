@@ -121,9 +121,11 @@ sealed class FriendsViewModel : Observable
     // A friend's header clicked: their characters fold away or come back, remembered.
     void FoldFriend(string tag, bool open)
     {
-        if (open ? !config.FoldedFriends.Remove(tag) : !config.FoldedFriends.Add(tag)) return;
+        // Config is shared by every game's Friends page: their rows follow it even when it already
+        // held this state (another page folded the same friend), and only a change is saved.
+        var changed = open ? config.FoldedFriends.Remove(tag) : config.FoldedFriends.Add(tag);
         foreach (var r in allRows.Where(r => r.FriendTag == tag)) r.SetFriendOpen(open, o => FoldFriend(tag, o));
-        save();
+        if (changed) save();
     }
 
     void ShowRows()
