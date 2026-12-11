@@ -2,11 +2,32 @@
 
 The app shows the notes for a new version when it finds an update, and the newest three under **What's new**. Each release takes its notes from its section here. A section has an optional intro, then `### New` for features and `### Fixes and tweaks` for the rest, leave out the one that's empty.
 
-## v0.47.4
+## v0.48.0
+
+Update the addon with the app (it does this by itself) and /reload in game.
+
+### New
+
+- **See-through pictures shown whole.** With See-through or See-through HD, your character is shown bigger and without the ring, in the app and in the addon window, with slightly rounded corners.
+- **New picture: every login, daily, weekly or monthly.** Per character, in the addon's Settings and in the picture box at first login. A character the app has no picture of still gets one.
+- **Take a new picture whenever you like** with `/wct picture` or the **Take a new picture now** button in the addon's Settings.
+- **Fold a friend's characters** on the Friends page by clicking the friend's header. The app remembers who's folded.
+- **Stream overlay at max level.** A new **At max level** choice picks what the card's right column shows once a character is capped: Adventures (dungeons, bosses, epics, mounts and more), Road to max, Level times or Nothing.
 
 ### Fixes and tweaks
 
-- **The stream overlay starts again after you turn Allow from LAN off.** Windows kept the address it reserved for LAN, and that made the overlay refuse to start on `localhost` (OBS showed "connection refused"). It now starts anyway, and still only answers this PC.
+- **The stream overlay starts again after you turn Allow from LAN off.** Windows kept the address it reserved for LAN, and that made the overlay refuse to start on `localhost`. It now starts anyway, and still only answers this PC.
+- **A kept see-through picture isn't replaced by a round one** when the models didn't load in time or a fight started. The see-through picture is tried again a little later.
+- **The first picture after starting the game no longer comes out empty**, and a picture right after the barbershop waits until your new look is drawn.
+- **Armory pictures are kept for 2 days** instead of being fetched at every start. **Sync now** fetches them again.
+- **Characters rows** no longer have the faction-colored bar on their edge.
+- **Settings no longer reset after the first restart** for a new game (a ticked boss Ask or the PvP-death screenshot choices).
+- **Calendar times after a clock change** are no longer an hour off.
+- **A failed login picture is tried again**, with the check-in or on its own.
+- **A weekly satchel without a valuable** no longer swallows its items' loot posts, and a lockbox opened right after it stays separate.
+- **A locked addon file** no longer leaves the app stuck on "Looking for the game...". It says it couldn't update the addon and offers Retry.
+- **Raid resets** from the in-game calendar are saved again.
+- Smaller fixes: pictures only reload when the picture style changes, a slower old picture never replaces a newer one, and "Show screenshot" says so when the file is gone.
 
 ## v0.47.3
 
