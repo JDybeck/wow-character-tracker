@@ -98,7 +98,7 @@ Each game has its own look, and under Settings you can pick a color theme per ga
 
 ### Followed items
 
-**Followed** (on the Items tab, the switch at the right) is your own wish list or BiS list, kept per game. Search by name (it asks Wowhead as you type), or paste an item's Wowhead address or id, and click **Follow**. On Forever the search also shows Classic's items, since Wowhead's Forever database isn't complete yet. Wowhead's search gives about ten results of all kinds, so be specific. The list is sorted into **Weapons**, **Armor**, **Jewelry and trinkets**, **Mounts** and **Other**.
+**Followed** (on the Characters tab, the switch at the right) is your own wish list or BiS list, kept per game. Search by name (it asks Wowhead as you type), or paste an item's Wowhead address or id, and click **Follow**. On Forever the search also shows Classic's items, since Wowhead's Forever database isn't complete yet. Wowhead's search gives about ten results of all kinds, so be specific. The list is sorted into **Weapons**, **Armor**, **Jewelry and trinkets**, **Mounts** and **Other**.
 
 On Forever you can also switch on ready-made lists (both off by default): **Exceedingly rare and fun items** has famous drops and fun finds like Deathcharger's Reins, Teebu's Blazing Longsword and Baby Crocolisk, and **Leveling legends** has the items people remember from leveling, like Cruel Barb, Ravager and the Whirlwind Axe. Legendary gear isn't on them, since that's always posted. Legendary materials that can't be worn, like Elementium Bar, aren't posted unless you follow them.
 
@@ -166,7 +166,7 @@ It all goes through Battle.net while you're both online: the character you're on
 
 ![Home: the last played character with today's numbers, and the recent moments with Share](images/home.png)
 
-The window has seven tabs, **Home**, **Characters**, **Items**, **Friends**, **Professions**, **Stats** and **Sharing**, a search box, the **?** menu and the gear (Settings) at the top, and the rail at the right edge.
+The window has six tabs, **Home**, **Characters** (with **Items** and **Followed** in its switch at the right), **Friends**, **Professions**, **Stats** and **Sharing**, a search box, the **?** menu and the gear (Settings) at the top, and the rail at the right edge.
 
 The search box at the top finds your characters (by name, class, race, realm or guild), your friends' characters, items your characters carry and the app's settings and pages, all in a list under the box. Click a result or use the arrow keys and Enter: a character opens with its details, a setting opens the page it's on, and **Search all items** opens the Items page with the search done. Items show in the list once their names are loaded (after you've opened Items or a character's gear). Esc clears it.
 
@@ -183,7 +183,7 @@ The search box at the top finds your characters (by name, class, race, realm or 
   - **Leveling**: average, fastest and slowest level, the total leveling time (your /played from the first timed level to the last ding, with the levels it covers, like "from level 30 to 60" when the addon came along later; levels the addon missed in between still count, time at max level doesn't; a friend's is their timed levels added up), a chart of your level times, how your item level and professions grew, your duel record, and the level history. On Forever also the played time left to max level at your recent pace. It counts that later levels need more XP, and that monsters give more XP too. Hover a bar in the chart for that level's time, with your other characters' and your friends' times on the same level under it, fastest first.
   - **Highlights**: every highlight the character has, newest first, each with **Post** to send it to Discord. A friend's character has this tab too, with what they share.
   - **Notes**: a notepad for anything you want to keep track of (gear to farm, quests, plans). It's the same note as the note box in game, and the newest edit wins on either side.
-- **Items** (its own tab, with **All items** and **Followed** at the right of the tab row): everything your characters carry (worn, bags and bank) in one list per server, with icons. Search by name to see who has what and where (the search box at the top of the window gets you here from any page). Click **Equipped**, **Bags** or **Bank** to show only that place, click it again to leave that place out instead (it turns red and crossed out), and once more for everything. Or show only one type (gear, consumables, trade goods, quest items). Hover an item for its tooltip, colored like in game. Each server shows when and where every character was last saved, since items only update on `/reload` or logout.
+- **Items** (on the Characters tab: pick **Items** in the **Characters / Items / Followed** switch at the right of the tab row): everything your characters carry (worn, bags and bank) in one list per server, with icons. Search by name to see who has what and where (the search box at the top of the window gets you here from any page). Click **Equipped**, **Bags** or **Bank** to show only that place, click it again to leave that place out instead (it turns red and crossed out), and once more for everything. Or show only one type (gear, consumables, trade goods, quest items). Hover an item for its tooltip, colored like in game. Each server shows when and where every character was last saved, since items only update on `/reload` or logout.
 
   ![The Items page: every item with who has it and where, with place and type chips](images/items.png)
 
@@ -332,7 +332,7 @@ Not built yet, roughly in order:
 - Battlegrounds count when the game says who won (arenas and draws don't). Wins can be posted to Discord, losses are only tracked and shown.
 - Bags and gear reach the app on `/reload` or logout (they're too much for the live channel). The bank only updates when you open it in game.
 - Set bonuses are read from the game's own tooltips, so catalysted pieces and others that count for a set are counted the way the game counts them. The game doesn't say how many pieces an active bonus needed, so that number comes from Wowhead's tooltip of a piece you wear. For a set Wowhead doesn't list yet, active bonuses show a ✓ instead of "(2)". Sets and effects aren't read in combat; they update on the next bag or gear change after it.
-- Clicking the page tab you're on (Characters, Items...) starts that page over: the open character closes, filters and search reset, and it scrolls to the top.
+- Clicking the page tab you're on (Home, Characters...) starts that page over: the open character closes, filters and search reset, and it scrolls to the top.
 - Rating and profession milestones start counting from the first time the addon sees your rating or skill, so what you already had isn't posted.
 - During a boss fight the game hides chat text from addons, so loot from the fight itself isn't seen. The kill is.
 - A death's killer comes from the game's death recap. When that's empty the post goes out without a name.
