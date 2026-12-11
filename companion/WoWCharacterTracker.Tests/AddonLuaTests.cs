@@ -1159,7 +1159,8 @@ public class AddonLuaTests
             if (fightStarts) script.DoString("inCombat = true frame()");
             else script.DoString("for _, m in ipairs(models) do m.OnModelLoaded(m) end");
         }
-        for (var i = 0; i < 5 && script.Globals.Get("shots").Number == 0; i++) script.DoString("frame()");
+        // A few frames; a see-through shot waits CLEAR_SETTLE (0.5 s) after the models say loaded.
+        for (var i = 0; i < 60 && script.Globals.Get("shots").Number == 0; i++) script.DoString("frame()");
         Assert.Equal(1, script.Globals.Get("shots").Number);
         Assert.Equal(1, script.Globals.Get("shotAlpha").Number); // seen in the captured frame
         Assert.True(GridShown());
@@ -1170,14 +1171,15 @@ public class AddonLuaTests
     }
 
     // The picture goes right after the loading screen, on its own and right away (not after the
-    // usual few seconds of batching), and the check-in 15 s later then carries none. With no style
-    // picked yet, or Armory, nothing is sent.
+    // usual few seconds of batching), and the check-in 15 s later then carries none, except with a
+    // see-through style: that one can come out empty at the first login of a game session, so the
+    // check-in carries it again. With no style picked yet, or Armory, nothing is sent.
     [Theory]
     [InlineData("clearhd", true)]
     [InlineData("round", true)]
     [InlineData("ask", false)]
     [InlineData("none", false)]
-    public void The_picture_goes_right_after_login_and_the_check_in_carries_none(string style, bool sent)
+    public void The_picture_goes_right_after_login(string style, bool sent)
     {
         var (script, ns) = LiveScript();
         script.DoString($"WoWCharacterTrackerSettings.portraitStyle = '{style}'");
@@ -1191,7 +1193,8 @@ public class AddonLuaTests
         script.DoString("snap = { kind = 'snapshot', id = 'snap', guid = 'Player-1-ABC' }");
         script.DoString("wait(1)");
         script.Call(ns.Get("sendLive"), script.Globals.Get("snap"));
-        Assert.Equal(sent ? "none" : style, script.DoString("return snap.picture").String);
+        var again = style.StartsWith("clear", StringComparison.Ordinal);
+        Assert.Equal(sent && !again ? "none" : style, script.DoString("return snap.picture").String);
     }
 
     // The check-in's portrait is the app's picture until the next login, so a new look mid-session
