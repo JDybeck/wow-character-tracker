@@ -75,7 +75,10 @@ static class CharacterArt
     }
 
     // A see-through picture (the character alone) has see-through spots inside its circle; the game's
-    // round portrait is solid there (its corners only are cut off). Null when it can't be read.
+    // round portrait is solid there (its corners only are cut off). And the app frames a see-through
+    // character with clear room above its head (GridDecoder.Frame), so its top band is nearly all clear:
+    // a round crop of the game world with a few stray clear specks in it isn't see-through, and so
+    // never blocks a new picture (KeepSeeThrough). Null when it can't be read.
     internal static bool? IsSeeThrough(byte[] png)
     {
         try
@@ -91,7 +94,13 @@ static class CharacterArt
             for (var y = 0; y < h; y++)
                 for (var x = 0; x < w; x++)
                     if (Math.Pow(x + 0.5 - cx, 2) + Math.Pow(y + 0.5 - cy, 2) <= r * r && px[(y * w + x) * 4 + 3] < 128) clear++;
-            return clear > w * h / 50; // more than 2% of the picture
+            if (clear <= w * h / 50) return false; // 2% of the picture or less
+            // The top band (6% of the rows, the middle half across): at least 90% clear.
+            int band = Math.Max(1, (int)(h * 0.06)), x0 = w / 4, x1 = w - w / 4, bandClear = 0;
+            for (var y = 0; y < band; y++)
+                for (var x = x0; x < x1; x++)
+                    if (px[(y * w + x) * 4 + 3] < 128) bandClear++;
+            return bandClear * 10 >= band * (x1 - x0) * 9;
         }
         catch (Exception ex) when (ex is NotSupportedException or ArgumentException or InvalidOperationException or FileFormatException or IOException) { return null; }
     }

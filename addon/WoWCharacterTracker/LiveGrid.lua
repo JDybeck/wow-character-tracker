@@ -474,8 +474,10 @@ ns.processShots = function()
   shotItem = item
   shotBusy = true
   item.inCombat = InCombatLockdown() and true or nil
-  -- Never wait forever on a screenshot event that doesn't come (that counts as failed).
-  C_Timer.After(5 + (item.delay or 0) + (item.portrait and CLEAR_WAIT or 0), function() if shotItem == item then ns.shotDone(false) end end)
+  -- Never wait forever on a screenshot event that doesn't come (that counts as failed). A see-through
+  -- portrait may wait CLEAR_WAIT for its models first; the round one doesn't wait.
+  local clearWait = item.portrait and CLEAR_SIZES[ns.portraitStyle()] and CLEAR_WAIT or 0
+  C_Timer.After(5 + (item.delay or 0) + clearWait, function() if shotItem == item then ns.shotDone(false) end end)
 
   if item.bits then
     ns.doing("data grid screenshot")

@@ -80,6 +80,8 @@ public class AddonPortraitsTests
         AddonPortraits.RoundOff(round, 64);
         Assert.False(CharacterArt.IsSeeThrough(Png((x, y) => round[(y * 64 + x) * 4 + 3])));
         Assert.False(CharacterArt.IsSeeThrough(Png((_, _) => 255))); // an old square one
+        // A round crop of the game world with stray clear specks all over (about 6% inside the circle): not see-through.
+        Assert.False(CharacterArt.IsSeeThrough(Png((x, y) => (byte)((y * 64 + x) % 17 == 0 ? 0 : round[(y * 64 + x) * 4 + 3]))));
         Assert.True(CharacterArt.IsSeeThrough(Png((x, y) => (byte)(x > 20 && x < 44 && y > 10 ? 255 : 0)))); // a bust
         Assert.Null(CharacterArt.IsSeeThrough([1, 2, 3]));
     }
