@@ -27,10 +27,34 @@ static class ImageCache
     // portrait changes.
     static readonly ConcurrentDictionary<string, Task<BitmapSource?>> Portraits = new(StringComparer.OrdinalIgnoreCase);
     static readonly string[] KeptHosts = ["wow.zamimg.com", "warcraft.wiki.gg"];
+    // When an armory picture was loaded into memory (Get drops it again after RefreshAfter).
+    static readonly ConcurrentDictionary<string, DateTime> LoadedAt = new();
+
+    static void Drop(string url)
+    {
+        Shown.Remove(url);
+        Loads.TryRemove(url, out _);
+        LoadedAt.TryRemove(url, out _);
+    }
+
+    // Sync now: every kept armory picture is dropped, from disk and memory,
+    // so the next look downloads it again. UI thread (Shown).
+    public static void RefreshArmory()
+    {
+        foreach (var url in Shown.Keys.Concat(Loads.Keys).Where(IsRefreshed).Distinct().ToList()) Drop(url);
+        try { if (Directory.Exists(ArmoryDir)) Directory.Delete(ArmoryDir, recursive: true); }
+        catch (Exception ex) when (ex is IOException or UnauthorizedAccessException) { } // a file in use stays
+    }
+
+    // Armory pictures change at their address when Blizzard renders the character again (a friend's,
+    // or yours without an in-game one): kept on disk too, so an app start doesn't download them all,
+    // and fetched again once they're RefreshAfter old (the author's pick: every two days).
+    static readonly string[] RefreshedHosts = ["render.worldofwarcraft.com"];
+    static readonly TimeSpan RefreshAfter = TimeSpan.FromDays(2);
     static readonly TimeSpan Timeout = TimeSpan.FromSeconds(15);
-    // Portraits are shown 76 px wide at most (the Home card): decoded at most this wide, enough for 200%
-    // display scaling, so a big one doesn't sit in memory at full size.
-    const int PortraitPixels = 160;
+    // Portraits are shown 110 px wide at most (a see-through one on the Home card): decoded at most this
+    // wide, enough for 200% display scaling, so a big one doesn't sit in memory at full size.
+    const int PortraitPixels = 240;
 
     static bool IsWeb(string source) => source.StartsWith("http", StringComparison.OrdinalIgnoreCase);
 
@@ -42,6 +66,8 @@ static class ImageCache
         // A file is read and decoded by us, never through UriSource: WPF keeps its own cache of
         // pictures by address, so a rewritten portrait would keep showing the old face until restart.
         if (!IsWeb(source)) return Show(Portrait(source));
+        // An armory picture in memory goes stale like its file: the app can run for days in the tray.
+        if (LoadedAt.TryGetValue(source, out var at) && DateTime.UtcNow - at >= RefreshAfter) Drop(source);
         if (Shown.TryGetValue(source, out var cached)) return cached;
         if (Loads.TryGetValue(source, out var loaded) && loaded.IsCompletedSuccessfully && loaded.Result is { } done)
             return Shown[source] = done;
@@ -146,14 +172,30 @@ static class ImageCache
         {
             if (!IsWeb(source)) return File.Exists(source) ? Decode(await File.ReadAllBytesAsync(source).ConfigureAwait(false)) : null;
             var kept = KeptFile(source);
-            if (kept is not null && File.Exists(kept))
+            if (kept is not null && File.Exists(kept) && IsFresh(source, kept))
             {
-                try { return Decode(await File.ReadAllBytesAsync(kept).ConfigureAwait(false)); }
+                try
+                {
+                    var fromDisk = Decode(await File.ReadAllBytesAsync(kept).ConfigureAwait(false));
+                    // It goes stale in memory when its file would have: from the file's own time.
+                    if (IsRefreshed(source)) LoadedAt[source] = File.GetLastWriteTimeUtc(kept);
+                    return fromDisk;
+                }
                 catch (Exception ex) when (IsBadPicture(ex)) { Files.TryDelete(kept); }
             }
-            var bytes = await Web.GetBytesAsync(source, Timeout).ConfigureAwait(false);
+            byte[] bytes;
+            try { bytes = await Web.GetBytesAsync(source, Timeout).ConfigureAwait(false); }
+            catch (Exception ex) when (ex is HttpRequestException or TaskCanceledException && kept is not null && File.Exists(kept))
+            {
+                // Offline or the armory is slow: the old copy until the next try (Get's next look
+                // after RefreshAfter, counted from now, not from the old file).
+                var old = Decode(await File.ReadAllBytesAsync(kept).ConfigureAwait(false));
+                if (IsRefreshed(source)) LoadedAt[source] = DateTime.UtcNow;
+                return old;
+            }
             var img = Decode(bytes);
             if (kept is not null) Save(kept, bytes);
+            if (IsRefreshed(source)) LoadedAt[source] = DateTime.UtcNow;
             return img;
         }
         catch (Exception ex) when (ex is HttpRequestException or TaskCanceledException or IOException
@@ -165,15 +207,25 @@ static class ImageCache
 
     // Where pictures are kept on disk (the Data page's Clear caches empties it; shown ones stay in memory).
     public static string KeptDir => Path.Combine(ConfigStore.Dir, "images");
+    static string ArmoryDir => Path.Combine(KeptDir, "armory");
 
-    static bool IsKept(string url) => Uri.TryCreate(url, UriKind.Absolute, out var uri) && KeptHosts.Contains(uri.Host, StringComparer.OrdinalIgnoreCase);
+    static bool IsKept(string url) => Uri.TryCreate(url, UriKind.Absolute, out var uri)
+        && (KeptHosts.Contains(uri.Host, StringComparer.OrdinalIgnoreCase) || RefreshedHosts.Contains(uri.Host, StringComparer.OrdinalIgnoreCase));
+
+    static bool IsRefreshed(string url) => Uri.TryCreate(url, UriKind.Absolute, out var uri) && RefreshedHosts.Contains(uri.Host, StringComparer.OrdinalIgnoreCase);
+
+    // A kept picture is fresh forever, an armory one for RefreshAfter.
+    static bool IsFresh(string url, string file) => !IsRefreshed(url) || DateTime.UtcNow - File.GetLastWriteTimeUtc(file) < RefreshAfter;
+
+    // Whether a picture is kept on disk and fresh, so there's no need to ask the web whether it's there.
+    public static bool HasFresh(string url) => KeptFile(url) is { } file && File.Exists(file) && IsFresh(url, file);
 
     // Where a picture that never changes at its address is kept, or null for the others.
     static string? KeptFile(string url)
     {
         if (!IsKept(url)) return null;
         var name = Convert.ToHexString(SHA256.HashData(Encoding.UTF8.GetBytes(url)))[..24].ToLowerInvariant();
-        return Path.Combine(KeptDir, name);
+        return Path.Combine(IsRefreshed(url) ? ArmoryDir : KeptDir, name);
     }
 
     // Never makes the data folder itself: after Uninstall removed it, a download that finishes in the

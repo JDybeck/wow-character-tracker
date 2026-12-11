@@ -148,7 +148,8 @@ end
 -- picture meanwhile. Without the setting (an older app, a game without in-game portraits) it's
 -- "round", as before.
 local CLEAR_SIZES = { clear = 128, clearhd = 192 }
-local CLEAR_PAD, CLEAR_WAIT = 4, 2 -- unseen while loading, so a slow load right after the loading screen can take its time
+local CLEAR_PAD, CLEAR_WAIT = 4, 4 -- unseen while loading, so a slow load right after the loading screen can take its time
+local CLEAR_SETTLE = 0.5 -- after the models say loaded, before the shot
 
 function ns.portraitStyle()
   local style = ns.setting("portraitStyle")
@@ -419,6 +420,8 @@ function ns.shotDone(ok)
     showChat()
   end
   if item then
+    -- A picture that went: the login one waits for its character's interval from now (ns.loginPortrait).
+    if ok ~= false and item.bits and item.portrait and not item.fellBack and ns.portraitTaken then ns.portraitTaken() end
     if item.taken and not item.frameMs then item.logWhenTimed = ok ~= false else logShot(item, ok ~= false) end
     -- A grid that carried this session's picture and failed: the check-in carries it again.
     if ok == false and item.bits and item.portrait and ns.portraitShotFailed then ns.portraitShotFailed() end
@@ -474,8 +477,10 @@ ns.processShots = function()
   shotItem = item
   shotBusy = true
   item.inCombat = InCombatLockdown() and true or nil
-  -- Never wait forever on a screenshot event that doesn't come (that counts as failed).
-  C_Timer.After(5 + (item.delay or 0), function() if shotItem == item then ns.shotDone(false) end end)
+  -- Never wait forever on a screenshot event that doesn't come (that counts as failed). A see-through
+  -- portrait may wait CLEAR_WAIT for its models first; the round one doesn't wait.
+  local clearWait = item.portrait and CLEAR_SIZES[ns.portraitStyle()] and (CLEAR_WAIT + CLEAR_SETTLE) or 0
+  C_Timer.After(5 + (item.delay or 0) + clearWait, function() if shotItem == item then ns.shotDone(false) end end)
 
   if item.bits then
     ns.doing("data grid screenshot")
@@ -489,7 +494,9 @@ ns.processShots = function()
     -- at most CLEAR_WAIT for those), then shown and captured in one frame, and hidden the next.
     grid:SetAlpha(0)
     grid:Show()
-    local waited = 0
+    -- settled: time since both models said loaded. At the first login of a game session a model
+    -- can say so before it has drawn, and the shot then has an empty box: CLEAR_SETTLE more first.
+    local waited, settled = 0, 0
     local function shoot()
       grid:SetAlpha(1)
       if clear then clearBox:SetAlpha(1) end
@@ -498,9 +505,17 @@ ns.processShots = function()
     local function ready(elapsed)
       waited = waited + (elapsed or 0)
       if clear and not clearLoaded() and waited < CLEAR_WAIT and not InCombatLockdown() then onNextFrame(ready) return end
+      if clear and clearLoaded() and settled < CLEAR_SETTLE and not InCombatLockdown() then
+        settled = settled + (elapsed or 0)
+        onNextFrame(ready)
+        return
+      end
       if clear and (not clearLoaded() or InCombatLockdown()) then
-        -- Not loaded in time, or a fight started: the game's portrait, drawn unseen once first.
+        -- Not loaded in time, or a fight started: the game's portrait, drawn unseen once first,
+        -- and the see-through one tried again a little later (ns.clearFellBack).
         clear = false
+        item.fellBack = true -- the app keeps its see-through picture, so this one doesn't start the interval
+        if ns.clearFellBack then ns.clearFellBack() end
         hideClear()
         showPortrait(true)
         onNextFrame(shoot)
@@ -725,10 +740,11 @@ function ns.refreshPortrait(appearanceApplied)
   if not appearanceApplied and look == shownLook then return end
   shownLook = look
   -- One event for a few changes in a row (the barbershop applies them together, the portrait
-  -- updates more than once).
+  -- updates more than once), a few seconds on: right after the barbershop the new look is still
+  -- loading, and a see-through shot then caught only a sliver of the model.
   portraitTimer = portraitTimer + 1
   local mine = portraitTimer
-  C_Timer.After(1, function()
+  C_Timer.After(3, function()
     if mine ~= portraitTimer or not checkedIn then return end
     ns.sendPortrait()
   end)
@@ -749,6 +765,83 @@ function ns.sendPortrait(atLogin)
   e.played = ns.playedNow()
   portraitSent = true
   ns.sendLive(e, true)
+  return true
+end
+
+-- A new picture on request (/wct picture, the Settings button), whatever the interval, with a chat
+-- line saying whether it went or why not.
+function ns.takePortraitNow()
+  local style = ns.portraitStyle()
+  if style == "none" then
+    ns.say("Your character picture comes from the armory. Pick another Character picture in Settings for one taken in game.")
+  elseif style == "ask" then
+    ns.say("Pick a Character picture style in Settings first.")
+  elseif InCombatLockdown() then
+    ns.say("Not in combat. Try again once the fight is over.")
+  elseif ns.sendPortrait() then
+    ns.say("Taking a new picture of this character. The app shows it in a moment.")
+  else
+    ns.say("Couldn't take a picture right now. Try again in a moment.")
+  end
+end
+
+-- A see-through picture that fell back to the round one: the models didn't load in time (mostly at
+-- the first login of a game session, while the game is still streaming them in; a /reload has them
+-- at hand) or a fight started. It's tried again a little later, out of combat, at most twice a
+-- session, so the app gets the see-through picture without a /reload.
+local clearRetries = 0
+function ns.clearFellBack()
+  if clearRetries >= 2 then return end
+  clearRetries = clearRetries + 1
+  local function retry()
+    if ns.loggingOut or not CLEAR_SIZES[ns.portraitStyle()] then return end
+    if InCombatLockdown() then C_Timer.After(5, retry) return end
+    ns.sendPortrait()
+  end
+  C_Timer.After(15 * clearRetries, retry)
+end
+
+-- Per character: how often the picture is taken again at login, in days (0: every login), and when
+-- it last went, in the saved file (portraitEvery, portraitAt by GUID). A new look, picking a style
+-- and a character without one still take it (sendPortrait), whatever the interval.
+ns.PORTRAIT_EVERY = { { 0, "Every login" }, { 1, "Daily" }, { 7, "Weekly" }, { 30, "Monthly" } }
+
+local function portraitTable(key)
+  local db = WoWCharacterTrackerDB
+  if type(db) ~= "table" then return nil end
+  if type(db[key]) ~= "table" then db[key] = {} end
+  return db[key]
+end
+
+local function myGuid() return UnitGUID and UnitGUID("player") end
+
+function ns.portraitEvery()
+  local every, guid = portraitTable("portraitEvery"), myGuid()
+  return every and guid and tonumber(every[guid]) or 0
+end
+
+function ns.setPortraitEvery(days)
+  local every, guid = portraitTable("portraitEvery"), myGuid()
+  if every and guid then every[guid] = days > 0 and days or nil end
+end
+
+function ns.portraitTaken()
+  local at, guid = portraitTable("portraitAt"), myGuid()
+  if at and guid then at[guid] = time() end
+end
+
+-- Right after the loading screen at login or /reload: the picture, unless this character's was taken
+-- within its interval; then the check-in carries none either.
+function ns.loginPortrait()
+  local days = ns.portraitEvery()
+  local at = days > 0 and portraitTable("portraitAt")
+  local last = at and at[myGuid() or ""]
+  -- A character the app has no picture of (a new PC, a cleared folder) takes it whatever the interval.
+  if last and time() - last < days * 86400 and (not ns.portraitSlot or ns.portraitSlot(myGuid())) then
+    portraitSent = true
+    return
+  end
+  ns.sendPortrait(true)
 end
 
 -- An event that only goes live, never into the saved file (the check-in, /wct test), with

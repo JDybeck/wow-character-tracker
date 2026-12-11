@@ -743,6 +743,13 @@ function ns.portraitSlot(guid)
   return type(slot) == "number" and slot or nil
 end
 
+-- Whether a character's picture is see-through (the character alone, trimmed): shown whole, with
+-- no ring around it (WoWCharacterTrackerPortraitsWhole in Portraits.lua, from the app).
+function ns.portraitWhole(guid)
+  local whole = WoWCharacterTrackerPortraitsWhole
+  return ns.portraitSlot(guid) ~= nil and type(whole) == "table" and whole[guid] == true
+end
+
 -- The room a portrait and its gap take before the text: on a character row, on a friend's card.
 ui.ROW_PORTRAIT, ui.CARD_PORTRAIT = 36, 48
 

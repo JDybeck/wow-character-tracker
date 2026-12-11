@@ -1,3 +1,4 @@
+using System.Windows;
 using System.Collections.Concurrent;
 using System.Windows.Media;
 using System.Windows.Media.Imaging;
@@ -50,6 +51,115 @@ static class CharacterArt
         finally { ImageCache.Forget(path); }
     }
 
+    // True when a fallback round portrait came in for a see-through style ("clear", "clearhd") and the
+    // character's kept picture is already see-through: that one stays.
+    public static bool KeepSeeThrough(string guid, string style, byte[] png)
+    {
+        if (style is not ("clear" or "clearhd") || IsSeeThrough(png) != false) return false;
+        try { return LocalPortrait(guid) is { } path && IsSeeThrough(File.ReadAllBytes(path)) == true; }
+        catch (Exception ex) when (ex is IOException or UnauthorizedAccessException) { return false; }
+    }
+
+    // IsSeeThrough for a kept portrait file, remembered by its write time (the app's views ask on every
+    // refresh), with where the character is drawn in it (Trim) for one that is.
+    static readonly ConcurrentDictionary<string, (DateTime Stamp, bool SeeThrough, Rect Trim)> SeeThroughFiles = new();
+    public static bool IsSeeThroughFile(string path) => SeeThroughFile(path).SeeThrough;
+
+    public static (bool SeeThrough, Rect Trim) SeeThroughFile(string path)
+    {
+        try
+        {
+            var stamp = File.GetLastWriteTimeUtc(path);
+            if (SeeThroughFiles.TryGetValue(path, out var known) && known.Stamp == stamp) return (known.SeeThrough, known.Trim);
+            var png = File.ReadAllBytes(path);
+            var seeThrough = IsSeeThrough(png) == true;
+            var trim = seeThrough ? DrawnBounds(png) : Whole;
+            SeeThroughFiles[path] = (stamp, seeThrough, trim);
+            return (seeThrough, trim);
+        }
+        catch (Exception ex) when (ex is IOException or UnauthorizedAccessException) { return (false, Whole); }
+    }
+
+    static readonly Rect Whole = new(0, 0, 1, 1);
+
+    // Where a see-through picture's character is drawn, as a share of the picture (for an ImageBrush's
+    // Viewbox): the clear room GridDecoder.Frame leaves around it is cut off, so the character fills
+    // the spot. Rows and columns with only the odd stray pixel don't count. The whole picture when
+    // nothing is found.
+    internal static Rect DrawnBounds(byte[] png)
+    {
+        try
+        {
+            var (px, w, h) = Pixels(png);
+            return DrawnBounds(px, w, h);
+        }
+        catch (Exception ex) when (ex is NotSupportedException or ArgumentException or InvalidOperationException or FileFormatException or IOException) { return Whole; }
+    }
+
+    internal static Rect DrawnBounds(byte[] px, int w, int h)
+    {
+        var rows = new int[h];
+        var cols = new int[w];
+        for (var y = 0; y < h; y++)
+            for (var x = 0; x < w; x++)
+                if (px[(y * w + x) * 4 + 3] > 40) { rows[y]++; cols[x]++; }
+        var least = Math.Max(2, Math.Min(w, h) / 50);
+        int left = Array.FindIndex(cols, c => c >= least), right = Array.FindLastIndex(cols, c => c >= least);
+        int top = Array.FindIndex(rows, r => r >= least), bottom = Array.FindLastIndex(rows, r => r >= least);
+        if (left < 0 || top < 0 || right <= left || bottom <= top) return Whole;
+        // A sliver (a model that only partly drew) isn't blown up to fill the spot.
+        if (right - left + 1 < w * 0.3 || bottom - top + 1 < h * 0.3) return Whole;
+        return new Rect((double)left / w, (double)top / h, (double)(right - left + 1) / w, (double)(bottom - top + 1) / h);
+    }
+
+    // A PNG's pixels as top-down BGRA.
+    static (byte[] Px, int W, int H) Pixels(byte[] png)
+    {
+        using var ms = new MemoryStream(png);
+        BitmapSource src = BitmapDecoder.Create(ms, BitmapCreateOptions.PreservePixelFormat, BitmapCacheOption.OnLoad).Frames[0];
+        if (src.Format != PixelFormats.Bgra32) src = new FormatConvertedBitmap(src, PixelFormats.Bgra32, null, 0);
+        int w = src.PixelWidth, h = src.PixelHeight;
+        var px = new byte[w * h * 4];
+        src.CopyPixels(px, w * 4, 0);
+        return (px, w, h);
+    }
+
+    // A see-through picture (the character alone) has see-through spots inside its circle; the game's
+    // round portrait is solid there (its corners only are cut off). And the app frames a see-through
+    // character with clear room above its head (GridDecoder.Frame), so its top band is nearly all clear:
+    // a round crop of the game world with a few stray clear specks in it isn't see-through, and so
+    // never blocks a new picture (KeepSeeThrough). Null when it can't be read.
+    internal static bool? IsSeeThrough(byte[] png)
+    {
+        try
+        {
+            var (px, w, h) = Pixels(png);
+            return IsSeeThrough(px, w, h);
+        }
+        catch (Exception ex) when (ex is NotSupportedException or ArgumentException or InvalidOperationException or FileFormatException or IOException) { return null; }
+    }
+
+    internal static bool IsSeeThrough(byte[] px, int w, int h)
+    {
+        double cx = w / 2.0, cy = h / 2.0, r = Math.Min(w, h) / 2.0 * 0.85;
+        var clear = 0;
+        for (var y = 0; y < h; y++)
+            for (var x = 0; x < w; x++)
+                if (Math.Pow(x + 0.5 - cx, 2) + Math.Pow(y + 0.5 - cy, 2) <= r * r && px[(y * w + x) * 4 + 3] < 128) clear++;
+        if (clear <= w * h / 10) return false; // 10% of the picture or less (a real one has about 30%)
+        // And a character drawn in it: a picture with only a sliver of one (a model that didn't
+        // draw) isn't kept over a new one.
+        var solid = 0;
+        for (var i = 3; i < px.Length; i += 4) if (px[i] >= 128) solid++;
+        if (solid < w * h * 0.02) return false;
+        // The top band (6% of the rows, the middle half across): at least 90% clear.
+        int band = Math.Max(1, (int)(h * 0.06)), x0 = w / 4, x1 = w - w / 4, bandClear = 0;
+        for (var y = 0; y < band; y++)
+            for (var x = x0; x < x1; x++)
+                if (px[(y * w + x) * 4 + 3] < 128) bandClear++;
+        return bandClear * 10 >= band * (x1 - x0) * 9;
+    }
+
     // Portraits from before the app rounded them off (0.47.1 and older) are square, with the game world
     // in the corners, which shows wherever a picture isn't cut round (a Discord post's thumbnail).
     // Rounds those off once, in place; a rounded one has see-through corners and is left alone.
@@ -90,9 +200,17 @@ static class CharacterArt
         ImageCache.Forget(path);
     }
 
+    // Sync now: whether each one is there is asked again too.
+    public static void ForgetArmory()
+    {
+        foreach (var url in UrlExists.Keys.Where(u => u.Contains("render.worldofwarcraft.com", StringComparison.OrdinalIgnoreCase)).ToList())
+            UrlExists.TryRemove(url, out _);
+    }
+
     internal static async Task<bool> ExistsAsync(string url)
     {
         if (UrlExists.TryGetValue(url, out var known)) return known;
+        if (ImageCache.HasFresh(url)) return UrlExists[url] = true; // an armory picture kept on disk (two days)
         try
         {
             using var req = new HttpRequestMessage(HttpMethod.Head, url);

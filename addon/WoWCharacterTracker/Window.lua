@@ -2355,6 +2355,13 @@ local function buildSettings(p)
           ns.editSettings(function(s) s.portraitStyle = key end)
           if key ~= "none" then ns.sendPortrait() end
         end, 104)
+      -- How often this character's picture is taken again at login (per character).
+      last = ui.labeledChoice(p, last, 0, -14, "New picture", ns.PORTRAIT_EVERY, ns.portraitEvery,
+        function(days) ns.setPortraitEvery(days) end, 104)
+      -- One now, whatever the interval (also /wct picture).
+      local now = ui.button(p, "Take a new picture now", 170, function() ns.takePortraitNow() end)
+      now:SetPoint("TOPLEFT", last, "BOTTOMLEFT", 0, -12)
+      last = now
     end
   end
 

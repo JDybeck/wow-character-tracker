@@ -102,7 +102,7 @@ sealed class DataViewModel : Observable
     // The texts saying how much each removal takes, from what the app has now.
     void Counted()
     {
-        CachesText = $"{Format.Size(AppCaches.Bytes)}: Wowhead item and spell info, Raider.IO renders, icons and tab logos. They come back as they're needed.";
+        CachesText = $"{Format.Size(AppCaches.Bytes)}: Wowhead item and spell info, Raider.IO renders, armory pictures, icons and tab logos. They come back as they're needed.";
         if (Tab is { } tab)
         {
             var (_, events, days, _) = DataCleanup.Count(tab.ShownData, tab.KeptDays, HistoryOrder());

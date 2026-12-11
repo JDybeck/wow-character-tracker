@@ -185,6 +185,7 @@ static class GridDecoder
     // Drawn at 128 ("clear") or 192 ("clearhd"): whichever box is there.
     static readonly int[] ClearSizes = [128, 192];
     const int ClearPad = 4;
+    internal const double MinDrawn = 0.03; // a real character is 25-50%, the barbershop sliver 0.1%
     static byte[]? ClearPortrait(BitmapSource frame, double scale, string corner)
     {
         foreach (var clearSize in ClearSizes)
@@ -200,7 +201,9 @@ static class GridDecoder
         var onBlack = Pixels(frame, new System.Windows.Int32Rect(box.X + pad, box.Y + pad, size, size));
         var onWhite = Pixels(frame, new System.Windows.Int32Rect(box.X + pad, box.Y + second, size, size));
         var px = Lift(onBlack, onWhite);
-        if (!Enumerable.Range(0, size * size).Any(i => px[i * 4 + 3] > 128)) return null; // the model didn't draw
+        // The model didn't draw, or only a sliver of it did (seen after the barbershop): no picture, so
+        // the one kept stays. A drawn character covers a good part of its square.
+        if (Enumerable.Range(0, size * size).Count(i => px[i * 4 + 3] > 128) < size * size * MinDrawn) return null;
         var (framed, n) = Frame(px, size);
         var png = new PngBitmapEncoder();
         png.Frames.Add(BitmapFrame.Create(BitmapSource.Create(n, n, 96, 96, PixelFormats.Bgra32, null, framed, n * 4)));

@@ -1159,7 +1159,8 @@ public class AddonLuaTests
             if (fightStarts) script.DoString("inCombat = true frame()");
             else script.DoString("for _, m in ipairs(models) do m.OnModelLoaded(m) end");
         }
-        for (var i = 0; i < 5 && script.Globals.Get("shots").Number == 0; i++) script.DoString("frame()");
+        // A few frames; a see-through shot waits CLEAR_SETTLE (0.5 s) after the models say loaded.
+        for (var i = 0; i < 60 && script.Globals.Get("shots").Number == 0; i++) script.DoString("frame()");
         Assert.Equal(1, script.Globals.Get("shots").Number);
         Assert.Equal(1, script.Globals.Get("shotAlpha").Number); // seen in the captured frame
         Assert.True(GridShown());
@@ -1177,14 +1178,14 @@ public class AddonLuaTests
     [InlineData("round", true)]
     [InlineData("ask", false)]
     [InlineData("none", false)]
-    public void The_picture_goes_right_after_login_and_the_check_in_carries_none(string style, bool sent)
+    public void The_picture_goes_right_after_login(string style, bool sent)
     {
         var (script, ns) = LiveScript();
         script.DoString($"WoWCharacterTrackerSettings.portraitStyle = '{style}'");
         ns["characterInfo"] = script.DoString("return function() return { guid = 'Player-1-ABC', level = 12 } end");
         ns["playedNow"] = script.DoString("return function() return 5000 end");
         script.Call(ns.Get("sendPortrait"));
-        script.DoString("for i = 1, 150 do if shots > 0 then break end frame(0.016) end"); // frames only: no timer ran
+        script.DoString("for i = 1, 300 do if shots > 0 then break end frame(0.016) end"); // frames only (past CLEAR_WAIT): no timer ran
         Assert.Equal(sent ? 1 : 0, script.Globals.Get("shots").Number); // no batching wait
         script.Call(ns.Get("onScreenshotEvent"), true);
 
@@ -1258,6 +1259,66 @@ public class AddonLuaTests
         Assert.Equal("round", script.DoString("return snap.picture").String);
     }
 
+    // /wct picture and the Settings button take one now, whatever the interval, and say why when
+    // they can't (Armory pictures, no style picked yet).
+    [Theory]
+    [InlineData("clearhd", true)]
+    [InlineData("none", false)]
+    [InlineData("ask", false)]
+    public void A_picture_on_request_goes_now_or_says_why_not(string style, bool sent)
+    {
+        var (script, ns) = LiveScript();
+        var said = new List<string>();
+        ns["say"] = (Action<string>)(line => said.Add(line));
+        script.DoString($"WoWCharacterTrackerSettings.portraitStyle = '{style}'");
+        ns["characterInfo"] = script.DoString("return function() return { guid = 'Player-1-ABC', level = 12 } end");
+        ns["playedNow"] = script.DoString("return function() return 5000 end");
+        script.Call(ns.Get("takePortraitNow"));
+        script.DoString("for i = 1, 300 do if shots > 0 then break end frame(0.016) end");
+        Assert.Equal(sent ? 1 : 0, script.Globals.Get("shots").Number);
+        Assert.Single(said);
+        Assert.Equal(sent, said[0].StartsWith("Taking a new picture", StringComparison.Ordinal));
+    }
+
+    // Per character, the login picture can wait some days (portraitEvery): within them the login
+    // takes none and the check-in carries none; after them, or without an interval, it goes.
+    [Fact]
+    public void The_login_picture_waits_for_its_characters_interval()
+    {
+        var (script, ns) = LiveScript();
+        script.DoString("WoWCharacterTrackerSettings.portraitStyle = 'round' function UnitGUID() return 'Player-1-ABC' end");
+        ns["characterInfo"] = script.DoString("return function() return { guid = 'Player-1-ABC', level = 12 } end");
+        ns["playedNow"] = script.DoString("return function() return 5000 end");
+        script.DoString("WoWCharacterTrackerDB.portraitEvery = { ['Player-1-ABC'] = 7 } WoWCharacterTrackerDB.portraitAt = { ['Player-1-ABC'] = time() - 86400 }");
+        script.Call(ns.Get("loginPortrait"));
+        script.DoString("for i = 1, 300 do if shots > 0 then break end frame(0.016) end");
+        Assert.Equal(0, script.Globals.Get("shots").Number);
+        script.DoString("snap = { kind = 'snapshot', id = 'snap', guid = 'Player-1-ABC' }");
+        script.Call(ns.Get("sendLive"), script.Globals.Get("snap"));
+        Assert.Equal("none", script.DoString("return snap.picture").String);
+
+        script.DoString("WoWCharacterTrackerDB.portraitAt['Player-1-ABC'] = time() - 8 * 86400");
+        script.Call(ns.Get("loginPortrait"));
+        script.DoString("for i = 1, 300 do if shots > 0 then break end frame(0.016) end");
+        Assert.Equal(1, script.Globals.Get("shots").Number);
+    }
+
+    // Within the interval, a character the app has no picture of (a new PC, a cleared folder)
+    // still takes it at login.
+    [Fact]
+    public void The_login_picture_goes_within_the_interval_when_the_app_has_none()
+    {
+        var (script, ns) = LiveScript();
+        script.DoString("WoWCharacterTrackerSettings.portraitStyle = 'round' function UnitGUID() return 'Player-1-ABC' end");
+        ns["characterInfo"] = script.DoString("return function() return { guid = 'Player-1-ABC', level = 12 } end");
+        ns["playedNow"] = script.DoString("return function() return 5000 end");
+        ns["portraitSlot"] = script.DoString("return function() return nil end");
+        script.DoString("WoWCharacterTrackerDB.portraitEvery = { ['Player-1-ABC'] = 7 } WoWCharacterTrackerDB.portraitAt = { ['Player-1-ABC'] = time() - 86400 }");
+        script.Call(ns.Get("loginPortrait"));
+        script.DoString("for i = 1, 300 do if shots > 0 then break end frame(0.016) end");
+        Assert.Equal(1, script.Globals.Get("shots").Number);
+    }
+
     // The check-in's portrait is the app's picture until the next login, so a new look mid-session
     // sends it again: a changed sex or race, or anything the barbershop applied. Zoning and the like
     // (the same look) don't, and before the check-in there's nothing to send.
@@ -1280,23 +1341,23 @@ public class AddonLuaTests
 
         script.DoString("sex = 2");
         Refresh(false);
-        script.DoString("wait(2)");
+        script.DoString("wait(4)");
         Assert.Equal(0, Sent()); // the check-in still to come takes it
 
         script.Call(ns.Get("checkIn"));
         Assert.Equal(1, Sent());
         Refresh(false);
-        script.DoString("wait(2)");
+        script.DoString("wait(4)");
         Assert.Equal(1, Sent()); // same look: zoning, a shapeshift
 
         script.DoString("sex = 3");
         Refresh(false); Refresh(false); // the portrait updates more than once
-        script.DoString("wait(2)");
+        script.DoString("wait(4)");
         Assert.Equal(2, Sent());
         Assert.Equal("portrait", script.DoString("return sent[2]").String);
 
         Refresh(true); // the barbershop: a new face, the same sex
-        script.DoString("wait(2)");
+        script.DoString("wait(4)");
         Assert.Equal(3, Sent());
     }
 

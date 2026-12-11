@@ -1130,6 +1130,14 @@ sealed class FlavorViewModel : Observable
 
     public void Refresh() => ShowData(lastData);
 
+    // After Sync now: every row looks its picture up again, and the addon's copies follow.
+    public void RefreshPictures()
+    {
+        foreach (var r in allRows) if (!r.IsTest) _ = r.LoadPictureAsync(Flavor);
+        Refresh();
+        QueueAddonPortraits();
+    }
+
     // The realm (Retail) or ruleset (Forever) chips over the character list.
     public ChipFilter Groups { get; }
     string GroupOf(CharacterRow r) => Flavor.HasRulesets ? r.Ruleset : r.RealmText;

@@ -1,3 +1,6 @@
+using System.Windows.Media;
+using System.Windows.Media.Imaging;
+
 namespace WoWCharacterTracker.Tests;
 
 // The characters' pictures for the addon window: slot files in the addon's Portraits folder and
@@ -35,16 +38,106 @@ public class AddonPortraitsTests
         Assert.Empty(AddonPortraits.ReadIndex(File.ReadAllText(Path.Combine(AddonLuaTests.AddonDir, "Portraits.lua"))));
     }
 
-    // Only a picture with solid corners (a photo-like square) is cut round; an in-game portrait of the
-    // character alone keeps its shape.
+    // A see-through picture goes to the addon whole, like in the app: trimmed to the character, with
+    // slightly rounded corners, and marked in the index so the addon draws it without its ring.
     [Fact]
-    public void Only_square_pictures_are_cut_round()
+    public void A_see_through_picture_goes_whole_and_marked()
     {
-        const int size = 4;
-        var solid = Enumerable.Repeat((byte)255, size * size * 4).ToArray();
-        Assert.True(AddonPortraits.OpaqueCorners(solid, size));
-        solid[3] = 0;
-        Assert.False(AddonPortraits.OpaqueCorners(solid, size));
+        const int n = 100;
+        var px = new byte[n * n * 4];
+        for (var y = 20; y < 90; y++)
+            for (var x = 25; x < 75; x++)
+                (px[(y * n + x) * 4 + 1], px[(y * n + x) * 4 + 3]) = (200, 255); // the character, clear room around it
+        var pic = BitmapSource.Create(n, n, 96, 96, PixelFormats.Bgra32, null, px, n * 4);
+        pic.Freeze();
+        var tga = AddonPortraits.FromPicture(pic);
+        Assert.True(AddonPortraits.IsWhole(tga));
+        int Alpha(int x, int y) => tga[18 + ((AddonPortraits.Size - 1 - y) * AddonPortraits.Size + x) * 4 + 3];
+        Assert.Equal(0, Alpha(0, 0)); // a rounded corner
+        Assert.Equal(255, Alpha(1, AddonPortraits.Size / 2)); // trimmed: the character reaches the sides
+        Assert.Equal(255, Alpha(AddonPortraits.Size / 2, 1)); // and the top
+
+        var lua = AddonPortraits.IndexLua(new Dictionary<string, int> { [A] = 3, [B] = 1 }, new HashSet<string> { A });
+        Assert.Contains($"WoWCharacterTrackerPortraitsWhole = {{\n  [\"{A}\"] = true,\n}}", lua);
+        Assert.Equal(2, AddonPortraits.ReadIndex(lua).Count);
+    }
+
+    // Every picture is cut round for the addon, a see-through one (the character alone) too, so its
+    // square edges don't show inside the addon's circle.
+    [Fact]
+    public void A_see_through_picture_is_cut_round_too()
+    {
+        const int n = 32;
+        var px = new byte[n * n * 4];
+        for (var y = 0; y < n; y++)
+            for (var x = 0; x < n; x++)
+                if (x < n / 2) (px[(y * n + x) * 4 + 1], px[(y * n + x) * 4 + 3]) = (200, 255); // drawn on the left half only
+        var pic = BitmapSource.Create(n, n, 96, 96, PixelFormats.Bgra32, null, px, n * 4);
+        pic.Freeze();
+        var tga = AddonPortraits.FromPicture(pic);
+        int Alpha(int x, int y) => tga[18 + ((AddonPortraits.Size - 1 - y) * AddonPortraits.Size + x) * 4 + 3];
+        Assert.Equal(0, Alpha(0, 0)); // the drawn corner is cut off
+        Assert.Equal(255, Alpha(4, AddonPortraits.Size / 2)); // the drawn side's middle stays
+        Assert.Equal(0, Alpha(AddonPortraits.Size - 4, AddonPortraits.Size / 2)); // still see-through where nothing was drawn
+    }
+
+    // A see-through picture (the character alone) is told apart from the game's round portrait, so a
+    // round fallback at login doesn't replace a kept see-through picture (CharacterArt.KeepSeeThrough).
+    [Fact]
+    public void A_see_through_picture_is_told_from_the_round_portrait()
+    {
+        static byte[] Png(Func<int, int, byte> alpha)
+        {
+            const int n = 64;
+            var px = new byte[n * n * 4];
+            for (var y = 0; y < n; y++)
+                for (var x = 0; x < n; x++)
+                    (px[(y * n + x) * 4 + 2], px[(y * n + x) * 4 + 3]) = (180, alpha(x, y));
+            var enc = new PngBitmapEncoder();
+            enc.Frames.Add(BitmapFrame.Create(BitmapSource.Create(n, n, 96, 96, PixelFormats.Bgra32, null, px, n * 4)));
+            using var ms = new MemoryStream();
+            enc.Save(ms);
+            return ms.ToArray();
+        }
+        var round = new byte[64 * 64 * 4];
+        Array.Fill(round, (byte)255);
+        AddonPortraits.RoundOff(round, 64);
+        Assert.False(CharacterArt.IsSeeThrough(Png((x, y) => round[(y * 64 + x) * 4 + 3])));
+        Assert.False(CharacterArt.IsSeeThrough(Png((_, _) => 255))); // an old square one
+        // A round crop of the game world with stray clear specks all over (about 6% inside the circle): not see-through.
+        Assert.False(CharacterArt.IsSeeThrough(Png((x, y) => (byte)((y * 64 + x) % 17 == 0 ? 0 : round[(y * 64 + x) * 4 + 3]))));
+        Assert.True(CharacterArt.IsSeeThrough(Png((x, y) => (byte)(x > 20 && x < 44 && y > 10 ? 255 : 0)))); // a bust
+        Assert.Null(CharacterArt.IsSeeThrough([1, 2, 3]));
+    }
+
+    // A see-through picture is shown trimmed to where the character is drawn, so it fills its spot.
+    [Fact]
+    public void A_see_through_picture_is_trimmed_to_the_character()
+    {
+        const int n = 100;
+        var px = new byte[n * n * 4];
+        for (var y = 12; y < 80; y++)
+            for (var x = 15; x < 85; x++)
+                px[(y * n + x) * 4 + 3] = 255;
+        px[(2 * n + 2) * 4 + 3] = 255; // a stray pixel doesn't count
+        var enc = new PngBitmapEncoder();
+        enc.Frames.Add(BitmapFrame.Create(BitmapSource.Create(n, n, 96, 96, PixelFormats.Bgra32, null, px, n * 4)));
+        using var ms = new MemoryStream();
+        enc.Save(ms);
+        Assert.Equal(new System.Windows.Rect(0.15, 0.12, 0.70, 0.68), CharacterArt.DrawnBounds(ms.ToArray()));
+        Assert.Equal(new System.Windows.Rect(0, 0, 1, 1), CharacterArt.DrawnBounds([1, 2, 3]));
+
+        // A sliver of a character (a model that only partly drew) isn't blown up.
+        Array.Clear(px);
+        for (var y = 40; y < 50; y++)
+            for (var x = 40; x < 50; x++)
+                px[(y * n + x) * 4 + 3] = 255;
+        enc = new PngBitmapEncoder();
+        enc.Frames.Add(BitmapFrame.Create(BitmapSource.Create(n, n, 96, 96, PixelFormats.Bgra32, null, px, n * 4)));
+        using var sliver = new MemoryStream();
+        enc.Save(sliver);
+        Assert.Equal(new System.Windows.Rect(0, 0, 1, 1), CharacterArt.DrawnBounds(sliver.ToArray()));
+        Assert.False(CharacterArt.IsSeeThrough(sliver.ToArray()));
     }
 
     // Plain 32-bit TGA, rows from the bottom; round, so the corners are see-through and the middle isn't.
