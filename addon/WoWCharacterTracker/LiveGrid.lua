@@ -456,10 +456,23 @@ end
 
 -- In combat only normal screenshots are taken (the moment itself); data grids wait until combat
 -- ends, so screenshot settings are never changed mid-fight. A retried event shot waits too.
+-- Dead or a ghost: the game draws the character as its spirit (a night elf's wisp), so no picture
+-- of the character is taken then. One that's due waits for the character to be alive again.
+function ns.isGhostly()
+  return UnitIsDeadOrGhost and UnitIsDeadOrGhost("player") and true or false
+end
+
+-- In combat only event screenshots go (grids wait for PLAYER_REGEN_ENABLED). A grid that carries
+-- the character's picture also waits while dead (PLAYER_ALIVE / PLAYER_UNGHOST pick it up), so it
+-- never captures the spirit; the rest of the queue goes on meanwhile.
 local function nextShot()
-  if not InCombatLockdown() then return table.remove(shotQueue, 1) end
+  local fight, ghostly = InCombatLockdown(), ns.isGhostly()
   for i, item in ipairs(shotQueue) do
-    if not item.bits and not item.afterCombat then return table.remove(shotQueue, i) end
+    if item.bits then
+      if not fight and not (item.portrait and ghostly) then return table.remove(shotQueue, i) end
+    elseif not fight or not item.afterCombat then
+      return table.remove(shotQueue, i)
+    end
   end
   return nil
 end
@@ -473,7 +486,7 @@ ns.processShots = function()
     return
   end
   local item = nextShot()
-  if not item then return end -- only grids left, PLAYER_REGEN_ENABLED picks them up
+  if not item then return end -- only grids left, PLAYER_REGEN_ENABLED (or coming back to life) picks them up
   shotItem = item
   shotBusy = true
   item.inCombat = InCombatLockdown() and true or nil
@@ -579,6 +592,8 @@ end
 -- Whether this session's picture went already (ns.sendPortrait, right after the loading screen):
 -- the check-in 15 s later then carries none, so nothing big shows on screen then.
 local portraitSent, snapshotSent, portraitRetried = false, false, false
+-- A picture was due while dead or a ghost: it's taken once the character is alive (ns.backAlive).
+local portraitWaiting = false
 -- A grid that carried this session's picture failed. Before the check-in, the check-in carries it
 -- again. After it (the grid waited out a fight), the picture is sent once more on its own.
 function ns.portraitShotFailed()
@@ -599,7 +614,11 @@ function ns.sendLive(e, now)
   if ns.loggingOut or not ns.hasApp() or WoWCharacterTrackerDB.live == false or type(Screenshot) ~= "function" then return end
   if e and ns.isIgnored(e.guid) then return end -- Ignore tracking: not even the check-in
   if e.kind == "snapshot" then snapshotSent = true end
-  if e.kind == "portrait" or (e.kind == "snapshot" and not portraitSent) then e.picture = ns.portraitStyle()
+  if e.kind == "snapshot" and not portraitSent and ns.isGhostly() then
+    -- No picture of the spirit: the check-in goes without one, and it's taken once alive.
+    e.picture = "none"
+    if ns.portraitStyle() ~= "none" and ns.portraitStyle() ~= "ask" then portraitWaiting = true end
+  elseif e.kind == "portrait" or (e.kind == "snapshot" and not portraitSent) then e.picture = ns.portraitStyle()
   elseif e.kind == "snapshot" then e.picture = "none" end
   local line = encode(e)
   if #batch > 0 and batchBytes + 1 + #line > BATCH_BYTES then queueBatch() end
@@ -760,6 +779,10 @@ function ns.sendPortrait(atLogin)
   local style = ns.portraitStyle()
   if ns.loggingOut or style == "none" or style == "ask" or InCombatLockdown() then return end
   if atLogin == true and ns.setting("portraitStyle") == nil then return end
+  if ns.isGhostly() then
+    portraitWaiting = true -- the spirit isn't the character: once alive (ns.backAlive)
+    return
+  end
   local ok, e = pcall(ns.liveEvent, "portrait")
   if not ok or not e or not e.guid then return end
   e.played = ns.playedNow()
@@ -778,6 +801,9 @@ function ns.takePortraitNow()
     ns.say("Pick a Character picture style in Settings first.")
   elseif InCombatLockdown() then
     ns.say("Not in combat. Try again once the fight is over.")
+  elseif ns.isGhostly() then
+    ns.sendPortrait()
+    ns.say("Not while dead: the picture is taken once you're alive again.")
   elseif ns.sendPortrait() then
     ns.say("Taking a new picture of this character. The app shows it in a moment.")
   else
@@ -799,6 +825,24 @@ function ns.clearFellBack()
     ns.sendPortrait()
   end
   C_Timer.After(15 * clearRetries, retry)
+end
+
+-- Alive again (PLAYER_ALIVE: resurrected before releasing; PLAYER_UNGHOST: back from the spirit).
+-- A grid with the picture that waited goes now, and a picture that was due is taken a few seconds
+-- on, once the body has loaded again.
+local aliveTimer = 0
+function ns.backAlive()
+  if ns.isGhostly() then return end -- PLAYER_ALIVE also comes on releasing the spirit
+  ns.processShots()
+  if not portraitWaiting then return end
+  aliveTimer = aliveTimer + 1
+  local mine = aliveTimer
+  C_Timer.After(3, function()
+    if mine ~= aliveTimer or not portraitWaiting or ns.loggingOut then return end
+    if InCombatLockdown() or ns.isGhostly() then return end -- the next PLAYER_REGEN_ENABLED or resurrection tries again
+    portraitWaiting = false
+    ns.sendPortrait()
+  end)
 end
 
 -- Per character: how often the picture is taken again at login, in days (0: every login), and when

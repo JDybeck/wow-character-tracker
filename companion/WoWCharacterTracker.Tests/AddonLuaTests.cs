@@ -1280,6 +1280,60 @@ public class AddonLuaTests
         Assert.Equal(sent, said[0].StartsWith("Taking a new picture", StringComparison.Ordinal));
     }
 
+    // Dead or a ghost, the game draws the spirit (a night elf's wisp), not the character: no picture
+    // is taken then, the check-in carries none, and the one that was due goes once alive again.
+    [Fact]
+    public void No_picture_of_the_spirit_it_waits_until_alive()
+    {
+        var (script, ns) = LiveScript();
+        var said = new List<string>();
+        ns["say"] = (Action<string>)(line => said.Add(line));
+        script.DoString("WoWCharacterTrackerSettings.portraitStyle = 'round' dead = true function UnitIsDeadOrGhost() return dead end");
+        ns["characterInfo"] = script.DoString("return function() return { guid = 'Player-1-ABC', level = 12 } end");
+        ns["playedNow"] = script.DoString("return function() return 5000 end");
+        script.Call(ns.Get("sendPortrait"), true); // right after the loading screen
+        script.DoString("for i = 1, 150 do frame(0.016) end wait(5)");
+        Assert.Equal(0, script.Globals.Get("shots").Number);
+        script.DoString("snap = { kind = 'snapshot', id = 'snap', guid = 'Player-1-ABC' }");
+        script.Call(ns.Get("sendLive"), script.Globals.Get("snap"));
+        Assert.Equal("none", script.DoString("return snap.picture").String);
+        script.DoString("wait(10) for i = 1, 150 do frame(0.016) end wait(10)"); // the check-in's grid, without a picture
+        script.DoString("shots = 0");
+        script.Call(ns.Get("takePortraitNow"));
+        Assert.StartsWith("Not while dead", said[^1], StringComparison.Ordinal);
+
+        script.Call(ns.Get("backAlive")); // PLAYER_ALIVE on releasing: still a ghost
+        script.DoString("wait(4) for i = 1, 150 do frame(0.016) end");
+        Assert.Equal(0, script.Globals.Get("shots").Number);
+
+        script.DoString("dead = false");
+        script.Call(ns.Get("backAlive")); // PLAYER_UNGHOST
+        script.DoString("wait(4) for i = 1, 150 do if shots > 0 then break end frame(0.016) end");
+        Assert.Equal(1, script.Globals.Get("shots").Number);
+    }
+
+    // A grid that carries the picture and is due while dead (the check-in waited out a fight that
+    // ended in a death) waits for the character to be alive again; grids without one still go.
+    [Fact]
+    public void A_grid_with_the_picture_waits_while_dead()
+    {
+        var (script, ns) = LiveScript();
+        script.DoString("WoWCharacterTrackerSettings.portraitStyle = 'round' dead = false function UnitIsDeadOrGhost() return dead end");
+        ns["characterInfo"] = script.DoString("return function() return { guid = 'Player-1-ABC', level = 12 } end");
+        ns["playedNow"] = script.DoString("return function() return 5000 end");
+        script.DoString("snap = { kind = 'snapshot', id = 'snap', guid = 'Player-1-ABC' }");
+        script.Call(ns.Get("sendLive"), script.Globals.Get("snap"));
+        Assert.Equal("round", script.DoString("return snap.picture").String);
+        script.DoString("dead = true");
+        script.DoString("wait(10) for i = 1, 150 do frame(0.016) end");
+        Assert.Equal(0, script.Globals.Get("shots").Number);
+
+        script.DoString("dead = false");
+        script.Call(ns.Get("backAlive"));
+        script.DoString("for i = 1, 150 do if shots > 0 then break end frame(0.016) end");
+        Assert.Equal(1, script.Globals.Get("shots").Number);
+    }
+
     // Per character, the login picture can wait some days (portraitEvery): within them the login
     // takes none and the check-in carries none; after them, or without an interval, it goes.
     [Fact]

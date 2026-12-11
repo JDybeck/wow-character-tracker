@@ -101,6 +101,7 @@ end
 function on.PLAYER_REGEN_ENABLED()
   ns.flushLive() -- live events that came during the fight, as one grid
   ns.processShots() -- data grids held back during combat
+  ns.backAlive() -- a picture that waited for the character to be alive, if a fight held it up
   ns.flushAnnouncements() -- guild/group messages held back during combat
   ns.showNextAsk() -- and the box offering to post a highlight
   ns.showNextFriendRequest() -- a friend's request that came during the fight
@@ -135,6 +136,9 @@ function on.CHAT_MSG_LOOT(text)
   ns.runLoot(text) -- the dungeon run's list, the party's loot too (Runs.lua)
 end
 function on.PLAYER_DEAD() ns.recordDeath() end
+-- Alive again: a character picture that was due while dead or a ghost (LiveGrid.lua).
+function on.PLAYER_ALIVE() ns.backAlive() end
+function on.PLAYER_UNGHOST() ns.backAlive() end
 function on.CHAT_MSG_SYSTEM(text) ns.onSystemMessage(text) end -- duels and Mak'gora
 function on.DUEL_REQUESTED(name) ns.onDuelRequested(name) end -- remembers the challenger's class and level
 function on.CHALLENGE_MODE_START() C_Timer.After(1, ns.inspectGroup) end -- the party's specs, for the run's group
