@@ -381,10 +381,8 @@ sealed class CharacterRow : Observable
     public SolidColorBrush ClassTextBrush => ClassColors.Text(ClassBrush); // for the name and initial (ClassColors.Text)
     public SolidColorBrush ClassSoftBrush => ClassColors.Brush(ClassColors.For(ClassFile), 0x26);
 
-    // "Alliance", "Horde" or "" (Factions.Of): the row's edge, the crest on the portrait, the details' glow.
+    // "Alliance", "Horde" or "" (Factions.Of): the crest on the portrait, the details' glow.
     public string Faction { get; init; } = "";
-    public bool HasFaction => Faction.Length > 0;
-    public SolidColorBrush? FactionBrush => FactionColors.Edge(Faction);
     public Brush? FactionGlow => FactionColors.Glow(Faction);
     public string? FactionCrestUrl => Factions.CrestIcon(Faction) is { } icon ? Wowhead.IconUrl(icon, "small") : null;
 
