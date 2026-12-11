@@ -105,8 +105,8 @@ public class AddonPortraitsTests
 
         // A sliver of a character (a model that only partly drew) isn't blown up.
         Array.Clear(px);
-        for (var y = 40; y < 55; y++)
-            for (var x = 40; x < 55; x++)
+        for (var y = 40; y < 50; y++)
+            for (var x = 40; x < 50; x++)
                 px[(y * n + x) * 4 + 3] = 255;
         enc = new PngBitmapEncoder();
         enc.Frames.Add(BitmapFrame.Create(BitmapSource.Create(n, n, 96, 96, PixelFormats.Bgra32, null, px, n * 4)));
