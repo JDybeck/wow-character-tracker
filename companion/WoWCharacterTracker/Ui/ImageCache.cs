@@ -28,9 +28,9 @@ static class ImageCache
     static readonly ConcurrentDictionary<string, Task<BitmapSource?>> Portraits = new(StringComparer.OrdinalIgnoreCase);
     static readonly string[] KeptHosts = ["wow.zamimg.com", "warcraft.wiki.gg"];
     static readonly TimeSpan Timeout = TimeSpan.FromSeconds(15);
-    // Portraits are shown 76 px wide at most (the Home card): decoded at most this wide, enough for 200%
-    // display scaling, so a big one doesn't sit in memory at full size.
-    const int PortraitPixels = 160;
+    // Portraits are shown 110 px wide at most (a see-through one on the Home card): decoded at most this
+    // wide, enough for 200% display scaling, so a big one doesn't sit in memory at full size.
+    const int PortraitPixels = 240;
 
     static bool IsWeb(string source) => source.StartsWith("http", StringComparison.OrdinalIgnoreCase);
 
