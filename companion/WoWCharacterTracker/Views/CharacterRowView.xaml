@@ -5,9 +5,6 @@
              xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
              PreviewMouseLeftButtonDown="Row_MouseDown">
               <Grid>
-              <!-- Class edge: a short bar inside the frame's left side in the class's color, like the name,
-                   clear of its rounded corners. (The faction shows as the crest on the portrait.) -->
-              <Rectangle Width="3" Margin="0,14" RadiusX="1.5" RadiusY="1.5" HorizontalAlignment="Left" Fill="{Binding ClassBrush}"/>
               <Grid Margin="24,12" Background="Transparent">
                 <Grid.ColumnDefinitions>
                   <ColumnDefinition Width="*"/>
