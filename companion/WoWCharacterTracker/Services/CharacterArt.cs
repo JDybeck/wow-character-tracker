@@ -94,7 +94,7 @@ static class CharacterArt
             for (var y = 0; y < h; y++)
                 for (var x = 0; x < w; x++)
                     if (Math.Pow(x + 0.5 - cx, 2) + Math.Pow(y + 0.5 - cy, 2) <= r * r && px[(y * w + x) * 4 + 3] < 128) clear++;
-            if (clear <= w * h / 50) return false; // 2% of the picture or less
+            if (clear <= w * h / 10) return false; // 10% of the picture or less (a real one has about 30%)
             // The top band (6% of the rows, the middle half across): at least 90% clear.
             int band = Math.Max(1, (int)(h * 0.06)), x0 = w / 4, x1 = w - w / 4, bandClear = 0;
             for (var y = 0; y < band; y++)
