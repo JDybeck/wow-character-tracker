@@ -1213,7 +1213,7 @@ public class AddonLuaTests
         script.DoString("for i = 1, 300 do if shots > 0 then break end frame(0.016) end");
         Assert.Equal(sent ? 1 : 0, script.Globals.Get("shots").Number);
         Assert.Single(said);
-        Assert.Equal(sent, said[0].StartsWith("Taking a new picture"));
+        Assert.Equal(sent, said[0].StartsWith("Taking a new picture", StringComparison.Ordinal));
     }
 
     // Per character, the login picture can wait some days (portraitEvery): within them the login
