@@ -80,9 +80,10 @@ sealed class OverlayServer : IDisposable
             listener = new HttpListener();
             listener.Prefixes.Add(LanPrefix(port));
             try { listener.Start(); }
-            catch (HttpListenerException)
+            catch (HttpListenerException retry)
             {
-                Log.Warn($"Couldn't start the stream overlay on {Url} ({ex.Message}). Another program or Windows user may have reserved that port.");
+                var why = retry.ErrorCode == AccessDenied ? "Another program or Windows user may have reserved that port." : "Another program may use that port.";
+                Log.Warn($"Couldn't start the stream overlay on {Url} ({retry.Message}). {why}");
                 return false;
             }
             LocalOnly = true;
@@ -126,7 +127,9 @@ sealed class OverlayServer : IDisposable
     {
         var res = ctx.Response;
         res.Headers["Cache-Control"] = "no-store";
-        if (LocalOnly && !ctx.Request.IsLocal)
+        // The + prefix takes any host name, so a web page can't reach /state through its own
+        // domain pointed at 127.0.0.1 (DNS rebinding): only this PC's own names are answered.
+        if (LocalOnly && (!ctx.Request.IsLocal || !IsLocalHost(ctx.Request.Url?.Host)))
         {
             res.StatusCode = 403;
             res.Close();
@@ -145,6 +148,9 @@ sealed class OverlayServer : IDisposable
         res.OutputStream.Write(body);
         res.Close();
     }
+
+    internal static bool IsLocalHost(string? host) =>
+        host is not null && (host.Equals("localhost", StringComparison.OrdinalIgnoreCase) || host == "127.0.0.1" || host == "[::1]" || host == "::1");
 
     public void Dispose()
     {
