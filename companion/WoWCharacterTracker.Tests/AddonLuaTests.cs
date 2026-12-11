@@ -1133,22 +1133,23 @@ public class AddonLuaTests
             local function any() return setmetatable({}, { __index = function() return function() return any() end end }) end
             CreateFrame = function(kind, _, parent)
               local f = { shown = false, alpha = 1 }
-              if kind == 'PlayerModel' then table.insert(models, f) end
+              if kind == 'PlayerModel' then table.insert(models, f) clearBox = parent end
               if kind == 'Frame' and parent == nil then table.insert(frames, f) end
               return setmetatable(f, { __index = function(_, k)
                 if k == 'SetScript' then return function(self, name, fn) if name == 'OnUpdate' then scripts.OnUpdate = fn else rawset(self, name, fn) end end end
                 if k == 'Show' then return function(self) rawset(self, 'shown', true) end end
                 if k == 'Hide' then return function(self) rawset(self, 'shown', false) end end
                 if k == 'SetAlpha' then return function(self, a) rawset(self, 'alpha', a) end end
-                if k == 'SetModelAlpha' then return function(self, a) rawset(self, 'modelAlpha', a) end end
-                if k == 'loaded' or k == 'OnModelLoaded' or k == 'modelAlpha' then return nil end
+                if k == 'SetPoint' then return function(self, _, _, _, x) rawset(self, 'x', x or 0) end end
+                if k == 'GetWidth' then return function() return 100 end end
+                if k == 'loaded' or k == 'OnModelLoaded' or k == 'x' or k == 'side' then return nil end
                 return function() return any() end
               end })
             end
             function SetPortraitTexture() portraitTex = portraitTex + 1 return true end
             function Screenshot()
               shots = shots + 1 shotAlpha = frames[1] and frames[1].alpha
-              shotModelAlpha = models[1] and models[1].modelAlpha
+              shotClearX = clearBox and clearBox.x
             end
             """);
         SendLive(script, ns, "snapshot");
@@ -1160,9 +1161,8 @@ public class AddonLuaTests
             script.DoString("frame() frame()");
             Assert.Equal(0, script.Globals.Get("shots").Number); // the models load, unseen
             Assert.Equal(2, script.DoString("return #models").Number);
-            // A model doesn't follow its parent's alpha: its own is 0 while it loads.
-            Assert.Equal(0, script.DoString("return models[1].modelAlpha").Number);
-            Assert.Equal(0, script.DoString("return models[2].modelAlpha").Number);
+            // A model ignores alpha: the box is off the screen while they load.
+            Assert.True(Math.Abs(script.DoString("return clearBox.x").Number) > 100);
             if (fightStarts) script.DoString("inCombat = true frame()");
             else script.DoString("for _, m in ipairs(models) do m.OnModelLoaded(m) end");
         }
@@ -1175,7 +1175,7 @@ public class AddonLuaTests
         Assert.False(GridShown()); // gone the next frame, the game hasn't even answered yet
         var round = style == "round" || (style.StartsWith("clear", StringComparison.Ordinal) && fightStarts);
         if (style.StartsWith("clear", StringComparison.Ordinal) && !fightStarts)
-            Assert.Equal(1, script.Globals.Get("shotModelAlpha").Number); // the models seen in the captured frame
+            Assert.Equal(0, script.Globals.Get("shotClearX").Number); // at its spot in the captured frame
         Assert.Equal(round ? 1 : 0, script.Globals.Get("portraitTex").Number);
     }
 

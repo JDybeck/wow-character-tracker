@@ -207,9 +207,13 @@ local function loadClear(size)
   if #clearModels ~= 2 then return false end
   layoutClear(size)
   box:SetScale(pixelScale())
-  box:ClearAllPoints()
+  -- Off the screen while loading, just past its edge (showClear brings it in for the shot's frame):
+  -- a 3D model ignores alpha, its parent's and its own, so alpha 0 hid only the black and white
+  -- backings, and the models showed for most of a second before the shot.
   local side = corner():find("RIGHT") and "RIGHT" or "LEFT"
-  box:SetPoint(side, nil, side, 0, 0)
+  box.side = side
+  box:ClearAllPoints()
+  box:SetPoint(side, nil, side, (side == "LEFT" and -1 or 1) * (size + 2 * CLEAR_PAD + 64), 0)
   for _, m in ipairs(clearModels) do
     m.loaded = false
     -- Your current look (forms too), close up like a portrait, held still on the same frame so
@@ -223,23 +227,16 @@ local function loadClear(size)
     end)
     if not ok then return false end
   end
-  -- Unseen while loading. A 3D model doesn't follow its parent's alpha (the models showed for most
-  -- of a second before the shot, the black and white backings didn't), so each model's own alpha
-  -- goes to 0 too (showClear puts it back for the one frame).
   box:SetAlpha(0)
-  for _, m in ipairs(clearModels) do
-    if m.SetModelAlpha then pcall(m.SetModelAlpha, m, 0) end
-  end
   box:Show()
   return true
 end
 
--- The one frame of the shot: the box and its models seen.
+-- The one frame of the shot: the box at its spot on the screen's edge (where the app looks for it), seen.
 local function showClear()
+  clearBox:ClearAllPoints()
+  clearBox:SetPoint(clearBox.side, nil, clearBox.side, 0, 0)
   clearBox:SetAlpha(1)
-  for _, m in ipairs(clearModels) do
-    if m.SetModelAlpha then pcall(m.SetModelAlpha, m, 1) end
-  end
 end
 
 -- A data grid (and its portrait) is on screen for the frame the game captures only: it goes again
