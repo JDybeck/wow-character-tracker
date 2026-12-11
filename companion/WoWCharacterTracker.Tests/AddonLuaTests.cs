@@ -1171,9 +1171,8 @@ public class AddonLuaTests
     }
 
     // The picture goes right after the loading screen, on its own and right away (not after the
-    // usual few seconds of batching), and the check-in 15 s later then carries none, except with a
-    // see-through style: that one can come out empty at the first login of a game session, so the
-    // check-in carries it again. With no style picked yet, or Armory, nothing is sent.
+    // usual few seconds of batching), and the check-in 15 s later then carries none. With no style
+    // picked yet, or Armory, nothing is sent.
     [Theory]
     [InlineData("clearhd", true)]
     [InlineData("round", true)]
@@ -1193,8 +1192,7 @@ public class AddonLuaTests
         script.DoString("snap = { kind = 'snapshot', id = 'snap', guid = 'Player-1-ABC' }");
         script.DoString("wait(1)");
         script.Call(ns.Get("sendLive"), script.Globals.Get("snap"));
-        var again = style.StartsWith("clear", StringComparison.Ordinal);
-        Assert.Equal(sent && !again ? "none" : style, script.DoString("return snap.picture").String);
+        Assert.Equal(sent ? "none" : style, script.DoString("return snap.picture").String);
     }
 
     // The check-in's portrait is the app's picture until the next login, so a new look mid-session
