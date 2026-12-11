@@ -421,7 +421,7 @@ function ns.shotDone(ok)
   end
   if item then
     -- A picture that went: the login one waits for its character's interval from now (ns.loginPortrait).
-    if ok ~= false and item.bits and item.portrait and ns.portraitTaken then ns.portraitTaken() end
+    if ok ~= false and item.bits and item.portrait and not item.fellBack and ns.portraitTaken then ns.portraitTaken() end
     if item.taken and not item.frameMs then item.logWhenTimed = ok ~= false else logShot(item, ok ~= false) end
     if ok == false and not item.bits and not item.retried then
       item.retried, item.afterCombat, item.delay = true, true, 0.3
@@ -512,6 +512,7 @@ ns.processShots = function()
         -- Not loaded in time, or a fight started: the game's portrait, drawn unseen once first,
         -- and the see-through one tried again a little later (ns.clearFellBack).
         clear = false
+        item.fellBack = true -- the app keeps its see-through picture, so this one doesn't start the interval
         if ns.clearFellBack then ns.clearFellBack() end
         hideClear()
         showPortrait(true)
@@ -798,7 +799,8 @@ function ns.loginPortrait()
   local days = ns.portraitEvery()
   local at = days > 0 and portraitTable("portraitAt")
   local last = at and at[myGuid() or ""]
-  if last and time() - last < days * 86400 then
+  -- A character the app has no picture of (a new PC, a cleared folder) takes it whatever the interval.
+  if last and time() - last < days * 86400 and (not ns.portraitSlot or ns.portraitSlot(myGuid())) then
     portraitSent = true
     return
   end

@@ -1218,6 +1218,22 @@ public class AddonLuaTests
         Assert.Equal(1, script.Globals.Get("shots").Number);
     }
 
+    // Within the interval, a character the app has no picture of (a new PC, a cleared folder)
+    // still takes it at login.
+    [Fact]
+    public void The_login_picture_goes_within_the_interval_when_the_app_has_none()
+    {
+        var (script, ns) = LiveScript();
+        script.DoString("WoWCharacterTrackerSettings.portraitStyle = 'round' function UnitGUID() return 'Player-1-ABC' end");
+        ns["characterInfo"] = script.DoString("return function() return { guid = 'Player-1-ABC', level = 12 } end");
+        ns["playedNow"] = script.DoString("return function() return 5000 end");
+        ns["portraitSlot"] = script.DoString("return function() return nil end");
+        script.DoString("WoWCharacterTrackerDB.portraitEvery = { ['Player-1-ABC'] = 7 } WoWCharacterTrackerDB.portraitAt = { ['Player-1-ABC'] = time() - 86400 }");
+        script.Call(ns.Get("loginPortrait"));
+        script.DoString("for i = 1, 300 do if shots > 0 then break end frame(0.016) end");
+        Assert.Equal(1, script.Globals.Get("shots").Number);
+    }
+
     // The check-in's portrait is the app's picture until the next login, so a new look mid-session
     // sends it again: a changed sex or race, or anything the barbershop applied. Zoning and the like
     // (the same look) don't, and before the check-in there's nothing to send.

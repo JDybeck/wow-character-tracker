@@ -411,13 +411,18 @@ sealed class CharacterRow : Observable
     public PictureSubject Picture => new(Guid, Region, Realm, Name, RaceFile, Sex, ClassFile);
 
     // The picture by the one rule (CharacterPicture); the class icon while the rest is looked up.
+    // Calls overlap (Sync now, a style change, a refresh): only the latest one sets the picture.
+    int pictureLoad;
+
     public async Task LoadPictureAsync(Flavor flavor)
     {
         pictureFlavor = flavor;
+        var load = ++pictureLoad;
         if (IsFriend)
         {
             PictureUrl ??= CharacterArt.ClassIconUrl(ClassFile);
             var armory = await CharacterPicture.ArmoryAsync(flavor, Picture, ArmorySd);
+            if (load != pictureLoad) return;
             HasGamePortrait = armory is not null;
             if (armory is not null && !useStandard) { PictureUrl = armory; return; }
         }
@@ -428,6 +433,7 @@ sealed class CharacterRow : Observable
             {
                 (HasGamePortrait, FromArmory) = (true, false);
                 var (whole, trim) = await Task.Run(() => CharacterArt.SeeThroughFile(own));
+                if (load != pictureLoad) return;
                 PictureUrl = own;
                 PictureTrim = trim;
                 PictureWhole = whole;
@@ -437,10 +443,11 @@ sealed class CharacterRow : Observable
             PictureUrl ??= CharacterArt.ClassIconUrl(ClassFile);
             // None captured yet: the armory picture, when it has one.
             var armory = inGame ? null : await CharacterPicture.ArmoryAsync(flavor, Picture, ArmorySd);
+            if (load != pictureLoad) return;
             (HasGamePortrait, FromArmory) = (inGame || armory is not null, !inGame && armory is not null);
             if (armory is not null && !useStandard) { PictureUrl = armory; return; }
         }
-        if (await CharacterPicture.StandardAsync(flavor, Picture) is { } url) PictureUrl = url;
+        if (await CharacterPicture.StandardAsync(flavor, Picture) is { } url && load == pictureLoad) PictureUrl = url;
     }
 
     // Which picture to show when there's more than the standard (race) one: yours on Forever, the
