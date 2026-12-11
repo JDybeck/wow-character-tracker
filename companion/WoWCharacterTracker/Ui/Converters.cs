@@ -15,6 +15,13 @@ sealed class BoolToVisibility : IValueConverter
         throw new NotSupportedException();
 }
 
+// A fold's arrow: down while open, right while folded (the Friends page's friend headers).
+sealed class FoldGlyph : IValueConverter
+{
+    public object Convert(object value, Type targetType, object parameter, CultureInfo culture) => value is true ? "\uE70D" : "\uE76C";
+    public object ConvertBack(object value, Type targetType, object parameter, CultureInfo culture) => throw new NotSupportedException();
+}
+
 // true <-> false. Keeps a menu's button from reopening the menu its own click just closed.
 sealed class Not : IValueConverter
 {
