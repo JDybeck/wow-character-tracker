@@ -86,6 +86,24 @@ public class AddonPortraitsTests
         Assert.Null(CharacterArt.IsSeeThrough([1, 2, 3]));
     }
 
+    // A see-through picture is shown trimmed to where the character is drawn, so it fills its spot.
+    [Fact]
+    public void A_see_through_picture_is_trimmed_to_the_character()
+    {
+        const int n = 100;
+        var px = new byte[n * n * 4];
+        for (var y = 12; y < 80; y++)
+            for (var x = 15; x < 85; x++)
+                px[(y * n + x) * 4 + 3] = 255;
+        px[(2 * n + 2) * 4 + 3] = 255; // a stray pixel doesn't count
+        var enc = new PngBitmapEncoder();
+        enc.Frames.Add(BitmapFrame.Create(BitmapSource.Create(n, n, 96, 96, PixelFormats.Bgra32, null, px, n * 4)));
+        using var ms = new MemoryStream();
+        enc.Save(ms);
+        Assert.Equal(new System.Windows.Rect(0.15, 0.12, 0.70, 0.68), CharacterArt.DrawnBounds(ms.ToArray()));
+        Assert.Equal(new System.Windows.Rect(0, 0, 1, 1), CharacterArt.DrawnBounds([1, 2, 3]));
+    }
+
     // Plain 32-bit TGA, rows from the bottom; round, so the corners are see-through and the middle isn't.
     [Fact]
     public void A_portrait_is_a_round_tga()
