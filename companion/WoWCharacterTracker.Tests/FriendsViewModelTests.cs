@@ -212,6 +212,25 @@ public class FriendsViewModelTests
         Assert.Equal(1, f.Changes);
     }
 
+    // What one friend sees leads their card, and Reset to all friends drops what was set just for them.
+    [Fact]
+    public void A_friend_card_says_what_they_see_and_resets_to_all_friends()
+    {
+        var f = new Fixture("{ enabled = true, at = 100, defaults = { gear = true, talents = false, location = false, professions = false, reputations = false, highlights = false, leveling = false, gold = false }, contacts = { ['Zeb#2222'] = { share = true, receive = true, gold = true } } }");
+        var zeb = f.Vm.ContactRows.Single(c => c.Tag == "Zeb#2222");
+        Assert.Equal("They see: name, level, class, spec and item level, plus gear, gold.", zeb.SeesText);
+        Assert.True(zeb.HasOwn);
+        Assert.Equal("Friends you share with see: name, level, class, spec and item level, plus gear.", f.Vm.SummaryText);
+        zeb.ResetCommand.Execute(null);
+        Assert.Null(f.Settings.Share!.Contacts["Zeb#2222"].Gold);
+        Assert.True(f.Settings.Share.Contacts["Zeb#2222"].Share);
+        zeb = f.Vm.ContactRows.Single(c => c.Tag == "Zeb#2222");
+        Assert.False(zeb.HasOwn);
+        zeb.YouShare = false;
+        zeb = f.Vm.ContactRows.Single(c => c.Tag == "Zeb#2222");
+        Assert.Equal("They see nothing. Turn on Share with them to start.", zeb.SeesText);
+    }
+
     [Fact]
     public void A_category_chip_cycles_from_all_friends_to_on_to_off()
     {
@@ -220,7 +239,7 @@ public class FriendsViewModelTests
         Assert.Equal("Gold: like all friends (off)", zeb.Categories.Single(c => c.Key == "gold").Text);
         zeb.CycleCommand.Execute("gold");
         zeb = f.Vm.ContactRows.Single(c => c.Tag == "Zeb#2222");
-        Assert.Equal("Gold: on", zeb.Categories.Single(c => c.Key == "gold").Text);
+        Assert.Equal("Gold: on, just for them", zeb.Categories.Single(c => c.Key == "gold").Text);
         zeb.CycleCommand.Execute("gold");
         zeb = f.Vm.ContactRows.Single(c => c.Tag == "Zeb#2222");
         Assert.False(f.Settings.Share!.Contacts["Zeb#2222"].Gold);
@@ -262,7 +281,7 @@ public class FriendsViewModelTests
         Assert.True(f.Vm.IsMapLive);
         var zeb = f.Vm.ContactRows.Single(c => c.Tag == "Zeb#2222");
         Assert.Equal("Map position: like all friends (off)", zeb.Categories.Single(c => c.Key == "map").Text);
-        Assert.Equal("Map for the other faction: like all friends (off)", zeb.Categories.Single(c => c.Key == "otherFaction").Text);
+        Assert.Equal("Map: other faction too: like all friends (off)", zeb.Categories.Single(c => c.Key == "otherFaction").Text);
         zeb.CycleCommand.Execute("map");
         Assert.True(f.Settings.Share!.Contacts["Zeb#2222"].Map);
         zeb.CycleCommand.Execute("otherFaction");

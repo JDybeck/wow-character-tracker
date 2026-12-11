@@ -76,13 +76,13 @@
       <Border Background="{DynamicResource CardHeader}" BorderBrush="{DynamicResource Line}" BorderThickness="0,0,0,1" CornerRadius="12,12,0,0" Padding="35,12,35,12">
         <DockPanel>
           <Button AutomationProperties.LabeledBy="{Binding ElementName=SettingsLabel}" DockPanel.Dock="Right" Style="{StaticResource ButtonBase}" Padding="12,6" VerticalAlignment="Top" Command="{Binding ToggleSettingsCommand}"
-                  ToolTip="Who you share with, what they get, and which of your characters">
+                  ToolTip="Who can see your characters, what they see, and what you get from friends">
             <StackPanel Orientation="Horizontal">
               <TextBlock Style="{StaticResource Icon}" Text="&#xE713;" FontSize="{StaticResource FontSmall}" Foreground="{StaticResource TextSoft}" Margin="0,0,7,0"/>
               <TextBlock x:Name="SettingsLabel" FontSize="{StaticResource FontSmall}" Foreground="{StaticResource TextSoft}">
                 <TextBlock.Style>
                   <Style TargetType="TextBlock">
-                    <Setter Property="Text" Value="Sharing settings"/>
+                    <Setter Property="Text" Value="Friend sharing"/>
                     <Style.Triggers>
                       <DataTrigger Binding="{Binding ShowSettings}" Value="True"><Setter Property="Text" Value="Back to friends"/></DataTrigger>
                     </Style.Triggers>
@@ -280,9 +280,9 @@
           <TextBlock Style="{StaticResource Icon}" Text="&#xE716;" FontSize="{StaticResource FontHero}" Foreground="{StaticResource Faint}" HorizontalAlignment="Center"/>
           <TextBlock Text="Nothing from friends yet" FontSize="{StaticResource FontHeading}" FontWeight="SemiBold" HorizontalAlignment="Center" Margin="0,10,0,4"/>
           <TextBlock Foreground="{StaticResource Muted}" FontSize="{StaticResource FontBody}" TextWrapping="Wrap" TextAlignment="Center"
-                     Text="Battle.net friends who have the addon can share their characters with you. In game, type /wct, open the Friends tab, click Find online friends and then Ask on a friend who has the addon: they get a popup, and once they allow it their characters show up here."/>
+                     Text="Battle.net friends who have the addon can share their characters with you. In game, type /wct, open the Friends tab, click Find online friends and then Ask to swap on a friend who has the addon: they get a popup, and once they allow it you see each other's characters."/>
           <TextBlock Foreground="{StaticResource Dim}" FontSize="{StaticResource FontSmall}" TextWrapping="Wrap" TextAlignment="Center" Margin="0,10,0,0"
-                     Text="Your friends only need the addon, not this app. What you share back is under Sharing settings."/>
+                     Text="Your friends only need the addon, not this app. What you share back is under Friend sharing."/>
         </StackPanel>
       </Grid>
 
@@ -291,23 +291,32 @@
         <views:ProfessionsView DataContext="{Binding Professions}"/>
       </Border>
 
-      <!-- Sharing settings -->
+      <!-- Friend sharing: who can see you, what all friends see, what one friend sees, then the blocked.
+           The same order and words as the addon's Sharing tab, Friend sharing view. -->
       <ScrollViewer Grid.Row="1" VerticalScrollBarVisibility="Auto" Visibility="{Binding ShowSettings, Converter={StaticResource Visible}}">
         <StackPanel Margin="35,10,35,20">
-          <TextBlock FontSize="{StaticResource FontSmall}" Foreground="{StaticResource Muted}" TextWrapping="Wrap" Margin="0,4,0,0"
-                     Text="These are the same settings as in game. Changes here reach the game on your next /reload. If you also change something in game before that, the newest change wins as a whole."/>
-          <TextBlock Style="{StaticResource FactLabel}" Text="SHARING"/>
+          <TextBlock Style="{StaticResource FactLabel}" Text="WHO CAN SEE YOU"/>
+          <TextBlock FontSize="{StaticResource FontSmall}" Foreground="{StaticResource Muted}" Margin="0,0,0,6" TextWrapping="Wrap" Text="{Binding WhoText}"/>
           <WrapPanel>
             <CheckBox Style="{StaticResource OptionChip}" Content="Share with friends" IsChecked="{Binding Enabled}" Margin="0,0,6,6"
-                      ToolTip="On: friends can ask, and only what you allow is shared. Off: no requests, nothing sent or kept."/>
+                      ToolTip="Off: nothing goes out to friends, and nothing they send is kept"/>
             <CheckBox Style="{StaticResource OptionChip}" Content="Share new characters" IsChecked="{Binding NewChars}" Margin="0,0,6,6"
-                      ToolTip="Characters you haven't shared or hidden yet"/>
+                      ToolTip="Ones you haven't picked yet, like characters you make later"/>
           </WrapPanel>
+          <TextBlock FontSize="{StaticResource FontSmall}" Foreground="{StaticResource Dim}" Margin="0,6,0,6" Text="Your characters friends can see"/>
+          <ItemsControl ItemsSource="{Binding OwnCharacters}" ItemsPanel="{StaticResource Wrap}" IsEnabled="{Binding Enabled}">
+            <ItemsControl.ItemTemplate>
+              <DataTemplate DataType="{x:Type vm:OwnCharacterShare}">
+                <CheckBox Style="{StaticResource OptionChip}" Content="{Binding Name}" IsChecked="{Binding IsShared}" Margin="0,0,6,6"
+                          ToolTip="Ticked: friends you share with see this character"/>
+              </DataTemplate>
+            </ItemsControl.ItemTemplate>
+          </ItemsControl>
 
-          <TextBlock Style="{StaticResource FactLabel}" Text="WHAT FRIENDS GET"/>
+          <TextBlock Style="{StaticResource FactLabel}" Text="WHAT ALL FRIENDS SEE"/>
           <TextBlock FontSize="{StaticResource FontSmall}" Foreground="{StaticResource Muted}" Margin="0,0,0,6" TextWrapping="Wrap"
-                     Text="Name, level, class, spec and item level always. The rest for all friends, unless you set it for one of them below."/>
-          <WrapPanel>
+                     Text="Always shared: name, level, class, spec and item level. And:"/>
+          <WrapPanel IsEnabled="{Binding Enabled}">
             <CheckBox Style="{StaticResource OptionChip}" Content="Gear" IsChecked="{Binding ShareGear}" Margin="0,0,6,6"/>
             <CheckBox Style="{StaticResource OptionChip}" Content="Talents" IsChecked="{Binding ShareTalents}" Margin="0,0,6,6"/>
             <CheckBox Style="{StaticResource OptionChip}" Content="Location" IsChecked="{Binding ShareLocation}" Margin="0,0,6,6" ToolTip="The zone you're in"/>
@@ -319,30 +328,32 @@
             <CheckBox Style="{StaticResource OptionChip}" Content="Level times" IsChecked="{Binding ShareLeveling}" Margin="0,0,6,6"
                       ToolTip="How long each level took, played time and the XP bar, so they can follow your leveling"/>
             <CheckBox Style="{StaticResource OptionChip}" Content="Gold" IsChecked="{Binding ShareGold}" Margin="0,0,6,6" ToolTip="Off until you turn it on"/>
-            <CheckBox Style="{StaticResource OptionChip}" Content="Map position" IsChecked="{Binding ShareMap}" Margin="0,0,6,6"
-                      ToolTip="Your spot on their world map, while they have it open. Off until you turn it on"/>
           </WrapPanel>
+          <!-- The map as a group of its own: its two options only mean something with it on. -->
+          <StackPanel Margin="0,8,0,0" IsEnabled="{Binding Enabled}">
+            <WrapPanel>
+              <CheckBox Style="{StaticResource OptionChip}" Content="Show me on their world map" IsChecked="{Binding ShareMap}" Margin="0,0,6,6"
+                        ToolTip="Off until you turn it on"/>
+            </WrapPanel>
+            <TextBlock FontSize="{StaticResource FontSmall}" Foreground="{StaticResource Muted}" Margin="0,0,0,6" TextWrapping="Wrap"
+                       Text="Only while they have their world map open, and never from a dungeon, raid or battleground."/>
+            <!-- No GroupName: both game tabs have this page, and radio buttons group by their panel without one. -->
+            <WrapPanel Margin="20,0,0,0" IsEnabled="{Binding ShareMap}">
+              <CheckBox Style="{StaticResource OptionChip}" Content="Also to friends on the other faction" IsChecked="{Binding ShareOtherFaction}" Margin="0,0,18,6"/>
+              <TextBlock Text="Updates" FontSize="{StaticResource FontSmall}" Foreground="{StaticResource Dim}" VerticalAlignment="Center" Margin="0,0,8,6"/>
+              <RadioButton Style="{StaticResource ChoiceChip}" Margin="0,0,6,6" Content="Live" IsChecked="{Binding IsMapLive, Mode=OneWay}"
+                           Command="{Binding MapRateCommand}" CommandParameter="5" ToolTip="Every few seconds while they look"/>
+              <RadioButton Style="{StaticResource ChoiceChip}" Margin="0,0,6,6" Content="Every minute" IsChecked="{Binding IsMapMinute, Mode=OneWay}"
+                           Command="{Binding MapRateCommand}" CommandParameter="60"/>
+              <RadioButton Style="{StaticResource ChoiceChip}" Margin="0,0,6,6" Content="Every 5 minutes" IsChecked="{Binding IsMapFiveMinutes, Mode=OneWay}"
+                           Command="{Binding MapRateCommand}" CommandParameter="300"/>
+            </WrapPanel>
+          </StackPanel>
+          <TextBlock FontSize="{StaticResource FontSmall}" Foreground="{StaticResource TextSoft}" Margin="0,10,0,0" TextWrapping="Wrap" Text="{Binding SummaryText}"/>
 
-          <TextBlock Style="{StaticResource FactLabel}" Text="MAP POSITION"/>
+          <TextBlock Style="{StaticResource FactLabel}" Text="JUST FOR ONE FRIEND"/>
           <TextBlock FontSize="{StaticResource FontSmall}" Foreground="{StaticResource Muted}" Margin="0,0,0,6" TextWrapping="Wrap"
-                     Text="Only for friends who get Map position. It goes out only while a friend has their world map open, and never from a dungeon, raid or battleground."/>
-          <WrapPanel>
-            <CheckBox Style="{StaticResource OptionChip}" Content="Show to the other faction" IsChecked="{Binding ShareOtherFaction}" Margin="0,0,6,6"
-                      ToolTip="Off: a friend playing the other faction doesn't see you on the map"/>
-          </WrapPanel>
-          <!-- No GroupName: both game tabs have this page, and radio buttons group by their panel without one. -->
-          <WrapPanel>
-            <RadioButton Style="{StaticResource ChoiceChip}" Margin="0,0,6,6" Content="Live" IsChecked="{Binding IsMapLive, Mode=OneWay}"
-                         Command="{Binding MapRateCommand}" CommandParameter="5" ToolTip="Every few seconds while they look"/>
-            <RadioButton Style="{StaticResource ChoiceChip}" Margin="0,0,6,6" Content="Every minute" IsChecked="{Binding IsMapMinute, Mode=OneWay}"
-                         Command="{Binding MapRateCommand}" CommandParameter="60"/>
-            <RadioButton Style="{StaticResource ChoiceChip}" Margin="0,0,6,6" Content="Every 5 minutes" IsChecked="{Binding IsMapFiveMinutes, Mode=OneWay}"
-                         Command="{Binding MapRateCommand}" CommandParameter="300"/>
-          </WrapPanel>
-
-          <TextBlock Style="{StaticResource FactLabel}" Text="FRIENDS"/>
-          <TextBlock FontSize="{StaticResource FontSmall}" Foreground="{StaticResource Muted}" Margin="0,0,0,6" TextWrapping="Wrap"
-                     Text="Each friend gets what all friends get, unless you click a chip to set it just for them. Add friends in game: /wct friends share or ask &lt;BattleTag&gt;."/>
+                     Text="Each friend sees what all friends see, unless you change something just for them. Add friends in game: /wct friends share or ask &lt;BattleTag&gt;."/>
           <ItemsControl ItemsSource="{Binding ContactRows}">
             <ItemsControl.ItemTemplate>
               <DataTemplate DataType="{x:Type vm:FriendContactRow}">
@@ -373,13 +384,17 @@
                                    Visibility="{Binding Text, ElementName=NicknameBox, Converter={StaticResource HiddenIfSet}}"/> <!-- follows what is typed, not the saved name (saved when you leave the box) -->
                       </Grid>
                     </StackPanel>
-                    <WrapPanel Grid.Column="1" VerticalAlignment="Center">
-                      <CheckBox Style="{StaticResource OptionChip}" Content="You share" IsChecked="{Binding YouShare}" Margin="0,0,6,6" ToolTip="They get your shared characters"/>
-                      <CheckBox Style="{StaticResource OptionChip}" Content="Keep theirs" IsChecked="{Binding Receive}" Margin="0,0,18,6" ToolTip="What they share shows up here"/>
-                      <ItemsControl ItemsSource="{Binding Categories}" ItemsPanel="{StaticResource Wrap}">
+                    <StackPanel Grid.Column="1" VerticalAlignment="Center">
+                      <TextBlock Text="{Binding SeesText}" FontSize="{StaticResource FontSmall}" Foreground="{StaticResource TextSoft}" TextWrapping="Wrap" Margin="0,0,0,8"/>
+                      <WrapPanel>
+                        <CheckBox Style="{StaticResource OptionChip}" Content="Share with them" IsChecked="{Binding YouShare}" Margin="0,0,6,6" ToolTip="They see your shared characters"/>
+                        <CheckBox Style="{StaticResource OptionChip}" Content="Show what they share" IsChecked="{Binding Receive}" Margin="0,0,6,6" ToolTip="Off: their characters don't show here"/>
+                      </WrapPanel>
+                      <TextBlock Text="JUST FOR THEM" FontSize="{StaticResource FontCaption}" FontWeight="SemiBold" Foreground="{StaticResource Dim}" Margin="0,6,0,4"/>
+                      <ItemsControl ItemsSource="{Binding Categories}" ItemsPanel="{StaticResource Wrap}" IsEnabled="{Binding YouShare}">
                         <ItemsControl.ItemTemplate>
                           <DataTemplate DataType="{x:Type vm:CategoryChip}">
-                            <Button Margin="0,0,6,6" Content="{Binding Text}" ToolTip="Click to switch: like all friends, on, off"
+                            <Button Margin="0,0,6,6" Content="{Binding Text}" ToolTip="Click to change: like all friends, on just for them, off just for them"
                                     Command="{Binding DataContext.CycleCommand, RelativeSource={RelativeSource AncestorType=ItemsControl}}" CommandParameter="{Binding Key}">
                               <Button.Style>
                                 <Style TargetType="Button" BasedOn="{StaticResource ChipButton}">
@@ -394,19 +409,13 @@
                           </DataTemplate>
                         </ItemsControl.ItemTemplate>
                       </ItemsControl>
-                    </WrapPanel>
+                      <Button Style="{StaticResource GhostButton}" Padding="10,4" HorizontalAlignment="Left" Command="{Binding ResetCommand}"
+                              Visibility="{Binding HasOwn, Converter={StaticResource Visible}}" ToolTip="They see what all friends see again">
+                        <TextBlock Text="Reset to all friends" FontSize="{StaticResource FontSmall}" Foreground="{DynamicResource BlueText}"/>
+                      </Button>
+                    </StackPanel>
                   </Grid>
                 </Border>
-              </DataTemplate>
-            </ItemsControl.ItemTemplate>
-          </ItemsControl>
-
-          <TextBlock Style="{StaticResource FactLabel}" Text="YOUR CHARACTERS"/>
-          <ItemsControl ItemsSource="{Binding OwnCharacters}" ItemsPanel="{StaticResource Wrap}">
-            <ItemsControl.ItemTemplate>
-              <DataTemplate DataType="{x:Type vm:OwnCharacterShare}">
-                <CheckBox Style="{StaticResource OptionChip}" Content="{Binding Name}" IsChecked="{Binding IsShared}" Margin="0,0,6,6"
-                          ToolTip="Ticked: friends get this character"/>
               </DataTemplate>
             </ItemsControl.ItemTemplate>
           </ItemsControl>
@@ -427,6 +436,8 @@
               </ItemsControl.ItemTemplate>
             </ItemsControl>
           </StackPanel>
+          <TextBlock FontSize="{StaticResource FontCaption}" Foreground="{StaticResource Dim}" TextWrapping="Wrap" Margin="0,18,0,0"
+                     Text="The same settings as in game, where you also pick what you get from friends. Changes here reach the game on your next /reload. If you also change something in game before that, the newest change wins as a whole."/>
         </StackPanel>
       </ScrollViewer>
     </Grid>
