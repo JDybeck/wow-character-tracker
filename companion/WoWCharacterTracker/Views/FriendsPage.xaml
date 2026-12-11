@@ -280,7 +280,7 @@
           <TextBlock Style="{StaticResource Icon}" Text="&#xE716;" FontSize="{StaticResource FontHero}" Foreground="{StaticResource Faint}" HorizontalAlignment="Center"/>
           <TextBlock Text="Nothing from friends yet" FontSize="{StaticResource FontHeading}" FontWeight="SemiBold" HorizontalAlignment="Center" Margin="0,10,0,4"/>
           <TextBlock Foreground="{StaticResource Muted}" FontSize="{StaticResource FontBody}" TextWrapping="Wrap" TextAlignment="Center"
-                     Text="Battle.net friends who have the addon can share their characters with you. In game, type /wct, open the Friends tab, click Find online friends and then Ask on a friend who has the addon: they get a popup, and once they allow it their characters show up here."/>
+                     Text="Battle.net friends who have the addon can share their characters with you. In game, type /wct, open the Friends tab, click Find online friends and then Ask to swap on a friend who has the addon: they get a popup, and once they allow it you see each other's characters."/>
           <TextBlock Foreground="{StaticResource Dim}" FontSize="{StaticResource FontSmall}" TextWrapping="Wrap" TextAlignment="Center" Margin="0,10,0,0"
                      Text="Your friends only need the addon, not this app. What you share back is under Friend sharing."/>
         </StackPanel>

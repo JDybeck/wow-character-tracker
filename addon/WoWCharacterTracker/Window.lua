@@ -489,7 +489,9 @@ local function friendState(p)
     return state, (yours or theirs) and "good" or nil, { "Settings", openSharing }, again
   end
   if p.hasAddon == nil then return "Checking..." end
-  if p.hasAddon then return "Has the addon", nil, { "Ask", askAction, "primary" }, { "Share", ns.shareWithFriend } end
+  -- Ask is the way in: they get a popup, and it sends yours along unless you untick that. Share mine
+  -- only reaches someone who already keeps what you send (they asked you, or shared with you).
+  if p.hasAddon then return "Has the addon", nil, { "Ask to swap", askAction, "primary" }, { "Share mine", ns.shareWithFriend } end
   if p.invitedAt and time() - p.invitedAt < DAY then return "No addon", nil, { "Invited" } end
   return "No addon", nil, { "Invite", ns.inviteFriend, "primary" }
 end
@@ -1258,7 +1260,7 @@ local function buildRequestBox()
 
   local allow = ui.button(box, "Allow", 90, function() answerRequest(box, "allow") end, "primary")
   local notNow = ui.button(box, "Not now", 90, function() answerRequest(box, "notnow") end)
-  local never = ui.button(box, "Never", 90, function() answerRequest(box, "never") end)
+  local never = ui.button(box, "Block", 90, function() answerRequest(box, "never") end)
   never:SetPoint("BOTTOMRIGHT", box, "BOTTOMRIGHT", -14, 14)
   notNow:SetPoint("RIGHT", never, "LEFT", -6, 0)
   allow:SetPoint("RIGHT", notNow, "LEFT", -6, 0)
@@ -1319,21 +1321,21 @@ local function buildAskBox()
   box:SetPoint("TOP", UIParent, "TOP", 0, -135)
   if UISpecialFrames then table.insert(UISpecialFrames, ASK_BOX) end
   ui.box(box, C.window, C.accent)
-  local title = ui.heading(box, "Ask to share")
+  local title = ui.heading(box, "Ask to swap characters")
   box.line = ui.text(box, "GameFontHighlight")
   box.line:SetPoint("TOPLEFT", title, "BOTTOMLEFT", 0, -8)
   box.line:SetWidth(ASK_WIDTH - 32)
-  local send = ui.checkbox(box, "Share mine with them too", nil,
+  local send = ui.checkbox(box, "Send mine along (a swap)", nil,
     function() return box.sendMine == true end,
     function(on) box.sendMine = on end)
   send:SetPoint("TOPLEFT", box.line, "BOTTOMLEFT", -4, -8)
   local items = {}
   for _, key in ipairs(ns.SHARE_CHOICES or {}) do items[#items + 1] = { key, CATEGORY_NAMES[key] or key } end
-  local last = ui.checkTable(box, items, { { "give", "They'll see" }, { "ask", "You ask for" } }, send,
+  local last = ui.checkTable(box, items, { { "ask", "You ask for" }, { "give", "They'll see" } }, send,
     function(column, key) return box[column] and box[column][key] == true end,
     function(column, key, on) box[column][key] = on end)
   local note = ui.text(box, "GameFontDisableSmall",
-    "Name, level, class, spec and item level always go. They'll see only counts while Share mine with them too is on.")
+    "Name, level, class, spec and item level always go. They'll see only counts while Send mine along is ticked.")
   note:SetPoint("TOPLEFT", last, "BOTTOMLEFT", 0, -16)
   note:SetWidth(ASK_WIDTH - 32)
   local cancel = ui.button(box, "Cancel", 90, function() box:Hide() end)
@@ -1348,7 +1350,7 @@ local function buildAskBox()
     if box.onSaid then box.onSaid(said) end
   end, "primary")
   go:SetPoint("RIGHT", cancel, "LEFT", -6, 0)
-  box:SetHeight(492)
+  box:SetHeight(524)
   askBox = box
 end
 
@@ -1359,7 +1361,7 @@ function ns.openAskBox(tag, onSaid)
   local info = ns.askInfo(tag)
   askBox.tag, askBox.onSaid, askBox.sendMine = tag, onSaid, true
   askBox.give, askBox.ask = ns.copy(info.give), ns.copy(info.give) -- a swap of the same things to start with
-  askBox.line:SetText("Ask " .. info.label .. " to share their characters with you.")
+  askBox.line:SetText("Ask " .. info.label .. " to share their characters with you. They get a popup, and once they allow it you see each other's characters on the Friends tab.")
   ui.refresh(askBox)
   askBox:Show()
   return nil
@@ -1586,7 +1588,7 @@ local function buildFriends(p)
     return fs
   end
   local requestsTitle = ui.heading(p, "Requests")
-  local none = note("No friends here yet. Battle.net friends online in this game show up here, and so does everyone you share with.")
+  local none = note("No friends here yet. To start: click Find online friends, then Ask to swap on a friend who has the addon. They get a popup, and once they allow it you see each other's characters here.")
   local nothingShared = note("Nothing shared with you yet.")
   -- Online or Offline friends in the grid. Opening the tab clears a pick (selectTab); until one is
   -- clicked again it's Online whenever anyone is online, else Offline (autoView, set by drawView).
@@ -1781,7 +1783,7 @@ local function buildFriends(p)
   local function newCharCard() return newCharRow(p, width - 24) end
   local expansion -- the open row's info (newExpansion), built on the first click
 
-  local CHOICES = { { "Allow", "allow", "primary" }, { "Not now", "notnow" }, { "Never", "never" } }
+  local CHOICES = { { "Allow", "allow", "primary" }, { "Not now", "notnow" }, { "Block", "never" } }
 
   -- The draw is split in parts that each use few outside locals: WoW's Lua allows a function at
   -- most 60 (upvalues), and drawFriends in one piece needed more. One draw's state goes in `st`.
@@ -2002,7 +2004,7 @@ local function buildFriends(p)
     r.infoText = ui.text(r, "GameFontDisableSmall")
     r.infoText:SetPoint("LEFT", r, "LEFT", 192, 0)
     r.infoText:SetWordWrap(false)
-    r.b1, r.b2 = cardButton(r, 70), cardButton(r, 64)
+    r.b1, r.b2 = cardButton(r, 90), cardButton(r, 84)
     return r
   end
 

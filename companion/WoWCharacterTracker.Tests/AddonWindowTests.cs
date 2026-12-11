@@ -1360,7 +1360,7 @@ public class AddonWindowTests
         c.Lua("local b = findFriendsButton(); b.scripts.OnClick(b); calls = {}");
         c.Lua("clickFriend('Fayla', 'Unblock')");
         Assert.Equal("unblock Fay#6", Calls(c));
-        Assert.Equal("Ask,Share", c.Lua("return friendButtons('Fayla')").String);
+        Assert.Equal("Ask to swap,Share mine", c.Lua("return friendButtons('Fayla')").String);
     }
 
     // A click on a character unfolds its info under the row and its gear beside the window; the
@@ -1786,7 +1786,7 @@ public class AddonWindowTests
         Assert.Equal("Checking... (1 left)", c.Lua("return findFriendsButton().text").String);
         Assert.Equal("", c.Lua("return friendButtons('Annie')").String);
         Assert.True(Bool(c, "shownText('Ann#1  ·  Level 60  ·  Orgrimmar  ·  Checking...') ~= nil"));
-        Assert.Equal("Ask,Share", c.Lua("return friendButtons('Bobo')").String);
+        Assert.Equal("Ask to swap,Share mine", c.Lua("return friendButtons('Bobo')").String);
         Assert.True(Bool(c, "shownText('Bobby (Bob#2)  ·  Level 12') ~= nil")); // the label (nickname and BattleTag), then the level
         Assert.Equal("Settings,Ask for more", c.Lua("return friendButtons('Cidro')").String); // they share with you already
         Assert.True(Bool(c, "shownText('Sharing both ways') ~= nil"));
@@ -1825,11 +1825,11 @@ public class AddonWindowTests
         c.Lua(AskStubs.Replace("call(", "table.insert(calls, "));
         c.Lua("online[3].sharesWithYou = false; shared = {}; local b = findFriendsButton(); b.scripts.OnClick(b); calls = {}");
         Assert.Equal("Settings,Ask again", c.Lua("return friendButtons('Cidro')").String);
-        c.Lua("clickFriend('Bobo', 'Ask')");
+        c.Lua("clickFriend('Bobo', 'Ask to swap')");
         Assert.True(Bool(c, "onScreen(askBox())"));
         c.Lua("pressAsk()");
         Assert.False(Bool(c, "onScreen(askBox())"));
-        c.Lua("clickFriend('Bobo', 'Share')");
+        c.Lua("clickFriend('Bobo', 'Share mine')");
         c.Lua("clickFriend('Cidro', 'Ask again')");
         c.Lua("pressAsk()");
         c.Lua("clickFriend('Danno', 'Invite')");
@@ -1839,29 +1839,29 @@ public class AddonWindowTests
     }
 
     // The ask box starts as a swap of what friends get from you; unticking changes either side, and
-    // Send them mine too off sends nothing along.
+    // Send mine along off sends nothing along.
     [Fact]
     public void The_ask_box_sends_what_you_share_and_what_you_ask_for()
     {
         var c = FriendsTab();
         c.Lua(AskStubs.Replace("call(", "table.insert(calls, "));
         c.Lua("local b = findFriendsButton(); b.scripts.OnClick(b)");
-        c.Lua("clickFriend('Bobo', 'Ask')");
-        Assert.True(Bool(c, "shownText('Ask Bob#2 to share their characters with you.') ~= nil"));
+        c.Lua("clickFriend('Bobo', 'Ask to swap')");
+        Assert.True(Bool(c, "shownText(\"Ask Bob#2 to share their characters with you. They get a popup, and once they allow it you see each other's characters on the Friends tab.\") ~= nil"));
         Assert.True(Bool(c, "shownText(\"They'll see\") ~= nil and shownText('You ask for') ~= nil"));
         c.Lua("pressAsk()");
         Assert.Equal("gear,talents,location,professions,reputations,highlights,leveling", c.Lua("return askedWith.give").String);
         Assert.Equal("gear,talents,location,professions,reputations,highlights,leveling", c.Lua("return askedWith.wants").String);
         Assert.True(Bool(c, "shownText('Asked Bob#2.') ~= nil"));
 
-        c.Lua("clickFriend('Bobo', 'Ask')");
+        c.Lua("clickFriend('Bobo', 'Ask to swap')");
         c.Lua("local b = askBox(); b.give.gear = false; b.ask.map = true");
         c.Lua("pressAsk()");
         Assert.Equal("talents,location,professions,reputations,highlights,leveling", c.Lua("return askedWith.give").String);
         Assert.EndsWith(",map", c.Lua("return askedWith.wants").String);
 
-        c.Lua("clickFriend('Bobo', 'Ask')");
-        c.Lua("click('Share mine with them too')");
+        c.Lua("clickFriend('Bobo', 'Ask to swap')");
+        c.Lua("click('Send mine along (a swap)')");
         c.Lua("pressAsk()");
         Assert.Equal("nothing", c.Lua("return askedWith.give").String);
     }
@@ -1873,7 +1873,7 @@ public class AddonWindowTests
         var c = FriendsTab();
         c.Lua(AskStubs.Replace("call(", "table.insert(calls, "));
         c.Lua("local b = findFriendsButton(); b.scripts.OnClick(b)");
-        c.Lua("clickFriend('Bobo', 'Ask')");
+        c.Lua("clickFriend('Bobo', 'Ask to swap')");
         Assert.True(Bool(c, "shownText('Map: other faction too') ~= nil"));
         c.Lua("local b = askBox(); b.ask.map = true; b.ask.otherFaction = true; b.give.otherFaction = true");
         c.Lua("pressAsk()");
@@ -1889,7 +1889,7 @@ public class AddonWindowTests
         Assert.True(Bool(c, $"shownText('{line}') ~= nil"));
         c.Lua($"clickIn('{line}', 'Allow')");
         c.Lua($"clickIn('{line}', 'Not now')");
-        c.Lua($"clickIn('{line}', 'Never')");
+        c.Lua($"clickIn('{line}', 'Block')");
         Assert.Equal("Zeb#2222 allow;Zeb#2222 notnow;Zeb#2222 never", Calls(c));
 
         c.Lua("requests = {}");
@@ -2314,7 +2314,7 @@ public class AddonWindowTests
             ns.offerFriendRequest({ tag = 'Zeb#2222', account = 9, wants = { 'map' }, more = true })
             """);
         Assert.True(Bool(c, "shownText('Zeb#2222 asks to also see your map position.') ~= nil"));
-        Assert.False(Bool(c, "(function() for _, f in ipairs(frames) do if f.text == 'Never' and onScreen(f) then return true end end return false end)()"));
+        Assert.False(Bool(c, "(function() for _, f in ipairs(frames) do if f.text == 'Block' and onScreen(f) then return true end end return false end)()"));
     }
 
     // A request from Zeb#2222 through the real Friends.lua, shown in the window's request box.
@@ -2424,7 +2424,7 @@ public class AddonWindowTests
         var c = FriendsTab();
         c.Lua("online, shared, requests = {}, {}, {}");
         c.Lua("local b = findFriendsButton(); b.scripts.OnClick(b)");
-        Assert.True(Bool(c, "shownText('No friends here yet. Battle.net friends online in this game show up here, and so does everyone you share with.') ~= nil"));
+        Assert.True(Bool(c, "shownText(\"No friends here yet. To start: click Find online friends, then Ask to swap on a friend who has the addon. They get a popup, and once they allow it you see each other's characters here.\") ~= nil"));
     }
 
     // The Friends tab's What you share opens the Sharing tab, where what all friends get is.
