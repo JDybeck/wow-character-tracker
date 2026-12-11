@@ -54,7 +54,7 @@ From then on the app waits in the tray and opens when you start WoW.
 
 <img src="docs/images/gear-and-bags.png" alt="A character's gear and bags in the app" width="640">
 
-**Items**: everything your characters carry, per server. Search it, or show only what's worn, in bags or in the bank.
+**Items** (a switch on the Characters tab): everything your characters carry, per server. Search it, or show only what's worn, in bags or in the bank.
 
 ![The Items page: every item with who has it and where](docs/images/items.png)
 

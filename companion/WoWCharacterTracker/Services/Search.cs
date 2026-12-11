@@ -58,6 +58,7 @@ sealed record SearchTopic(string Title, string Where, string Page, string Words,
         new("Friends", "Page", "friends", "battle.net battletag share nickname"),
         new("Stats", "Page", "stats", "leaderboard today week month all time score"),
         new("Professions", "Page", "professions", "craft crafting recipes trade skill"),
+        new("Items", "Page", "items", "bags bank inventory carry carried gear all items"),
         new("Followed items", "Page", "followed", "wish list wishlist watch follow"),
     ];
 }
