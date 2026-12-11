@@ -376,4 +376,50 @@ public class StreamTests
         Assert.Equal("Level 22: 23m 20s", files["levels.txt"]);
         Assert.Equal("1 won, 0 lost", files["duels.txt"]);
     }
+
+    // At max level the card's right column follows StreamOptions.MaxLevelPanel; below max it's always the level times.
+    static readonly StreamCharacter Capped = Ronnie with { Level = 60, AtMaxLevel = true, PlayedSeconds = 9 * 86400 };
+
+    static Entry[] Climb() =>
+    [
+        Level(58, 2 * 3600, TimeSpan.FromDays(3)),
+        Level(59, 3 * 3600, TimeSpan.FromDays(2)),
+        Level(23, 12 * 60, TimeSpan.FromDays(20)),
+        new() { Id = "P-1:60", Guid = "P-1", Kind = "level", Level = 60, Seconds = 4 * 3600, MaxLevel = true, Played = 8 * 86400 + 2 * 3600, At = Ago(TimeSpan.FromDays(1)) },
+        new() { Id = "b1", Guid = "P-1", Kind = "boss", Boss = "Edwin VanCleef", ZoneType = "dungeon", At = Ago(TimeSpan.FromHours(3)) },
+        new() { Id = "b2", Guid = "P-1", Kind = "boss", Boss = "Mr. Smite", ZoneType = "dungeon", MidBoss = true, At = Ago(TimeSpan.FromHours(3)) },
+        new() { Id = "b3", Guid = "P-1", Kind = "boss", Boss = "Onyxia", ZoneType = "raid", At = Ago(TimeSpan.FromHours(2)) },
+        new() { Id = "l1", Guid = "P-1", Kind = "loot", Item = "Sul'thraze", Quality = 4, At = Ago(TimeSpan.FromHours(1)) },
+    ];
+
+    [Fact]
+    public void Max_level_shows_adventures_by_default_without_zeros()
+    {
+        var s = StreamSnapshot.Build(Capped, Climb(), Now);
+        Assert.Equal("Adventures", s.Side!.Title);
+        Assert.Equal([("Dungeons", "1"), ("Raid bosses", "1"), ("Epics", "1")], s.Side.Rows.Select(r => (r.Label, r.Value)));
+        Assert.Equal("", s.LevelPlayed); // "this level" never ends at the cap
+    }
+
+    [Fact]
+    public void Max_level_road_there_is_all_time()
+    {
+        var s = StreamSnapshot.Build(Capped, Climb(), Now, new StreamOptions { MaxLevelPanel = "journey", Range = "today" });
+        Assert.Equal("Road to 60", s.Side!.Title);
+        Assert.Equal("60 in 8d 2h 0m played", s.Side.Lead);
+        Assert.Equal(["Reached", "Fastest", "Slowest", "Average"], s.Side.Rows.Select(r => r.Label));
+        Assert.Equal("Level 23 in 12m 0s", s.Side.Rows[1].Value);
+        Assert.Equal("Level 60 in 4h 0m", s.Side.Rows[2].Value);
+    }
+
+    [Fact]
+    public void Max_level_can_keep_level_times_or_show_nothing()
+    {
+        Assert.Null(StreamSnapshot.Build(Capped, Climb(), Now, new StreamOptions { MaxLevelPanel = "leveling" }).Side);
+        Assert.Equal("", StreamSnapshot.Build(Capped, Climb(), Now, new StreamOptions { MaxLevelPanel = "none" }).Side!.Title);
+        // Nothing to count yet: the column goes, rather than an empty box.
+        Assert.Equal("", StreamSnapshot.Build(Capped, [], Now).Side!.Title);
+        // Below max: always the level times.
+        Assert.Null(StreamSnapshot.Build(Ronnie, Climb(), Now, new StreamOptions { MaxLevelPanel = "journey" }).Side);
+    }
 }

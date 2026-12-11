@@ -48,6 +48,7 @@ sealed class StreamViewModel : Observable
         });
         TodayCommand = new RelayCommand(_ => { Options.Range = "today"; OptionsChanged(); });
         AllTimeCommand = new RelayCommand(_ => { Options.Range = "all"; OptionsChanged(); });
+        MaxLevelPanelCommand = new RelayCommand(p => { if (p is string panel) { Options.MaxLevelPanel = panel; OptionsChanged(); } });
         PresetCommand = new RelayCommand(p =>
         {
             if (p is not ColorPreset preset) return;
@@ -262,6 +263,13 @@ sealed class StreamViewModel : Observable
     ];
 
     // What the overlay counts: three choices, the one in use highlighted.
+    // At max level, the card's right column: one of four, the one in use highlighted.
+    public ICommand MaxLevelPanelCommand { get; }
+    public bool MaxLeveling => Options.MaxLevelMode == "leveling";
+    public bool MaxJourney => Options.MaxLevelMode == "journey";
+    public bool MaxAdventures => Options.MaxLevelMode == "adventures";
+    public bool MaxNothing => Options.MaxLevelMode == "none";
+
     public bool RangeAll => Options.RangeMode == "all";
     public bool RangeToday => Options.RangeMode == "today";
     public bool RangeNow => Options.RangeMode == "now";
@@ -286,6 +294,10 @@ sealed class StreamViewModel : Observable
         Raise(nameof(RangeToday));
         Raise(nameof(RangeNow));
         Raise(nameof(NowText));
+        Raise(nameof(MaxLeveling));
+        Raise(nameof(MaxJourney));
+        Raise(nameof(MaxAdventures));
+        Raise(nameof(MaxNothing));
         Refresh();
     }
 
@@ -425,5 +437,5 @@ sealed class StreamViewModel : Observable
         GameColors.Class(r.ClassFile) is int color ? GameColors.Hex(color) : "#FFFFFF",
         r.Race, r.RealmText, r.Zone, r.Played > 0 ? Format.Played(r.Played) : "", r.ItemLevel > 0 ? r.ItemLevel.ToString("0") : "",
         r.LastSeen, r.Spec, r.Money >= 10000 ? Format.Gold(r.Money) : "", r.KeystoneText,
-        Format.Ratings(r.MplusScore, r.PvpRatings).Select(x => new StreamRating(x.Name, x.Rating)).ToList(), r.Talents, r.Played);
+        Format.Ratings(r.MplusScore, r.PvpRatings).Select(x => new StreamRating(x.Name, x.Rating)).ToList(), r.Talents, r.Played, r.AtMaxLevel);
 }
