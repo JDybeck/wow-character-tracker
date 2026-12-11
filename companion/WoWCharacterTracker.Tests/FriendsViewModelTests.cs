@@ -281,7 +281,7 @@ public class FriendsViewModelTests
         Assert.True(f.Vm.IsMapLive);
         var zeb = f.Vm.ContactRows.Single(c => c.Tag == "Zeb#2222");
         Assert.Equal("Map position: like all friends (off)", zeb.Categories.Single(c => c.Key == "map").Text);
-        Assert.Equal("Map for the other faction: like all friends (off)", zeb.Categories.Single(c => c.Key == "otherFaction").Text);
+        Assert.Equal("Map: other faction too: like all friends (off)", zeb.Categories.Single(c => c.Key == "otherFaction").Text);
         zeb.CycleCommand.Execute("map");
         Assert.True(f.Settings.Share!.Contacts["Zeb#2222"].Map);
         zeb.CycleCommand.Execute("otherFaction");
