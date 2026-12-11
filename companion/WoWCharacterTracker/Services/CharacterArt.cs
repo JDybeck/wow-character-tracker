@@ -137,7 +137,7 @@ static class CharacterArt
             // draw) isn't kept over a new one.
             var solid = 0;
             for (var i = 3; i < px.Length; i += 4) if (px[i] >= 128) solid++;
-            if (solid < w * h * 0.05) return false;
+            if (solid < w * h * 0.02) return false;
             // The top band (6% of the rows, the middle half across): at least 90% clear.
             int band = Math.Max(1, (int)(h * 0.06)), x0 = w / 4, x1 = w - w / 4, bandClear = 0;
             for (var y = 0; y < band; y++)
