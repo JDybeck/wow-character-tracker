@@ -1219,23 +1219,23 @@ public class AddonLuaTests
 
         script.DoString("sex = 2");
         Refresh(false);
-        script.DoString("wait(2)");
+        script.DoString("wait(4)");
         Assert.Equal(0, Sent()); // the check-in still to come takes it
 
         script.Call(ns.Get("checkIn"));
         Assert.Equal(1, Sent());
         Refresh(false);
-        script.DoString("wait(2)");
+        script.DoString("wait(4)");
         Assert.Equal(1, Sent()); // same look: zoning, a shapeshift
 
         script.DoString("sex = 3");
         Refresh(false); Refresh(false); // the portrait updates more than once
-        script.DoString("wait(2)");
+        script.DoString("wait(4)");
         Assert.Equal(2, Sent());
         Assert.Equal("portrait", script.DoString("return sent[2]").String);
 
         Refresh(true); // the barbershop: a new face, the same sex
-        script.DoString("wait(2)");
+        script.DoString("wait(4)");
         Assert.Equal(3, Sent());
     }
 
