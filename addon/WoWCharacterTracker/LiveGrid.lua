@@ -746,6 +746,24 @@ function ns.sendPortrait()
   e.played = ns.playedNow()
   portraitSent = true
   ns.sendLive(e, true)
+  return true
+end
+
+-- A new picture on request (/wct picture, the Settings button), whatever the interval, with a chat
+-- line saying whether it went or why not.
+function ns.takePortraitNow()
+  local style = ns.portraitStyle()
+  if style == "none" then
+    ns.say("Your character picture comes from the armory. Pick another Character picture in Settings for one taken in game.")
+  elseif style == "ask" then
+    ns.say("Pick a Character picture style in Settings first.")
+  elseif InCombatLockdown() then
+    ns.say("Not in combat. Try again once the fight is over.")
+  elseif ns.sendPortrait() then
+    ns.say("Taking a new picture of this character. The app shows it in a moment.")
+  else
+    ns.say("Couldn't take a picture right now. Try again in a moment.")
+  end
 end
 
 -- A see-through picture that fell back to the round one: the models didn't load in time (mostly at

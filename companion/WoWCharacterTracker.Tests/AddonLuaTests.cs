@@ -1195,6 +1195,27 @@ public class AddonLuaTests
         Assert.Equal(sent ? "none" : style, script.DoString("return snap.picture").String);
     }
 
+    // /wct picture and the Settings button take one now, whatever the interval, and say why when
+    // they can't (Armory pictures, no style picked yet).
+    [Theory]
+    [InlineData("clearhd", true)]
+    [InlineData("none", false)]
+    [InlineData("ask", false)]
+    public void A_picture_on_request_goes_now_or_says_why_not(string style, bool sent)
+    {
+        var (script, ns) = LiveScript();
+        var said = new List<string>();
+        ns["say"] = (Action<string>)(line => said.Add(line));
+        script.DoString($"WoWCharacterTrackerSettings.portraitStyle = '{style}'");
+        ns["characterInfo"] = script.DoString("return function() return { guid = 'Player-1-ABC', level = 12 } end");
+        ns["playedNow"] = script.DoString("return function() return 5000 end");
+        script.Call(ns.Get("takePortraitNow"));
+        script.DoString("for i = 1, 300 do if shots > 0 then break end frame(0.016) end");
+        Assert.Equal(sent ? 1 : 0, script.Globals.Get("shots").Number);
+        Assert.Single(said);
+        Assert.Equal(sent, said[0].StartsWith("Taking a new picture"));
+    }
+
     // Per character, the login picture can wait some days (portraitEvery): within them the login
     // takes none and the check-in carries none; after them, or without an interval, it goes.
     [Fact]
