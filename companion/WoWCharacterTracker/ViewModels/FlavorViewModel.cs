@@ -963,7 +963,7 @@ sealed class FlavorViewModel : Observable
         CommandManager.InvalidateRequerySuggested();
     }
 
-    bool retryForce = true; // false after a Locked check of an installed addon (ShowAddon)
+    bool retryForce = true; // false after a Locked check of an installed (or unread) addon (ShowAddon)
 
     // Install (or Retry) clicked in the setup checks: that adds something to the game folder, so
     // it's only done on a click. The copy runs on the pool like the start check.
@@ -985,6 +985,8 @@ sealed class FlavorViewModel : Observable
     void ShowAddon(AddonSetupStatus s)
     {
         var (installed, bundled, path) = (s.Installed, s.Bundled, s.Folder!);
+        // Every other result (another folder too) lets the next click install as before.
+        retryForce = s.State != AddonState.Locked || (s.InstalledRead && installed is null);
         switch (s.State)
         {
             case AddonState.NotInstalled:
@@ -998,9 +1000,8 @@ sealed class FlavorViewModel : Observable
                 return;
 
             case AddonState.Locked:
-                // Retry runs the same check again: forced only for a first install, so a newer addon
-                // found there is never replaced by this app's older one.
-                retryForce = installed is null;
+                // Retry runs the same check again: forced only for a first install (retryForce above),
+                // so a newer addon found there, or one not read yet, is never replaced by this app's older one.
                 AddonStep.Set(ok: false, "Couldn't update the addon files", action: "Retry");
                 Log.Error($"[{Name}] Couldn't update the addon in {Wow.AddOnsDir(path)}: {s.Error} A file may be in use (the game or a virus scanner): click Retry in the setup checks, or close the game and start the app again.");
                 break; // a copy that stopped halfway may have put the default Settings.lua back

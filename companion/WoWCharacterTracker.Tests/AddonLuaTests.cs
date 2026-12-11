@@ -1216,6 +1216,30 @@ public class AddonLuaTests
         Assert.Equal("round", script.DoString("return snap.picture").String);
     }
 
+    // The picture's shot failed after the check-in went (the grid waited out a fight): it's sent
+    // once more on its own, so the session still gets one.
+    [Fact]
+    public void A_picture_that_fails_after_the_check_in_is_sent_again()
+    {
+        var (script, ns) = LiveScript();
+        script.DoString("WoWCharacterTrackerSettings.portraitStyle = 'round'");
+        ns["characterInfo"] = script.DoString("return function() return { guid = 'Player-1-ABC', level = 12 } end");
+        ns["playedNow"] = script.DoString("return function() return 5000 end");
+        script.Call(ns.Get("sendPortrait"));
+        script.DoString("snap = { kind = 'snapshot', id = 'snap', guid = 'Player-1-ABC' }");
+        script.Call(ns.Get("sendLive"), script.Globals.Get("snap"));
+        Assert.Equal("none", script.DoString("return snap.picture").String);
+
+        script.DoString("resent = 0");
+        ns["sendPortrait"] = script.DoString("return function() resent = resent + 1 end");
+        script.Call(ns.Get("portraitShotFailed"));
+        script.DoString("wait(6)");
+        Assert.Equal(1, script.Globals.Get("resent").Number);
+        script.Call(ns.Get("portraitShotFailed")); // only once a session
+        script.DoString("wait(6)");
+        Assert.Equal(1, script.Globals.Get("resent").Number);
+    }
+
     // Without the portraitStyle setting (Retail, or an older app) no picture of its own is sent at
     // login: the check-in carries it as before, so no extra grid shot is taken. (A new look still
     // sends one: A_new_look_sends_the_portrait_again has no setting either.)
