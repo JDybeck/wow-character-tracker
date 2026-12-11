@@ -30,9 +30,18 @@ static class CharacterPicture
     // Games where the picture style is "none" (FlavorSettings.PortraitStyle): the armory picture,
     // never the in-game one. Set by the game's tab when its settings load or change.
     static readonly System.Collections.Concurrent.ConcurrentDictionary<string, bool> ArmoryOnly = new();
+    public static bool IsArmoryOnly(Flavor flavor) => ArmoryOnly.ContainsKey(flavor.Key);
     public static void SetArmoryOnly(Flavor flavor, bool on)
     {
         if (on) ArmoryOnly[flavor.Key] = true; else ArmoryOnly.TryRemove(flavor.Key, out _);
+    }
+
+    // Games where no picture style is picked yet ("ask"): no in-game portrait is taken until one is.
+    static readonly System.Collections.Concurrent.ConcurrentDictionary<string, bool> Unpicked = new();
+    public static bool IsUnpicked(Flavor flavor) => Unpicked.ContainsKey(flavor.Key);
+    public static void SetUnpicked(Flavor flavor, bool on)
+    {
+        if (on) Unpicked[flavor.Key] = true; else Unpicked.TryRemove(flavor.Key, out _);
     }
 
     // The picture by the rule above once it's all looked up (no class icon placeholder), for the

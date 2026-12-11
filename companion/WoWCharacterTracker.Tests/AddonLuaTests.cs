@@ -1194,6 +1194,46 @@ public class AddonLuaTests
         Assert.Equal(sent ? "none" : style, script.DoString("return snap.picture").String);
     }
 
+    // The picture's shot right after login failed (or the game never answered): the check-in
+    // carries the picture again, so the session still gets one.
+    [Theory]
+    [InlineData(true)]
+    [InlineData(false)]
+    public void A_failed_login_picture_goes_with_the_check_in(bool gameAnswered)
+    {
+        var (script, ns) = LiveScript();
+        script.DoString("WoWCharacterTrackerSettings.portraitStyle = 'round'");
+        ns["characterInfo"] = script.DoString("return function() return { guid = 'Player-1-ABC', level = 12 } end");
+        ns["playedNow"] = script.DoString("return function() return 5000 end");
+        script.Call(ns.Get("sendPortrait"));
+        script.DoString("for i = 1, 150 do if shots > 0 then break end frame(0.016) end");
+        Assert.Equal(1, script.Globals.Get("shots").Number);
+        if (gameAnswered) script.Call(ns.Get("onScreenshotEvent"), false);
+        else script.DoString("wait(6)"); // no answer: the shot times out
+
+        script.DoString("snap = { kind = 'snapshot', id = 'snap', guid = 'Player-1-ABC' }");
+        script.Call(ns.Get("sendLive"), script.Globals.Get("snap"));
+        Assert.Equal("round", script.DoString("return snap.picture").String);
+    }
+
+    // Without the portraitStyle setting (Retail, or an older app) no picture of its own is sent at
+    // login: the check-in carries it as before, so no extra grid shot is taken. (A new look still
+    // sends one: A_new_look_sends_the_portrait_again has no setting either.)
+    [Fact]
+    public void Without_the_setting_the_check_in_carries_the_picture()
+    {
+        var (script, ns) = LiveScript();
+        ns["characterInfo"] = script.DoString("return function() return { guid = 'Player-1-ABC', level = 12 } end");
+        ns["playedNow"] = script.DoString("return function() return 5000 end");
+        script.Call(ns.Get("sendPortrait"), true); // the one right after the loading screen
+        script.DoString("for i = 1, 150 do frame(0.016) end wait(5)");
+        Assert.Equal(0, script.Globals.Get("shots").Number);
+
+        script.DoString("snap = { kind = 'snapshot', id = 'snap', guid = 'Player-1-ABC' }");
+        script.Call(ns.Get("sendLive"), script.Globals.Get("snap"));
+        Assert.Equal("round", script.DoString("return snap.picture").String);
+    }
+
     // The check-in's portrait is the app's picture until the next login, so a new look mid-session
     // sends it again: a changed sex or race, or anything the barbershop applied. Zoning and the like
     // (the same look) don't, and before the check-in there's nothing to send.

@@ -110,15 +110,22 @@ end
 local pending
 function ns.onWeeklyLootOpened()
   -- LOOT_OPENED right after LOOT_READY is the same window (auto-loot may have emptied it, or the
-  -- satchel may already be gone): add to what LOOT_READY saw.
+  -- satchel may already be gone): add to what LOOT_READY saw. Another container opened right
+  -- after (a lockbox, a clam) has another source: its items stay out of the satchel's, and the
+  -- satchel's own window still counts.
+  local source = GetLootSourceInfo and plain((GetLootSourceInfo(1))) or nil
+  if type(source) ~= "string" or source == "" then source = nil end -- an emptied window says none
+  if source and not source:find("^Item") then pending = nil return end -- a corpse, chest or node
   local same = pending and not pending.done and time() - pending.at <= 2
+  if same and source and pending.source and source ~= pending.source then
+    pending.foreign = true -- its loot chat lines aren't the satchel's either
+    return
+  end
   if not same then pending = nil end
   local ids = satchelIds()
   local counts, total = held(ids)
   if not GetNumLootItems or (total == 0 and not same) then return end
-  local source = GetLootSourceInfo and plain((GetLootSourceInfo(1))) or nil
-  if type(source) == "string" and not source:find("^Item") then pending = nil return end -- a corpse, chest or node
-  if not same then pending = { items = {}, counts = counts, ids = ids, at = time() } end
+  if not same then pending = { items = {}, counts = counts, ids = ids, at = time(), source = source } end
   for slot = 1, GetNumLootItems() do
     local link = GetLootSlotLink and plain(GetLootSlotLink(slot))
     if idOf(link) then
@@ -148,7 +155,7 @@ end
 -- CHAT_MSG_LOOT: "You receive loot: [Gold Ring]." while a satchel is being opened.
 function ns.onWeeklyChatLoot(text)
   local p = pending
-  if not p or time() - p.at > 10 or not ns.selfLootLink then return end
+  if not p or p.foreign or time() - p.at > 10 or not ns.selfLootLink then return end
   ns.addWeeklyItem(ns.selfLootLink(plain(text)))
 end
 
@@ -198,16 +205,21 @@ function ns.weeklyItemState(itemId)
   end
   if lastOpened and time() - lastOpened.at <= 15 and has(lastOpened) then return "satchel" end
   local p = pending
-  if p and time() - p.at <= 60 and has(p) then return p.done and "satchel" or "pending" end
+  -- Opened, and the moment is recorded a second later (recordOpened): "satchel" when a valuable
+  -- came out, so it's named there only. Without one there's no moment to name it: it posts itself.
+  if p and time() - p.at <= 60 and has(p) then
+    if not p.done then return "pending" end
+    return ns.weeklyReward(p.items) and "satchel" or nil
+  end
   return nil
 end
 
 local function recordOpened(p, opened)
-  lastOpened = { items = p.items, at = time() }
   local best, q, price, extras, links, ids = ns.weeklyReward(p.items)
-  if not best then return end -- no valuable seen: nothing to tell
+  if not best then return end -- no valuable seen: nothing to tell, and its items post on their own
   local name = best.link:match("%[(.-)%]")
   if not name then return end
+  lastOpened = { items = p.items, at = time() } -- named in this moment's post: not posted again
   local list, w = saved(UnitGUID("player"))
   if w and time() - (w.at or 0) > KEEP_QUEST then w = nil end
   if list then list[UnitGUID("player")] = nil end
