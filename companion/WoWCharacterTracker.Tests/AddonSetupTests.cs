@@ -50,6 +50,22 @@ public sealed class AddonSetupTests : IDisposable
         Assert.Equal(0, flushes);
     }
 
+    // A file in use during the update (the game or a virus scanner has it open) doesn't lose the
+    // folder: the status still names it, so the tab tracks it and the addon line offers Retry.
+    [Fact]
+    public void A_file_in_use_keeps_the_folder_and_asks_for_a_retry()
+    {
+        AddonInstaller.Install(Retail, 100000);
+        SetTocVersion(Retail, "0.0.1");
+
+        var s = AddonSetup.Start(Flavors.Retail, Retail, () => throw new IOException("The file is in use."));
+
+        Assert.Equal(Retail, s.Folder);
+        Assert.Equal(AddonState.Locked, s.State);
+        Assert.Equal("0.0.1", s.Installed);
+        Assert.Equal("11.2.5.63000", s.Build.Version);
+    }
+
     [Fact]
     public void An_older_addon_is_updated_with_the_games_interface_number()
     {

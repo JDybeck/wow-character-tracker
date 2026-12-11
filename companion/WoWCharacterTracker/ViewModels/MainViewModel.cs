@@ -85,7 +85,14 @@ sealed class MainViewModel : Observable
             _ => Task.CompletedTask,
         });
         // A moment's kept screenshot, in Windows' picture viewer.
-        ShowShotCommand = new RelayCommand(p => { if (p is string path && File.Exists(path)) Browser.Open(path); });
+        // The button's answer is remembered (EventShots.Find, no disk probe per row), so a picture
+        // deleted in Explorer meanwhile says so instead of doing nothing.
+        ShowShotCommand = new RelayCommand(p =>
+        {
+            if (p is not string path) return;
+            if (File.Exists(path)) Browser.Open(path);
+            else Log.Warn($"That screenshot isn't there anymore: {path}");
+        });
         OpenTalentsCommand = new RelayCommand(OpenTalents);
         PostTalentsCommand = new RelayCommand(p =>
         {

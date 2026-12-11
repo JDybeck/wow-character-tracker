@@ -13,6 +13,7 @@ enum AddonState
     Updated,      // an older version replaced, or Install clicked
     Refreshed,    // the same version with other files replaced with this app's copy
     Blocked,      // Windows didn't let the app write to the AddOns folder
+    Locked,       // reading or copying a file failed (in use by the game or a virus scanner, a full disk): Retry checks again
 }
 
 // What a check found for one game: the folder, the game's build and the addon's state. Made on the
@@ -25,7 +26,9 @@ sealed record AddonSetupStatus(
     string Bundled,          // this app's addon version
     string? MovedFrom = null,     // start only: the saved older folder (Forever's beta) it moved on from
     int? MarkedInterface = null,  // the .toc's interface number was set to this game version's
-    bool GameRunning = false);    // after a copy: the game is running and has to load it
+    bool GameRunning = false,     // after a copy: the game is running and has to load it
+    string? Error = null,         // Locked: what Windows said
+    bool InstalledRead = true);   // Locked: false when it failed before the installed version was read
 
 // The disk side of a game tab's setup: finding the folder, reading the game's version, comparing the
 // installed addon with this app's (about 40 files, ~670 KB) and installing or updating it. It ran on
@@ -57,11 +60,14 @@ static class AddonSetup
         // One check per folder at a time: a click on Install while the start check copies files waits for it.
         lock (Gates.GetOrAdd(folder, _ => new object()))
         {
-            var build = Wow.ReadBuild(folder, readLines);
-            var installed = AddonInstaller.InstalledVersion(folder);
-            var status = new AddonSetupStatus(folder, build, AddonState.NotInstalled, installed, AddonInstaller.BundledVersion);
+            // A file in use can fail any read or copy here. The status still names the folder, so the
+            // tab uses it and starts tracking; only the addon line asks for a Retry.
+            var status = new AddonSetupStatus(folder, new GameBuild(null, null), AddonState.NotInstalled, null, AddonInstaller.BundledVersion, InstalledRead: false);
             try
             {
+                var build = Wow.ReadBuild(folder, readLines);
+                var installed = AddonInstaller.InstalledVersion(folder);
+                status = status with { Build = build, Installed = installed, InstalledRead = true };
                 var compare = force ? -1 : AddonInstaller.Compare(installed, status.Bundled);
                 var refresh = compare == 0 && !AddonInstaller.MatchesBundled(folder);
                 switch (refresh ? -1 : compare)
@@ -82,6 +88,10 @@ static class AddonSetup
             catch (UnauthorizedAccessException)
             {
                 return status with { State = AddonState.Blocked };
+            }
+            catch (IOException ex)
+            {
+                return status with { State = AddonState.Locked, Error = ex.Message };
             }
         }
     }
