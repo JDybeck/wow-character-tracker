@@ -747,9 +747,7 @@ function ns.sendPortrait(atLogin)
   local ok, e = pcall(ns.liveEvent, "portrait")
   if not ok or not e or not e.guid then return end
   e.played = ns.playedNow()
-  -- A see-through picture can still come out empty at the first login of a game session (the app
-  -- then gets none), so the check-in carries one again then; the round one can't.
-  portraitSent = not CLEAR_SIZES[style]
+  portraitSent = true
   ns.sendLive(e, true)
 end
 
