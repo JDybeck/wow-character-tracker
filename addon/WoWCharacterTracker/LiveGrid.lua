@@ -421,7 +421,7 @@ function ns.shotDone(ok)
   end
   if item then
     -- A picture that went: the login one waits for its character's interval from now (ns.loginPortrait).
-    if ok ~= false and item.bits and item.portrait and ns.portraitTaken then ns.portraitTaken() end
+    if ok ~= false and item.bits and item.portrait and not item.fellBack and ns.portraitTaken then ns.portraitTaken() end
     if item.taken and not item.frameMs then item.logWhenTimed = ok ~= false else logShot(item, ok ~= false) end
     -- A grid that carried this session's picture and failed: the check-in carries it again.
     if ok == false and item.bits and item.portrait and ns.portraitShotFailed then ns.portraitShotFailed() end
@@ -514,6 +514,7 @@ ns.processShots = function()
         -- Not loaded in time, or a fight started: the game's portrait, drawn unseen once first,
         -- and the see-through one tried again a little later (ns.clearFellBack).
         clear = false
+        item.fellBack = true -- the app keeps its see-through picture, so this one doesn't start the interval
         if ns.clearFellBack then ns.clearFellBack() end
         hideClear()
         showPortrait(true)
@@ -751,6 +752,24 @@ function ns.sendPortrait(atLogin)
   e.played = ns.playedNow()
   portraitSent = true
   ns.sendLive(e, true)
+  return true
+end
+
+-- A new picture on request (/wct picture, the Settings button), whatever the interval, with a chat
+-- line saying whether it went or why not.
+function ns.takePortraitNow()
+  local style = ns.portraitStyle()
+  if style == "none" then
+    ns.say("Your character picture comes from the armory. Pick another Character picture in Settings for one taken in game.")
+  elseif style == "ask" then
+    ns.say("Pick a Character picture style in Settings first.")
+  elseif InCombatLockdown() then
+    ns.say("Not in combat. Try again once the fight is over.")
+  elseif ns.sendPortrait() then
+    ns.say("Taking a new picture of this character. The app shows it in a moment.")
+  else
+    ns.say("Couldn't take a picture right now. Try again in a moment.")
+  end
 end
 
 -- A see-through picture that fell back to the round one: the models didn't load in time (mostly at
@@ -804,7 +823,8 @@ function ns.loginPortrait()
   local days = ns.portraitEvery()
   local at = days > 0 and portraitTable("portraitAt")
   local last = at and at[myGuid() or ""]
-  if last and time() - last < days * 86400 then
+  -- A character the app has no picture of (a new PC, a cleared folder) takes it whatever the interval.
+  if last and time() - last < days * 86400 and (not ns.portraitSlot or ns.portraitSlot(myGuid())) then
     portraitSent = true
     return
   end

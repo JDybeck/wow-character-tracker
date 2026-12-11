@@ -174,15 +174,24 @@ static class ImageCache
             var kept = KeptFile(source);
             if (kept is not null && File.Exists(kept) && IsFresh(source, kept))
             {
-                try { return Decode(await File.ReadAllBytesAsync(kept).ConfigureAwait(false)); }
+                try
+                {
+                    var fromDisk = Decode(await File.ReadAllBytesAsync(kept).ConfigureAwait(false));
+                    // It goes stale in memory when its file would have: from the file's own time.
+                    if (IsRefreshed(source)) LoadedAt[source] = File.GetLastWriteTimeUtc(kept);
+                    return fromDisk;
+                }
                 catch (Exception ex) when (IsBadPicture(ex)) { Files.TryDelete(kept); }
             }
             byte[] bytes;
             try { bytes = await Web.GetBytesAsync(source, Timeout).ConfigureAwait(false); }
             catch (Exception ex) when (ex is HttpRequestException or TaskCanceledException && kept is not null && File.Exists(kept))
             {
-                // Offline or the armory is slow: the old copy until the next try.
-                return Decode(await File.ReadAllBytesAsync(kept).ConfigureAwait(false));
+                // Offline or the armory is slow: the old copy until the next try (Get's next look
+                // after RefreshAfter, counted from now, not from the old file).
+                var old = Decode(await File.ReadAllBytesAsync(kept).ConfigureAwait(false));
+                if (IsRefreshed(source)) LoadedAt[source] = DateTime.UtcNow;
+                return old;
             }
             var img = Decode(bytes);
             if (kept is not null) Save(kept, bytes);

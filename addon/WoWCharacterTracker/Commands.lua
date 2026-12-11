@@ -180,6 +180,8 @@ SlashCmdList["CHARACTERTRACKER"] = function(msg)
     if placed == nil then ns.say("No map position here, try outside an instance.")
     elseif placed then ns.say("Test pin placed just east of you. Open the map to see it, /wct testpin again removes it.")
     else ns.say("Test pin removed.") end
+  elseif msg == "picture" or msg == "portrait" then
+    ns.takePortraitNow() -- a new character picture now, whatever its interval
   elseif msg == "options" or msg == "config" then
     ns.openWindow() -- every option is in the window, which also opens in combat
   elseif msg == "note" then
@@ -199,6 +201,7 @@ SlashCmdList["CHARACTERTRACKER"] = function(msg)
     ns.say("/wct recipes <name> finds who knows a recipe, among your characters and what friends share.")
     ns.say("/wct professions lists every profession and who has it, yours and friends'.")
     ns.say("/wct rep lists this character's reputations.")
+    ns.say("/wct picture takes a new picture of this character for the app.")
     ns.say("/wct test checks that instant posting reaches the companion app.")
     ns.say("/wct incognito 1h stops posting and chat lines for an hour (30m, 2h, 4h; off ends it). Nothing from it is posted later.")
   else
