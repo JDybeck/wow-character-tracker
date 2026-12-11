@@ -217,11 +217,19 @@
               </GroupStyle.ContainerStyle>
               <GroupStyle.HeaderTemplate>
                 <DataTemplate DataType="{x:Type CollectionViewGroup}">
-                  <ToggleButton IsChecked="{Binding Items[0].FriendOpen}" Cursor="Hand" Focusable="True"
+                  <ToggleButton IsChecked="{Binding Items[0].FriendOpen}" Cursor="Hand" Focusable="True" FocusVisualStyle="{x:Null}"
                                 AutomationProperties.Name="{Binding Items[0].FriendName, Mode=OneWay}" ToolTip="Show or hide their characters">
                     <ToggleButton.Template>
                       <ControlTemplate TargetType="ToggleButton">
-                        <ContentPresenter/>
+                        <Grid>
+                          <ContentPresenter/>
+                          <Border x:Name="Ring" Style="{StaticResource FocusRingBorder}" CornerRadius="{StaticResource RadiusS}" Margin="18,8,18,0"/>
+                        </Grid>
+                        <ControlTemplate.Triggers>
+                          <Trigger Property="ui:FocusCue.Shown" Value="True">
+                            <Setter TargetName="Ring" Property="Visibility" Value="Visible"/>
+                          </Trigger>
+                        </ControlTemplate.Triggers>
                       </ControlTemplate>
                     </ToggleButton.Template>
                   <Border Margin="23,12,23,4" Padding="0,0,0,6" BorderBrush="{DynamicResource Line}" BorderThickness="0,0,0,1" Background="Transparent">
