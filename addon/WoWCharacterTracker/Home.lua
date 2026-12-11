@@ -21,6 +21,7 @@ local FEED_MAX = 50   -- kept per list, the mouse wheel scrolls through them
 local FRIENDS_SHOWN = 6
 local FRIEND_ROW = 38
 local PORTRAIT = 68
+local PORTRAIT_WHOLE = 88 -- a see-through picture (ns.portraitWhole): bigger, no ring
 local CIRCLE = "Interface\\CharacterFrame\\TempPortraitAlphaMask"
 local GOLD = { 1, 0.82, 0, 1 }
 local TODAY_MAX = 12 -- room for every stat Today.lua has
@@ -679,6 +680,7 @@ function ns.buildHomeTab(p)
   ring:SetTexture(CIRCLE)
   ring:SetSize(PORTRAIT + 6, PORTRAIT + 6)
   ring:SetPoint("TOPLEFT", card, "TOPLEFT", PAD, -30)
+  local heroSize = PORTRAIT -- PORTRAIT_WHOLE for a see-through picture (drawHeader)
   local portrait = ui.portrait(card, PORTRAIT)
   portrait:SetPoint("CENTER", ring, "CENTER")
   local classColor = { 1, 1, 1, 1 } -- the level badge's edge, the class's color
@@ -692,7 +694,7 @@ function ns.buildHomeTab(p)
   levelText:SetPoint("CENTER", 0, 0)
 
   local name = bigText(card, "GameFontNormalHuge")
-  name:SetPoint("TOPLEFT", ring, "TOPRIGHT", 12, -8)
+  name:SetPoint("TOPLEFT", ring, "TOPRIGHT", 12, -8) -- drawHeader moves it for a see-through picture
   name:SetWordWrap(false)
   local sub = bigText(card, "GameFontHighlight")
   sub:SetPoint("TOPLEFT", name, "BOTTOMLEFT", 0, -4)
@@ -847,7 +849,7 @@ function ns.buildHomeTab(p)
     friendsCard:SetWidth(left)
     momentsCard:SetWidth(w - left - GAP)
     listWidth = w - left - GAP - 2 * PAD
-    headerWidth = inner - PORTRAIT - 18
+    headerWidth = inner - heroSize - (heroSize == PORTRAIT and 18 or 20)
     for _, fs in ipairs(headerTexts) do ui.fitText(fs, headerWidth, fs == name and 14 or 10) end
     xpBar:SetWidth(inner)
     -- XP on the left, the time to max on the right: each its own half, cut short before they meet.
@@ -885,7 +887,7 @@ function ns.buildHomeTab(p)
     momentsCard:ClearAllPoints()
     momentsCard:SetPoint("TOPLEFT", p, "TOPLEFT", 16 + left + GAP, -top)
 
-    local y = 30 + PORTRAIT + 6 + 10
+    local y = 30 + heroSize + 6 + 10
     xpBar:ClearAllPoints()
     xpText:ClearAllPoints()
     estimate:ClearAllPoints()
@@ -1023,7 +1025,8 @@ function ns.buildHomeTab(p)
   -- them changes and on every full draw (refresh, slow redraw), not on every 2 s redraw.
   local headerKey
   local function drawHeader(me)
-    local key = tostring(me.guid) .. "~" .. tostring(me.classFile) .. "~" .. tostring(me.level) .. "~" .. (me.name or "")
+    local whole = ns.portraitWhole(me.guid)
+    local key = tostring(me.guid) .. "~" .. tostring(me.classFile) .. "~" .. tostring(me.level) .. "~" .. (me.name or "") .. "~" .. tostring(whole)
       .. "~" .. (me.race or "") .. "~" .. (me.class or "") .. "~" .. (me.zone or "") -- a new width refits in the layout
     if key == headerKey then return end
     headerKey = key
@@ -1033,6 +1036,13 @@ function ns.buildHomeTab(p)
     classColor[1], classColor[2], classColor[3] = r, g, b
     ui.box(levelBadge, C.bar, classColor)
     ui.setPortrait(portrait, { guid = me.guid, classFile = me.classFile })
+    -- A see-through picture like the app's: bigger, no ring or disc, more room before the name.
+    heroSize = whole and PORTRAIT_WHOLE or PORTRAIT
+    ring:SetSize(heroSize + 6, heroSize + 6)
+    ring:SetAlpha(whole and 0 or 1)
+    portrait:SetSize(heroSize, heroSize)
+    name:ClearAllPoints()
+    name:SetPoint("TOPLEFT", ring, "TOPRIGHT", whole and 14 or 12, whole and -16 or -8)
     levelText:SetText(me.level or "")
     name:SetText(me.name or "")
     name:SetTextColor(r, g, b)
