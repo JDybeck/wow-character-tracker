@@ -681,6 +681,7 @@ function ns.buildHomeTab(p)
   ring:SetSize(PORTRAIT + 6, PORTRAIT + 6)
   ring:SetPoint("TOPLEFT", card, "TOPLEFT", PAD, -30)
   local heroSize = PORTRAIT -- PORTRAIT_WHOLE for a see-through picture (drawHeader)
+  local liveModel -- your character's live 3D model, until the app's see-through picture loads (drawHeader)
   local portrait = ui.portrait(card, PORTRAIT)
   portrait:SetPoint("CENTER", ring, "CENTER")
   local classColor = { 1, 1, 1, 1 } -- the level badge's edge, the class's color
@@ -1025,8 +1026,13 @@ function ns.buildHomeTab(p)
   -- them changes and on every full draw (refresh, slow redraw), not on every 2 s redraw.
   local headerKey
   local function drawHeader(me)
-    local whole = ns.portraitWhole(me.guid)
-    local key = tostring(me.guid) .. "~" .. tostring(me.classFile) .. "~" .. tostring(me.level) .. "~" .. (me.name or "") .. "~" .. tostring(whole)
+    -- Your current character with a see-through style but no picture from the app yet (a new one:
+    -- the app's files load on /reload): the live 3D model in its place, the same look.
+    local style = ns.portraitStyle and ns.portraitStyle()
+    local live = not ns.portraitSlot(me.guid) and UnitGUID and me.guid == UnitGUID("player")
+      and (style == "clear" or style == "clearhd") or false
+    local whole = ns.portraitWhole(me.guid) or live
+    local key = tostring(live) .. "~" .. tostring(me.guid) .. "~" .. tostring(me.classFile) .. "~" .. tostring(me.level) .. "~" .. (me.name or "") .. "~" .. tostring(whole)
       .. "~" .. (me.race or "") .. "~" .. (me.class or "") .. "~" .. (me.zone or "") -- a new width refits in the layout
     if key == headerKey then return end
     headerKey = key
@@ -1036,6 +1042,27 @@ function ns.buildHomeTab(p)
     classColor[1], classColor[2], classColor[3] = r, g, b
     ui.box(levelBadge, C.bar, classColor)
     ui.setPortrait(portrait, { guid = me.guid, classFile = me.classFile })
+    if live and not liveModel then
+      local ok, model = pcall(CreateFrame, "PlayerModel", nil, portrait)
+      if ok and model then
+        model:SetAllPoints()
+        liveModel = model
+      else
+        live, whole = false, ns.portraitWhole(me.guid)
+      end
+    end
+    if liveModel then
+      liveModel:SetShown(live)
+      if live then
+        pcall(function()
+          liveModel:ClearModel()
+          liveModel:SetUnit("player")
+          liveModel:SetPortraitZoom(1)
+          liveModel:SetRotation(0)
+        end)
+      end
+    end
+    portrait.icon:SetShown(not live and portrait.icon:IsShown())
     -- A see-through picture like the app's: bigger, no ring or disc, more room before the name.
     heroSize = whole and PORTRAIT_WHOLE or PORTRAIT
     ring:SetSize(heroSize + 6, heroSize + 6)
