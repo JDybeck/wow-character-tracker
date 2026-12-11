@@ -409,11 +409,11 @@ public class AddonWindowTests
             Assert.True(Bool(c, $"find('{tab}') ~= nil"), tab);
         Assert.True(Bool(c, "find('Note') == nil")); // the note box's options are a section of Settings
         Assert.True(Bool(c, "ns.windowShown()"));
-        Assert.True(Bool(c, "find('Posts and chat') == nil")); // not built until opened
+        Assert.True(Bool(c, "find('Discord and chat') == nil")); // not built until opened
 
         c.Call("openWindow", "chat");
         var built = Num(c, "#frames");
-        Assert.True(Bool(c, "find('Posts and chat') ~= nil"));
+        Assert.True(Bool(c, "find('Discord and chat') ~= nil"));
         Assert.True(Bool(c, "find('Guild chat') == nil")); // guild lines are off for now (Announce.lua GUILD_CHAT_ON)
         c.Call("openWindow", "chat");
         Assert.Equal(built, Num(c, "#frames"));
@@ -491,13 +491,13 @@ public class AddonWindowTests
     {
         var c = Load();
         c.Call("showShareDefaults"); // the Sharing tab's Friends view
-        Assert.False(Bool(c, "find('Map position').checked"));
-        c.Lua("click('Map position')");
+        Assert.False(Bool(c, "find('Show me on their world map').checked"));
+        c.Lua("click('Show me on their world map')");
         Assert.True(Bool(c, "WoWCharacterTrackerDB.share.defaults.map"));
-        Assert.False(Bool(c, "find('Show my map position to the other faction').checked"));
-        c.Lua("click('Show my map position to the other faction')");
+        Assert.False(Bool(c, "find('Also to friends on the other faction').checked"));
+        c.Lua("click('Also to friends on the other faction')");
         Assert.True(Bool(c, "WoWCharacterTrackerDB.share.defaults.otherFaction"));
-        Assert.True(Bool(c, "shownText('Map updates') ~= nil"));
+        Assert.True(Bool(c, "shownText('Updates') ~= nil"));
         c.Lua("local b = find('Every minute'); b.scripts.OnClick(b)");
         Assert.Equal(60, Num(c, "WoWCharacterTrackerDB.share.mapRate"));
         c.Lua("local b = find('Every 5 min'); b.scripts.OnClick(b)");
@@ -722,12 +722,12 @@ public class AddonWindowTests
     {
         var c = Load();
         c.Call("openWindow", "sharing");
-        Assert.True(Bool(c, "shownText('Incognito') ~= nil and shownText('What you share with friends') == nil"));
+        Assert.True(Bool(c, "shownText('Incognito') ~= nil and shownText('Who can see you') == nil"));
         c.Call("showShareDefaults");
-        Assert.True(Bool(c, "shownText('Incognito') == nil and shownText('What you share with friends') ~= nil"));
+        Assert.True(Bool(c, "shownText('Incognito') == nil and shownText('Who can see you') ~= nil"));
         Assert.True(Bool(c, "find('Share with friends').checked ~= nil")); // drawn when shown
-        c.Lua("local b = find('Posts and chat'); b.scripts.OnClick(b)");
-        Assert.True(Bool(c, "shownText('Incognito') ~= nil and shownText('What you share with friends') == nil"));
+        c.Lua("local b = find('Discord and chat'); b.scripts.OnClick(b)");
+        Assert.True(Bool(c, "shownText('Incognito') ~= nil and shownText('Who can see you') == nil"));
     }
 
     // While Incognito is on, the header says until when on every tab, and a click on it ends it.
@@ -1788,8 +1788,8 @@ public class AddonWindowTests
         Assert.True(Bool(c, "shownText('Ann#1  ·  Level 60  ·  Orgrimmar  ·  Checking...') ~= nil"));
         Assert.Equal("Ask,Share", c.Lua("return friendButtons('Bobo')").String);
         Assert.True(Bool(c, "shownText('Bobby (Bob#2)  ·  Level 12') ~= nil")); // the label (nickname and BattleTag), then the level
-        Assert.Equal("Sharing,Ask for more", c.Lua("return friendButtons('Cidro')").String); // they share with you already
-        Assert.True(Bool(c, "shownText('You share, shares with you') ~= nil"));
+        Assert.Equal("Settings,Ask for more", c.Lua("return friendButtons('Cidro')").String); // they share with you already
+        Assert.True(Bool(c, "shownText('Sharing both ways') ~= nil"));
         Assert.Equal("Invite", c.Lua("return friendButtons('Danno')").String);
         Assert.Equal("Invited", c.Lua("return friendButtons('Evie')").String);
         Assert.Equal("Unblock", c.Lua("return friendButtons('Fayla')").String);
@@ -1824,7 +1824,7 @@ public class AddonWindowTests
         var c = FriendsTab();
         c.Lua(AskStubs.Replace("call(", "table.insert(calls, "));
         c.Lua("online[3].sharesWithYou = false; shared = {}; local b = findFriendsButton(); b.scripts.OnClick(b); calls = {}");
-        Assert.Equal("Sharing,Ask again", c.Lua("return friendButtons('Cidro')").String);
+        Assert.Equal("Settings,Ask again", c.Lua("return friendButtons('Cidro')").String);
         c.Lua("clickFriend('Bobo', 'Ask')");
         Assert.True(Bool(c, "onScreen(askBox())"));
         c.Lua("pressAsk()");
@@ -1848,7 +1848,7 @@ public class AddonWindowTests
         c.Lua("local b = findFriendsButton(); b.scripts.OnClick(b)");
         c.Lua("clickFriend('Bobo', 'Ask')");
         Assert.True(Bool(c, "shownText('Ask Bob#2 to share their characters with you.') ~= nil"));
-        Assert.True(Bool(c, "shownText('You share') ~= nil and shownText('You ask for') ~= nil"));
+        Assert.True(Bool(c, "shownText(\"They'll see\") ~= nil and shownText('You ask for') ~= nil"));
         c.Lua("pressAsk()");
         Assert.Equal("gear,talents,location,professions,reputations,highlights,leveling", c.Lua("return askedWith.give").String);
         Assert.Equal("gear,talents,location,professions,reputations,highlights,leveling", c.Lua("return askedWith.wants").String);
@@ -1861,12 +1861,12 @@ public class AddonWindowTests
         Assert.EndsWith(",map", c.Lua("return askedWith.wants").String);
 
         c.Lua("clickFriend('Bobo', 'Ask')");
-        c.Lua("click('Send them mine too')");
+        c.Lua("click('Share mine with them too')");
         c.Lua("pressAsk()");
         Assert.Equal("nothing", c.Lua("return askedWith.give").String);
     }
 
-    // Map for the other faction is a row too: shared with them, asked of them, or both.
+    // Map: other faction too is a row too: shared with them, asked of them, or both.
     [Fact]
     public void The_ask_box_has_map_for_the_other_faction()
     {
@@ -1874,7 +1874,7 @@ public class AddonWindowTests
         c.Lua(AskStubs.Replace("call(", "table.insert(calls, "));
         c.Lua("local b = findFriendsButton(); b.scripts.OnClick(b)");
         c.Lua("clickFriend('Bobo', 'Ask')");
-        Assert.True(Bool(c, "shownText('Map for the other faction') ~= nil"));
+        Assert.True(Bool(c, "shownText('Map: other faction too') ~= nil"));
         c.Lua("local b = askBox(); b.ask.map = true; b.ask.otherFaction = true; b.give.otherFaction = true");
         c.Lua("pressAsk()");
         Assert.EndsWith(",map,otherFaction", c.Lua("return askedWith.wants").String);
@@ -2192,32 +2192,37 @@ public class AddonWindowTests
         var c = FriendsTab();
         c.Lua(SharingStubs);
         c.Lua("local b = findFriendsButton(); b.scripts.OnClick(b)");
-        c.Lua("clickFriend('Cidro', 'Sharing')");
+        c.Lua("clickFriend('Cidro', 'Settings')");
         Assert.True(Bool(c, "onScreen(sharingPanel())"));
         Assert.True(Bool(c, "shownText('Cid#3') ~= nil"));
-        Assert.Equal("Gear: like all friends (on);Talents: like all friends (on);Location: like all friends (on);Professions: like all friends (on);Reputations: like all friends (on);Highlights: like all friends (on);Level times: like all friends (on);Gold: like all friends (off);Map position: like all friends (off);Map for the other faction: like all friends (off)",
+        Assert.Equal("Gear: like all friends (on);Talents: like all friends (on);Location: like all friends (on);Professions: like all friends (on);Reputations: like all friends (on);Highlights: like all friends (on);Level times: like all friends (on);Gold: like all friends (off);Map position: like all friends (off);Map: other faction too: like all friends (off)",
             c.Lua("return sharingButtons()").String);
-        Assert.True(Bool(c, "shownText('They get gear, talents, location, professions, reputations, highlights, level times.') ~= nil"));
+        Assert.True(Bool(c, "shownText('They see your shared characters: name, level, class, spec and item level, plus gear, talents, location, professions, reputations, highlights, level times.') ~= nil"));
 
         // Like all friends, on, off, like all friends again.
         c.Lua("clickSharing('Gold:')");
         Assert.True(Bool(c, "ns.shareSettings().contacts['Cid#3'].gold == true"));
         Assert.StartsWith("Gear: like all friends (on);Talents", c.Lua("return sharingButtons()").String);
-        Assert.Contains(";Gold: on;Map position", c.Lua("return sharingButtons()").String);
-        c.Lua("clickSharing('Gear:')"); c.Lua("clickSharing('Gear: on')");
+        Assert.Contains(";Gold: on, just for them;Map position", c.Lua("return sharingButtons()").String);
+        Assert.True(Bool(c, "onScreen(find('Reset to all friends'))"));
+        c.Lua("click('Reset to all friends')");
+        Assert.True(Bool(c, "ns.shareSettings().contacts['Cid#3'].gold == nil"));
+        Assert.True(Bool(c, "not onScreen(find('Reset to all friends'))"));
+        c.Lua("clickSharing('Gold:')");
+        c.Lua("clickSharing('Gear:')"); c.Lua("clickSharing('Gear: on, just')");
         Assert.True(Bool(c, "ns.shareSettings().contacts['Cid#3'].gear == false"));
-        Assert.True(Bool(c, "shownText('They get talents, location, professions, reputations, highlights, level times, gold.') ~= nil"));
-        c.Lua("clickSharing('Gear: off')");
+        Assert.True(Bool(c, "shownText('They see your shared characters: name, level, class, spec and item level, plus talents, location, professions, reputations, highlights, level times, gold.') ~= nil"));
+        c.Lua("clickSharing('Gear: off, just')");
         Assert.True(Bool(c, "ns.shareSettings().contacts['Cid#3'].gear == nil"));
 
-        c.Lua("click('Share your characters')");
+        c.Lua("click('Share with them')");
         Assert.False(Bool(c, "ns.shareSettings().contacts['Cid#3'].share"));
-        Assert.True(Bool(c, "shownText(\"They get nothing while you don't share with them.\") ~= nil"));
-        c.Lua("click('Keep what they share with you')");
+        Assert.True(Bool(c, "shownText(\"They see nothing. Tick Share with them to start.\") ~= nil"));
+        c.Lua("click('Show what they share')");
         Assert.False(Bool(c, "ns.shareSettings().contacts['Cid#3'].receive"));
 
         // The same button again closes it; a character's details take its place.
-        c.Lua("clickFriend('Cidro', 'Sharing')");
+        c.Lua("clickFriend('Cidro', 'Settings')");
         Assert.False(Bool(c, "onScreen(sharingPanel())"));
     }
 
@@ -2229,7 +2234,7 @@ public class AddonWindowTests
         var c = FriendsTab();
         c.Lua(SharingStubs);
         c.Lua("local b = findFriendsButton(); b.scripts.OnClick(b)");
-        c.Lua("clickFriend('Cidro', 'Sharing')");
+        c.Lua("clickFriend('Cidro', 'Settings')");
         Assert.True(Bool(c, "onScreen(sharingPanel())"));
         Assert.Equal(0, c.Lua("""
             local n = 0
@@ -2288,15 +2293,15 @@ public class AddonWindowTests
         var c = FriendsTab();
         c.Lua(SharingStubs);
         c.Lua("local b = findFriendsButton(); b.scripts.OnClick(b)");
-        c.Lua("clickFriend('Cidro', 'Sharing')");
+        c.Lua("clickFriend('Cidro', 'Settings')");
         Assert.True(Bool(c, "shownText('Nothing from them yet.') ~= nil"));
         c.Lua("""
             WoWCharacterTrackerDB.friends = { ['Cid#3'] = { chars = { ['Player-1-0000000C'] = { guid = 'Player-1-0000000C', char = 'Cidro', gear = '1~19019', money = 50 } } } }
             ns.friendsChanged()
-            clickFriend('Cidro', 'Sharing'); clickFriend('Cidro', 'Sharing') -- closed, opened again
+            clickFriend('Cidro', 'Settings'); clickFriend('Cidro', 'Settings') -- closed, opened again
             """);
         Assert.True(Bool(c, "shownText('They share with you: gear, gold.') ~= nil"));
-        c.Lua("WoWCharacterTrackerDB.share.contacts['Cid#3'].receive = false; clickFriend('Cidro', 'Sharing'); clickFriend('Cidro', 'Sharing')");
+        c.Lua("WoWCharacterTrackerDB.share.contacts['Cid#3'].receive = false; clickFriend('Cidro', 'Settings'); clickFriend('Cidro', 'Settings')");
         Assert.True(Bool(c, "shownText(\"You don't keep what they share, so it doesn't show here.\") ~= nil"));
     }
 
@@ -2337,14 +2342,14 @@ public class AddonWindowTests
         Assert.True(Bool(c, "onScreen(requestBox())"));
         Assert.Equal(0, Num(c, "#shown")); // not the Blizzard popup
         Assert.True(Bool(c, "shownText('Zeb#2222 wants to see your characters.') ~= nil"));
-        Assert.True(Bool(c, "shownText('Allow gives them 1 of your characters: name, level, class and item level, plus gear, talents, location, professions, reputations, highlights, level times.') ~= nil"));
+        Assert.True(Bool(c, "shownText('Allow gives them 1 of your characters: name, level, class, spec and item level, plus gear, talents, location, professions, reputations, highlights, level times.') ~= nil"));
         Assert.True(Bool(c, "shownText('Talents') == nil")); // folded
 
-        c.Lua("press('Choose what they get')");
+        c.Lua("press(\"Change what they'll see\")");
         c.Lua("press('Basics only')");
-        Assert.True(Bool(c, "shownText('Allow gives them 1 of your characters: name, level, class and item level.') ~= nil"));
+        Assert.True(Bool(c, "shownText('Allow gives them 1 of your characters: name, level, class, spec and item level.') ~= nil"));
         c.Lua("click('Talents')");
-        Assert.True(Bool(c, "shownText('Allow gives them 1 of your characters: name, level, class and item level, plus talents.') ~= nil"));
+        Assert.True(Bool(c, "shownText('Allow gives them 1 of your characters: name, level, class, spec and item level, plus talents.') ~= nil"));
 
         c.Lua("press('Allow')");
         Assert.False(Bool(c, "onScreen(requestBox())"));
@@ -2359,10 +2364,10 @@ public class AddonWindowTests
     public void Like_all_friends_goes_back_to_the_general_choice_and_esc_is_not_now()
     {
         var c = RequestBox();
-        c.Lua("press('Choose what they get'); press('Everything')");
+        c.Lua("press(\"Change what they'll see\"); press('Everything')");
         Assert.True(Bool(c, "find('Gold').checked"));
-        Assert.True(Bool(c, "find('Map for the other faction').checked"));
-        c.Lua("press('Like all friends')");
+        Assert.True(Bool(c, "find('Map: other faction too').checked"));
+        c.Lua("press('Same as all friends')");
         Assert.False(Bool(c, "find('Gold').checked"));
 
         c.Lua("requestBox():Hide(); requestBox().scripts.OnHide(requestBox())"); // Esc
@@ -2382,7 +2387,7 @@ public class AddonWindowTests
         var c = GearTab();
         c.Lua(SharingStubs);
         c.Call("friendsChanged");
-        c.Lua("clickFriend('Cidro', 'Sharing')");
+        c.Lua("clickFriend('Cidro', 'Settings')");
         Assert.True(Bool(c, "onScreen(sharingPanel())"));
         c.Lua("clickChar('Cidra')");
         Assert.True(Bool(c, "onScreen(sharingPanel())")); // unfolding a character leaves it
@@ -2427,10 +2432,10 @@ public class AddonWindowTests
     public void What_you_share_on_the_friends_tab_opens_the_sharing_tab()
     {
         var c = FriendsTab();
-        Assert.True(Bool(c, "shownText('What you share with friends') == nil"));
-        c.Lua("local b = find('What you share'); b.scripts.OnClick(b)");
+        Assert.True(Bool(c, "shownText('Who can see you') == nil"));
+        c.Lua("local b = find('Friend sharing'); b.scripts.OnClick(b)");
         Assert.Equal("sharing", c.Lua("return WoWCharacterTrackerDB.window.tab").String);
-        Assert.True(Bool(c, "shownText('What you share with friends') ~= nil"));
+        Assert.True(Bool(c, "shownText('Who can see you') ~= nil"));
     }
 
     // Without Friends.lua's new functions (an older Friends.lua), the tab still opens.

@@ -366,7 +366,7 @@ sealed class FriendsViewModel : Observable
     void RaiseSharing()
     {
         foreach (var name in new[] { nameof(Enabled), nameof(NewChars), nameof(ShareGear), nameof(ShareTalents), nameof(ShareLocation), nameof(ShareProfessions), nameof(ShareReputations), nameof(ShareHighlights), nameof(ShareLeveling), nameof(ShareGold), nameof(ShareMap), nameof(ShareOtherFaction),
-            nameof(IsMapLive), nameof(IsMapMinute), nameof(IsMapFiveMinutes), nameof(Blocked), nameof(HasBlocked) })
+            nameof(IsMapLive), nameof(IsMapMinute), nameof(IsMapFiveMinutes), nameof(Blocked), nameof(HasBlocked), nameof(WhoText), nameof(SummaryText) })
             Raise(name);
     }
 
@@ -382,6 +382,35 @@ sealed class FriendsViewModel : Observable
     public bool ShareGold { get => Share.Defaults.Gold; set => Edit(s => s with { Defaults = s.Defaults with { Gold = value } }); }
     public bool ShareMap { get => Share.Defaults.Map; set => Edit(s => s with { Defaults = s.Defaults with { Map = value } }); }
     public bool ShareOtherFaction { get => Share.Defaults.OtherFaction; set => Edit(s => s with { Defaults = s.Defaults with { OtherFaction = value } }); }
+
+    // Said the same way in game (Window.lua ALWAYS_SHARED).
+    public const string AlwaysShared = "Always shared: name, level, class, spec and item level.";
+
+    // What all friends get, as keys in ShareCategories order (with otherFaction last, as the addon's rules).
+    internal IEnumerable<string> GeneralKeys() => ShareCategories.Order.Append("otherFaction").Where(General);
+
+    // "with map position (both factions)" from the keys a friend gets: the addon's ns.shareSummary words.
+    internal static string SummaryOf(IEnumerable<string> keys)
+    {
+        var set = keys.ToHashSet();
+        var text = ShareCategories.Summary(set);
+        if (set.Contains("map") && set.Contains("otherFaction")) text = text.Replace("map position", "map position (both factions)", StringComparison.Ordinal);
+        return text;
+    }
+
+    internal static string SeesText(string who, IEnumerable<string> keys)
+    {
+        var what = SummaryOf(keys);
+        return $"{who} see: name, level, class, spec and item level{(what == "only the basics" ? "" : ", plus " + what)}.";
+    }
+
+    // Who can see you, in one line: on or off and how many of your characters.
+    public string WhoText => Share.Enabled
+        ? $"On. Friends you share with see {OwnCharacters.Count(c => c.IsShared)} of your {Format.Count(OwnCharacters.Count, "character")}. Nobody gets anything until you allow their request or share with them."
+        : "Off. Friends can't see your characters, and you don't get theirs.";
+
+    // What all friends see, in one line.
+    public string SummaryText => Share.Enabled ? SeesText("Friends you share with", GeneralKeys()) : "Friends see nothing while sharing with friends is off.";
 
     // How often friends' maps get your position: one rate for all friends.
     public bool IsMapLive => Share.MapRate == 5;
@@ -504,9 +533,19 @@ sealed class FriendContactRow(string tag, FriendContact? got, FriendsViewModel o
     public bool? Map { get => C.Map; set => owner.EditContact(Tag, c => c with { Map = value }); }
     public bool? OtherFaction { get => C.OtherFaction; set => owner.EditContact(Tag, c => c with { OtherFaction = value }); }
 
+    // What they see from you, first on their card.
+    public string SeesText => !owner.Enabled ? "They see nothing: sharing with friends is off."
+        : YouShare ? FriendsViewModel.SeesText("They", Names.Select(n => n.Key).Where(k => Own(k) ?? owner.General(k)))
+        : "They see nothing. Turn on Share with them to start.";
+
+    // Something is set just for them: Reset to all friends shows.
+    public bool HasOwn => Names.Any(n => Own(n.Key) is not null);
+    public ICommand ResetCommand => reset ??= new RelayCommand(_ => owner.EditContact(Tag, c => new ShareContact(c.Share, c.Receive)));
+    ICommand? reset;
+
     // A chip per category that cycles: like all friends, on, off (a checkbox's third state looks unticked).
     static readonly (string Key, string Name)[] Names = [("gear", "Gear"), ("talents", "Talents"), ("location", "Location"), ("professions", "Professions"),
-        ("reputations", "Reputations"), ("highlights", "Highlights"), ("leveling", "Level times"), ("gold", "Gold"), ("map", "Map position"), ("otherFaction", "Map for the other faction")];
+        ("reputations", "Reputations"), ("highlights", "Highlights"), ("leveling", "Level times"), ("gold", "Gold"), ("map", "Map position"), ("otherFaction", "Map: other faction too")];
     bool? Own(string key) => key switch
     {
         "gear" => Gear, "talents" => Talents, "location" => Location, "professions" => Professions, "reputations" => Reputations, "highlights" => Highlights, "leveling" => Leveling,
@@ -515,8 +554,8 @@ sealed class FriendContactRow(string tag, FriendContact? got, FriendsViewModel o
     public IReadOnlyList<CategoryChip> Categories => [.. Names.Select(n => Own(n.Key) switch
     {
         null => new CategoryChip(n.Key, $"{n.Name}: like all friends ({(owner.General(n.Key) ? "on" : "off")})", "all"),
-        true => new CategoryChip(n.Key, $"{n.Name}: on", "on"),
-        false => new CategoryChip(n.Key, $"{n.Name}: off", "off"),
+        true => new CategoryChip(n.Key, $"{n.Name}: on, just for them", "on"),
+        false => new CategoryChip(n.Key, $"{n.Name}: off, just for them", "off"),
     })];
     public ICommand CycleCommand => cycle ??= new RelayCommand(p =>
     {

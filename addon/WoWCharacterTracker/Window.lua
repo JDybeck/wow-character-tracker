@@ -92,7 +92,7 @@ local function buildIncognito(p, anchor)
   off:SetPoint("LEFT", last, "RIGHT", 12, 0)
   local status = ui.text(p, "GameFontHighlightSmall")
   status:SetPoint("LEFT", off, "RIGHT", 10, 0)
-  local friends = ui.checkbox(p, "Friends too: hide it from them, and mute their notifications", nil,
+  local friends = ui.checkbox(p, "Friends too: they don't see it, and you get no pop-ups", nil,
     function()
       local w = ns.incognitoActive()
       if w then return w.friends == true end
@@ -331,7 +331,7 @@ end
 
 -- The Sharing tab in two views, a switch on top picking one (kept while the game runs): what gets
 -- posted and said in chat, and what friends get. Each a short page instead of one long one.
-local SHARING_VIEWS = { { "posts", "Posts and chat" }, { "friends", "Friends" } }
+local SHARING_VIEWS = { { "posts", "Discord and chat" }, { "friends", "Friend sharing" } }
 local function buildSharingTab(p)
   local panes = {}
   local function show(key)
@@ -483,11 +483,10 @@ end
 local function friendState(p)
   if p.blocked then return "Blocked", "bad", { "Unblock", ns.unblockFriend } end
   if p.contact then
-    local bits = {}
-    if p.contact.share then bits[#bits + 1] = "You share" end
-    if p.sharesWithYou then bits[#bits + 1] = #bits > 0 and "shares with you" or "Shares with you" end
-    local again = p.online and { p.sharesWithYou and "Ask for more" or "Ask again", askAction } or nil
-    return #bits > 0 and table.concat(bits, ", ") or "Contact", #bits > 0 and "good" or nil, { "Sharing", openSharing }, again
+    local yours, theirs = p.contact.share, p.sharesWithYou
+    local state = (yours and theirs and "Sharing both ways") or (yours and "You share") or (theirs and "They share") or "Not sharing"
+    local again = p.online and { theirs and "Ask for more" or "Ask again", askAction } or nil
+    return state, (yours or theirs) and "good" or nil, { "Settings", openSharing }, again
   end
   if p.hasAddon == nil then return "Checking..." end
   if p.hasAddon then return "Has the addon", nil, { "Ask", askAction, "primary" }, { "Share", ns.shareWithFriend } end
@@ -1045,15 +1044,17 @@ end
 local SHARING_PANEL = "WoWCharacterTrackerSharingPanel"
 local SHARING_HEIGHT = 580
 local CATEGORY_NAMES = { gear = "Gear", talents = "Talents", location = "Location", professions = "Professions", reputations = "Reputations", highlights = "Highlights",
-  leveling = "Level times", gold = "Gold", map = "Map position", otherFaction = "Map for the other faction" }
-local sharingTag, sharingTitle, sharingSummary, theirsText
+  leveling = "Level times", gold = "Gold", map = "Map position", otherFaction = "Map: other faction too" }
+-- Said the same way everywhere friends' sharing is set (the app's Friends page too).
+local ALWAYS_SHARED = "Always shared: name, level, class, spec and item level."
+local sharingTag, sharingTitle, sharingSummary, theirsText, resetButton
 local categoryButtons = {}
 
--- "Gear: like all friends (on)", "Gear: on" or "Gear: off".
+-- "Gear: like all friends (on)", "Gear: on, just for them" or "Gear: off, just for them".
 local function categoryText(cat)
   local name = CATEGORY_NAMES[cat.key] or cat.key
   if cat.own == nil then return string.format("%s: like all friends (%s)", name, cat.general and "on" or "off") end
-  return string.format("%s: %s", name, cat.own and "on" or "off")
+  return string.format("%s: %s, just for them", name, cat.own and "on" or "off")
 end
 
 local function sharingNow() return sharingTag and ns.contactSharing and ns.contactSharing(sharingTag) end
@@ -1072,15 +1073,23 @@ local function drawSharing()
     return
   end
   sharingTitle:SetText(o.label)
+  local anyOwn = false
   for i, cat in ipairs(o.categories) do
     local b = categoryButtons[i]
     if b then
       b.key = cat.key
       b:SetText(categoryText(cat))
       ui.styleButton(b, cat.own ~= nil and "selected" or nil) -- their own choice stands out
+      if o.share then b:Enable() else b:Disable() end -- nothing to fine-tune while they get nothing
+      anyOwn = anyOwn or cat.own ~= nil
     end
   end
-  sharingSummary:SetText(o.share and ("They get " .. o.summary .. ".") or "They get nothing while you don't share with them.")
+  resetButton:SetShown(anyOwn)
+  local off = ns.shareSettings and ns.shareSettings().enabled ~= true
+  sharingSummary:SetText((off and "They see nothing: sharing with friends is off.")
+    or (o.share and ("They see your shared characters: name, level, class, spec and item level"
+      .. (o.summary == "only the basics" and "" or (", plus " .. o.summary)) .. "."))
+    or "They see nothing. Tick Share with them to start.")
   theirsText:SetText(theirsLine(o))
   ui.refresh(sharing) -- the checkboxes
 end
@@ -1091,25 +1100,29 @@ local function buildSharing()
   sharingTitle = ui.text(sharing, "GameFontHighlightLarge")
   sharingTitle:SetPoint("TOPLEFT", 14, -14)
   sharingTitle:SetWidth(DETAILS_WIDTH - 50)
-  local sub = ui.text(sharing, "GameFontDisableSmall", "What they get from you. Changes apply right away.")
-  sub:SetPoint("TOPLEFT", sharingTitle, "BOTTOMLEFT", 0, -6)
-  sub:SetWidth(DETAILS_WIDTH - 28)
-  local shareBox = ui.checkbox(sharing, "Share your characters", nil,
+  -- What they see, first: the answer to "what does this friend get?" before the switches.
+  sharingSummary = ui.text(sharing, "GameFontHighlightSmall")
+  sharingSummary:SetPoint("TOPLEFT", sharingTitle, "BOTTOMLEFT", 0, -8)
+  sharingSummary:SetWidth(DETAILS_WIDTH - 28)
+  local shareBox = ui.checkbox(sharing, "Share with them", nil,
     function() local o = sharingNow(); return o ~= nil and o.share end,
     function(on)
       if sharingTag then ns.setContactShare(sharingTag, on) end
       drawSharing()
     end)
-  shareBox:SetPoint("TOPLEFT", sub, "BOTTOMLEFT", -4, -10)
-  local receiveBox = ui.checkbox(sharing, "Keep what they share with you", nil,
+  shareBox:SetPoint("TOPLEFT", sharingSummary, "BOTTOMLEFT", -4, -10)
+  local receiveBox = ui.checkbox(sharing, "Show what they share", nil,
     function() local o = sharingNow(); return o ~= nil and o.receive end,
     function(on)
       if sharingTag then ns.setContactReceive(sharingTag, on) end
       drawSharing()
     end)
   receiveBox:SetPoint("TOPLEFT", shareBox, "BOTTOMLEFT", 0, -2)
-  local always = ui.text(sharing, "GameFontNormalSmall", "Name, level, class and item level always, and:")
-  always:SetPoint("TOPLEFT", receiveBox, "BOTTOMLEFT", 4, -12)
+  local justTitle = ui.heading(sharing, "Just for them")
+  justTitle:SetPoint("TOPLEFT", receiveBox, "BOTTOMLEFT", 4, -14)
+  local always = ui.text(sharing, "GameFontDisableSmall", "Click one to change it: like all friends, on, off. " .. ALWAYS_SHARED)
+  always:SetPoint("TOPLEFT", justTitle, "BOTTOMLEFT", 0, -4)
+  always:SetWidth(DETAILS_WIDTH - 28)
   local last = always
   for i = 1, #(ns.SHARE_CATEGORIES or {}) + #(ns.SHARE_RULES or {}) do
     local b = ui.button(sharing, "", DETAILS_WIDTH - 28, function(self)
@@ -1120,16 +1133,18 @@ local function buildSharing()
     categoryButtons[i] = b
     last = b
   end
-  local cycleHint = ui.text(sharing, "GameFontDisableSmall", "Click one to switch between like all friends, on and off.")
-  cycleHint:SetPoint("TOPLEFT", last, "BOTTOMLEFT", 0, -6)
-  cycleHint:SetWidth(DETAILS_WIDTH - 28)
-  sharingSummary = ui.text(sharing, "GameFontHighlightSmall")
-  sharingSummary:SetPoint("TOPLEFT", cycleHint, "BOTTOMLEFT", 0, -12)
-  sharingSummary:SetWidth(DETAILS_WIDTH - 28)
+  -- Back to what all friends get, shown while one of them is set just for this friend.
+  resetButton = ui.button(sharing, "Reset to all friends", 150, function()
+    if sharingTag then
+      for _, key in ipairs(ns.SHARE_CHOICES or {}) do ns.setContactCategory(sharingTag, key, nil) end
+    end
+    drawSharing()
+  end)
+  resetButton:SetPoint("TOPLEFT", last, "BOTTOMLEFT", 0, -8)
 
   -- What they share with you (asking for more is their section's Ask button on the Friends tab).
   theirsText = ui.text(sharing, "GameFontHighlightSmall")
-  theirsText:SetPoint("TOPLEFT", sharingSummary, "BOTTOMLEFT", 0, -16)
+  theirsText:SetPoint("TOPLEFT", last, "BOTTOMLEFT", 0, -42)
   theirsText:SetWidth(DETAILS_WIDTH - 28)
 end
 
@@ -1158,7 +1173,7 @@ local REQUEST_BOX = "WoWCharacterTrackerRequestBox"
 local REQUEST_WIDTH = 440
 local REQUEST_SHORT, REQUEST_TALL = 150, 314
 local PRESETS = {
-  { "Like all friends" },
+  { "Same as all friends" },
   { "Everything", { gear = true, talents = true, location = true, professions = true, reputations = true, highlights = true, leveling = true, gold = true, map = true,
     otherFaction = true } },
   { "Basics only", { gear = false, talents = false, location = false, professions = false, reputations = false, highlights = false, leveling = false, gold = false, map = false,
@@ -1171,16 +1186,16 @@ local requestBox
 local function requestText(box)
   local gifts = (box.gifts or 0) > 0
     and string.format(" They sent %d of theirs, kept when you allow.", box.gifts) or ""
-  if box.chars == 0 then return "You don't share any characters right now, so Allow gives them nothing until you do (Sharing tab, What you share with friends)." .. gifts end
+  if box.chars == 0 then return "You don't share any characters right now, so Allow gives them nothing until you do (Sharing tab, Friend sharing)." .. gifts end
   local what = ns.shareSummary and ns.shareSummary(box.choices) or ""
-  return string.format("Allow gives them %s: name, level, class and item level%s.",
+  return string.format("Allow gives them %s: name, level, class, spec and item level%s.",
     box.chars == 1 and "1 of your characters" or (box.chars .. " of your characters"),
     what == "only the basics" and "" or (", plus " .. what)) .. gifts
 end
 
 local function drawRequest(box)
   box.info:SetText(requestText(box))
-  ui.setToggle(box.toggle, "Choose what they get", box.open)
+  ui.setToggle(box.toggle, "Change what they'll see", box.open)
   box.choicesFrame:SetShown(box.open)
   box:SetHeight(box.open and REQUEST_TALL or REQUEST_SHORT)
   ui.refresh(box.choicesFrame) -- the checkboxes
@@ -1308,17 +1323,17 @@ local function buildAskBox()
   box.line = ui.text(box, "GameFontHighlight")
   box.line:SetPoint("TOPLEFT", title, "BOTTOMLEFT", 0, -8)
   box.line:SetWidth(ASK_WIDTH - 32)
-  local send = ui.checkbox(box, "Send them mine too", nil,
+  local send = ui.checkbox(box, "Share mine with them too", nil,
     function() return box.sendMine == true end,
     function(on) box.sendMine = on end)
   send:SetPoint("TOPLEFT", box.line, "BOTTOMLEFT", -4, -8)
   local items = {}
   for _, key in ipairs(ns.SHARE_CHOICES or {}) do items[#items + 1] = { key, CATEGORY_NAMES[key] or key } end
-  local last = ui.checkTable(box, items, { { "give", "You share" }, { "ask", "You ask for" } }, send,
+  local last = ui.checkTable(box, items, { { "give", "They'll see" }, { "ask", "You ask for" } }, send,
     function(column, key) return box[column] and box[column][key] == true end,
     function(column, key, on) box[column][key] = on end)
   local note = ui.text(box, "GameFontDisableSmall",
-    "Name, level, class and item level always go. You share only goes while Send them mine too is on.")
+    "Name, level, class, spec and item level always go. They'll see only counts while Share mine with them too is on.")
   note:SetPoint("TOPLEFT", last, "BOTTOMLEFT", 0, -16)
   note:SetWidth(ASK_WIDTH - 32)
   local cancel = ui.button(box, "Cancel", 90, function() box:Hide() end)
@@ -1556,7 +1571,7 @@ local function buildFriends(p)
     drawFriends()
   end, "primary")
   -- What all friends get is on the Sharing tab; this opens it there.
-  local yours = ui.button(p, "What you share", 120, function() ns.showShareDefaults() end)
+  local yours = ui.button(p, "Friend sharing", 120, function() ns.showShareDefaults() end)
   -- Everyone's professions in one list (RecipeWindow.lua), not one friend at a time.
   local professions = ui.button(p, "Professions", 110, function() ns.openProfessions() end)
   ui.buttonIcon(professions, "Trade_BlackSmithing")
@@ -2207,47 +2222,64 @@ function ns.friendsChanged()
   if drawFriends and ns.windowShown() and t and t.holder and t.holder:IsShown() then drawFriends() end
 end
 
--- What you share (the Sharing tab's Friends view) ---------------------------------------------
+-- Friend sharing (the Sharing tab's second view) --------------------------------------------------
 buildShareDefaults = function(p, anchor, x)
-  local friendsTitle = ui.heading(p, "What you share with friends", anchor)
-  if x then friendsTitle:SetPoint("TOPLEFT", anchor, "BOTTOMLEFT", x, -ui.SECTION_GAP) end
-  local friendsHint = ui.hint(p, "Friends with the addon can ask to see your characters. Nothing is shared until you allow it.", friendsTitle)
-  local shareOn = ui.checkbox(p, "Share with friends", "Off: nothing is sent, and nothing friends send is kept.",
+  -- 1. Who can see you: the switch for all of it, then which of your characters.
+  local whoTitle = ui.heading(p, "Who can see you", anchor)
+  if x then whoTitle:SetPoint("TOPLEFT", anchor, "BOTTOMLEFT", x, -ui.SECTION_GAP) end
+  local whoHint = ui.hint(p, "", whoTitle)
+  local shareOn = ui.checkbox(p, "Share with friends", "Off: nothing goes out to friends, and nothing they send is kept.",
     function() return ns.shareSettings().enabled == true end,
-    function(on) ns.editShare(function(s) s.enabled = on end) end)
-  shareOn:SetPoint("TOPLEFT", friendsHint, "BOTTOMLEFT", -2, -8)
-  local shareThis = ui.checkbox(p, "Share this character", nil,
+    function(on) ns.editShare(function(s) s.enabled = on end) ui.refresh(p) end)
+  shareOn:SetPoint("TOPLEFT", whoHint, "BOTTOMLEFT", -2, -8)
+  local shareThis = ui.checkbox(p, "Share this character", "Your other characters: tick this when you play them, or pick them in the app.",
     function() return ns.isCharShared(ns.shareSettings(), UnitGUID("player")) end,
     function(on)
       local me = UnitGUID("player")
       if me then ns.editShare(function(s) s.chars[me] = on end) end
+      ui.refresh(p)
     end)
   shareThis:SetPoint("TOPLEFT", shareOn, "BOTTOMLEFT", 0, -18)
-  local shareNew = ui.checkbox(p, "Share new characters", "Characters you haven't shared or hidden yet.",
+  local shareNew = ui.checkbox(p, "Share new characters", "Ones you haven't picked yet, like characters you make later.",
     function() return ns.shareSettings().newChars ~= false end,
-    function(on) ns.editShare(function(s) s.newChars = on end) end)
-  shareNew:SetPoint("TOPLEFT", shareThis, "BOTTOMLEFT", 0, -2)
-  local whatTitle = ui.text(p, "GameFontNormalSmall", "What friends get, besides name, level, class and item level")
-  whatTitle:SetPoint("TOPLEFT", shareNew, "BOTTOMLEFT", 4, -24)
+    function(on) ns.editShare(function(s) s.newChars = on end) ui.refresh(p) end)
+  shareNew:SetPoint("TOPLEFT", shareThis, "BOTTOMLEFT", 0, -18)
+
+  -- 2. What all friends see: the categories, then the map in a group of its own.
+  local whatTitle = ui.heading(p, "What all friends see", shareNew, ui.gapAfter(shareNew))
+  local always = ui.hint(p, ALWAYS_SHARED .. " And:", whatTitle)
   local gridLast = ui.checkGrid(p, { { "gear", "Gear" }, { "talents", "Talents" }, { "location", "Location" }, { "professions", "Professions" },
-    { "reputations", "Reputations" }, { "highlights", "Highlights" }, { "leveling", "Level times" }, { "gold", "Gold" },
-    { "map", "Map position" } }, whatTitle,
+    { "reputations", "Reputations" }, { "highlights", "Highlights" }, { "leveling", "Level times" }, { "gold", "Gold" } }, always,
     function(key) return ns.shareSettings().defaults[key] == true end,
-    function(key, on) ns.editShare(function(s) s.defaults[key] = on end) end)
-  local otherFaction = ui.checkbox(p, "Show my map position to the other faction",
-    "Off: a friend playing the other faction doesn't see you on the map, even with Map position on.",
+    function(key, on) ns.editShare(function(s) s.defaults[key] = on end) ui.refresh(p) end)
+  local map = ui.checkbox(p, "Show me on their world map", "Only while they have it open, and never from a dungeon, raid or battleground.",
+    function() return ns.shareSettings().defaults.map == true end,
+    function(on) ns.editShare(function(s) s.defaults.map = on end) ui.refresh(p) end)
+  map:SetPoint("TOPLEFT", gridLast, "BOTTOMLEFT", 0, -14)
+  local otherFaction = ui.checkbox(p, "Also to friends on the other faction", nil,
     function() return ns.shareSettings().defaults.otherFaction == true end,
-    function(on) ns.editShare(function(s) s.defaults.otherFaction = on end) end)
-  otherFaction:SetPoint("TOPLEFT", gridLast, "BOTTOMLEFT", 0, -10)
+    function(on) ns.editShare(function(s) s.defaults.otherFaction = on end) ui.refresh(p) end)
+  otherFaction:SetPoint("TOPLEFT", map, "BOTTOMLEFT", 20, -18)
   -- One rate for all friends.
-  local rateLabel = ui.text(p, "GameFontHighlight", "Map updates")
-  rateLabel:SetPoint("TOPLEFT", otherFaction, "BOTTOMLEFT", 4, -26)
+  local rateLabel = ui.text(p, "GameFontHighlight", "Updates")
+  rateLabel:SetPoint("TOPLEFT", otherFaction, "BOTTOMLEFT", 4, -12)
   local rate = ui.choice(p, { { 5, "Live" }, { 60, "Every minute" }, { 300, "Every 5 min" } }, function() return ns.shareSettings().mapRate or 5 end,
     function(n) ns.editShare(function(s) s.mapRate = n end) end, 100)
-  rate:SetPoint("LEFT", rateLabel, "LEFT", 110, 0)
-  -- What you get from friends, apart from what you share (Friends.lua, ns.fromFriends).
+  rate:SetPoint("LEFT", rateLabel, "LEFT", 80, 0)
+
+  -- What that adds up to, in one line.
+  local summary = ui.text(p, "GameFontHighlightSmall")
+  summary:SetPoint("TOPLEFT", rateLabel, "BOTTOMLEFT", -6, -20)
+  ui.wrap(summary)
+
+  -- 3. Just for one friend: set on their card, not here.
+  local oneTitle = ui.heading(p, "Just for one friend")
+  oneTitle:SetPoint("TOPLEFT", summary, "BOTTOMLEFT", 0, -ui.SECTION_GAP)
+  local oneHint = ui.hint(p, "Each friend sees what all friends see. To show one of them more or less, click Settings on their card on the Friends tab.", oneTitle)
+
+  -- 4. What you get from friends, apart from what you share (Friends.lua, ns.fromFriends).
   local fromTitle = ui.heading(p, "What you get from friends")
-  fromTitle:SetPoint("TOPLEFT", rateLabel, "BOTTOMLEFT", -4, -ui.SECTION_GAP)
+  fromTitle:SetPoint("TOPLEFT", oneHint, "BOTTOMLEFT", 0, -ui.SECTION_GAP)
   local from = ui.choice(p, { { "all", "Everything" }, { "quiet", "No notifications" }, { "none", "Nothing" } },
     ns.fromFriends, function(key) ns.setFromFriends(key) ui.refresh(p) end, 130)
   from:SetPoint("TOPLEFT", fromTitle, "BOTTOMLEFT", 0, -10)
@@ -2259,7 +2291,34 @@ buildShareDefaults = function(p, anchor, x)
     quiet = "Their characters still come in, without chat lines or pop-ups. Requests wait on the Friends tab.",
     none = "Nothing they send is kept or shown on your map, and their requests are dropped. They still get what you share.",
   }
-  ui.onRefresh(p, function() fromHint:SetText(FROM_HINTS[ns.fromFriends()]) end)
+
+  ui.onRefresh(p, function()
+    local s = ns.shareSettings()
+    local on = s.enabled == true
+    -- How many of this account's characters friends can see.
+    local shared, all = 0, 0
+    for guid in pairs(WoWCharacterTrackerDB.chars or {}) do
+      if not ns.isIgnored(guid) then all = all + 1 end
+      if ns.isCharShared(s, guid) then shared = shared + 1 end
+    end
+    whoHint:SetText(on and string.format("On. Friends you share with see %d of your %d characters here. Nobody gets anything until you allow their request or share with them.", shared, all)
+      or "Off. Friends can't see your characters, and you don't get theirs.")
+    -- The map's own options only mean something with the map on.
+    local mapOn = s.defaults.map == true
+    otherFaction:SetAlpha(mapOn and 1 or 0.4)
+    rate:SetAlpha(mapOn and 1 or 0.4)
+    rateLabel:SetAlpha(mapOn and 1 or 0.4)
+    local what = ns.shareSummary and ns.shareSummary(s.defaults) or ""
+    summary:SetText(on and ("Friends you share with see: name, level, class, spec and item level"
+      .. ((what == "" or what == "only the basics") and "" or (", plus " .. what)) .. ".")
+      or "Friends see nothing while sharing with friends is off.")
+    local w = ns.incognitoActive and ns.incognitoActive()
+    local hint = FROM_HINTS[ns.fromFriends()]
+    if w and w.friends and ns.fromFriends() == "all" then
+      hint = hint .. " Incognito mutes them until " .. date("%H:%M", w["until"]) .. "."
+    end
+    fromHint:SetText(hint)
+  end)
   return fromHint
 end
 
