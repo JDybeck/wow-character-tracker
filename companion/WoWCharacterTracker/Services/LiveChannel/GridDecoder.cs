@@ -185,7 +185,7 @@ static class GridDecoder
     // Drawn at 128 ("clear") or 192 ("clearhd"): whichever box is there.
     static readonly int[] ClearSizes = [128, 192];
     const int ClearPad = 4;
-    internal const double MinDrawn = 0.08;
+    internal const double MinDrawn = 0.03; // a real character is 25-50%, the barbershop sliver 0.1%
     static byte[]? ClearPortrait(BitmapSource frame, double scale, string corner)
     {
         foreach (var clearSize in ClearSizes)
