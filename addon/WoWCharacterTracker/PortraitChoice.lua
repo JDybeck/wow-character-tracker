@@ -84,7 +84,7 @@ local function buildBox()
   -- per character, changed later in the Settings tab.
   local every = ui.text(box, "GameFontHighlight", "New picture")
   every:SetPoint("BOTTOMLEFT", box, "BOTTOMLEFT", 12, 16)
-  local choice = ui.choice(box, ns.PORTRAIT_EVERY, ns.portraitEvery, ns.setPortraitEvery, 96)
+  local choice = ui.choice(box, ns.PORTRAIT_EVERY, ns.portraitEvery, ns.setPortraitEvery, 88)
   choice:SetPoint("LEFT", every, "LEFT", 100, 0)
   box.every = choice
   box:Hide()

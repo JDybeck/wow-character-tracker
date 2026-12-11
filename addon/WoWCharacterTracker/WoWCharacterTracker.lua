@@ -226,8 +226,9 @@ function on.PLAYER_CONTROL_GAINED() ns.onFlightEnd() end
 -- The character snapshot follows gear, spec, talent and guild changes (once for a whole set swap,
 -- which changes every slot)...
 local snapshotSoon = ns.debounce(1, function() ns.saveSnapshot() end)
-function on.PLAYER_EQUIPMENT_CHANGED()
+function on.PLAYER_EQUIPMENT_CHANGED(slot)
   snapshotSoon()
+  if slot == 1 or slot == 3 then ns.lookChanged() end -- head or shoulders: maybe a new picture (LiveGrid.lua)
   ns.equipSetsChanged()
   ns.scanInventorySoon()
 end

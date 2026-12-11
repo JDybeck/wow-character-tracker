@@ -1340,7 +1340,7 @@ public class AddonLuaTests
     public void The_login_picture_waits_for_its_characters_interval()
     {
         var (script, ns) = LiveScript();
-        script.DoString("WoWCharacterTrackerSettings.portraitStyle = 'round' function UnitGUID() return 'Player-1-ABC' end");
+        script.DoString("WoWCharacterTrackerSettings.portraitStyle = 'clearhd' function UnitGUID() return 'Player-1-ABC' end");
         ns["characterInfo"] = script.DoString("return function() return { guid = 'Player-1-ABC', level = 12 } end");
         ns["playedNow"] = script.DoString("return function() return 5000 end");
         script.DoString("WoWCharacterTrackerDB.portraitEvery = { ['Player-1-ABC'] = 7 } WoWCharacterTrackerDB.portraitAt = { ['Player-1-ABC'] = time() - 86400 }");
@@ -1363,7 +1363,7 @@ public class AddonLuaTests
     public void The_login_picture_goes_within_the_interval_when_the_app_has_none()
     {
         var (script, ns) = LiveScript();
-        script.DoString("WoWCharacterTrackerSettings.portraitStyle = 'round' function UnitGUID() return 'Player-1-ABC' end");
+        script.DoString("WoWCharacterTrackerSettings.portraitStyle = 'clearhd' function UnitGUID() return 'Player-1-ABC' end");
         ns["characterInfo"] = script.DoString("return function() return { guid = 'Player-1-ABC', level = 12 } end");
         ns["playedNow"] = script.DoString("return function() return 5000 end");
         ns["portraitSlot"] = script.DoString("return function() return nil end");
@@ -1371,6 +1371,76 @@ public class AddonLuaTests
         script.Call(ns.Get("loginPortrait"));
         script.DoString("for i = 1, 300 do if shots > 0 then break end frame(0.016) end");
         Assert.Equal(1, script.Globals.Get("shots").Number);
+    }
+
+    // The interval holds back only the No background picture: the Round one is small and goes
+    // every login.
+    [Fact]
+    public void The_round_picture_goes_every_login_whatever_the_interval()
+    {
+        var (script, ns) = LiveScript();
+        script.DoString("WoWCharacterTrackerSettings.portraitStyle = 'round' function UnitGUID() return 'Player-1-ABC' end");
+        ns["characterInfo"] = script.DoString("return function() return { guid = 'Player-1-ABC', level = 12 } end");
+        ns["playedNow"] = script.DoString("return function() return 5000 end");
+        script.DoString("WoWCharacterTrackerDB.portraitEvery = { ['Player-1-ABC'] = -1 } WoWCharacterTrackerDB.portraitAt = { ['Player-1-ABC'] = time() - 86400 }");
+        script.Call(ns.Get("loginPortrait"));
+        script.DoString("for i = 1, 300 do if shots > 0 then break end frame(0.016) end");
+        Assert.Equal(1, script.Globals.Get("shots").Number);
+    }
+
+    // Never: no picture at login and none with the check-in, even for a character the app has none
+    // of. A new look, or new head or shoulders, says in chat how to take one (once in 10 minutes,
+    // not before the check-in); /wct picture still takes it.
+    [Fact]
+    public void Never_takes_no_picture_and_says_how_when_the_look_changes()
+    {
+        var (script, ns) = LiveScript();
+        var said = new List<string>();
+        ns["say"] = (Action<string>)(line => said.Add(line));
+        script.DoString("WoWCharacterTrackerSettings.portraitStyle = 'clearhd' function UnitGUID() return 'Player-1-ABC' end function UnitRace() return 'Night Elf', 'NightElf' end function UnitSex() return 3 end");
+        ns["characterInfo"] = script.DoString("return function() return { guid = 'Player-1-ABC', level = 12 } end");
+        ns["playedNow"] = script.DoString("return function() return 5000 end");
+        ns["portraitSlot"] = script.DoString("return function() return nil end");
+        script.Call(ns.Get("setPortraitEvery"), -1);
+        Assert.Equal(-1, ns.Get("portraitEvery").Function.Call().Number);
+        script.Call(ns.Get("lookChanged")); // gear put on at login: before the check-in
+        Assert.Empty(said);
+        script.Call(ns.Get("loginPortrait"));
+        script.DoString("for i = 1, 300 do if shots > 0 then break end frame(0.016) end");
+        Assert.Equal(0, script.Globals.Get("shots").Number);
+        script.DoString("snap = { kind = 'snapshot', id = 'snap', guid = 'Player-1-ABC' }");
+        ns["liveEvent"] = script.DoString("return function() return snap end");
+        ns["playedNow"] = script.DoString("return function() return 5000 end");
+        script.Call(ns.Get("checkIn"));
+        Assert.Equal("none", script.DoString("return snap.picture").String);
+        script.DoString("wait(10) for i = 1, 300 do frame(0.016) end wait(10)"); // the check-in's grid, without a picture
+
+        script.Call(ns.Get("lookChanged"));
+        script.Call(ns.Get("refreshPortrait"), true); // the barbershop, a moment later: no second line
+        Assert.Single(said);
+        Assert.Contains("/wct picture", said[0], StringComparison.Ordinal);
+        script.DoString("wait(5) shots = 0");
+        Assert.Equal(0, script.Globals.Get("shots").Number);
+        script.DoString("now = now + 601");
+        script.Call(ns.Get("lookChanged"));
+        Assert.Equal(2, said.Count);
+    }
+
+    // "Same for all characters": one interval for every character, starting from this one's.
+    [Fact]
+    public void The_interval_can_be_the_same_for_all_characters()
+    {
+        var (script, ns) = LiveScript();
+        script.DoString("me = 'Player-1-ABC' function UnitGUID() return me end");
+        script.Call(ns.Get("setPortraitEvery"), 7);
+        script.Call(ns.Get("setPortraitEveryShared"), true);
+        script.DoString("me = 'Player-1-DEF'");
+        Assert.Equal(7, ns.Get("portraitEvery").Function.Call().Number);
+        script.Call(ns.Get("setPortraitEvery"), 30);
+        script.DoString("me = 'Player-1-ABC'");
+        Assert.Equal(30, ns.Get("portraitEvery").Function.Call().Number);
+        script.Call(ns.Get("setPortraitEveryShared"), false); // back to each its own
+        Assert.Equal(7, ns.Get("portraitEvery").Function.Call().Number);
     }
 
     // The check-in's portrait is the app's picture until the next login, so a new look mid-session

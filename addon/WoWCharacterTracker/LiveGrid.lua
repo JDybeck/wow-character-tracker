@@ -758,6 +758,7 @@ function ns.refreshPortrait(appearanceApplied)
   if shownLook == nil then shownLook = look return end -- the check-in's
   if not appearanceApplied and look == shownLook then return end
   shownLook = look
+  if ns.portraitNever() then ns.lookChanged() return end
   -- One event for a few changes in a row (the barbershop applies them together, the portrait
   -- updates more than once), a few seconds on: right after the barbershop the new look is still
   -- loading, and a see-through shot then caught only a sliver of the model.
@@ -845,10 +846,12 @@ function ns.backAlive()
   end)
 end
 
--- Per character: how often the picture is taken again at login, in days (0: every login), and when
--- it last went, in the saved file (portraitEvery, portraitAt by GUID). A new look, picking a style
--- and a character without one still take it (sendPortrait), whatever the interval.
-ns.PORTRAIT_EVERY = { { 0, "Every login" }, { 1, "Daily" }, { 7, "Weekly" }, { 30, "Monthly" } }
+-- How often the No background picture is taken again at login, in days (0: every login, -1: never,
+-- only on request), and when it last went, in the saved file (portraitEvery, portraitAt by GUID).
+-- Per character, or one setting for all of them (portraitEveryShared, portraitEveryAll). The Round
+-- one is small and goes every login. Picking a style takes it whatever the interval; a character
+-- without one, and a new look, too, unless it's Never (then a chat line says how, ns.lookChanged).
+ns.PORTRAIT_EVERY = { { 0, "Every login" }, { 1, "Daily" }, { 7, "Weekly" }, { 30, "Monthly" }, { -1, "Never" } }
 
 local function portraitTable(key)
   local db = WoWCharacterTrackerDB
@@ -859,14 +862,50 @@ end
 
 local function myGuid() return UnitGUID and UnitGUID("player") end
 
+function ns.portraitEveryShared()
+  return type(WoWCharacterTrackerDB) == "table" and WoWCharacterTrackerDB.portraitEveryShared == true
+end
+
 function ns.portraitEvery()
+  if ns.portraitEveryShared() then return tonumber(WoWCharacterTrackerDB.portraitEveryAll) or 0 end
   local every, guid = portraitTable("portraitEvery"), myGuid()
   return every and guid and tonumber(every[guid]) or 0
 end
 
 function ns.setPortraitEvery(days)
+  if ns.portraitEveryShared() then
+    WoWCharacterTrackerDB.portraitEveryAll = days ~= 0 and days or nil
+    return
+  end
   local every, guid = portraitTable("portraitEvery"), myGuid()
-  if every and guid then every[guid] = days > 0 and days or nil end
+  if every and guid then every[guid] = days ~= 0 and days or nil end
+end
+
+-- One setting for every character: it starts from this character's.
+function ns.setPortraitEveryShared(on)
+  local db = WoWCharacterTrackerDB
+  if type(db) ~= "table" then return end
+  if on and not db.portraitEveryShared then
+    local mine = ns.portraitEvery()
+    db.portraitEveryAll = mine ~= 0 and mine or nil
+  end
+  db.portraitEveryShared = on and true or nil
+end
+
+-- The interval only holds back a No background picture: the round one is small enough to go
+-- every login.
+local function intervalFor(style) return CLEAR_SIZES[style] and ns.portraitEvery() or 0 end
+
+-- Never: no picture without being asked.
+function ns.portraitNever() return intervalFor(ns.portraitStyle()) < 0 end
+
+-- Head or shoulders changed (or a new look) with Never picked: a chat line on how to take a new
+-- picture, at most once every 10 minutes, and not for the gear put on at login.
+local lastLookLine = 0
+function ns.lookChanged()
+  if not checkedIn or not ns.portraitNever() or time() - lastLookLine < 600 then return end
+  lastLookLine = time()
+  ns.say("Your look changed. Type /wct picture for a new character picture in the app.")
 end
 
 function ns.portraitTaken()
@@ -877,7 +916,11 @@ end
 -- Right after the loading screen at login or /reload: the picture, unless this character's was taken
 -- within its interval; then the check-in carries none either.
 function ns.loginPortrait()
-  local days = ns.portraitEvery()
+  local days = intervalFor(ns.portraitStyle())
+  if days < 0 then
+    portraitSent = true -- Never: the check-in carries none either
+    return
+  end
   local at = days > 0 and portraitTable("portraitAt")
   local last = at and at[myGuid() or ""]
   -- A character the app has no picture of (a new PC, a cleared folder) takes it whatever the interval.

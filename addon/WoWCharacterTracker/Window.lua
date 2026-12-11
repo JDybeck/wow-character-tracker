@@ -2355,12 +2355,19 @@ local function buildSettings(p)
           ns.editSettings(function(s) s.portraitStyle = key end)
           if key ~= "none" then ns.sendPortrait() end
         end, 130) -- room for "No background, small"
-      -- How often this character's picture is taken again at login (per character).
+      -- How often the No background picture is taken again at login (per character, or one for all).
       last = ui.labeledChoice(p, last, 0, -14, "New picture", ns.PORTRAIT_EVERY, ns.portraitEvery,
         function(days) ns.setPortraitEvery(days) end, 104)
-      -- One now, whatever the interval (also /wct picture).
+      local shared = ui.checkbox(p, "Same for all characters",
+        "How often a No background picture is taken. Round pictures are small and go every login.",
+        ns.portraitEveryShared, function(on)
+          ns.setPortraitEveryShared(on)
+          ui.refresh(p)
+        end)
+      shared:SetPoint("TOPLEFT", last, "BOTTOMLEFT", -4, -10)
+      -- One now, whatever the interval (also /wct picture). Under the box's tip line.
       local now = ui.button(p, "Take a new picture now", 170, function() ns.takePortraitNow() end)
-      now:SetPoint("TOPLEFT", last, "BOTTOMLEFT", 0, -12)
+      now:SetPoint("TOPLEFT", shared, "BOTTOMLEFT", 4, -22)
       last = now
     end
   end
