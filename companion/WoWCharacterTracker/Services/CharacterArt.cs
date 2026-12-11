@@ -200,7 +200,7 @@ static class CharacterArt
         ImageCache.Forget(path);
     }
 
-    // The app's "Refresh armory pictures": whether each one is there is asked again too.
+    // Sync now: whether each one is there is asked again too.
     public static void ForgetArmory()
     {
         foreach (var url in UrlExists.Keys.Where(u => u.Contains("render.worldofwarcraft.com", StringComparison.OrdinalIgnoreCase)).ToList())

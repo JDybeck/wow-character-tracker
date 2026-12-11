@@ -118,18 +118,6 @@
           </StackPanel>
         </Border>
 
-        <!-- Armory pictures (all games): kept two days, or got again now -->
-        <Border Style="{StaticResource Section}">
-          <DockPanel>
-            <Button DockPanel.Dock="Right" Style="{StaticResource ButtonBase}" Padding="12,5" VerticalAlignment="Center" Margin="12,0,0,0"
-                    Content="Refresh armory pictures" Command="{Binding RefreshArmoryCommand}" ToolTip="Downloads every armory picture again now"/>
-            <StackPanel>
-              <TextBlock Style="{StaticResource SectionTitle}" Text="Armory pictures (all games)"/>
-              <TextBlock Style="{StaticResource Hint}" TextWrapping="Wrap" Text="Your friends' characters, and yours without an in-game picture. The app checks Blizzard's armory for new ones every two days."/>
-            </StackPanel>
-          </DockPanel>
-        </Border>
-
         <!-- Caches (all games) -->
         <Border Style="{StaticResource Section}">
           <DockPanel>
