@@ -38,6 +38,30 @@ public class AddonPortraitsTests
         Assert.Empty(AddonPortraits.ReadIndex(File.ReadAllText(Path.Combine(AddonLuaTests.AddonDir, "Portraits.lua"))));
     }
 
+    // A see-through picture goes to the addon whole, like in the app: trimmed to the character, with
+    // slightly rounded corners, and marked in the index so the addon draws it without its ring.
+    [Fact]
+    public void A_see_through_picture_goes_whole_and_marked()
+    {
+        const int n = 100;
+        var px = new byte[n * n * 4];
+        for (var y = 20; y < 90; y++)
+            for (var x = 25; x < 75; x++)
+                (px[(y * n + x) * 4 + 1], px[(y * n + x) * 4 + 3]) = (200, 255); // the character, clear room around it
+        var pic = BitmapSource.Create(n, n, 96, 96, PixelFormats.Bgra32, null, px, n * 4);
+        pic.Freeze();
+        var tga = AddonPortraits.FromPicture(pic);
+        Assert.True(AddonPortraits.IsWhole(tga));
+        int Alpha(int x, int y) => tga[18 + ((AddonPortraits.Size - 1 - y) * AddonPortraits.Size + x) * 4 + 3];
+        Assert.Equal(0, Alpha(0, 0)); // a rounded corner
+        Assert.Equal(255, Alpha(1, AddonPortraits.Size / 2)); // trimmed: the character reaches the sides
+        Assert.Equal(255, Alpha(AddonPortraits.Size / 2, 1)); // and the top
+
+        var lua = AddonPortraits.IndexLua(new Dictionary<string, int> { [A] = 3, [B] = 1 }, new HashSet<string> { A });
+        Assert.Contains($"WoWCharacterTrackerPortraitsWhole = {{\n  [\"{A}\"] = true,\n}}", lua);
+        Assert.Equal(2, AddonPortraits.ReadIndex(lua).Count);
+    }
+
     // Every picture is cut round for the addon, a see-through one (the character alone) too, so its
     // square edges don't show inside the addon's circle.
     [Fact]

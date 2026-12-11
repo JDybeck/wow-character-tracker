@@ -2,3 +2,5 @@
 -- Without the app there are none, and the addon window shows class icons (ui.setPortrait in Ui.lua).
 WoWCharacterTrackerPortraits = {
 }
+WoWCharacterTrackerPortraitsWhole = {
+}
