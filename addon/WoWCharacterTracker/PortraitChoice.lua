@@ -10,8 +10,8 @@ local C = ui.COLOR
 
 ns.PORTRAIT_STYLES = {
   { "round", "Round", "The game's round portrait. A small one shows at the top of the screen for one frame at login." },
-  { "clear", "See-through", "Just your character, no background. Two small ones show at the side of the screen for one frame at login." },
-  { "clearhd", "See-through HD", "The same, sharper. Two bigger ones show at the side of the screen for one frame at login." },
+  { "clear", "No background, small", "Just your character, no background. Two small ones show at the side of the screen for one frame at login." },
+  { "clearhd", "No background", "Just your character, no background, sharp. Two bigger ones show at the side of the screen for one frame at login." },
   { "none", "Armory", "Blizzard's armory picture. Nothing shows in game, but it can be days old and new characters may have none." },
 }
 
