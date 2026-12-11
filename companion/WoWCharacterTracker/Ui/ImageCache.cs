@@ -37,7 +37,7 @@ static class ImageCache
         LoadedAt.TryRemove(url, out _);
     }
 
-    // The app's "Refresh armory pictures": every kept armory picture is dropped, from disk and memory,
+    // Sync now: every kept armory picture is dropped, from disk and memory,
     // so the next look downloads it again. UI thread (Shown).
     public static void RefreshArmory()
     {

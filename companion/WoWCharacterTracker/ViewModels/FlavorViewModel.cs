@@ -1113,7 +1113,7 @@ sealed class FlavorViewModel : Observable
 
     public void Refresh() => ShowData(lastData);
 
-    // After "Refresh armory pictures": every row looks its picture up again, and the addon's copies follow.
+    // After Sync now: every row looks its picture up again, and the addon's copies follow.
     public void RefreshPictures()
     {
         foreach (var r in allRows) if (!r.IsTest) _ = r.LoadPictureAsync(Flavor);

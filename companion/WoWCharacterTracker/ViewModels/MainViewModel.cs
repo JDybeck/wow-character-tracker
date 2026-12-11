@@ -378,6 +378,7 @@ sealed class MainViewModel : Observable
         if (SelectedFlavor?.Tracker is not { } tracker) return;
         IsSyncing = true;
         Log.Info($"[{SelectedFlavor.Name}] Syncing...");
+        RefreshArmoryPictures();
         var started = DateTime.Now;
         try { await tracker.SyncAsync(report: true); }
         finally
@@ -387,6 +388,16 @@ sealed class MainViewModel : Observable
             if (left > TimeSpan.Zero) await Task.Delay(left);
             IsSyncing = false;
         }
+    }
+
+    // Armory pictures are kept two days (ImageCache); Sync now gets them all again right away (the
+    // author's pick), the addon's copies included.
+    void RefreshArmoryPictures()
+    {
+        ImageCache.RefreshArmory();
+        CharacterArt.ForgetArmory();
+        AddonPortraits.RefreshArmory();
+        foreach (var tab in FlavorTabs) tab.RefreshPictures();
     }
 
     public void CheckDiscordAll()
