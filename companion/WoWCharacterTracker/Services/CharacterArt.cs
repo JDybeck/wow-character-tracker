@@ -46,9 +46,11 @@ static class CharacterArt
         {
             Directory.CreateDirectory(Path.GetDirectoryName(path)!);
             Files.WriteAtomic(path, png);
+            ImageCache.Replace(path, png);
+            return;
         }
         catch (Exception ex) when (ex is IOException or UnauthorizedAccessException) { }
-        finally { ImageCache.Forget(path); }
+        ImageCache.Forget(path);
     }
 
     // True when a fallback round portrait came in for a see-through style ("clear", "clearhd") and the

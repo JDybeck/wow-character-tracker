@@ -109,6 +109,15 @@ static class ImageCache
     // A portrait file changed or went: the next binding reads it again. Any thread.
     public static void Forget(string file) => Portraits.TryRemove(file, out _);
 
+    // A portrait file just written with these bytes: decoded now, so the rows rebuilt right after
+    // show the new picture at once. Forgotten, a binding got a blank stand-in that the Home card's
+    // picture (an ImageBrush) didn't fill in, and it stayed blank until the next rebuild, ~10 s on.
+    public static void Replace(string file, byte[] bytes)
+    {
+        try { Portraits[file] = Task.FromResult<BitmapSource?>(Decode(bytes, PortraitPixels)); }
+        catch (Exception ex) when (IsBadPicture(ex)) { Forget(file); }
+    }
+
     static BitmapSource? ReadPortrait(string file)
     {
         try { return File.Exists(file) ? Decode(File.ReadAllBytes(file), PortraitPixels) : null; }

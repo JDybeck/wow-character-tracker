@@ -433,6 +433,16 @@ function ns.shotDone(ok)
   if item then
     -- A picture that went: the login one waits for its character's interval from now (ns.loginPortrait).
     if ok ~= false and item.bits and item.portrait and not item.fellBack and ns.portraitTaken then ns.portraitTaken() end
+    -- The app has the new picture in a few seconds and writes it into the addon's folder: the open
+    -- window reads the picture files again then (Ui.lua portraitPath), and your Home card shows the
+    -- live model meanwhile (Home.lua).
+    if ok ~= false and item.bits and item.portrait then
+      ns.freshPortrait = true
+      C_Timer.After(8, function()
+        if ns.newPortraitFiles then ns.newPortraitFiles() end
+        if ns.windowShown and ns.windowShown() then ns.openWindow() end
+      end)
+    end
     if item.taken and not item.frameMs then item.logWhenTimed = ok ~= false else logShot(item, ok ~= false) end
     -- A grid that carried this session's picture and failed: the check-in carries it again.
     if ok == false and item.bits and item.portrait and ns.portraitShotFailed then ns.portraitShotFailed() end

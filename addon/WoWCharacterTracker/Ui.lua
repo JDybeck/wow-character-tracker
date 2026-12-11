@@ -734,7 +734,26 @@ end
 -- Portraits folder), over its class icon. The class icon shows while there's no portrait, and also
 -- when a slot file came after the game started (the game only reads it after a restart, and until
 -- then it draws nothing). Your current character without one gets its live portrait.
-local PORTRAITS = "Interface\\AddOns\\WoWCharacterTracker\\Portraits\\"
+
+-- The game keeps a picture file it has drawn until /reload, even after the app writes a new one
+-- over it. Asked for under a path it hasn't seen (the folder name's letters in another case: the
+-- same file on Windows), it may read the file again. The spelling changes when the window opens and
+-- a few seconds after this character's own new picture (ns.newPortraitFiles), so pictures the app
+-- wrote meanwhile show without a /reload.
+ns.portraitGen = 0
+local function portraitPath(slot)
+  local gen, folder = ns.portraitGen % 512, ""
+  local name = "Portraits"
+  for i = 1, #name do
+    local ch = name:sub(i, i)
+    folder = folder .. (math.floor(gen / 2 ^ (i - 1)) % 2 == 1 and (ch == ch:upper() and ch:lower() or ch:upper()) or ch)
+  end
+  return "Interface\\AddOns\\WoWCharacterTracker\\" .. folder .. "\\" .. slot
+end
+
+function ns.newPortraitFiles()
+  ns.portraitGen = ns.portraitGen + 1
+end
 local CLASS_CIRCLES = "Interface\\TargetingFrame\\UI-Classes-Circles"
 
 function ns.portraitSlot(guid)
@@ -766,7 +785,7 @@ function ui.setPortrait(f, c)
   local t, slot = f.icon, c and ns.portraitSlot(c.guid)
   t:SetTexCoord(0, 1, 0, 1)
   if slot then
-    t:SetTexture(PORTRAITS .. slot)
+    t:SetTexture(portraitPath(slot))
     t:Show()
   elseif c and c.guid and UnitGUID and c.guid == UnitGUID("player") and SetPortraitTexture and pcall(SetPortraitTexture, t, "player") then
     t:Show()
