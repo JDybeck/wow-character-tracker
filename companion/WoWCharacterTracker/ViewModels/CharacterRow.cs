@@ -34,6 +34,21 @@ sealed class CharacterRow : Observable
     public string FriendTag { get; set; } = "";
     string friendName = "";
     public string FriendName { get => friendName; set => Set(ref friendName, value); } // nickname, else the BattleTag
+    // Friends page: whether this friend's characters show under their header (clicking the header
+    // folds them; FriendsViewModel keeps who's folded, Config.FoldedFriends).
+    bool friendOpen = true;
+    Action<bool>? friendFolded;
+    public bool FriendOpen
+    {
+        get => friendOpen;
+        set { if (Set(ref friendOpen, value)) friendFolded?.Invoke(value); }
+    }
+    public void SetFriendOpen(bool open, Action<bool> changed)
+    {
+        friendFolded = null;
+        FriendOpen = open;
+        friendFolded = changed;
+    }
     // When your addon last heard from that friend (their contact's `seen`), shown as "updated 5m ago".
     public long FriendSynced { get; set; }
     public string FriendSharesText { get; set; } = ""; // "Shares with you: gear, talents" on the friend's header

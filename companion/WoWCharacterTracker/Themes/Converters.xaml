@@ -15,6 +15,7 @@
   <ui:CheckedIf x:Key="CheckedIf"/>
   <BooleanToVisibilityConverter x:Key="BoolVis"/>
   <ui:Not x:Key="Not"/>
+  <ui:FoldGlyph x:Key="FoldGlyph"/>
   <ui:Times x:Key="Times"/>
   <ui:WebImage x:Key="WebImage"/>
 </ResourceDictionary>
