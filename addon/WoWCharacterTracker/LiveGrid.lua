@@ -433,12 +433,6 @@ function ns.shotDone(ok)
   if item then
     -- A picture that went: the login one waits for its character's interval from now (ns.loginPortrait).
     if ok ~= false and item.bits and item.portrait and not item.fellBack and ns.portraitTaken then ns.portraitTaken() end
-    -- The game keeps the old picture file until /reload (tried in game: asking for it under another
-    -- spelling of the path doesn't read it again): your Home card shows the live model meanwhile.
-    if ok ~= false and item.bits and item.portrait then
-      ns.freshPortrait = true
-      if ns.windowShown and ns.windowShown() then ns.openWindow() end
-    end
     if item.taken and not item.frameMs then item.logWhenTimed = ok ~= false else logShot(item, ok ~= false) end
     -- A grid that carried this session's picture and failed: the check-in carries it again.
     if ok == false and item.bits and item.portrait and ns.portraitShotFailed then ns.portraitShotFailed() end
