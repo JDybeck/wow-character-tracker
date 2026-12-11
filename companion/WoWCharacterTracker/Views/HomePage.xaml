@@ -239,7 +239,7 @@
                     <DataTrigger Binding="{Binding PictureWhole}" Value="True">
                       <Setter Property="Width" Value="110"/>
                       <Setter Property="Height" Value="110"/>
-                      <Setter Property="Margin" Value="8,-8,20,-8"/>
+                      <Setter Property="Margin" Value="8,0,20,0"/>
                     </DataTrigger>
                   </Style.Triggers>
                 </Style>
