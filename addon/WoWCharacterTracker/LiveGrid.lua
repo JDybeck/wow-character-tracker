@@ -149,6 +149,7 @@ end
 -- "round", as before.
 local CLEAR_SIZES = { clear = 128, clearhd = 192 }
 local CLEAR_PAD, CLEAR_WAIT = 4, 4 -- unseen while loading, so a slow load right after the loading screen can take its time
+local CLEAR_SETTLE = 0.5 -- after the models say loaded, before the shot
 
 function ns.portraitStyle()
   local style = ns.setting("portraitStyle")
@@ -476,7 +477,7 @@ ns.processShots = function()
   item.inCombat = InCombatLockdown() and true or nil
   -- Never wait forever on a screenshot event that doesn't come (that counts as failed). A see-through
   -- portrait may wait CLEAR_WAIT for its models first; the round one doesn't wait.
-  local clearWait = item.portrait and CLEAR_SIZES[ns.portraitStyle()] and CLEAR_WAIT or 0
+  local clearWait = item.portrait and CLEAR_SIZES[ns.portraitStyle()] and (CLEAR_WAIT + CLEAR_SETTLE) or 0
   C_Timer.After(5 + (item.delay or 0) + clearWait, function() if shotItem == item then ns.shotDone(false) end end)
 
   if item.bits then
@@ -491,7 +492,9 @@ ns.processShots = function()
     -- at most CLEAR_WAIT for those), then shown and captured in one frame, and hidden the next.
     grid:SetAlpha(0)
     grid:Show()
-    local waited = 0
+    -- settled: time since both models said loaded. At the first login of a game session a model
+    -- can say so before it has drawn, and the shot then has an empty box: CLEAR_SETTLE more first.
+    local waited, settled = 0, 0
     local function shoot()
       grid:SetAlpha(1)
       if clear then clearBox:SetAlpha(1) end
@@ -500,6 +503,11 @@ ns.processShots = function()
     local function ready(elapsed)
       waited = waited + (elapsed or 0)
       if clear and not clearLoaded() and waited < CLEAR_WAIT and not InCombatLockdown() then onNextFrame(ready) return end
+      if clear and clearLoaded() and settled < CLEAR_SETTLE and not InCombatLockdown() then
+        settled = settled + (elapsed or 0)
+        onNextFrame(ready)
+        return
+      end
       if clear and (not clearLoaded() or InCombatLockdown()) then
         -- Not loaded in time, or a fight started: the game's portrait, drawn unseen once first,
         -- and the see-through one tried again a little later (ns.clearFellBack).
@@ -738,7 +746,9 @@ function ns.sendPortrait(atLogin)
   local ok, e = pcall(ns.liveEvent, "portrait")
   if not ok or not e or not e.guid then return end
   e.played = ns.playedNow()
-  portraitSent = true
+  -- A see-through picture can still come out empty at the first login of a game session (the app
+  -- then gets none), so the check-in carries one again then; the round one can't.
+  portraitSent = not CLEAR_SIZES[style]
   ns.sendLive(e, true)
 end
 
