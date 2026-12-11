@@ -207,9 +207,13 @@ local function loadClear(size)
   if #clearModels ~= 2 then return false end
   layoutClear(size)
   box:SetScale(pixelScale())
-  box:ClearAllPoints()
+  -- Off the screen while loading, just past its edge (showClear brings it in for the shot's frame):
+  -- a 3D model ignores alpha, its parent's and its own, so alpha 0 hid only the black and white
+  -- backings, and the models showed for most of a second before the shot.
   local side = corner():find("RIGHT") and "RIGHT" or "LEFT"
-  box:SetPoint(side, nil, side, 0, 0)
+  box.side = side
+  box:ClearAllPoints()
+  box:SetPoint(side, nil, side, (side == "LEFT" and -1 or 1) * (size + 2 * CLEAR_PAD + 64), 0)
   for _, m in ipairs(clearModels) do
     m.loaded = false
     -- Your current look (forms too), close up like a portrait, held still on the same frame so
@@ -226,6 +230,13 @@ local function loadClear(size)
   box:SetAlpha(0)
   box:Show()
   return true
+end
+
+-- The one frame of the shot: the box at its spot on the screen's edge (where the app looks for it), seen.
+local function showClear()
+  clearBox:ClearAllPoints()
+  clearBox:SetPoint(clearBox.side, nil, clearBox.side, 0, 0)
+  clearBox:SetAlpha(1)
 end
 
 -- A data grid (and its portrait) is on screen for the frame the game captures only: it goes again
@@ -456,10 +467,23 @@ end
 
 -- In combat only normal screenshots are taken (the moment itself); data grids wait until combat
 -- ends, so screenshot settings are never changed mid-fight. A retried event shot waits too.
+-- Dead or a ghost: the game draws the character as its spirit (a night elf's wisp), so no picture
+-- of the character is taken then. One that's due waits for the character to be alive again.
+function ns.isGhostly()
+  return UnitIsDeadOrGhost and UnitIsDeadOrGhost("player") and true or false
+end
+
+-- In combat only event screenshots go (grids wait for PLAYER_REGEN_ENABLED). A grid that carries
+-- the character's picture also waits while dead (PLAYER_ALIVE / PLAYER_UNGHOST pick it up), so it
+-- never captures the spirit; the rest of the queue goes on meanwhile.
 local function nextShot()
-  if not InCombatLockdown() then return table.remove(shotQueue, 1) end
+  local fight, ghostly = InCombatLockdown(), ns.isGhostly()
   for i, item in ipairs(shotQueue) do
-    if not item.bits and not item.afterCombat then return table.remove(shotQueue, i) end
+    if item.bits then
+      if not fight and not (item.portrait and ghostly) then return table.remove(shotQueue, i) end
+    elseif not fight or not item.afterCombat then
+      return table.remove(shotQueue, i)
+    end
   end
   return nil
 end
@@ -473,7 +497,7 @@ ns.processShots = function()
     return
   end
   local item = nextShot()
-  if not item then return end -- only grids left, PLAYER_REGEN_ENABLED picks them up
+  if not item then return end -- only grids left, PLAYER_REGEN_ENABLED (or coming back to life) picks them up
   shotItem = item
   shotBusy = true
   item.inCombat = InCombatLockdown() and true or nil
@@ -499,7 +523,7 @@ ns.processShots = function()
     local waited, settled = 0, 0
     local function shoot()
       grid:SetAlpha(1)
-      if clear then clearBox:SetAlpha(1) end
+      if clear then showClear() end
       takeShot(item)
     end
     local function ready(elapsed)
@@ -579,6 +603,8 @@ end
 -- Whether this session's picture went already (ns.sendPortrait, right after the loading screen):
 -- the check-in 15 s later then carries none, so nothing big shows on screen then.
 local portraitSent, snapshotSent, portraitRetried = false, false, false
+-- A picture was due while dead or a ghost: it's taken once the character is alive (ns.backAlive).
+local portraitWaiting = false
 -- A grid that carried this session's picture failed. Before the check-in, the check-in carries it
 -- again. After it (the grid waited out a fight), the picture is sent once more on its own.
 function ns.portraitShotFailed()
@@ -599,7 +625,11 @@ function ns.sendLive(e, now)
   if ns.loggingOut or not ns.hasApp() or WoWCharacterTrackerDB.live == false or type(Screenshot) ~= "function" then return end
   if e and ns.isIgnored(e.guid) then return end -- Ignore tracking: not even the check-in
   if e.kind == "snapshot" then snapshotSent = true end
-  if e.kind == "portrait" or (e.kind == "snapshot" and not portraitSent) then e.picture = ns.portraitStyle()
+  if e.kind == "snapshot" and not portraitSent and ns.isGhostly() then
+    -- No picture of the spirit: the check-in goes without one, and it's taken once alive.
+    e.picture = "none"
+    if ns.portraitStyle() ~= "none" and ns.portraitStyle() ~= "ask" then portraitWaiting = true end
+  elseif e.kind == "portrait" or (e.kind == "snapshot" and not portraitSent) then e.picture = ns.portraitStyle()
   elseif e.kind == "snapshot" then e.picture = "none" end
   local line = encode(e)
   if #batch > 0 and batchBytes + 1 + #line > BATCH_BYTES then queueBatch() end
@@ -739,6 +769,7 @@ function ns.refreshPortrait(appearanceApplied)
   if shownLook == nil then shownLook = look return end -- the check-in's
   if not appearanceApplied and look == shownLook then return end
   shownLook = look
+  if ns.portraitNever() then ns.lookChanged() return end
   -- One event for a few changes in a row (the barbershop applies them together, the portrait
   -- updates more than once), a few seconds on: right after the barbershop the new look is still
   -- loading, and a see-through shot then caught only a sliver of the model.
@@ -760,6 +791,10 @@ function ns.sendPortrait(atLogin)
   local style = ns.portraitStyle()
   if ns.loggingOut or style == "none" or style == "ask" or InCombatLockdown() then return end
   if atLogin == true and ns.setting("portraitStyle") == nil then return end
+  if ns.isGhostly() then
+    portraitWaiting = true -- the spirit isn't the character: once alive (ns.backAlive)
+    return
+  end
   local ok, e = pcall(ns.liveEvent, "portrait")
   if not ok or not e or not e.guid then return end
   e.played = ns.playedNow()
@@ -778,6 +813,9 @@ function ns.takePortraitNow()
     ns.say("Pick a Character picture style in Settings first.")
   elseif InCombatLockdown() then
     ns.say("Not in combat. Try again once the fight is over.")
+  elseif ns.isGhostly() then
+    ns.sendPortrait()
+    ns.say("Not while dead: the picture is taken once you're alive again.")
   elseif ns.sendPortrait() then
     ns.say("Taking a new picture of this character. The app shows it in a moment.")
   else
@@ -801,10 +839,30 @@ function ns.clearFellBack()
   C_Timer.After(15 * clearRetries, retry)
 end
 
--- Per character: how often the picture is taken again at login, in days (0: every login), and when
--- it last went, in the saved file (portraitEvery, portraitAt by GUID). A new look, picking a style
--- and a character without one still take it (sendPortrait), whatever the interval.
-ns.PORTRAIT_EVERY = { { 0, "Every login" }, { 1, "Daily" }, { 7, "Weekly" }, { 30, "Monthly" } }
+-- Alive again (PLAYER_ALIVE: resurrected before releasing; PLAYER_UNGHOST: back from the spirit).
+-- A grid with the picture that waited goes now, and a picture that was due is taken a few seconds
+-- on, once the body has loaded again.
+local aliveTimer = 0
+function ns.backAlive()
+  if ns.isGhostly() then return end -- PLAYER_ALIVE also comes on releasing the spirit
+  ns.processShots()
+  if not portraitWaiting then return end
+  aliveTimer = aliveTimer + 1
+  local mine = aliveTimer
+  C_Timer.After(3, function()
+    if mine ~= aliveTimer or not portraitWaiting or ns.loggingOut then return end
+    if InCombatLockdown() or ns.isGhostly() then return end -- the next PLAYER_REGEN_ENABLED or resurrection tries again
+    portraitWaiting = false
+    ns.sendPortrait()
+  end)
+end
+
+-- How often the No background picture is taken again at login, in days (0: every login, -1: never,
+-- only on request), and when it last went, in the saved file (portraitEvery, portraitAt by GUID).
+-- Per character, or one setting for all of them (portraitEveryShared, portraitEveryAll). The Round
+-- one is small and goes every login. Picking a style takes it whatever the interval; a character
+-- without one, and a new look, too, unless it's Never (then a chat line says how, ns.lookChanged).
+ns.PORTRAIT_EVERY = { { 0, "Every login" }, { 1, "Daily" }, { 7, "Weekly" }, { 30, "Monthly" }, { -1, "Never" } }
 
 local function portraitTable(key)
   local db = WoWCharacterTrackerDB
@@ -815,14 +873,50 @@ end
 
 local function myGuid() return UnitGUID and UnitGUID("player") end
 
+function ns.portraitEveryShared()
+  return type(WoWCharacterTrackerDB) == "table" and WoWCharacterTrackerDB.portraitEveryShared == true
+end
+
 function ns.portraitEvery()
+  if ns.portraitEveryShared() then return tonumber(WoWCharacterTrackerDB.portraitEveryAll) or 0 end
   local every, guid = portraitTable("portraitEvery"), myGuid()
   return every and guid and tonumber(every[guid]) or 0
 end
 
 function ns.setPortraitEvery(days)
+  if ns.portraitEveryShared() then
+    WoWCharacterTrackerDB.portraitEveryAll = days ~= 0 and days or nil
+    return
+  end
   local every, guid = portraitTable("portraitEvery"), myGuid()
-  if every and guid then every[guid] = days > 0 and days or nil end
+  if every and guid then every[guid] = days ~= 0 and days or nil end
+end
+
+-- One setting for every character: it starts from this character's.
+function ns.setPortraitEveryShared(on)
+  local db = WoWCharacterTrackerDB
+  if type(db) ~= "table" then return end
+  if on and not db.portraitEveryShared then
+    local mine = ns.portraitEvery()
+    db.portraitEveryAll = mine ~= 0 and mine or nil
+  end
+  db.portraitEveryShared = on and true or nil
+end
+
+-- The interval only holds back a No background picture: the round one is small enough to go
+-- every login.
+local function intervalFor(style) return CLEAR_SIZES[style] and ns.portraitEvery() or 0 end
+
+-- Never: no picture without being asked.
+function ns.portraitNever() return intervalFor(ns.portraitStyle()) < 0 end
+
+-- Head or shoulders changed (or a new look) with Never picked: a chat line on how to take a new
+-- picture, at most once every 10 minutes, and not for the gear put on at login.
+local lastLookLine = 0
+function ns.lookChanged()
+  if not checkedIn or not ns.portraitNever() or time() - lastLookLine < 600 then return end
+  lastLookLine = time()
+  ns.say("Your look changed. Type /wct picture for a new character picture in the app.")
 end
 
 function ns.portraitTaken()
@@ -833,7 +927,11 @@ end
 -- Right after the loading screen at login or /reload: the picture, unless this character's was taken
 -- within its interval; then the check-in carries none either.
 function ns.loginPortrait()
-  local days = ns.portraitEvery()
+  local days = intervalFor(ns.portraitStyle())
+  if days < 0 then
+    portraitSent = true -- Never: the check-in carries none either
+    return
+  end
   local at = days > 0 and portraitTable("portraitAt")
   local last = at and at[myGuid() or ""]
   -- A character the app has no picture of (a new PC, a cleared folder) takes it whatever the interval.
