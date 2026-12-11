@@ -403,13 +403,18 @@ sealed class CharacterRow : Observable
     public PictureSubject Picture => new(Guid, Region, Realm, Name, RaceFile, Sex, ClassFile);
 
     // The picture by the one rule (CharacterPicture); the class icon while the rest is looked up.
+    // A newer load (a style picked, a chip clicked) started while this one waited on the armory:
+    // only the newest one sets the picture, so a slow older answer can't overwrite it.
+    int pictureLoad;
     public async Task LoadPictureAsync(Flavor flavor)
     {
         pictureFlavor = flavor;
+        var load = ++pictureLoad;
         if (IsFriend)
         {
             PictureUrl ??= CharacterArt.ClassIconUrl(ClassFile);
             var armory = await CharacterPicture.ArmoryAsync(flavor, Picture, ArmorySd);
+            if (load != pictureLoad) return;
             HasGamePortrait = armory is not null;
             if (armory is not null && !useStandard) { PictureUrl = armory; return; }
         }
@@ -420,10 +425,12 @@ sealed class CharacterRow : Observable
             PictureUrl ??= CharacterArt.ClassIconUrl(ClassFile);
             // None captured yet: the armory picture, when it has one.
             var armory = inGame ? null : await CharacterPicture.ArmoryAsync(flavor, Picture, ArmorySd);
+            if (load != pictureLoad) return;
+            ArmoryStyle = CharacterPicture.IsArmoryOnly(flavor) ? "armory" : CharacterPicture.IsUnpicked(flavor) ? "ask" : null;
             (HasGamePortrait, FromArmory) = (inGame || armory is not null, !inGame && armory is not null);
             if (armory is not null && !useStandard) { PictureUrl = armory; return; }
         }
-        if (await CharacterPicture.StandardAsync(flavor, Picture) is { } url) PictureUrl = url;
+        if (await CharacterPicture.StandardAsync(flavor, Picture) is { } url && load == pictureLoad) PictureUrl = url;
     }
 
     // Which picture to show when there's more than the standard (race) one: yours on Forever, the
@@ -438,9 +445,14 @@ sealed class CharacterRow : Observable
     bool fromArmory;
     public bool FromArmory { get => fromArmory; private set { if (Set(ref fromArmory, value)) { Raise(nameof(GamePortraitLabel)); Raise(nameof(GamePortraitTip)); } } }
     public string GamePortraitLabel => FromArmory ? "Armory" : "In-game";
-    public string GamePortraitTip => FromArmory
-        ? "The armory picture, until the in-game portrait is captured at your next login"
-        : "The portrait your character has in game, captured when you log in";
+    // Why no in-game portrait is captured: "armory" (Armory picked as the character picture) or
+    // "ask" (no picture picked yet), else null (one comes at the next login).
+    string? armoryStyle;
+    string? ArmoryStyle { get => armoryStyle; set { if (armoryStyle != value) { armoryStyle = value; Raise(nameof(GamePortraitTip)); } } }
+    public string GamePortraitTip => !FromArmory ? "The portrait your character has in game, captured when you log in"
+        : ArmoryStyle == "armory" ? "The armory picture: Armory is picked as the character picture, so no in-game portrait is captured"
+        : ArmoryStyle == "ask" ? "The armory picture, until you pick a character picture in game (the box at login)"
+        : "The armory picture, until the in-game portrait is captured at your next login";
     public bool UseGamePortrait { get => !useStandard; set { if (value) ChoosePortrait(false); } }
     public bool UseStandardPortrait { get => useStandard; set { if (value) ChoosePortrait(true); } }
 

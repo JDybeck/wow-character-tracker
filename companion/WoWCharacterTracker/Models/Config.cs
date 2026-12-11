@@ -192,7 +192,7 @@ class Config
     public FlavorSettings For(Flavor f)
     {
         if (!Flavors.TryGetValue(f.Key, out var s))
-            Flavors[f.Key] = s = f.Defaults();
+            Flavors[f.Key] = s = f.Defaults().Migrated();
         return s;
     }
 
