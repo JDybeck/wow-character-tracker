@@ -68,7 +68,7 @@
                     </Image>
                     <Ellipse Stroke="{Binding ClassBrush}" StrokeThickness="1.5" Visibility="{Binding PictureWhole, Converter={StaticResource Hidden}}"/>
                     <!-- A see-through picture (the character alone): whole and a bit bigger, with no ring or disc behind it. -->
-                    <Border Margin="-3,-5,-3,0" Visibility="{Binding PictureWhole, Converter={StaticResource Visible}}"><Border.Background><ImageBrush ImageSource="{Binding PictureUrl, Converter={StaticResource WebImage}}" Viewbox="{Binding PictureTrim}" ViewboxUnits="RelativeToBoundingBox" Stretch="Uniform" AlignmentX="Center" AlignmentY="Bottom"/></Border.Background></Border>
+                    <Border Margin="-3,-5,-3,0" CornerRadius="3" Visibility="{Binding PictureWhole, Converter={StaticResource Visible}}"><Border.Background><ImageBrush ImageSource="{Binding PictureUrl, Converter={StaticResource WebImage}}" Viewbox="{Binding PictureTrim}" ViewboxUnits="RelativeToBoundingBox" Stretch="Uniform" AlignmentX="Center" AlignmentY="Bottom"/></Border.Background></Border>
                   </Grid>
                   <!-- Loot, mounts, the weekly satchel: the item's icon, else the kind's glyph. -->
                   <Grid DataContext="{Binding Row}" ui:ItemTip.Info="{Binding Info}"
@@ -227,7 +227,8 @@
             </Button.Template>
           <DockPanel>
             <Grid DockPanel.Dock="Left">
-              <!-- A see-through picture takes more room (never left of the card's text), trimmed to
+              <!-- A see-through picture takes more room (never left of the card's text, filling a square with
+                   slightly rounded corners: a cut edge from the game's model box shows less), trimmed to
                    the character (PictureTrim), so it shows big beside the name instead of small in a ring. -->
               <Grid.Style>
                 <Style TargetType="Grid">
@@ -236,9 +237,9 @@
                   <Setter Property="Margin" Value="0,0,20,0"/>
                   <Style.Triggers>
                     <DataTrigger Binding="{Binding PictureWhole}" Value="True">
-                      <Setter Property="Width" Value="104"/>
-                      <Setter Property="Height" Value="116"/>
-                      <Setter Property="Margin" Value="0,-8,24,-8"/>
+                      <Setter Property="Width" Value="110"/>
+                      <Setter Property="Height" Value="110"/>
+                      <Setter Property="Margin" Value="8,-8,20,-8"/>
                     </DataTrigger>
                   </Style.Triggers>
                 </Style>
@@ -252,7 +253,7 @@
               </Image>
               <Ellipse Stroke="{Binding ClassBrush}" StrokeThickness="2" Visibility="{Binding PictureWhole, Converter={StaticResource Hidden}}"/>
               <!-- A see-through picture (the character alone): whole and a bit bigger, with no ring or disc behind it. -->
-              <Border Visibility="{Binding PictureWhole, Converter={StaticResource Visible}}"><Border.Background><ImageBrush ImageSource="{Binding PictureUrl, Converter={StaticResource WebImage}}" Viewbox="{Binding PictureTrim}" ViewboxUnits="RelativeToBoundingBox" Stretch="Uniform" AlignmentX="Left" AlignmentY="Bottom"/></Border.Background></Border>
+              <Border CornerRadius="6" Visibility="{Binding PictureWhole, Converter={StaticResource Visible}}"><Border.Background><ImageBrush ImageSource="{Binding PictureUrl, Converter={StaticResource WebImage}}" Viewbox="{Binding PictureTrim}" ViewboxUnits="RelativeToBoundingBox" Stretch="UniformToFill" AlignmentY="Top"/></Border.Background></Border>
             </Grid>
             <StackPanel VerticalAlignment="Center">
               <TextBlock Text="{Binding FullName}" Foreground="{Binding ClassTextBrush}" FontSize="{StaticResource FontDisplay}" FontWeight="SemiBold" TextTrimming="CharacterEllipsis"/>
@@ -401,7 +402,7 @@
                       </Image>
                       <Ellipse Stroke="{Binding ClassBrush}" StrokeThickness="1.5" Visibility="{Binding PictureWhole, Converter={StaticResource Hidden}}"/>
                       <!-- A see-through picture (the character alone): whole and a bit bigger, with no ring or disc behind it. -->
-                      <Border Margin="-3,-5,-3,0" Visibility="{Binding PictureWhole, Converter={StaticResource Visible}}"><Border.Background><ImageBrush ImageSource="{Binding PictureUrl, Converter={StaticResource WebImage}}" Viewbox="{Binding PictureTrim}" ViewboxUnits="RelativeToBoundingBox" Stretch="Uniform" AlignmentX="Center" AlignmentY="Bottom"/></Border.Background></Border>
+                      <Border Margin="-3,-5,-3,0" CornerRadius="3" Visibility="{Binding PictureWhole, Converter={StaticResource Visible}}"><Border.Background><ImageBrush ImageSource="{Binding PictureUrl, Converter={StaticResource WebImage}}" Viewbox="{Binding PictureTrim}" ViewboxUnits="RelativeToBoundingBox" Stretch="Uniform" AlignmentX="Center" AlignmentY="Bottom"/></Border.Background></Border>
                     </Grid>
                     <StackPanel DockPanel.Dock="Right" VerticalAlignment="Center" HorizontalAlignment="Right" Margin="8,0,0,0">
                       <TextBlock Text="{Binding FriendName}" FontSize="{StaticResource FontSmall}" Foreground="{StaticResource TextSoft}" HorizontalAlignment="Right"/>
