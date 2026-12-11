@@ -149,13 +149,16 @@ static partial class AddonPortraits
     // changes nothing reads and converts nothing. One per source: a portrait file rewritten at every
     // check-in replaces its old conversion instead of adding one (16 KB each) for the whole session.
     static readonly ConcurrentDictionary<string, (long Stamp, byte[] Tga)> Converted = new();
+    // Bumped by "Refresh armory pictures", so addresses are converted again (their pictures may be new).
+    static long ArmoryStamp;
+    public static void RefreshArmory() => Interlocked.Increment(ref ArmoryStamp);
     internal static int ConvertedCount => Converted.Count;
 
     // The source's version: a file's write time (null when it's gone), 0 for an address. One disk
     // stat, where converting reads and decodes the file.
     public static long? StampOf(string source)
     {
-        if (source.StartsWith("http", StringComparison.OrdinalIgnoreCase)) return 0;
+        if (source.StartsWith("http", StringComparison.OrdinalIgnoreCase)) return ArmoryStamp;
         var file = new FileInfo(source);
         return file.Exists ? file.LastWriteTimeUtc.Ticks : null;
     }
