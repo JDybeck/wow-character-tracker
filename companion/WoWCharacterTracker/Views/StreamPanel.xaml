@@ -185,6 +185,24 @@
           <ItemsControl ItemsSource="{Binding CardFields}" ItemsPanel="{StaticResource Wrap}" ItemTemplate="{StaticResource ChipTemplate}" Margin="0,0,0,6"
                         Visibility="{Binding ShowStats, Converter={StaticResource Visible}}" ToolTip="Which stats the card shows"/>
 
+          <!-- At max level the level times are old news: what the card's right column shows instead. -->
+          <TextBlock Text="AT MAX LEVEL" Style="{StaticResource SectionTitle}" FontSize="{StaticResource FontCaption}" Margin="0,0,0,4"
+                     ToolTip="What the card shows beside the stats once the character is at max level. Below max it's always the level times."/>
+          <WrapPanel Margin="0,0,0,6">
+            <RadioButton Style="{StaticResource ChoiceChip}" GroupName="StreamMaxLevel" Margin="0,0,6,6"
+                         Content="Adventures" IsChecked="{Binding MaxAdventures, Mode=OneWay}" Command="{Binding MaxLevelPanelCommand}" CommandParameter="adventures"
+                         ToolTip="Dungeons cleared, raid bosses, epics, mounts... counted like the rest of the overlay (Count below). Only what happened, no zeros."/>
+            <RadioButton Style="{StaticResource ChoiceChip}" GroupName="StreamMaxLevel" Margin="0,0,6,6"
+                         Content="Road to max" IsChecked="{Binding MaxJourney, Mode=OneWay}" Command="{Binding MaxLevelPanelCommand}" CommandParameter="journey"
+                         ToolTip="How long the climb took in played time, when max level was reached, and the fastest and slowest levels"/>
+            <RadioButton Style="{StaticResource ChoiceChip}" GroupName="StreamMaxLevel" Margin="0,0,6,6"
+                         Content="Level times" IsChecked="{Binding MaxLeveling, Mode=OneWay}" Command="{Binding MaxLevelPanelCommand}" CommandParameter="leveling"
+                         ToolTip="Keep the last level times, like below max level"/>
+            <RadioButton Style="{StaticResource ChoiceChip}" GroupName="StreamMaxLevel" Margin="0,0,6,6"
+                         Content="Nothing" IsChecked="{Binding MaxNothing, Mode=OneWay}" Command="{Binding MaxLevelPanelCommand}" CommandParameter="none"
+                         ToolTip="Only the stats on the card"/>
+          </WrapPanel>
+
           <DockPanel Margin="0,0,0,4">
             <CheckBox DockPanel.Dock="Right" Style="{StaticResource OptionChip}" Content="Show" IsChecked="{Binding ShowHighlights}"
                       ToolTip="The highlights box: what happened lately, as a short list"/>

@@ -143,6 +143,11 @@
         <div class="levels" id="levels"></div>
         <div class="today" id="today"></div>
       </div>
+      <div class="col" id="sideCol">
+        <div class="col-title" id="sideTitle"></div>
+        <div class="last" id="sideLead"></div>
+        <div class="levels" id="sideRows"></div>
+      </div>
     </div>
     <div class="since" id="since"></div>
   </div>
@@ -241,8 +246,22 @@
       if (look.battlegrounds !== false && s.battlegrounds) row("Battlegrounds", record(s.battlegrounds));
       $("statsCol").style.display = st.childElementCount ? "" : "none";
 
-      // Right: leveling. Without level times it's left out and the stats have the card.
-      const leveling = look.levels && !!s.lastLevel;
+      // Right: leveling. Without level times it's left out and the stats have the card. At max
+      // level the app sends side instead (the road there, adventures, or nothing: an empty title).
+      const side = s.side;
+      const sideRows = $("sideRows"); sideRows.innerHTML = ""; $("sideLead").innerHTML = "";
+      if (side && side.title) {
+        $("sideTitle").textContent = side.title;
+        if (side.lead) { const b = document.createElement("b"); b.textContent = side.lead; $("sideLead").append(b); }
+        (side.rows || []).forEach(r => {
+          const a = document.createElement("span"); a.textContent = r.label;
+          const b = document.createElement("span"); b.textContent = r.value; sideRows.append(a, b);
+        });
+      }
+      $("sideLead").style.display = side && side.lead ? "" : "none";
+      sideRows.style.display = sideRows.childElementCount ? "" : "none";
+      $("sideCol").style.display = side && side.title ? "" : "none";
+      const leveling = !side && look.levels && !!s.lastLevel;
       $("last").innerHTML = "";
       if (leveling) { const b = document.createElement("b"); b.textContent = s.lastLevel; $("last").append(b); }
       const lv = $("levels"); lv.innerHTML = "";

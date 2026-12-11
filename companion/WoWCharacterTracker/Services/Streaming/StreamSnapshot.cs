@@ -13,7 +13,7 @@ sealed record StreamSnapshot(
     IReadOnlyList<StreamHighlight> Highlights, StreamAlert? Alert, long Now,
     StreamRecord? Duels = null, StreamRecord? Makgora = null, StreamLook? Look = null, string SinceText = "",
     string Spec = "", string Gold = "", string Keystone = "", IReadOnlyList<StreamRating>? Ratings = null, StreamRecord? Battlegrounds = null,
-    string Talents = "", string LevelPlayed = "")
+    string Talents = "", string LevelPlayed = "", StreamSide? Side = null)
 {
     public static readonly StreamSnapshot Empty = new("", "", 0, "", "#FFFFFF", "", "", "", "", "", [], "", "", [], null, 0, Look: StreamLook.From(new()));
 
@@ -76,7 +76,61 @@ sealed record StreamSnapshot(
             now.ToUnixTimeSeconds(),
             Record("duel"), Record("makgora"), StreamLook.From(o),
             RangeText(o), c.Spec, c.Gold, c.Keystone, c.Ratings ?? [], Record("bg"),
-            Format.TalentNumbers(c.Talents), PlayedThisLevel(c, events));
+            Format.TalentNumbers(c.Talents), c.AtMaxLevel ? "" : PlayedThisLevel(c, events), // at the cap "this level" never ends
+            c.AtMaxLevel ? MaxLevelSide(c, events, mine, o) : null);
+    }
+
+    // At max level the level times are old news: the card's right column shows what StreamOptions.MaxLevelPanel
+    // picks instead. Null keeps the leveling column ("leveling", or nothing to show), an empty title drops the column.
+    static StreamSide? MaxLevelSide(StreamCharacter c, IEnumerable<Entry> events, IReadOnlyList<Entry> mine, StreamOptions o) => o.MaxLevelMode switch
+    {
+        "journey" => Journey(c, events),
+        "adventures" => Adventures(mine),
+        "none" => StreamSide.None,
+        _ => null,
+    };
+
+    // The road to max level, all time whatever the range: how long it took, when, and the fastest
+    // and slowest levels on the way. Without any level times it's left out.
+    public static StreamSide Journey(StreamCharacter c, IEnumerable<Entry> events)
+    {
+        var levels = events.Where(e => e.Guid == c.Guid && e.Kind == "level").ToList();
+        var max = levels.Where(e => e.MaxLevel).MinBy(e => e.At);
+        var cap = max?.Level ?? c.Level;
+        var timed = levels.Where(e => e.Seconds > 0).GroupBy(e => e.Level).Select(g => g.First()).ToList();
+        List<StreamPair> rows = [];
+        if (max is not null) rows.Add(new("Reached", DateTimeOffset.FromUnixTimeSeconds(max.At).LocalDateTime.ToString("MMM d, yyyy", System.Globalization.CultureInfo.InvariantCulture)));
+        if (timed.Count >= 2)
+        {
+            var fast = timed.MinBy(e => e.Seconds)!;
+            var slow = timed.MaxBy(e => e.Seconds)!;
+            rows.Add(new("Fastest", $"Level {fast.Level} in {Format.Duration(fast.Seconds)}"));
+            rows.Add(new("Slowest", $"Level {slow.Level} in {Format.Duration(slow.Seconds)}"));
+            rows.Add(new("Average", Format.Duration((long)timed.Average(e => e.Seconds))));
+        }
+        var lead = max is { Played: > 0 } ? $"{cap} in {Format.Played(max.Played)} played" : "";
+        return lead.Length == 0 && rows.Count == 0 ? StreamSide.None : new($"Road to {cap}", lead, rows);
+    }
+
+    // What the character has been up to (in the overlay's range): only what happened, no zeros.
+    public static StreamSide Adventures(IReadOnlyList<Entry> mine)
+    {
+        int Count(Func<Entry, bool> pick) => mine.Count(pick);
+        var gear = mine.Where(e => e.Kind == "loot" && !e.Mat).ToList();
+        (string Label, int N)[] counts =
+        [
+            ("Dungeons", Count(e => e.Kind == "boss" && !e.MidBoss && e.ZoneType == "dungeon")),
+            ("Raid bosses", Count(e => e.Kind == "boss" && !e.MidBoss && e.ZoneType == "raid")),
+            ("Bosses", Count(e => e.Kind == "boss" && !e.MidBoss && e.ZoneType is not ("dungeon" or "raid"))),
+            ("Keys timed", Count(e => e.Kind == "keyrun" && e.Timed)),
+            ("Legendaries", gear.Count(e => e.Quality >= 5)),
+            ("Epics", gear.Count(e => e.Quality == 4)),
+            ("Rares", gear.Count(e => e.Quality == 3)),
+            ("Mounts", Count(e => e.Kind == "mount")),
+            ("Achievements", Count(e => e.Kind == "achievement")),
+        ];
+        var rows = counts.Where(x => x.N > 0).Select(x => new StreamPair(x.Label, x.N.ToString())).ToList();
+        return rows.Count == 0 ? StreamSide.None : new("Adventures", "", rows);
     }
 
     // Played since the ding to the character's level ("2h 14m"): its played now minus the played
@@ -179,7 +233,16 @@ sealed record StreamSnapshot(
 // The character as the stream sees it (filled in from the character list).
 sealed record StreamCharacter(string Guid, string Name, string Game, int Level, string ClassName, string ClassColor, string Race,
     string Realm, string Zone, string Played, string ItemLevel, long LastSeen, string Spec = "", string Gold = "", string Keystone = "",
-    IReadOnlyList<StreamRating>? Ratings = null, string Talents = "", long PlayedSeconds = 0);
+    IReadOnlyList<StreamRating>? Ratings = null, string Talents = "", long PlayedSeconds = 0, bool AtMaxLevel = false);
+
+// The card's right column in place of the level times (at max level): a title, an optional big line
+// and label/value rows. None (no title) leaves the stats alone on the card.
+sealed record StreamSide(string Title, string Lead, IReadOnlyList<StreamPair> Rows)
+{
+    public static readonly StreamSide None = new("", "", []);
+}
+
+sealed record StreamPair(string Label, string Value);
 
 sealed record StreamLevel(int Level, string Took);
 
