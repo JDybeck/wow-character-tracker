@@ -1,3 +1,4 @@
+using System.Windows;
 using System.Collections.Concurrent;
 using System.Windows.Media;
 using System.Windows.Media.Imaging;
@@ -59,19 +60,54 @@ static class CharacterArt
         catch (Exception ex) when (ex is IOException or UnauthorizedAccessException) { return false; }
     }
 
-    // IsSeeThrough for a kept portrait file, remembered by its write time (the app's views ask on every refresh).
-    static readonly ConcurrentDictionary<string, (DateTime Stamp, bool SeeThrough)> SeeThroughFiles = new();
-    public static bool IsSeeThroughFile(string path)
+    // IsSeeThrough for a kept portrait file, remembered by its write time (the app's views ask on every
+    // refresh), with where the character is drawn in it (Trim) for one that is.
+    static readonly ConcurrentDictionary<string, (DateTime Stamp, bool SeeThrough, Rect Trim)> SeeThroughFiles = new();
+    public static bool IsSeeThroughFile(string path) => SeeThroughFile(path).SeeThrough;
+
+    public static (bool SeeThrough, Rect Trim) SeeThroughFile(string path)
     {
         try
         {
             var stamp = File.GetLastWriteTimeUtc(path);
-            if (SeeThroughFiles.TryGetValue(path, out var known) && known.Stamp == stamp) return known.SeeThrough;
-            var seeThrough = IsSeeThrough(File.ReadAllBytes(path)) == true;
-            SeeThroughFiles[path] = (stamp, seeThrough);
-            return seeThrough;
+            if (SeeThroughFiles.TryGetValue(path, out var known) && known.Stamp == stamp) return (known.SeeThrough, known.Trim);
+            var png = File.ReadAllBytes(path);
+            var seeThrough = IsSeeThrough(png) == true;
+            var trim = seeThrough ? DrawnBounds(png) : Whole;
+            SeeThroughFiles[path] = (stamp, seeThrough, trim);
+            return (seeThrough, trim);
         }
-        catch (Exception ex) when (ex is IOException or UnauthorizedAccessException) { return false; }
+        catch (Exception ex) when (ex is IOException or UnauthorizedAccessException) { return (false, Whole); }
+    }
+
+    static readonly Rect Whole = new(0, 0, 1, 1);
+
+    // Where a see-through picture's character is drawn, as a share of the picture (for an ImageBrush's
+    // Viewbox): the clear room GridDecoder.Frame leaves around it is cut off, so the character fills
+    // the spot. Rows and columns with only the odd stray pixel don't count. The whole picture when
+    // nothing is found.
+    internal static Rect DrawnBounds(byte[] png)
+    {
+        try
+        {
+            using var ms = new MemoryStream(png);
+            BitmapSource src = BitmapDecoder.Create(ms, BitmapCreateOptions.PreservePixelFormat, BitmapCacheOption.OnLoad).Frames[0];
+            if (src.Format != PixelFormats.Bgra32) src = new FormatConvertedBitmap(src, PixelFormats.Bgra32, null, 0);
+            int w = src.PixelWidth, h = src.PixelHeight;
+            var px = new byte[w * h * 4];
+            src.CopyPixels(px, w * 4, 0);
+            var rows = new int[h];
+            var cols = new int[w];
+            for (var y = 0; y < h; y++)
+                for (var x = 0; x < w; x++)
+                    if (px[(y * w + x) * 4 + 3] > 40) { rows[y]++; cols[x]++; }
+            var least = Math.Max(2, Math.Min(w, h) / 50);
+            int left = Array.FindIndex(cols, c => c >= least), right = Array.FindLastIndex(cols, c => c >= least);
+            int top = Array.FindIndex(rows, r => r >= least), bottom = Array.FindLastIndex(rows, r => r >= least);
+            if (left < 0 || top < 0 || right <= left || bottom <= top) return Whole;
+            return new Rect((double)left / w, (double)top / h, (double)(right - left + 1) / w, (double)(bottom - top + 1) / h);
+        }
+        catch (Exception ex) when (ex is NotSupportedException or ArgumentException or InvalidOperationException or FileFormatException or IOException) { return Whole; }
     }
 
     // A see-through picture (the character alone) has see-through spots inside its circle; the game's
