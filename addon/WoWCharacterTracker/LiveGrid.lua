@@ -724,10 +724,11 @@ function ns.refreshPortrait(appearanceApplied)
   if not appearanceApplied and look == shownLook then return end
   shownLook = look
   -- One event for a few changes in a row (the barbershop applies them together, the portrait
-  -- updates more than once).
+  -- updates more than once), a few seconds on: right after the barbershop the new look is still
+  -- loading, and a see-through shot then caught only a sliver of the model.
   portraitTimer = portraitTimer + 1
   local mine = portraitTimer
-  C_Timer.After(1, function()
+  C_Timer.After(3, function()
     if mine ~= portraitTimer or not checkedIn then return end
     ns.sendPortrait()
   end)
