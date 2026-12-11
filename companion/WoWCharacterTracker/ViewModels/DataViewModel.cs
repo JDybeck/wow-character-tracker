@@ -25,6 +25,7 @@ sealed class DataViewModel : Observable
         RemoveHistoryCommand = new RelayCommand(_ => Clean(HistoryOrder()), _ => HistoryKinds.Any(k => k.IsOn));
         RemoveFriendsCommand = new RelayCommand(_ => Clean(FriendsOrder()), _ => HasFriendsToRemove);
         ClearCachesCommand = new RelayCommand(_ => ClearCaches());
+        RefreshArmoryCommand = new RelayCommand(_ => RefreshArmory());
         PickHistoryAgeCommand = new RelayCommand(p => { if (int.TryParse(p as string, out var d)) { HistoryAge = d; Counted(); } });
         PickFriendsAgeCommand = new RelayCommand(p => { if (int.TryParse(p as string, out var d)) { FriendsAge = d; Counted(); } });
         BackCommand = new RelayCommand(_ => main.Page = "settings");
@@ -36,6 +37,7 @@ sealed class DataViewModel : Observable
     public ICommand RemoveHistoryCommand { get; }
     public ICommand RemoveFriendsCommand { get; }
     public ICommand ClearCachesCommand { get; }
+    public ICommand RefreshArmoryCommand { get; }
     public ICommand PickHistoryAgeCommand { get; }
     public ICommand PickFriendsAgeCommand { get; }
     public ICommand BackCommand { get; }
@@ -102,7 +104,7 @@ sealed class DataViewModel : Observable
     // The texts saying how much each removal takes, from what the app has now.
     void Counted()
     {
-        CachesText = $"{Format.Size(AppCaches.Bytes)}: Wowhead item and spell info, Raider.IO renders, icons and tab logos. They come back as they're needed.";
+        CachesText = $"{Format.Size(AppCaches.Bytes)}: Wowhead item and spell info, Raider.IO renders, armory pictures, icons and tab logos. They come back as they're needed.";
         if (Tab is { } tab)
         {
             var (_, events, days, _) = DataCleanup.Count(tab.ShownData, tab.KeptDays, HistoryOrder());
@@ -157,6 +159,17 @@ sealed class DataViewModel : Observable
         o.Chars.Count > 0 ? $"Removed {Format.Count(o.Chars.Count, "character")}."
         : o.FriendsBefore > 0 ? "Removed what friends shared."
         : "Removed old history.";
+
+    // Armory pictures are kept two days (ImageCache); this gets them all again now.
+    void RefreshArmory()
+    {
+        ImageCache.RefreshArmory();
+        CharacterArt.ForgetArmory();
+        AddonPortraits.RefreshArmory();
+        foreach (var tab in main.FlavorTabs) tab.RefreshPictures();
+        Log.Success("Getting the armory pictures again.");
+        Counted();
+    }
 
     void ClearCaches()
     {

@@ -200,9 +200,17 @@ static class CharacterArt
         ImageCache.Forget(path);
     }
 
+    // The app's "Refresh armory pictures": whether each one is there is asked again too.
+    public static void ForgetArmory()
+    {
+        foreach (var url in UrlExists.Keys.Where(u => u.Contains("render.worldofwarcraft.com", StringComparison.OrdinalIgnoreCase)).ToList())
+            UrlExists.TryRemove(url, out _);
+    }
+
     internal static async Task<bool> ExistsAsync(string url)
     {
         if (UrlExists.TryGetValue(url, out var known)) return known;
+        if (ImageCache.HasFresh(url)) return UrlExists[url] = true; // an armory picture kept on disk (two days)
         try
         {
             using var req = new HttpRequestMessage(HttpMethod.Head, url);
