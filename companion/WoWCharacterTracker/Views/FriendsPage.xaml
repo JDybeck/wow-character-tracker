@@ -197,14 +197,38 @@
                  ScrollViewer.HorizontalScrollBarVisibility="Disabled" ScrollViewer.VerticalScrollBarVisibility="Visible" ScrollViewer.CanContentScroll="True"
                  VirtualizingPanel.IsVirtualizing="True" VirtualizingPanel.IsVirtualizingWhenGrouping="True" VirtualizingPanel.ScrollUnit="Pixel">
           <!-- A header per friend (FriendsPage groups by FriendTag): their name, when their newest
-               character was seen (the rows come newest first) and when your addon last heard from them. -->
+               character was seen (the rows come newest first) and when your addon last heard from them.
+               Clicking it folds their characters away or opens them again (CharacterRow.FriendOpen). -->
           <ListBox.GroupStyle>
             <GroupStyle>
+              <GroupStyle.ContainerStyle>
+                <Style TargetType="GroupItem">
+                  <Setter Property="Template">
+                    <Setter.Value>
+                      <ControlTemplate TargetType="GroupItem">
+                        <StackPanel>
+                          <ContentPresenter/>
+                          <ItemsPresenter Visibility="{Binding Items[0].FriendOpen, Converter={StaticResource Visible}}"/>
+                        </StackPanel>
+                      </ControlTemplate>
+                    </Setter.Value>
+                  </Setter>
+                </Style>
+              </GroupStyle.ContainerStyle>
               <GroupStyle.HeaderTemplate>
                 <DataTemplate DataType="{x:Type CollectionViewGroup}">
-                  <Border Margin="23,12,23,4" Padding="0,0,0,6" BorderBrush="{DynamicResource Line}" BorderThickness="0,0,0,1">
+                  <ToggleButton IsChecked="{Binding Items[0].FriendOpen}" Cursor="Hand" Focusable="True"
+                                AutomationProperties.Name="{Binding Items[0].FriendName, Mode=OneWay}" ToolTip="Show or hide their characters">
+                    <ToggleButton.Template>
+                      <ControlTemplate TargetType="ToggleButton">
+                        <ContentPresenter/>
+                      </ControlTemplate>
+                    </ToggleButton.Template>
+                  <Border Margin="23,12,23,4" Padding="0,0,0,6" BorderBrush="{DynamicResource Line}" BorderThickness="0,0,0,1" Background="Transparent">
                     <StackPanel>
                       <TextBlock FontSize="{StaticResource FontBody}">
+                        <Run Text="{Binding Items[0].FriendOpen, Mode=OneWay, Converter={StaticResource FoldGlyph}}" FontFamily="{StaticResource Icons}" FontSize="{StaticResource FontSmall}" Foreground="{StaticResource Muted}"/>
+                        <Run Text="  "/>
                         <Run Text="{Binding Items[0].FriendName, Mode=OneWay}" FontSize="{StaticResource FontHeading}" FontWeight="SemiBold" Foreground="White"/>
                         <Run Text="   "/>
                         <Run Text="{Binding Items[0].FriendSeenLine, Mode=OneWay}" Foreground="{StaticResource Dim}"/>
@@ -212,6 +236,7 @@
                       <TextBlock Text="{Binding Items[0].FriendSharesText, Mode=OneWay}" FontSize="{StaticResource FontSmall}" Foreground="{StaticResource Muted}" Margin="0,2,0,0" TextWrapping="Wrap"/>
                     </StackPanel>
                   </Border>
+                  </ToggleButton>
                 </DataTemplate>
               </GroupStyle.HeaderTemplate>
             </GroupStyle>

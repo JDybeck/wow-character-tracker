@@ -118,12 +118,22 @@ sealed class FriendsViewModel : Observable
         }
     }
 
+    // A friend's header clicked: their characters fold away or come back, remembered.
+    void FoldFriend(string tag, bool open)
+    {
+        if (open ? !config.FoldedFriends.Remove(tag) : !config.FoldedFriends.Add(tag)) return;
+        foreach (var r in allRows.Where(r => r.FriendTag == tag)) r.SetFriendOpen(open, o => FoldFriend(tag, o));
+        save();
+    }
+
     void ShowRows()
     {
         foreach (var r in allRows)
         {
             r.FriendName = NameOf(r.FriendTag);
             r.IsHiddenFriend = config.HiddenFriendCharacters.Contains(r.Guid);
+            var tag = r.FriendTag;
+            r.SetFriendOpen(!config.FoldedFriends.Contains(tag), open => FoldFriend(tag, open));
             // The main you picked for them wins over the one they marked (when you still have that one).
             var picked = config.FriendMains.TryGetValue(r.FriendTag, out var main) && allRows.Any(o => o.Guid == main);
             r.MainPickedHere = picked && main == r.Guid;
