@@ -30,7 +30,7 @@ local CARD_W, PREVIEW = 140, 64
 local function buildBox()
   if box then return box end
   box = CreateFrame("Frame", nil, UIParent)
-  box:SetSize(#ns.PORTRAIT_STYLES * (CARD_W + 10) + 10, 236)
+  box:SetSize(#ns.PORTRAIT_STYLES * (CARD_W + 10) + 10, 270)
   box:SetFrameStrata("DIALOG")
   box:SetClampedToScreen(true)
   box:EnableMouse(true)
@@ -80,6 +80,13 @@ local function buildBox()
     b:SetPoint("BOTTOM", card, "BOTTOM", 0, 8)
     box["card" .. i] = card
   end
+  -- How often this character's picture is taken again at login (LiveGrid.lua ns.portraitEvery):
+  -- per character, changed later in the Settings tab.
+  local every = ui.text(box, "GameFontHighlight", "New picture")
+  every:SetPoint("BOTTOMLEFT", box, "BOTTOMLEFT", 12, 16)
+  local choice = ui.choice(box, ns.PORTRAIT_EVERY, ns.portraitEvery, ns.setPortraitEvery, 96)
+  choice:SetPoint("LEFT", every, "LEFT", 100, 0)
+  box.every = choice
   box:Hide()
   return box
 end
@@ -114,5 +121,6 @@ function ns.askPortraitStyle()
   end
   local f = buildBox()
   preview(f)
+  f.every.draw()
   f:Show()
 end
