@@ -1033,7 +1033,7 @@ function ns.buildHomeTab(p)
     local live = (not ns.portraitSlot(me.guid) or ns.freshPortrait) and UnitGUID and me.guid == UnitGUID("player")
       and (style == "clear" or style == "clearhd") or false
     local whole = ns.portraitWhole(me.guid) or live
-    local key = tostring(live) .. "~" .. tostring(ns.portraitGen) .. "~" .. tostring(me.guid) .. "~" .. tostring(me.classFile) .. "~" .. tostring(me.level) .. "~" .. (me.name or "") .. "~" .. tostring(whole)
+    local key = tostring(live) .. "~" .. tostring(me.guid) .. "~" .. tostring(me.classFile) .. "~" .. tostring(me.level) .. "~" .. (me.name or "") .. "~" .. tostring(whole)
       .. "~" .. (me.race or "") .. "~" .. (me.class or "") .. "~" .. (me.zone or "") -- a new width refits in the layout
     if key == headerKey then return end
     headerKey = key

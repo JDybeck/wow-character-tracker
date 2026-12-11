@@ -2636,8 +2636,6 @@ end
 -- Opens the window on a tab (a key of TABS), or the last one open.
 function ns.openWindow(tab)
   if not window then build() end
-  -- Picture files the app wrote since the window was last open (Ui.lua portraitPath).
-  if not window:IsShown() and ns.newPortraitFiles then ns.newPortraitFiles() end
   version:Refresh()
   selectTab(tab or current or saved().tab)
   window:Show()
