@@ -501,8 +501,10 @@ ns.processShots = function()
       waited = waited + (elapsed or 0)
       if clear and not clearLoaded() and waited < CLEAR_WAIT and not InCombatLockdown() then onNextFrame(ready) return end
       if clear and (not clearLoaded() or InCombatLockdown()) then
-        -- Not loaded in time, or a fight started: the game's portrait, drawn unseen once first.
+        -- Not loaded in time, or a fight started: the game's portrait, drawn unseen once first,
+        -- and the see-through one tried again a little later (ns.clearFellBack).
         clear = false
+        if ns.clearFellBack then ns.clearFellBack() end
         hideClear()
         showPortrait(true)
         onNextFrame(shoot)
@@ -738,6 +740,22 @@ function ns.sendPortrait(atLogin)
   e.played = ns.playedNow()
   portraitSent = true
   ns.sendLive(e, true)
+end
+
+-- A see-through picture that fell back to the round one: the models didn't load in time (mostly at
+-- the first login of a game session, while the game is still streaming them in; a /reload has them
+-- at hand) or a fight started. It's tried again a little later, out of combat, at most twice a
+-- session, so the app gets the see-through picture without a /reload.
+local clearRetries = 0
+function ns.clearFellBack()
+  if clearRetries >= 2 then return end
+  clearRetries = clearRetries + 1
+  local function retry()
+    if ns.loggingOut or not CLEAR_SIZES[ns.portraitStyle()] then return end
+    if InCombatLockdown() then C_Timer.After(5, retry) return end
+    ns.sendPortrait()
+  end
+  C_Timer.After(15 * clearRetries, retry)
 end
 
 -- An event that only goes live, never into the saved file (the check-in, /wct test), with

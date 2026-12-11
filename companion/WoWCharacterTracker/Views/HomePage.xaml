@@ -227,18 +227,18 @@
             </Button.Template>
           <DockPanel>
             <Grid DockPanel.Dock="Left">
-              <!-- A see-through picture takes more room, to the left and over the card's padding, trimmed to
+              <!-- A see-through picture takes more room (never left of the card's text), trimmed to
                    the character (PictureTrim), so it shows big beside the name instead of small in a ring. -->
               <Grid.Style>
                 <Style TargetType="Grid">
                   <Setter Property="Width" Value="88"/>
                   <Setter Property="Height" Value="88"/>
-                  <Setter Property="Margin" Value="0,0,16,0"/>
+                  <Setter Property="Margin" Value="0,0,20,0"/>
                   <Style.Triggers>
                     <DataTrigger Binding="{Binding PictureWhole}" Value="True">
                       <Setter Property="Width" Value="104"/>
                       <Setter Property="Height" Value="116"/>
-                      <Setter Property="Margin" Value="-12,-8,12,-8"/>
+                      <Setter Property="Margin" Value="0,-8,24,-8"/>
                     </DataTrigger>
                   </Style.Triggers>
                 </Style>
