@@ -2,6 +2,26 @@
 
 The app shows the notes for a new version when it finds an update, and the newest three under **What's new**. Each release takes its notes from its section here. A section has an optional intro, then `### New` for features and `### Fixes and tweaks` for the rest, leave out the one that's empty.
 
+## v0.49.0
+
+Update the addon with the app (it does this by itself) and /reload in game.
+
+### New
+
+- **Friend sharing is easier to follow**, in the addon and the app. It reads top to bottom: who can see you, what all friends see (with the map as its own group), a summary, then what each friend sees and **Just for them** choices with **Reset to all friends**. The same words are used in game and in the app.
+- **Start sharing with a friend** with **Ask to swap** on a friend who has the addon. An empty Friends tab says how to start, and the request popup's **Never** is now **Block**.
+- **Items moved into the Characters tab.** A **Characters / Items / Followed** switch sits on the Characters tab, and searching "bags" or "bank" still takes you to Items.
+- **Never take a new picture**: a new **Never** choice under New picture. When your look changes, a chat line reminds you that `/wct picture` takes a new one.
+- **Same for all characters**: one picture interval for every character, in the addon's Settings.
+
+### Fixes and tweaks
+
+- **No picture while dead or a ghost.** The game draws your spirit instead of your character, so the picture now waits until you're alive again.
+- **See-through HD is now called No background**, and See-through is **No background, small**. Your choice is kept.
+- **The picture models no longer flash on screen** before the picture is taken.
+- **A new picture shows in the app at once** instead of staying blank for a few seconds. The addon's Home card shows your current character as a live 3D model.
+- Round pictures are small and are taken at every login whatever the interval; the interval only holds back No background pictures.
+
 ## v0.48.0
 
 Update the addon with the app (it does this by itself) and /reload in game.
