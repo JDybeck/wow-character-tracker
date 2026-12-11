@@ -563,12 +563,12 @@ end
 
 -- Whether this session's picture went already (ns.sendPortrait, right after the loading screen):
 -- the check-in 15 s later then carries none, so nothing big shows on screen then.
-local portraitSent, checkedIn, portraitRetried = false, false, false
+local portraitSent, snapshotSent, portraitRetried = false, false, false
 -- A grid that carried this session's picture failed. Before the check-in, the check-in carries it
 -- again. After it (the grid waited out a fight), the picture is sent once more on its own.
 function ns.portraitShotFailed()
   portraitSent = false
-  if not checkedIn or portraitRetried then return end
+  if not snapshotSent or portraitRetried then return end
   portraitRetried = true
   local function retry()
     if ns.loggingOut then return end
@@ -583,7 +583,7 @@ function ns.sendLive(e, now)
   -- Without the app, nobody reads the grid and its screenshots would just pile up.
   if ns.loggingOut or not ns.hasApp() or WoWCharacterTrackerDB.live == false or type(Screenshot) ~= "function" then return end
   if e and ns.isIgnored(e.guid) then return end -- Ignore tracking: not even the check-in
-  if e.kind == "snapshot" then checkedIn = true end
+  if e.kind == "snapshot" then snapshotSent = true end
   if e.kind == "portrait" or (e.kind == "snapshot" and not portraitSent) then e.picture = ns.portraitStyle()
   elseif e.kind == "snapshot" then e.picture = "none" end
   local line = encode(e)
