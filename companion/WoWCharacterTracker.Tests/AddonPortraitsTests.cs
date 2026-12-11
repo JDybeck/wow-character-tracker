@@ -102,6 +102,18 @@ public class AddonPortraitsTests
         enc.Save(ms);
         Assert.Equal(new System.Windows.Rect(0.15, 0.12, 0.70, 0.68), CharacterArt.DrawnBounds(ms.ToArray()));
         Assert.Equal(new System.Windows.Rect(0, 0, 1, 1), CharacterArt.DrawnBounds([1, 2, 3]));
+
+        // A sliver of a character (a model that only partly drew) isn't blown up.
+        Array.Clear(px);
+        for (var y = 40; y < 55; y++)
+            for (var x = 40; x < 55; x++)
+                px[(y * n + x) * 4 + 3] = 255;
+        enc = new PngBitmapEncoder();
+        enc.Frames.Add(BitmapFrame.Create(BitmapSource.Create(n, n, 96, 96, PixelFormats.Bgra32, null, px, n * 4)));
+        using var sliver = new MemoryStream();
+        enc.Save(sliver);
+        Assert.Equal(new System.Windows.Rect(0, 0, 1, 1), CharacterArt.DrawnBounds(sliver.ToArray()));
+        Assert.False(CharacterArt.IsSeeThrough(sliver.ToArray()));
     }
 
     // Plain 32-bit TGA, rows from the bottom; round, so the corners are see-through and the middle isn't.

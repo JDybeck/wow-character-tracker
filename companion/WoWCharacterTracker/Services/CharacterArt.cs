@@ -105,6 +105,8 @@ static class CharacterArt
             int left = Array.FindIndex(cols, c => c >= least), right = Array.FindLastIndex(cols, c => c >= least);
             int top = Array.FindIndex(rows, r => r >= least), bottom = Array.FindLastIndex(rows, r => r >= least);
             if (left < 0 || top < 0 || right <= left || bottom <= top) return Whole;
+            // A sliver (a model that only partly drew) isn't blown up to fill the spot.
+            if (right - left + 1 < w * 0.3 || bottom - top + 1 < h * 0.3) return Whole;
             return new Rect((double)left / w, (double)top / h, (double)(right - left + 1) / w, (double)(bottom - top + 1) / h);
         }
         catch (Exception ex) when (ex is NotSupportedException or ArgumentException or InvalidOperationException or FileFormatException or IOException) { return Whole; }
@@ -131,6 +133,11 @@ static class CharacterArt
                 for (var x = 0; x < w; x++)
                     if (Math.Pow(x + 0.5 - cx, 2) + Math.Pow(y + 0.5 - cy, 2) <= r * r && px[(y * w + x) * 4 + 3] < 128) clear++;
             if (clear <= w * h / 10) return false; // 10% of the picture or less (a real one has about 30%)
+            // And a character drawn in it: a picture with only a sliver of one (a model that didn't
+            // draw) isn't kept over a new one.
+            var solid = 0;
+            for (var i = 3; i < px.Length; i += 4) if (px[i] >= 128) solid++;
+            if (solid < w * h * 0.05) return false;
             // The top band (6% of the rows, the middle half across): at least 90% clear.
             int band = Math.Max(1, (int)(h * 0.06)), x0 = w / 4, x1 = w - w / 4, bandClear = 0;
             for (var y = 0; y < band; y++)
