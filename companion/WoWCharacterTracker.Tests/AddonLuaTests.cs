@@ -1140,12 +1140,16 @@ public class AddonLuaTests
                 if k == 'Show' then return function(self) rawset(self, 'shown', true) end end
                 if k == 'Hide' then return function(self) rawset(self, 'shown', false) end end
                 if k == 'SetAlpha' then return function(self, a) rawset(self, 'alpha', a) end end
-                if k == 'loaded' or k == 'OnModelLoaded' then return nil end
+                if k == 'SetModelAlpha' then return function(self, a) rawset(self, 'modelAlpha', a) end end
+                if k == 'loaded' or k == 'OnModelLoaded' or k == 'modelAlpha' then return nil end
                 return function() return any() end
               end })
             end
             function SetPortraitTexture() portraitTex = portraitTex + 1 return true end
-            function Screenshot() shots = shots + 1 shotAlpha = frames[1] and frames[1].alpha end
+            function Screenshot()
+              shots = shots + 1 shotAlpha = frames[1] and frames[1].alpha
+              shotModelAlpha = models[1] and models[1].modelAlpha
+            end
             """);
         SendLive(script, ns, "snapshot");
         script.DoString("wait(3.5)");
@@ -1156,6 +1160,9 @@ public class AddonLuaTests
             script.DoString("frame() frame()");
             Assert.Equal(0, script.Globals.Get("shots").Number); // the models load, unseen
             Assert.Equal(2, script.DoString("return #models").Number);
+            // A model doesn't follow its parent's alpha: its own is 0 while it loads.
+            Assert.Equal(0, script.DoString("return models[1].modelAlpha").Number);
+            Assert.Equal(0, script.DoString("return models[2].modelAlpha").Number);
             if (fightStarts) script.DoString("inCombat = true frame()");
             else script.DoString("for _, m in ipairs(models) do m.OnModelLoaded(m) end");
         }
@@ -1167,6 +1174,8 @@ public class AddonLuaTests
         script.DoString("frame()");
         Assert.False(GridShown()); // gone the next frame, the game hasn't even answered yet
         var round = style == "round" || (style.StartsWith("clear", StringComparison.Ordinal) && fightStarts);
+        if (style.StartsWith("clear", StringComparison.Ordinal) && !fightStarts)
+            Assert.Equal(1, script.Globals.Get("shotModelAlpha").Number); // the models seen in the captured frame
         Assert.Equal(round ? 1 : 0, script.Globals.Get("portraitTex").Number);
     }
 

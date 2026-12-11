@@ -223,9 +223,23 @@ local function loadClear(size)
     end)
     if not ok then return false end
   end
+  -- Unseen while loading. A 3D model doesn't follow its parent's alpha (the models showed for most
+  -- of a second before the shot, the black and white backings didn't), so each model's own alpha
+  -- goes to 0 too (showClear puts it back for the one frame).
   box:SetAlpha(0)
+  for _, m in ipairs(clearModels) do
+    if m.SetModelAlpha then pcall(m.SetModelAlpha, m, 0) end
+  end
   box:Show()
   return true
+end
+
+-- The one frame of the shot: the box and its models seen.
+local function showClear()
+  clearBox:SetAlpha(1)
+  for _, m in ipairs(clearModels) do
+    if m.SetModelAlpha then pcall(m.SetModelAlpha, m, 1) end
+  end
 end
 
 -- A data grid (and its portrait) is on screen for the frame the game captures only: it goes again
@@ -512,7 +526,7 @@ ns.processShots = function()
     local waited, settled = 0, 0
     local function shoot()
       grid:SetAlpha(1)
-      if clear then clearBox:SetAlpha(1) end
+      if clear then showClear() end
       takeShot(item)
     end
     local function ready(elapsed)
