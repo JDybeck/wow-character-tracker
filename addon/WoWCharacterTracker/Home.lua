@@ -1041,6 +1041,7 @@ function ns.buildHomeTab(p)
     ring:SetSize(heroSize + 6, heroSize + 6)
     ring:SetAlpha(whole and 0 or 1)
     portrait:SetSize(heroSize, heroSize)
+    tint:SetHeight(30 + heroSize + 6 + (whole and 4 or 0)) -- the class glow reaches below the picture
     name:ClearAllPoints()
     name:SetPoint("TOPLEFT", ring, "TOPRIGHT", whole and 14 or 12, whole and -16 or -8)
     levelText:SetText(me.level or "")

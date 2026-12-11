@@ -420,6 +420,8 @@ function ns.shotDone(ok)
     showChat()
   end
   if item then
+    -- A picture that went: the login one waits for its character's interval from now (ns.loginPortrait).
+    if ok ~= false and item.bits and item.portrait and ns.portraitTaken then ns.portraitTaken() end
     if item.taken and not item.frameMs then item.logWhenTimed = ok ~= false else logShot(item, ok ~= false) end
     if ok == false and not item.bits and not item.retried then
       item.retried, item.afterCombat, item.delay = true, true, 0.3
@@ -759,6 +761,48 @@ function ns.clearFellBack()
     ns.sendPortrait()
   end
   C_Timer.After(15 * clearRetries, retry)
+end
+
+-- Per character: how often the picture is taken again at login, in days (0: every login), and when
+-- it last went, in the saved file (portraitEvery, portraitAt by GUID). A new look, picking a style
+-- and a character without one still take it (sendPortrait), whatever the interval.
+ns.PORTRAIT_EVERY = { { 0, "Every login" }, { 1, "Daily" }, { 7, "Weekly" }, { 30, "Monthly" } }
+
+local function portraitTable(key)
+  local db = WoWCharacterTrackerDB
+  if type(db) ~= "table" then return nil end
+  if type(db[key]) ~= "table" then db[key] = {} end
+  return db[key]
+end
+
+local function myGuid() return UnitGUID and UnitGUID("player") end
+
+function ns.portraitEvery()
+  local every, guid = portraitTable("portraitEvery"), myGuid()
+  return every and guid and tonumber(every[guid]) or 0
+end
+
+function ns.setPortraitEvery(days)
+  local every, guid = portraitTable("portraitEvery"), myGuid()
+  if every and guid then every[guid] = days > 0 and days or nil end
+end
+
+function ns.portraitTaken()
+  local at, guid = portraitTable("portraitAt"), myGuid()
+  if at and guid then at[guid] = time() end
+end
+
+-- Right after the loading screen at login or /reload: the picture, unless this character's was taken
+-- within its interval; then the check-in carries none either.
+function ns.loginPortrait()
+  local days = ns.portraitEvery()
+  local at = days > 0 and portraitTable("portraitAt")
+  local last = at and at[myGuid() or ""]
+  if last and time() - last < days * 86400 then
+    portraitSent = true
+    return
+  end
+  ns.sendPortrait(true)
 end
 
 -- An event that only goes live, never into the saved file (the check-in, /wct test), with
