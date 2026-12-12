@@ -1435,20 +1435,16 @@ public class AddonLuaTests
         Assert.Equal(2, said.Count);
     }
 
-    // A gnome with a hat on: the portrait camera ended up inside the hat, so it stays further back.
-    // Without a hat (or with it hidden), and for other races, it's the game's portrait zoom.
+    // A gnome: the portrait camera ended up inside the model (its hat, or its head), so it stays
+    // further back. Other races get the game's portrait zoom.
     [Theory]
-    [InlineData("Gnome", 1234, true, 0.75)]
-    [InlineData("Gnome", 0, true, 1.0)]
-    [InlineData("Gnome", 1234, false, 1.0)]
-    [InlineData("Mechagnome", 1234, true, 0.75)]
-    [InlineData("Human", 1234, true, 1.0)]
-    public void A_gnome_in_a_hat_is_pictured_from_further_back(string race, int hat, bool shown, double zoom)
+    [InlineData("Gnome", 0.75)]
+    [InlineData("Mechagnome", 0.75)]
+    [InlineData("Human", 1.0)]
+    public void A_gnome_is_pictured_from_further_back(string race, double zoom)
     {
         var (script, ns) = LiveScript();
         script.DoString($"function UnitRace() return '{race}', '{race}' end " +
-            $"function GetInventoryItemID(_, slot) if slot == 1 and {hat} > 0 then return {hat} end end " +
-            $"function ShowingHelm() return {(shown ? "true" : "false")} end " +
             "m = { SetPortraitZoom = function(self, z) self.zoom = z end }");
         script.Call(ns.Get("aimPortrait"), script.Globals.Get("m"));
         Assert.Equal(zoom, script.DoString("return m.zoom").Number, 3);

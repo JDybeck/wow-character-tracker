@@ -201,18 +201,14 @@ local function hideClear()
 end
 
 -- Points a model frame showing "player" at your head and shoulders, like the game's portrait. On a
--- gnome with a hat on, the portrait camera ends up inside the hat and draws only a slab of it (a
--- gnome without one is fine), so then it stays a bit further back.
+-- gnome the portrait camera can end up inside the model (a hat, or the head itself) and draw only a
+-- slab of it or nothing, so a gnome is pictured from a bit further back. The app trims a see-through
+-- picture to the character, so it still fills its spot.
 local FAR_RACES = { Gnome = true, Mechagnome = true }
 local FAR_ZOOM = 0.75
-local function hatShown()
-  if not (GetInventoryItemID and GetInventoryItemID("player", 1)) then return false end
-  return not ShowingHelm or ShowingHelm() and true or false
-end
 function ns.aimPortrait(m)
   local raceFile = UnitRace and select(2, UnitRace("player"))
-  local far = FAR_RACES[raceFile or ""] and hatShown()
-  m:SetPortraitZoom(far and FAR_ZOOM or 1)
+  m:SetPortraitZoom(FAR_RACES[raceFile or ""] and FAR_ZOOM or 1)
 end
 
 -- Starts loading the two models unseen; false when they can't be (no model frames, or a fight).
