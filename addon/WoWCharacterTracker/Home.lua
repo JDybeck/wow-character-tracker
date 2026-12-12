@@ -1046,6 +1046,8 @@ function ns.buildHomeTab(p)
         model:SetAllPoints()
         -- Loaded only while it's on screen: closing the window unloads it, opening loads you again.
         model:SetScript("OnHide", function(self) pcall(self.ClearModel, self) end)
+        -- Framed again once loaded: set before, the camera can miss it.
+        pcall(model.SetScript, model, "OnModelLoaded", function(self) pcall(ns.framePortrait, self, true, true) end)
         model:SetScript("OnShow", function(self)
           pcall(function()
             self:SetUnit("player")

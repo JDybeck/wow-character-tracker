@@ -159,13 +159,23 @@ function ns.buildPictureSettings(p)
   local fromRow -- Close-up or Whole body, set up once the preview is (it redraws it)
   spot:SetPoint("TOPLEFT", zoomHint, "BOTTOMLEFT", 0, -44)
   ui.box(spot, C.card, C.border)
-  local layoutModel -- below, once the light box's pieces are there
+  local layoutModel, placeBox -- below, once the light box's pieces are there
   local ok, model = pcall(CreateFrame, "PlayerModel", nil, spot)
   if ok and model then
     model:SetPoint("TOPLEFT", 1, -1)
     model:SetPoint("BOTTOMRIGHT", -1, 1)
     -- Loaded only while it's on screen: the window closed (or another view) unloads it.
-    spot:SetScript("OnShow", function() aimed(model) end)
+    spot:SetScript("OnShow", function()
+      aimed(model)
+      layoutModel() -- the mode or size may have changed while it was hidden
+      placeBox()
+    end)
+    -- A model's camera follows its frame's size: framed again after a resize (Close-up / Whole
+    -- body, a closer look).
+    pcall(model.SetScript, model, "OnSizeChanged", function(self)
+      if self.RefreshCamera then pcall(self.RefreshCamera, self) end
+      pcall(ns.framePortrait, self)
+    end)
     -- The framing again once the model has loaded: set before, the camera can miss it (the
     -- character was off the preview after switching tabs).
     pcall(model.SetScript, model, "OnModelLoaded", function(self)
@@ -214,7 +224,7 @@ function ns.buildPictureSettings(p)
     model:SetSize(modelWidth, modelWidth)
     model:SetPoint("TOPLEFT", spot, "TOPLEFT", 1 + offset(x), -(1 + offset(y)))
   end
-  local function placeBox()
+  function placeBox()
     if not over then return end
     local whole = ns.portraitWholeBody()
     over:SetShown(whole)
