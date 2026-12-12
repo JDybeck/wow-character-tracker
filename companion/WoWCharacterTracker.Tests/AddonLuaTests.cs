@@ -1531,6 +1531,21 @@ public class AddonLuaTests
         Assert.Equal(1, script.DoString("return m.zoom").Number);
     }
 
+    // Weapons follow the animation (out for Combat) until Sheathed / Unsheathed is picked.
+    [Fact]
+    public void Weapons_follow_the_animation_until_picked()
+    {
+        var (script, ns) = LiveScript();
+        script.DoString("function UnitGUID() return 'Player-1-ABC' end");
+        Assert.True(ns.Get("portraitSheathed").Function.Call().Boolean);
+        script.Call(ns.Get("setPortraitAnim"), 26);
+        Assert.False(ns.Get("portraitSheathed").Function.Call().Boolean);
+        script.Call(ns.Get("setPortraitSheathed"), true);
+        Assert.True(ns.Get("portraitSheathed").Function.Call().Boolean);
+        script.Call(ns.Get("setPortraitSheathed"), DynValue.Nil);
+        Assert.False(ns.Get("portraitSheathed").Function.Call().Boolean);
+    }
+
     // "Same for all characters": one interval for every character, starting from this one's.
     [Fact]
     public void The_interval_can_be_the_same_for_all_characters()

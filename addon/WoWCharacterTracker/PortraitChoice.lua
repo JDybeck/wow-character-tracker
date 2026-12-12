@@ -282,11 +282,27 @@ function ns.buildPictureSettings(p)
   -- Animation: which one the pose is a moment of, right of the sliders.
   local animLabel = ui.text(p, "GameFontHighlight", "Animation")
   animLabel:SetPoint("BOTTOMLEFT", slider, "TOPRIGHT", 70, 4)
-  local anim = ui.dropdown(p, ns.PORTRAIT_ANIMS, ns.portraitAnim, function(id)
+  local anim, weapons
+  anim = ui.dropdown(p, ns.PORTRAIT_ANIMS, ns.portraitAnim, function(id)
     ns.setPortraitAnim(id)
-    if model then pcall(ns.posePortrait, model) end
+    if model then
+      if model.SetSheathed then pcall(model.SetSheathed, model, ns.portraitSheathed()) end
+      pcall(ns.posePortrait, model)
+    end
+    if weapons then weapons.draw() end -- weapons follow the animation until picked
   end, 110)
   anim:SetPoint("TOPLEFT", animLabel, "BOTTOMLEFT", 0, -6)
+  -- Weapons: out or away (where the game's model frames can do that).
+  if model and model.SetSheathed then
+    weapons = ui.choice(p, { { "away", "Sheathed" }, { "out", "Unsheathed" } },
+      function() return ns.portraitSheathed() and "away" or "out" end,
+      function(key)
+        ns.setPortraitSheathed(key == "away")
+        pcall(model.SetSheathed, model, ns.portraitSheathed())
+        pcall(ns.posePortrait, model)
+      end, 90)
+    weapons:SetPoint("TOPLEFT", anim, "BOTTOMLEFT", 0, -10)
+  end
   -- Pose: which moment of the standing animation the picture holds.
   local pose = ui.slider(p, "Pose",
     function() return ns.portraitPose() end,
@@ -311,6 +327,8 @@ function ns.buildPictureSettings(p)
     ns.setPortraitPose(nil)
     ns.setPortraitTurn(nil)
     ns.setPortraitAnim(nil)
+    ns.setPortraitSheathed(nil)
+    if weapons then weapons.draw() end
     ns.setPortraitShift(0, 0)
     ns.setPortraitCrop(nil)
     placeBox()
@@ -326,6 +344,7 @@ function ns.buildPictureSettings(p)
   local now = ui.button(p, "Take a new picture now", 170, function() ns.takePortraitNow() end)
   now:SetPoint("LEFT", reset, "RIGHT", 10, 0)
   local framing = { zoomTitle, zoomHint, fromRow, spot, slider, animLabel, anim, pose, turn, reset, now }
+  if weapons then framing[#framing + 1] = weapons end
 
   -- How often the No background picture is taken again at login (per character, or one for all).
   -- Round pictures go every login, so it's for the No background styles too.

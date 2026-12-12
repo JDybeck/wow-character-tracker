@@ -945,7 +945,7 @@ end
 -- Which animation the pose is a moment of (the Animation list), per character: Stand until it's
 -- picked. A model without it (a shapeshift form) shows its Stand.
 ns.PORTRAIT_ANIMS = {
-  { 0, "Stand" }, { 60, "Talk" }, { 66, "Bow" }, { 67, "Wave" }, { 68, "Cheer" }, { 69, "Dance" },
+  { 0, "Stand" }, { 26, "Combat" }, { 17, "Attack" }, { 60, "Talk" }, { 66, "Bow" }, { 67, "Wave" }, { 68, "Cheer" }, { 69, "Dance" },
   { 70, "Laugh" }, { 74, "Roar" }, { 75, "Kneel" }, { 82, "Flex" }, { 84, "Point" }, { 113, "Salute" },
 }
 local ANIM_IDS = {}
@@ -1036,7 +1036,27 @@ function ns.framePortrait(m, moving, closeUp)
     ns.shiftPortrait(m)
   end
   ns.turnPortrait(m)
-  if not moving then ns.posePortrait(m) end
+  if not moving then
+    if m.SetSheathed then m:SetSheathed(ns.portraitSheathed()) end
+    ns.posePortrait(m)
+  end
+end
+
+-- Weapons out or away in the picture, per character: nil until picked, and then they follow the
+-- animation (out for Combat and Attack).
+local WEAPONS_OUT = { [26] = true, [17] = true }
+function ns.portraitSheathed()
+  local sheathe, guid = portraitTable("portraitSheathe"), myGuid()
+  local v = sheathe and guid and sheathe[guid]
+  if v == "out" then return false elseif v == "away" then return true end
+  return not WEAPONS_OUT[ns.portraitAnim()]
+end
+
+-- true: away, false: out, nil: follow the animation.
+function ns.setPortraitSheathed(away)
+  local sheathe, guid = portraitTable("portraitSheathe"), myGuid()
+  if not (sheathe and guid) then return end
+  if away == nil then sheathe[guid] = nil else sheathe[guid] = away and "away" or "out" end
 end
 
 -- Holds a model showing "player" still at this character's animation and pose.
