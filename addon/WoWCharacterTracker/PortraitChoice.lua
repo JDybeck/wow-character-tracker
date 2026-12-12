@@ -239,6 +239,12 @@ function ns.buildPictureSettings(p)
       local x, y, s = ns.portraitView()
       modelWidth = inner / s
       modelLeft, modelTop = -x * modelWidth, -y * modelWidth
+      if ns.camView(model) then -- the camera on the view (ns.aimView), as in the picture
+        model:SetPoint("TOPLEFT", 1, -1)
+        model:SetPoint("BOTTOMRIGHT", -1, 1)
+        pcall(ns.aimView, model)
+        return
+      end
       model:SetSize(modelWidth, modelWidth)
       model:SetPoint("TOPLEFT", spot, "TOPLEFT", 1 + modelLeft, -(1 + modelTop))
       return

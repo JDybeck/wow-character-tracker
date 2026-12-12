@@ -160,10 +160,14 @@ function ns.canClip()
   if canClip == nil then canClip = type(UIParent) == "table" and UIParent.SetClipsChildren ~= nil end
   return canClip
 end
--- Where a model can move its camera in (SetCamDistanceScale) and slide its picture
--- (SetViewTranslation), the shot points the whole-body render's camera at just the square instead:
--- the square fills the model at full size, sharp, in the same small box, and nothing is clipped.
--- (Known: Forever has both.)
+-- Close-up where a model can move its camera in (SetCamDistanceScale) and slide its picture
+-- (SetViewTranslation), Forever has both: the whole-body render's camera points at just the view
+-- (ns.aimView, in ns.framePortrait), in the preview and in the shot alike, so the picture is what
+-- the preview shows, sharp at full size in the same small box, nothing clipped.
+function ns.camView(m)
+  return ns.canClip() and not ns.portraitWholeBody() and m ~= nil
+    and m.SetCamDistanceScale ~= nil and m.SetViewTranslation ~= nil
+end
 local camShot
 local function clearSize(style)
   if not CLEAR_SIZES[style] then return nil end
@@ -208,7 +212,6 @@ function clearFrame()
       pcall(model.SetScript, model, "OnModelLoaded", function(self)
         self.loaded = true
         pcall(ns.framePortrait, self)
-        pcall(aimShot, self)
       end)
       clearModels[i] = model
     end
@@ -218,18 +221,17 @@ function clearFrame()
 end
 
 function camShot()
-  if not ns.canClip() then return false end
-  local m = clearFrame() and clearModels[1]
-  return m and m.SetCamDistanceScale ~= nil and m.SetViewTranslation ~= nil or false
+  return clearModels ~= nil and ns.camView(clearModels[1]) and true or false
 end
 
--- The camera of a shot model on the square (camShot): in by the square's side, so it fills the
--- model, and the picture slid so the square's middle is the model's middle. Pixels: the box is at
--- one unit a pixel (pixelScale).
-local function aimShot(m)
-  if not camShot() then return end
-  local x, y, s = shotSquare()
-  local size = clearBox.size or m:GetWidth()
+-- The camera on the close-up's view (ns.camView): in by the view's side, so it fills the model,
+-- and the picture slid by the model's width so the view's middle is the model's middle. One
+-- function for the preview and the shot, so they can't differ.
+function ns.aimView(m)
+  if not ns.camView(m) then return end
+  local x, y, s = ns.portraitView()
+  local size = m:GetWidth() or 0
+  if size <= 0 then return end
   m:SetCamDistanceScale(s)
   m:SetViewTranslation((0.5 - (x + s / 2)) / s * size, ((y + s / 2) - 0.5) / s * size)
 end
@@ -262,9 +264,10 @@ function ns.aimPortrait(m)
 end
 
 -- Starts loading the two models unseen; false when they can't be (no model frames, or a fight).
-local function loadClear(size)
+local function loadClear(style)
   if InCombatLockdown() then return false end
   local box = clearFrame()
+  local size = clearSize(style)
   if #clearModels ~= 2 then return false end
   layoutClear(size)
   box:SetScale(pixelScale())
@@ -283,7 +286,6 @@ local function loadClear(size)
       m:ClearModel()
       m:SetUnit("player")
       ns.framePortrait(m)
-      aimShot(m)
     end)
     if not ok then return false end
   end
@@ -570,7 +572,7 @@ ns.processShots = function()
     ns.doing("data grid screenshot")
     drawGrid(item.bits)
     local style = item.portrait and ns.portraitStyle() or "none"
-    local clear = CLEAR_SIZES[style] and loadClear(clearSize(style))
+    local clear = CLEAR_SIZES[style] and loadClear(style)
     local round = style == "round" or (CLEAR_SIZES[style] and not clear)
     showPortrait(round)
     useGridShotSettings(clear or round)
@@ -1132,6 +1134,7 @@ function ns.framePortrait(m, moving, closeUp)
   if closeUp then m:SetRotation(0) else ns.turnPortrait(m) end -- Home faces you
   ns.tiltPortrait(m, closeUp)
   if closeUp and m.SetAnimation then m:SetAnimation(homeAnim()) end -- Home plays it, looping
+  if not closeUp then ns.aimView(m) end
   if not moving then
     if m.SetSheathed then m:SetSheathed(ns.portraitSheathed()) end
     ns.posePortrait(m)
