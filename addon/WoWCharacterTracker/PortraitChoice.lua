@@ -405,10 +405,14 @@ function ns.buildPictureSettings(p)
       ui.refresh(p)
     end)
   shared:SetPoint("TOPLEFT", everyLabel, "BOTTOMLEFT", -4, -10)
+  -- Home's live model: this framing (zoom and turn), or the standard close-up facing you.
+  local homeStandard = ui.checkbox(p, "Use standard for Home", "Home shows your character close up and facing you, not with this framing.",
+    ns.portraitHomeStandard, function(on) ns.setPortraitHomeStandard(on) end)
+  homeStandard:SetPoint("TOPLEFT", shared, "BOTTOMLEFT", 0, -22)
   -- Round: one now, under the style (the only thing it has).
   local roundNow = ui.button(p, "Take a new picture now", 170, function() ns.takePortraitNow() end)
   roundNow:SetPoint("TOPLEFT", styleLabel, "BOTTOMLEFT", 0, -16)
-  for _, w in ipairs({ everyLabel, everyRow, shared }) do framing[#framing + 1] = w end
+  for _, w in ipairs({ everyLabel, everyRow, shared, homeStandard }) do framing[#framing + 1] = w end
 
   ui.onRefresh(p, function()
     local style = ns.portraitStyle()

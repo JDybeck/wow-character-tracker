@@ -1005,10 +1005,26 @@ function ns.portraitCropText()
   return string.format("%d,%d,%d", math.floor(x * 1000 + 0.5), math.floor(y * 1000 + 0.5), math.floor(size * 1000 + 0.5))
 end
 
+-- Home's live model in the standard close-up (the game's portrait, facing you), not this
+-- character's framing: one choice for all characters.
+function ns.portraitHomeStandard()
+  return type(WoWCharacterTrackerDB) == "table" and WoWCharacterTrackerDB.homeStandard == true
+end
+
+function ns.setPortraitHomeStandard(on)
+  if type(WoWCharacterTrackerDB) == "table" then WoWCharacterTrackerDB.homeStandard = on and true or nil end
+end
+
 -- All of this character's framing on a model showing "player": zoom (the whole body: none), turn,
 -- weapons, and the animation and moment it's held at. The picture, its preview and the Home
 -- card all go through here. closeUp: the Home card, which shows the close-up either way.
 function ns.framePortrait(m, moving, closeUp)
+  if closeUp and ns.portraitHomeStandard() then
+    m:SetPortraitZoom(ns.portraitZoomDefault())
+    if m.SetPosition then m:SetPosition(0, 0, 0) end
+    m:SetRotation(0)
+    return
+  end
   if ns.portraitWholeBody() and not closeUp then
     m:SetPortraitZoom(0)
     if m.SetPosition then m:SetPosition(0, 0, 0) end

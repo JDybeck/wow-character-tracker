@@ -1023,6 +1023,8 @@ public class AddonWindowTests
             ns.portraitEvery = function() return 0 end
             ns.setPortraitEvery = function() end
             ns.portraitEveryShared = function() return false end
+            ns.portraitHomeStandard = function() return false end
+            ns.setPortraitHomeStandard = function() end
             """);
         c.Call("openWindow", "settings");
         foreach (var label in new[] { "Instant posting", "Character Tracker app" })
