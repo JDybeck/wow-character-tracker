@@ -99,7 +99,7 @@ local function preview(f)
       pcall(function()
         spot.model:ClearModel()
         spot.model:SetUnit("player")
-        spot.model:SetPortraitZoom(1)
+        ns.aimPortrait(spot.model)
         spot.model:SetRotation(0)
       end)
     elseif spot.armory then

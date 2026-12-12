@@ -1435,6 +1435,21 @@ public class AddonLuaTests
         Assert.Equal(2, said.Count);
     }
 
+    // A gnome: the portrait camera ended up inside the model (its hat, or its head), so it stays
+    // further back. Other races get the game's portrait zoom.
+    [Theory]
+    [InlineData("Gnome", 0.75)]
+    [InlineData("Mechagnome", 0.75)]
+    [InlineData("Human", 1.0)]
+    public void A_gnome_is_pictured_from_further_back(string race, double zoom)
+    {
+        var (script, ns) = LiveScript();
+        script.DoString($"function UnitRace() return '{race}', '{race}' end " +
+            "m = { SetPortraitZoom = function(self, z) self.zoom = z end }");
+        script.Call(ns.Get("aimPortrait"), script.Globals.Get("m"));
+        Assert.Equal(zoom, script.DoString("return m.zoom").Number, 3);
+    }
+
     // "Same for all characters": one interval for every character, starting from this one's.
     [Fact]
     public void The_interval_can_be_the_same_for_all_characters()
