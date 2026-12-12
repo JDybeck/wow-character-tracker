@@ -917,6 +917,20 @@ end
 
 local function myGuid() return UnitGUID and UnitGUID("player") end
 
+-- This character's saved value under key (a WoWCharacterTrackerDB table by GUID), and setting it
+-- (nil clears it, so a default isn't saved).
+local function charGet(key)
+  local t, guid = portraitTable(key), myGuid()
+  return t and guid and t[guid]
+end
+
+local function charSet(key, v)
+  local t, guid = portraitTable(key), myGuid()
+  if t and guid then t[guid] = v end
+end
+
+local function clamp(v, lo, hi) return math.max(lo, math.min(hi, v)) end
+
 -- How close the picture's camera is, per character: 1 is the game's portrait close-up, lower is
 -- further back (ZOOM_MIN at most). Until it's moved: 1, but a gnome a bit further back, since the
 -- camera can end up inside a gnome's hat or head and draw only a slab of it (FAR_ZOOM).
@@ -930,10 +944,9 @@ function ns.portraitZoomDefault()
 end
 
 function ns.portraitZoom()
-  local zoom, guid = portraitTable("portraitZoom"), myGuid()
-  local z = zoom and guid and tonumber(zoom[guid])
+  local z = tonumber(charGet("portraitZoom"))
   if not z then return ns.portraitZoomDefault() end
-  return math.max(ns.PORTRAIT_ZOOM_MIN, math.min(1, z))
+  return clamp(z, ns.PORTRAIT_ZOOM_MIN, 1)
 end
 
 -- The picture is held still on one frame of the standing animation, so the two models match pixel
@@ -941,32 +954,24 @@ end
 -- Settings > Picture). 0, the animation's start, until it's moved.
 local POSE_MS = 3000
 function ns.portraitPose()
-  local pose, guid = portraitTable("portraitPose"), myGuid()
-  local v = pose and guid and tonumber(pose[guid]) or 0
-  return math.max(0, math.min(100, v))
+  return clamp(tonumber(charGet("portraitPose")) or 0, 0, 100)
 end
 
 function ns.setPortraitPose(v)
-  local pose, guid = portraitTable("portraitPose"), myGuid()
-  if not (pose and guid) then return end
-  v = v and math.max(0, math.min(100, v)) or 0
-  pose[guid] = v > 0 and v or nil
+  v = v and clamp(v, 0, 100) or 0
+  charSet("portraitPose", v > 0 and v or nil)
 end
 
 -- Which way the character faces in the picture: 0-100 all the way round, 50 straight at you and
 -- either end its back (the Turn slider), per character.
 local TURN_MAX = math.pi
 function ns.portraitTurn()
-  local turn, guid = portraitTable("portraitTurn"), myGuid()
-  local v = turn and guid and tonumber(turn[guid]) or 50
-  return math.max(0, math.min(100, v))
+  return clamp(tonumber(charGet("portraitTurn")) or 50, 0, 100)
 end
 
 function ns.setPortraitTurn(v)
-  local turn, guid = portraitTable("portraitTurn"), myGuid()
-  if not (turn and guid) then return end
-  v = v and math.max(0, math.min(100, v)) or 50
-  turn[guid] = v ~= 50 and v or nil
+  v = v and clamp(v, 0, 100) or 50
+  charSet("portraitTurn", v ~= 50 and v or nil)
 end
 
 function ns.turnPortrait(m)
@@ -983,27 +988,22 @@ local ANIM_IDS = {}
 for _, a in ipairs(ns.PORTRAIT_ANIMS) do ANIM_IDS[a[1]] = true end
 
 function ns.portraitAnim()
-  local anim, guid = portraitTable("portraitAnim"), myGuid()
-  local id = anim and guid and tonumber(anim[guid]) or 0
+  local id = tonumber(charGet("portraitAnim")) or 0
   return ANIM_IDS[id] and id or 0
 end
 
 function ns.setPortraitAnim(id)
-  local anim, guid = portraitTable("portraitAnim"), myGuid()
-  if not (anim and guid) then return end
-  anim[guid] = (id and id ~= 0 and ANIM_IDS[id]) and id or nil
+  charSet("portraitAnim", (id and id ~= 0 and ANIM_IDS[id]) and id or nil)
 end
 
 -- Close-up (the portrait camera and How close) or Whole body (the whole character, and a
 -- light box over it that the picture is cut from), per character.
 function ns.portraitWholeBody()
-  local from, guid = portraitTable("portraitFrom"), myGuid()
-  return from and guid and from[guid] == "whole" or false
+  return charGet("portraitFrom") == "whole"
 end
 
 function ns.setPortraitWholeBody(on)
-  local from, guid = portraitTable("portraitFrom"), myGuid()
-  if from and guid then from[guid] = on and "whole" or nil end
+  charSet("portraitFrom", on and "whole" or nil)
 end
 
 -- Close-up: how far the drawing is moved in its square (a drag on the preview), as shares of the
@@ -1011,37 +1011,31 @@ end
 -- moved camera fought the portrait zoom), and only where a frame can clip (canClip).
 local PAN_MAX = 0.4
 function ns.portraitPan()
-  local pan, guid = portraitTable("portraitPan"), myGuid()
-  local p = pan and guid and type(pan[guid]) == "table" and pan[guid] or nil
-  if not p then return 0, 0 end
-  local function c(v) return math.max(-PAN_MAX, math.min(PAN_MAX, tonumber(v) or 0)) end
-  return c(p.x), c(p.y)
+  local p = charGet("portraitPan")
+  if type(p) ~= "table" then return 0, 0 end
+  return clamp(tonumber(p.x) or 0, -PAN_MAX, PAN_MAX), clamp(tonumber(p.y) or 0, -PAN_MAX, PAN_MAX)
 end
 
 -- nil: back to the middle.
 function ns.setPortraitPan(x, y)
-  local pan, guid = portraitTable("portraitPan"), myGuid()
-  if not (pan and guid) then return end
-  if not x or (math.abs(x) < 0.005 and math.abs(y or 0) < 0.005) then pan[guid] = nil return end
-  pan[guid] = { x = math.max(-PAN_MAX, math.min(PAN_MAX, x)), y = math.max(-PAN_MAX, math.min(PAN_MAX, y or 0)) }
+  y = y or 0
+  if not x or (math.abs(x) < 0.005 and math.abs(y) < 0.005) then charSet("portraitPan", nil) return end
+  charSet("portraitPan", { x = clamp(x, -PAN_MAX, PAN_MAX), y = clamp(y, -PAN_MAX, PAN_MAX) })
 end
 
 -- The light box, as shares of the whole-body square: x, y from its top left, s its side.
 local CROP_MIN = 0.15
 function ns.portraitCrop()
-  local crop, guid = portraitTable("portraitCrop"), myGuid()
-  local c = crop and guid and type(crop[guid]) == "table" and crop[guid] or nil
-  if not c then return 0.3, 0.02, 0.4 end -- head and shoulders, about
-  local size = math.max(CROP_MIN, math.min(1, tonumber(c.s) or 0.4))
-  return math.max(0, math.min(1 - size, tonumber(c.x) or 0)), math.max(0, math.min(1 - size, tonumber(c.y) or 0)), size
+  local c = charGet("portraitCrop")
+  if type(c) ~= "table" then return 0.3, 0.02, 0.4 end -- head and shoulders, about
+  local size = clamp(tonumber(c.s) or 0.4, CROP_MIN, 1)
+  return clamp(tonumber(c.x) or 0, 0, 1 - size), clamp(tonumber(c.y) or 0, 0, 1 - size), size
 end
 
 function ns.setPortraitCrop(x, y, size)
-  local crop, guid = portraitTable("portraitCrop"), myGuid()
-  if not (crop and guid) then return end
-  if not x then crop[guid] = nil return end
-  size = math.max(CROP_MIN, math.min(1, size))
-  crop[guid] = { x = math.max(0, math.min(1 - size, x)), y = math.max(0, math.min(1 - size, y)), s = size }
+  if not x then charSet("portraitCrop", nil) return end
+  size = clamp(size, CROP_MIN, 1)
+  charSet("portraitCrop", { x = clamp(x, 0, 1 - size), y = clamp(y, 0, 1 - size), s = size })
 end
 
 -- For the check-in: "x,y,s" in thousandths, or nil for a close-up.
@@ -1115,17 +1109,14 @@ end
 -- animation (out for Combat and Attack).
 local WEAPONS_OUT = { [26] = true, [17] = true }
 function ns.portraitSheathed()
-  local sheathe, guid = portraitTable("portraitSheathe"), myGuid()
-  local v = sheathe and guid and sheathe[guid]
+  local v = charGet("portraitSheathe")
   if v == "out" then return false elseif v == "away" then return true end
   return not WEAPONS_OUT[ns.portraitAnim()]
 end
 
 -- true: away, false: out, nil: follow the animation.
 function ns.setPortraitSheathed(away)
-  local sheathe, guid = portraitTable("portraitSheathe"), myGuid()
-  if not (sheathe and guid) then return end
-  if away == nil then sheathe[guid] = nil else sheathe[guid] = away and "away" or "out" end
+  if away == nil then charSet("portraitSheathe", nil) else charSet("portraitSheathe", away and "away" or "out") end
 end
 
 -- Holds a model showing "player" still at this character's animation and pose.
@@ -1135,10 +1126,8 @@ end
 
 -- nil: back to the default.
 function ns.setPortraitZoom(z)
-  local zoom, guid = portraitTable("portraitZoom"), myGuid()
-  if not (zoom and guid) then return end
-  if z then z = math.max(ns.PORTRAIT_ZOOM_MIN, math.min(1, z)) end
-  zoom[guid] = (z and math.abs(z - ns.portraitZoomDefault()) > 0.001) and z or nil
+  if z then z = clamp(z, ns.PORTRAIT_ZOOM_MIN, 1) end
+  charSet("portraitZoom", (z and math.abs(z - ns.portraitZoomDefault()) > 0.001) and z or nil)
 end
 
 function ns.portraitEveryShared()
