@@ -222,8 +222,6 @@ local function layoutClear(size)
         local big = size / s
         m:SetSize(big, big)
         m:SetPoint("TOPLEFT", clearClips[i], "TOPLEFT", -x * big, top * big)
-      elseif canClip and not ns.portraitWholeBody() then
-        ns.placeCloseUp(m, clearClips[i], size, 0)
       else
         m:SetAllPoints(clearClips[i])
       end
@@ -1004,9 +1002,9 @@ function ns.setPortraitWholeBody(on)
   charSet("portraitFrom", on and "whole" or nil)
 end
 
--- Close-up: how far the drawing is moved in its square (a drag on the preview), as shares of the
--- square, right and down, per character. Only the drawing moves, cut off at the square's edge (a
--- moved camera fought the portrait zoom), and only where a frame can clip (canClip).
+-- Close-up: how far the character is moved in its square (a drag on the preview), as shares of the
+-- square, right and down, per character. The model itself moves in front of the camera
+-- (shiftPortrait), so all of it is drawn wherever it goes, never the edge of a drawing.
 local PAN_MAX = 0.4
 function ns.portraitPan()
   local p = charGet("portraitPan")
@@ -1014,15 +1012,14 @@ function ns.portraitPan()
   return clamp(tonumber(p.x) or 0, -PAN_MAX, PAN_MAX), clamp(tonumber(p.y) or 0, -PAN_MAX, PAN_MAX)
 end
 
--- A close-up model in its clipping square (holder, side size, inset px from its top left), moved by
--- the pan: drawn three squares wide with the square in the middle, so a drag sideways shows more of
--- the character, not the drawing's edge. Wider shows more at the same size (the camera's height
--- sets the scale), so it looks as it does in a square. The preview and the picture both use it.
-function ns.placeCloseUp(m, holder, size, inset)
-  local px, py = ns.portraitPan()
-  m:ClearAllPoints()
-  m:SetSize(size * 3, size)
-  m:SetPoint("TOPLEFT", holder, "TOPLEFT", inset + (px - 1) * size, -(inset + py * size))
+-- Moves a close-up model by the pan: SHIFT_UNITS model units across the square (across is y, up z).
+-- Home's model (closeUp) isn't moved.
+local SHIFT_UNITS = 1.5
+function ns.shiftPortrait(m, closeUp)
+  if not m.SetPosition then return end
+  local px, py = 0, 0
+  if not closeUp and not ns.portraitWholeBody() then px, py = ns.portraitPan() end
+  m:SetPosition(0, px * SHIFT_UNITS, -py * SHIFT_UNITS)
 end
 
 -- nil: back to the middle.
@@ -1052,7 +1049,7 @@ function ns.portraitCropText()
   if not ns.portraitWholeBody() then
     -- A moved close-up is taken as it's drawn, not centered again by the app (GridDecoder.Frame).
     local px, py = ns.portraitPan()
-    if canClip and (px ~= 0 or py ~= 0) then return "0,0,1000" end
+    if px ~= 0 or py ~= 0 then return "0,0,1000" end
     return nil
   end
   if clipsWhole() then return "0,0,1000" end -- the shot is the box already (layoutClear)
@@ -1099,13 +1096,8 @@ function ns.framePortrait(m, moving, closeUp)
     if m.SetAnimation then m:SetAnimation(0) end
     return
   end
-  if ns.portraitWholeBody() and not closeUp then
-    m:SetPortraitZoom(0)
-    if m.SetPosition then m:SetPosition(0, 0, 0) end
-  else
-    ns.aimPortrait(m)
-    if m.SetPosition then m:SetPosition(0, 0, 0) end
-  end
+  if ns.portraitWholeBody() and not closeUp then m:SetPortraitZoom(0) else ns.aimPortrait(m) end
+  ns.shiftPortrait(m, closeUp)
   ns.turnPortrait(m)
   if closeUp and m.SetAnimation then m:SetAnimation(homeAnim()) end -- Home plays it, looping
   if not moving then

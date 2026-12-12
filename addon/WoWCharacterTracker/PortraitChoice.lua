@@ -194,7 +194,10 @@ function ns.buildPictureSettings(p)
     function() return math.floor(ns.portraitZoom() * 100 + 0.5) end,
     function(v)
       ns.setPortraitZoom(v / 100)
-      if model then pcall(model.SetPortraitZoom, model, ns.portraitZoom()) end
+      if model then
+        pcall(model.SetPortraitZoom, model, ns.portraitZoom())
+        pcall(ns.shiftPortrait, model) -- the zoom can put the model back
+      end
     end, math.floor(ns.PORTRAIT_ZOOM_MIN * 100 + 0.5))
   slider:SetPoint("TOPLEFT", spot, "TOPRIGHT", 20, -18)
   -- Whole body: the light box over the whole character, what's outside it dimmed. It's where the
@@ -213,12 +216,8 @@ function ns.buildPictureSettings(p)
     model:ClearAllPoints()
     if not ns.portraitWholeBody() then
       viewZoom, modelWidth, modelLeft, modelTop = 1, inner, 0, 0
-      if canClip then -- moved by a drag, cut off at the edge like the picture
-        ns.placeCloseUp(model, spot, inner, 1)
-      else
-        model:SetPoint("TOPLEFT", 1, -1)
-        model:SetPoint("BOTTOMRIGHT", -1, 1)
-      end
+      model:SetPoint("TOPLEFT", 1, -1)
+      model:SetPoint("BOTTOMRIGHT", -1, 1)
       return
     end
     modelWidth = inner * viewZoom
@@ -296,7 +295,6 @@ function ns.buildPictureSettings(p)
       end
       if button ~= "LeftButton" then return end
       if not ns.portraitWholeBody() then -- a close-up: the drawing moves in its square
-        if not canClip then return end
         local px, py = ns.portraitPan()
         self.dragFrom = { x / scale, y / scale, px, py, pan = true }
         return
@@ -330,7 +328,7 @@ function ns.buildPictureSettings(p)
         placeBox()
       elseif from.pan then
         ns.setPortraitPan(from[3] + dx / modelWidth, from[4] - dy / modelWidth)
-        layoutModel()
+        pcall(ns.shiftPortrait, model)
       elseif ns.portraitWholeBody() then
         local _, _, size = ns.portraitCrop()
         local sign = from[5] and -1 or 1
@@ -408,6 +406,7 @@ function ns.buildPictureSettings(p)
     if weapons then weapons.draw() end
     ns.setPortraitCrop(nil)
     ns.setPortraitPan(nil)
+    if model then pcall(ns.shiftPortrait, model) end
     viewZoom = 1
     layoutModel()
     placeBox()
