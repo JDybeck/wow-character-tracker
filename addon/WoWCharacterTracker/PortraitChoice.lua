@@ -141,7 +141,7 @@ end
 
 function ns.buildPictureSettings(p)
   local title = ui.heading(p, "Character picture")
-  local hint = ui.hint(p, "The app takes it from a screenshot when you log in.", title)
+  local hint = ui.hint(p, "The app takes it from a screenshot when you log in. It shows in the app and on your Discord posts.", title)
   local styles = {}
   for i, style in ipairs(ns.PORTRAIT_STYLES) do styles[i] = { style[1], style[2] } end
   local styleLabel = ui.labeledChoice(p, hint, 0, -14, "Style", styles, ns.portraitStyle,
