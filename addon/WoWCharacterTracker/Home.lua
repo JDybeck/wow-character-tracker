@@ -1041,8 +1041,8 @@ function ns.buildHomeTab(p)
     ui.box(levelBadge, C.bar, classColor)
     ui.setPortrait(portrait, { guid = me.guid, classFile = me.classFile })
     if live and not liveModel then
-      local ok, model = pcall(CreateFrame, "PlayerModel", nil, portrait)
-      if ok and model then
+      local model = ns.characterModel(portrait)
+      if model then
         model:SetAllPoints()
         -- Loaded only while it's on screen: closing the window unloads it, opening loads you again.
         model:SetScript("OnHide", function(self) pcall(self.ClearModel, self) end)

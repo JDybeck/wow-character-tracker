@@ -58,8 +58,8 @@ local function buildBox()
       spot.tex = spot:CreateTexture(nil, "ARTWORK")
       spot.tex:SetAllPoints()
     elseif style[1] == "clear" or style[1] == "clearhd" then
-      local ok, model = pcall(CreateFrame, "PlayerModel", nil, spot)
-      if ok and model then
+      local model = ns.characterModel(spot)
+      if model then
         model:SetAllPoints()
         spot.model = model
       end
@@ -157,8 +157,8 @@ function ns.buildPictureSettings(p)
   spot:SetSize(ZOOM_PREVIEW, ZOOM_PREVIEW)
   spot:SetPoint("TOPLEFT", zoomHint, "BOTTOMLEFT", 0, -14)
   ui.box(spot, C.card, C.border)
-  local ok, model = pcall(CreateFrame, "PlayerModel", nil, spot)
-  if ok and model then
+  local model = ns.characterModel(spot)
+  if model then
     model:SetPoint("TOPLEFT", 1, -1)
     model:SetPoint("BOTTOMRIGHT", -1, 1)
     -- Loaded only while it's on screen: the window closed (or another view) unloads it.
