@@ -149,11 +149,11 @@ end
 -- "round", as before.
 local CLEAR_SIZES = { clear = 128, clearhd = 192 }
 -- Where a frame can clip what's in it (ns.canClip), the picture is a square of the whole-body
--- render: the light box (Whole body) or the close-up's view (ns.portraitView). Each model is drawn
--- that much bigger and moved, so just that square fills its spot at full size, like the preview.
--- One camera for both, and only frame sizes and places change, so nothing drifts. Without clipping:
--- the portrait camera for a close-up, and for Whole body the whole character in a bigger square
--- that the app cuts the box out of (softer).
+-- render: the light box (Whole body) or the close-up's view (ns.portraitView), as in the preview.
+-- The shot draws the whole render in a bigger square and the app cuts that square out of it
+-- (portraitCropText). Drawing just the square at full size, a model bigger than a clipping frame,
+-- gave empty squares in game every time, so the shot doesn't clip. Without clipping: the portrait
+-- camera for a close-up, and for Whole body the same cut of the light box.
 local WHOLE_SIZES = { clear = 192, clearhd = 288 }
 local canClip
 function ns.canClip()
@@ -162,8 +162,8 @@ function ns.canClip()
 end
 local function clearSize(style)
   if not CLEAR_SIZES[style] then return nil end
-  if ns.canClip() or not (ns.portraitWholeBody and ns.portraitWholeBody()) then return CLEAR_SIZES[style] end
-  return WHOLE_SIZES[style]
+  if ns.canClip() or (ns.portraitWholeBody and ns.portraitWholeBody()) then return WHOLE_SIZES[style] end
+  return CLEAR_SIZES[style]
 end
 -- The square of the render the picture is (canClip): x, y, side as shares of it.
 local function shotSquare()
@@ -179,7 +179,7 @@ function ns.portraitStyle()
   return "round"
 end
 
-local clearBox, clearModels, clearBacks, clearClips
+local clearBox, clearModels, clearBacks
 
 local function clearFrame()
   if clearBox then return clearBox end
@@ -190,15 +190,12 @@ local function clearFrame()
   local backing = clearBox:CreateTexture(nil, "BACKGROUND", nil, -8)
   backing:SetColorTexture(1, 0, 1, 1)
   backing:SetAllPoints()
-  clearModels, clearBacks, clearClips = {}, {}, {}
+  clearModels, clearBacks = {}, {}
   for i, shade in ipairs({ 0, 1 }) do
     local bg = clearBox:CreateTexture(nil, "BACKGROUND", nil, 0)
     bg:SetColorTexture(shade, shade, shade, 1)
     clearBacks[i] = bg
-    -- Each model in a square of its own that cuts it off at the edge (a whole-body box drawn big).
-    local clip = CreateFrame("Frame", nil, clearBox)
-    clearClips[i] = clip
-    local ok, model = pcall(CreateFrame, "PlayerModel", nil, clip)
+    local ok, model = pcall(CreateFrame, "PlayerModel", nil, clearBox)
     if ok and model then
       -- The framing again once it's loaded: set before, the camera can miss it.
       pcall(model.SetScript, model, "OnModelLoaded", function(self)
@@ -217,36 +214,19 @@ local function layoutClear(size)
   clearBox:SetSize(size + 2 * CLEAR_PAD, 2 * size + 3 * CLEAR_PAD)
   for i = 1, 2 do
     local y = -(CLEAR_PAD + (i - 1) * (size + CLEAR_PAD))
-    for _, part in ipairs({ clearBacks[i], clearClips[i] }) do
-      part:ClearAllPoints()
-      part:SetPoint("TOPLEFT", CLEAR_PAD, y)
-      part:SetSize(size, size)
-    end
+    clearBacks[i]:ClearAllPoints()
+    clearBacks[i]:SetPoint("TOPLEFT", CLEAR_PAD, y)
+    clearBacks[i]:SetSize(size, size)
     local m = clearModels[i]
     if m then
       m:ClearAllPoints()
-      if ns.canClip() then -- the render size / square, moved so the square is on the spot
-        local x, top, s = shotSquare()
-        local big = size / s
-        m:SetSize(big, big)
-        m:SetPoint("TOPLEFT", clearClips[i], "TOPLEFT", -x * big, top * big)
-      else
-        m:SetAllPoints(clearClips[i])
-      end
+      m:SetAllPoints(clearBacks[i])
     end
   end
 end
 
--- Clipping on for the shot's frame only: a model cut off by a frame off the screen may never load
--- (seen: after the full-size change no see-through picture came, the round one went instead).
-local function clipClear(on)
-  if not (clearClips and ns.canClip()) then return end
-  for _, clip in ipairs(clearClips) do clip:SetClipsChildren(on) end
-end
-
 local function hideClear()
   if clearBox then clearBox:Hide() end
-  clipClear(false)
 end
 
 -- Points a model frame showing "player" at your head and shoulders, like the game's portrait, at
@@ -268,20 +248,7 @@ local function loadClear(size)
   local side = corner():find("RIGHT") and "RIGHT" or "LEFT"
   box.side = side
   box:ClearAllPoints()
-  -- Far enough that a model drawn bigger than its square (a view of the whole-body render, unclipped
-  -- while loading) stays off it too.
-  local square = ns.canClip() and select(3, shotSquare()) or 1
-  -- A model drawn bigger than its square reaches past it. Its part beyond the screen's edge isn't
-  -- drawn the same (seen: both squares empty in the shot), so the box goes in from the edge by as
-  -- much as the model reaches out on that side; the app looks for it there too (GridDecoder).
-  box.inset = 0
-  if ns.canClip() then
-    local x, _, s = shotSquare()
-    local big = size / s
-    box.inset = math.ceil(math.max(0, side == "LEFT" and x * big or (1 - x - s) * big))
-  end
-  box:SetPoint(side, nil, side, (side == "LEFT" and -1 or 1) * (size / square * 2 + 2 * CLEAR_PAD + 64), 0)
-  clipClear(false)
+  box:SetPoint(side, nil, side, (side == "LEFT" and -1 or 1) * (size + 2 * CLEAR_PAD + 64), 0)
   for _, m in ipairs(clearModels) do
     m.loaded = false
     -- Your current look (forms too), close up like a portrait, held still on the same frame so
@@ -300,9 +267,8 @@ end
 
 -- The one frame of the shot: the box at its spot on the screen's edge (where the app looks for it), seen.
 local function showClear()
-  clipClear(true)
   clearBox:ClearAllPoints()
-  clearBox:SetPoint(clearBox.side, nil, clearBox.side, (clearBox.side == "LEFT" and 1 or -1) * (clearBox.inset or 0), 0)
+  clearBox:SetPoint(clearBox.side, nil, clearBox.side, 0, 0)
   clearBox:SetAlpha(1)
 end
 
@@ -589,16 +555,8 @@ ns.processShots = function()
     -- can say so before it has drawn, and the shot then has an empty box: CLEAR_SETTLE more first.
     local waited, settled = 0, 0
     local function shoot()
-      if clear and ns.canClip() and not item.clipShown then
-        -- A clipped model isn't drawn on the frame it comes on the screen (seen: empty squares in
-        -- the shot), so the box goes up one frame early and the shot is taken on the next.
-        item.clipShown = true
-        showClear()
-        onNextFrame(shoot)
-        return
-      end
       grid:SetAlpha(1)
-      if clear and not item.clipShown then showClear() end
+      if clear then showClear() end
       takeShot(item)
     end
     local function ready(elapsed)
@@ -1084,12 +1042,14 @@ local VIEW_ROOM = 0.3
 function ns.portraitView() return readSquare("portraitView", 0.34, 0.01, 0.32, ns.VIEW_MIN, VIEW_ROOM) end
 function ns.setPortraitView(x, y, size) writeSquare("portraitView", x, y, size, ns.VIEW_MIN, VIEW_ROOM) end
 
--- For the check-in: "x,y,s" in thousandths, or nil for a close-up.
+-- For the check-in: the square of the shot the app cuts out, "x,y,s" in thousandths, or nil for a
+-- close-up without clipping (the portrait camera, centered by the app). A view partly past the
+-- render is moved back onto it: the shot holds just the render.
 function ns.portraitCropText()
-  -- The shot is the square already (layoutClear): taken as it's drawn, not centered again by the app.
-  if ns.canClip() then return "0,0,1000" end
-  if not ns.portraitWholeBody() then return nil end
-  local x, y, size = ns.portraitCrop()
+  if not (ns.canClip() or ns.portraitWholeBody()) then return nil end
+  local x, y, size = shotSquare()
+  size = math.min(1, size)
+  x, y = clamp(x, 0, 1 - size), clamp(y, 0, 1 - size)
   return string.format("%d,%d,%d", math.floor(x * 1000 + 0.5), math.floor(y * 1000 + 0.5), math.floor(size * 1000 + 0.5))
 end
 
