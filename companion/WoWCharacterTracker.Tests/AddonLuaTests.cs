@@ -1509,7 +1509,7 @@ public class AddonLuaTests
         Assert.Equal(0, script.DoString("return m.r").Number, 3);
         script.Call(ns.Get("setPortraitTurn"), 100);
         script.Call(ns.Get("turnPortrait"), script.Globals.Get("m"));
-        Assert.Equal(Math.PI / 3, script.DoString("return m.r").Number, 3);
+        Assert.Equal(Math.PI, script.DoString("return m.r").Number, 3); // all the way round to its back
         script.Call(ns.Get("setPortraitTurn"), 50);
         Assert.True(script.DoString("return WoWCharacterTrackerDB.portraitTurn['Player-1-ABC'] == nil").Boolean);
     }

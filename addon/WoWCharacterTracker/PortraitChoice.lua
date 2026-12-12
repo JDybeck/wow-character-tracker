@@ -300,7 +300,8 @@ function ns.buildPictureSettings(p)
       local x, y = GetCursorPosition()
       local turning = self.turnFrom
       if turning then
-        turn:SetValue(math.floor(turning[2] + (x / scale - turning[1]) * 100 / self:GetWidth() + 0.5))
+        -- Round and round: past the back it comes in from the other side.
+        turn:SetValue(math.floor(turning[2] + (x / scale - turning[1]) * 100 / self:GetWidth() + 0.5) % 100)
       end
       local from = self.dragFrom
       if not from then return end
@@ -367,8 +368,10 @@ function ns.buildPictureSettings(p)
       ns.setPortraitTurn(v)
       if model then pcall(ns.turnPortrait, model) end
     end, nil, function(v)
-      if v == 50 then return "Straight" end
-      return v < 50 and "Left" or "Right"
+      local deg = math.floor((v - 50) * 3.6 + 0.5)
+      if deg == 0 then return "Straight" end
+      if math.abs(deg) >= 176 then return "Back" end
+      return math.abs(deg) .. "\194\176 " .. (deg < 0 and "left" or "right")
     end, 1)
   turn:SetPoint("TOPLEFT", pose, "BOTTOMLEFT", 0, -30)
   local reset = ui.button(p, "Default", 80, function()

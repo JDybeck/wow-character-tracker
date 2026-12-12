@@ -927,9 +927,9 @@ function ns.setPortraitPose(v)
   pose[guid] = v > 0 and v or nil
 end
 
--- Which way the character faces in the picture: 0-100 across TURN_MAX either way, 50 straight at
--- you (the Turn slider), per character.
-local TURN_MAX = math.rad(60)
+-- Which way the character faces in the picture: 0-100 all the way round, 50 straight at you and
+-- either end its back (the Turn slider), per character.
+local TURN_MAX = math.pi
 function ns.portraitTurn()
   local turn, guid = portraitTable("portraitTurn"), myGuid()
   local v = turn and guid and tonumber(turn[guid]) or 50
