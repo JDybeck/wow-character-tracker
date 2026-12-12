@@ -884,6 +884,7 @@ ns.PORTRAIT_EVERY = { { 0, "Every login" }, { 1, "Daily" }, { 7, "Weekly" }, { 3
 local function portraitTable(key)
   local db = WoWCharacterTrackerDB
   if type(db) ~= "table" then return nil end
+  db.portraitShift = nil -- a test build's drag offset, no longer used
   if type(db[key]) ~= "table" then db[key] = {} end
   return db[key]
 end
