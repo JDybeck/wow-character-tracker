@@ -104,6 +104,7 @@ public class AddonWindowTests
     {
         var c = new FriendsLuaTests.Client(Me, "{}", db, settings);
         c.Lua(Widgets);
+        c.Lua("ns.characterModel = function(parent) return CreateFrame('PlayerModel', nil, parent) end"); // LiveGrid.lua's
         foreach (var file in new[] { "Today.lua", "NoteBox.lua", "Ui.lua", "PortraitChoice.lua", "RecipeSkills.lua", "RecipeWindow.lua", "Shell.lua", "Calendar.lua", "Home.lua", "Window.lua", "Options.lua", "Commands.lua" })
             c.Script.Call(c.Script.LoadString(File.ReadAllText(Path.Combine(AddonLuaTests.AddonDir, file)), codeFriendlyName: file), "WoWCharacterTracker", c.Ns);
         return c;

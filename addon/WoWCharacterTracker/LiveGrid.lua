@@ -157,6 +157,17 @@ function ns.portraitStyle()
   return "round"
 end
 
+-- A 3D model of your character for the picture, its preview and Home: a DressUpModel (the
+-- character sheet's) where there is one. It can sheathe the weapons (Forever's PlayerModel can't)
+-- and holds the picked pose rather than taking up what the character is doing (running, combat
+-- stance). A PlayerModel otherwise; nil if neither can be made.
+function ns.characterModel(parent)
+  for _, kind in ipairs({ "DressUpModel", "PlayerModel" }) do
+    local ok, model = pcall(CreateFrame, kind, nil, parent)
+    if ok and model then return model end
+  end
+end
+
 local clearBox, clearModels, clearBacks
 
 local function clearFrame()
@@ -173,8 +184,8 @@ local function clearFrame()
     local bg = clearBox:CreateTexture(nil, "BACKGROUND", nil, 0)
     bg:SetColorTexture(shade, shade, shade, 1)
     clearBacks[i] = bg
-    local ok, model = pcall(CreateFrame, "PlayerModel", nil, clearBox)
-    if ok and model then
+    local model = ns.characterModel(clearBox)
+    if model then
       -- The framing again once it's loaded: set before, the camera can miss it.
       pcall(model.SetScript, model, "OnModelLoaded", function(self)
         self.loaded = true
