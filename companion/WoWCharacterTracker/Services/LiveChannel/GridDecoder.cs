@@ -331,7 +331,10 @@ static class GridDecoder
     static System.Windows.Int32Rect? FindClearBox(BitmapSource frame, double scale, string corner, int clearSize)
     {
         double expectedW = (clearSize + 2 * ClearPad) * scale, expectedH = (2 * clearSize + 3 * ClearPad) * scale;
-        int margin = (int)Math.Round(24 * scale), w = (int)Math.Round(expectedW) + margin, h = (int)Math.Round(expectedH) + 2 * margin;
+        // The box sits at the screen's edge, or in from it (a zoomed-in picture's models reach past
+        // their squares, and the addon keeps them on the screen): searched across 45% of the width.
+        int margin = (int)Math.Round(24 * scale), h = (int)Math.Round(expectedH) + 2 * margin;
+        var w = Math.Max((int)Math.Round(expectedW) + margin, (int)(frame.PixelWidth * 0.45));
         var x = corner.Contains("RIGHT") ? frame.PixelWidth - w : 0;
         var y = (frame.PixelHeight - h) / 2;
         x = Math.Max(0, x); y = Math.Max(0, y);

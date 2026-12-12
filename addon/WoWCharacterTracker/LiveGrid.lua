@@ -271,6 +271,15 @@ local function loadClear(size)
   -- Far enough that a model drawn bigger than its square (a view of the whole-body render, unclipped
   -- while loading) stays off it too.
   local square = ns.canClip() and select(3, shotSquare()) or 1
+  -- A model drawn bigger than its square reaches past it. Its part beyond the screen's edge isn't
+  -- drawn the same (seen: both squares empty in the shot), so the box goes in from the edge by as
+  -- much as the model reaches out on that side; the app looks for it there too (GridDecoder).
+  box.inset = 0
+  if ns.canClip() then
+    local x, _, s = shotSquare()
+    local big = size / s
+    box.inset = math.ceil(math.max(0, side == "LEFT" and x * big or (1 - x - s) * big))
+  end
   box:SetPoint(side, nil, side, (side == "LEFT" and -1 or 1) * (size / square * 2 + 2 * CLEAR_PAD + 64), 0)
   clipClear(false)
   for _, m in ipairs(clearModels) do
@@ -293,7 +302,7 @@ end
 local function showClear()
   clipClear(true)
   clearBox:ClearAllPoints()
-  clearBox:SetPoint(clearBox.side, nil, clearBox.side, 0, 0)
+  clearBox:SetPoint(clearBox.side, nil, clearBox.side, (clearBox.side == "LEFT" and 1 or -1) * (clearBox.inset or 0), 0)
   clearBox:SetAlpha(1)
 end
 
