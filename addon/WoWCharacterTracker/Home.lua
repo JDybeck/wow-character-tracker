@@ -1055,7 +1055,7 @@ function ns.buildHomeTab(p)
         pcall(function()
           liveModel:ClearModel()
           liveModel:SetUnit("player")
-          liveModel:SetPortraitZoom(1)
+          ns.aimPortrait(liveModel)
           liveModel:SetRotation(0)
         end)
       end

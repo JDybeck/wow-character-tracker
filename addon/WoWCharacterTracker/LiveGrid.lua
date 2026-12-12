@@ -200,6 +200,21 @@ local function hideClear()
   if clearBox then clearBox:Hide() end
 end
 
+-- Points a model frame showing "player" at your head and shoulders, like the game's portrait. On a
+-- gnome with a hat on, the portrait camera ends up inside the hat and draws only a slab of it (a
+-- gnome without one is fine), so then it stays a bit further back.
+local FAR_RACES = { Gnome = true, Mechagnome = true }
+local FAR_ZOOM = 0.75
+local function hatShown()
+  if not (GetInventoryItemID and GetInventoryItemID("player", 1)) then return false end
+  return not ShowingHelm or ShowingHelm() and true or false
+end
+function ns.aimPortrait(m)
+  local raceFile = UnitRace and select(2, UnitRace("player"))
+  local far = FAR_RACES[raceFile or ""] and hatShown()
+  m:SetPortraitZoom(far and FAR_ZOOM or 1)
+end
+
 -- Starts loading the two models unseen; false when they can't be (no model frames, or a fight).
 local function loadClear(size)
   if InCombatLockdown() then return false end
@@ -221,7 +236,7 @@ local function loadClear(size)
     local ok = pcall(function()
       m:ClearModel()
       m:SetUnit("player")
-      m:SetPortraitZoom(1)
+      ns.aimPortrait(m)
       m:SetRotation(0)
       if m.FreezeAnimation then m:FreezeAnimation(0, 0, 0) end
     end)
@@ -910,11 +925,12 @@ local function intervalFor(style) return CLEAR_SIZES[style] and ns.portraitEvery
 -- Never: no picture without being asked.
 function ns.portraitNever() return intervalFor(ns.portraitStyle()) < 0 end
 
--- Head or shoulders changed (or a new look) with Never picked: a chat line on how to take a new
--- picture, at most once every 10 minutes, and not for the gear put on at login.
+-- Head or shoulders changed (or a new look with Never picked) on a No background style: a chat line on
+-- how to take a new picture, since gear alone doesn't take one (a hat taken off stayed in the
+-- picture until the next one was due). At most once every 10 minutes, not for the gear put on at login.
 local lastLookLine = 0
 function ns.lookChanged()
-  if not checkedIn or not ns.portraitNever() or time() - lastLookLine < 600 then return end
+  if not checkedIn or not CLEAR_SIZES[ns.portraitStyle()] or time() - lastLookLine < 600 then return end
   lastLookLine = time()
   ns.say("Your look changed. Type /wct picture for a new character picture in the app.")
 end

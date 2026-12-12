@@ -220,6 +220,21 @@ public class LiveGridTests(ITestOutputHelper output)
         Assert.Equal(0, Alpha(85, 30));
     }
 
+    // A camera inside the model (a gnome close up) draws a wide flat slab: not taken as a picture.
+    // A head (a disc) or head and shoulders running off the bottom is.
+    [Theory]
+    [InlineData(10, 118, 50, 82, true)]   // the slab: full width, a quarter of the height
+    [InlineData(34, 94, 34, 94, false)]   // a head
+    [InlineData(14, 114, 40, 128, false)] // head and shoulders, off the bottom
+    [InlineData(50, 78, 50, 78, false)]   // small and square: MinDrawn's call, not this one
+    public void A_flat_slab_is_not_a_character(int x0, int x1, int y0, int y1, bool slab)
+    {
+        const int size = 128;
+        var px = new byte[size * size * 4];
+        for (var y = y0; y < y1; y++) for (var x = x0; x < x1; x++) px[(y * size + x) * 4 + 3] = 255;
+        Assert.Equal(slab, GridDecoder.IsSlab(px, size));
+    }
+
     // Lift on its own: on black a pixel is color x alpha, on white plus 255 x (1 - alpha).
     [Fact]
     public void Black_and_white_give_the_color_and_how_solid_it_is()

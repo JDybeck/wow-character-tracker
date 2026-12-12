@@ -204,12 +204,32 @@ static class GridDecoder
         // The model didn't draw, or only a sliver of it did (seen after the barbershop): no picture, so
         // the one kept stays. A drawn character covers a good part of its square.
         if (Enumerable.Range(0, size * size).Count(i => px[i * 4 + 3] > 128) < size * size * MinDrawn) return null;
+        // A camera inside the model (seen on a gnome) draws a flat slab of hat or shoulder: no picture either.
+        if (IsSlab(px, size)) return null;
         var (framed, n) = Frame(px, size);
         var png = new PngBitmapEncoder();
         png.Frames.Add(BitmapFrame.Create(BitmapSource.Create(n, n, 96, 96, PixelFormats.Bgra32, null, framed, n * 4)));
         using var outMs = new MemoryStream();
         png.Save(outMs);
         return outMs.ToArray();
+    }
+
+    // A head and shoulders is about as tall as it's wide or taller (the shoulders run off the bottom).
+    // A band much wider than tall and under 40% of the square's height is a slab of something the
+    // camera sat inside of, not a character.
+    internal static bool IsSlab(byte[] px, int size)
+    {
+        var rows = new int[size];
+        var cols = new int[size];
+        for (var y = 0; y < size; y++)
+            for (var x = 0; x < size; x++)
+                if (px[(y * size + x) * 4 + 3] > 128) { rows[y]++; cols[x]++; }
+        var least = Math.Max(2, size / 40);
+        int left = Array.FindIndex(cols, c => c >= least), right = Array.FindLastIndex(cols, c => c >= least);
+        int top = Array.FindIndex(rows, r => r >= least), bottom = Array.FindLastIndex(rows, r => r >= least);
+        if (left < 0 || top < 0) return false;
+        int w = right - left + 1, h = bottom - top + 1;
+        return h < size * 0.4 && w >= 2 * h;
     }
 
     // The see-through character framed for a round picture: the game's portrait zoom puts the head
