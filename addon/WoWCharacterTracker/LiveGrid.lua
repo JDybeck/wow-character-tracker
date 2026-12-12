@@ -222,6 +222,10 @@ local function layoutClear(size)
         local big = size / s
         m:SetSize(big, big)
         m:SetPoint("TOPLEFT", clearClips[i], "TOPLEFT", -x * big, top * big)
+      elseif canClip and not ns.portraitWholeBody() then -- a close-up moved in its square
+        local px, py = ns.portraitPan()
+        m:SetSize(size, size)
+        m:SetPoint("TOPLEFT", clearClips[i], "TOPLEFT", px * size, -py * size)
       else
         m:SetAllPoints(clearClips[i])
       end
@@ -1002,6 +1006,26 @@ function ns.setPortraitWholeBody(on)
   if from and guid then from[guid] = on and "whole" or nil end
 end
 
+-- Close-up: how far the drawing is moved in its square (a drag on the preview), as shares of the
+-- square, right and down, per character. Only the drawing moves, cut off at the square's edge (a
+-- moved camera fought the portrait zoom), and only where a frame can clip (canClip).
+local PAN_MAX = 0.4
+function ns.portraitPan()
+  local pan, guid = portraitTable("portraitPan"), myGuid()
+  local p = pan and guid and type(pan[guid]) == "table" and pan[guid] or nil
+  if not p then return 0, 0 end
+  local function c(v) return math.max(-PAN_MAX, math.min(PAN_MAX, tonumber(v) or 0)) end
+  return c(p.x), c(p.y)
+end
+
+-- nil: back to the middle.
+function ns.setPortraitPan(x, y)
+  local pan, guid = portraitTable("portraitPan"), myGuid()
+  if not (pan and guid) then return end
+  if not x or (math.abs(x) < 0.005 and math.abs(y or 0) < 0.005) then pan[guid] = nil return end
+  pan[guid] = { x = math.max(-PAN_MAX, math.min(PAN_MAX, x)), y = math.max(-PAN_MAX, math.min(PAN_MAX, y or 0)) }
+end
+
 -- The light box, as shares of the whole-body square: x, y from its top left, s its side.
 local CROP_MIN = 0.15
 function ns.portraitCrop()
@@ -1022,7 +1046,12 @@ end
 
 -- For the check-in: "x,y,s" in thousandths, or nil for a close-up.
 function ns.portraitCropText()
-  if not ns.portraitWholeBody() then return nil end
+  if not ns.portraitWholeBody() then
+    -- A moved close-up is taken as it's drawn, not centered again by the app (GridDecoder.Frame).
+    local px, py = ns.portraitPan()
+    if canClip and (px ~= 0 or py ~= 0) then return "0,0,1000" end
+    return nil
+  end
   if clipsWhole() then return "0,0,1000" end -- the shot is the box already (layoutClear)
   local x, y, size = ns.portraitCrop()
   return string.format("%d,%d,%d", math.floor(x * 1000 + 0.5), math.floor(y * 1000 + 0.5), math.floor(size * 1000 + 0.5))

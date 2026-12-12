@@ -153,7 +153,7 @@ function ns.buildPictureSettings(p)
 
   -- The preview, and beside it How close, Pose and Turn.
   local zoomTitle = ui.heading(p, "Framing", styleLabel, -(ui.SECTION_GAP - 4))
-  local zoomHint = ui.hint(p, "For No background pictures, saved for this character. Close-up: scroll to zoom. Whole body: drag the box to move it, drag beside it to move the character, scroll on the box to size it, scroll beside it to look closer. Right-drag to turn.", zoomTitle)
+  local zoomHint = ui.hint(p, "For No background pictures, saved for this character. Close-up: drag to move, scroll to zoom. Whole body: drag the box to move it, drag beside it to move the character, scroll on the box to size it, scroll beside it to look closer. Right-drag to turn.", zoomTitle)
   local spot = CreateFrame("Frame", nil, p)
   spot:SetSize(ZOOM_PREVIEW, ZOOM_PREVIEW)
   local fromRow -- Close-up or Whole body, set up once the preview is (it redraws it)
@@ -213,8 +213,12 @@ function ns.buildPictureSettings(p)
     model:ClearAllPoints()
     if not ns.portraitWholeBody() then
       viewZoom, modelWidth, modelLeft, modelTop = 1, inner, 0, 0
-      model:SetPoint("TOPLEFT", 1, -1)
-      model:SetPoint("BOTTOMRIGHT", -1, 1)
+      if canClip then -- moved by a drag, cut off at the edge like the picture (ns.portraitPan)
+        local px, py = ns.portraitPan()
+        modelLeft, modelTop = px * inner, py * inner
+      end
+      model:SetSize(inner, inner)
+      model:SetPoint("TOPLEFT", spot, "TOPLEFT", 1 + modelLeft, -(1 + modelTop))
       return
     end
     modelWidth = inner * viewZoom
@@ -286,7 +290,12 @@ function ns.buildPictureSettings(p)
         return
       end
       if button ~= "LeftButton" then return end
-      if not ns.portraitWholeBody() then return end -- a close-up isn't moved (it fought the camera)
+      if not ns.portraitWholeBody() then -- a close-up: the drawing moves in its square
+        if not canClip then return end
+        local px, py = ns.portraitPan()
+        self.dragFrom = { x / scale, y / scale, px, py, pan = true }
+        return
+      end
       local a1, a2 = ns.portraitCrop()
       -- On the box it moves the box; beside it, the character moves under a box that stays put.
       self.dragFrom = { x / scale, y / scale, a1, a2, not lb:IsMouseOver(),
@@ -306,7 +315,10 @@ function ns.buildPictureSettings(p)
       local from = self.dragFrom
       if not from then return end
       local dx, dy = x / scale - from[1], y / scale - from[2]
-      if ns.portraitWholeBody() then
+      if from.pan then
+        ns.setPortraitPan(from[3] + dx / modelWidth, from[4] - dy / modelWidth)
+        layoutModel()
+      elseif ns.portraitWholeBody() then
         local _, _, size = ns.portraitCrop()
         local sign = from[5] and -1 or 1
         ns.setPortraitCrop(from[3] + sign * dx / modelWidth, from[4] - sign * dy / modelWidth, size)
@@ -382,6 +394,7 @@ function ns.buildPictureSettings(p)
     ns.setPortraitSheathed(nil)
     if weapons then weapons.draw() end
     ns.setPortraitCrop(nil)
+    ns.setPortraitPan(nil)
     viewZoom = 1
     layoutModel()
     placeBox()
