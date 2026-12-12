@@ -150,6 +150,11 @@ end
 local CLEAR_SIZES = { clear = 128, clearhd = 192 }
 local CLEAR_PAD, CLEAR_WAIT = 4, 4 -- unseen while loading, so a slow load right after the loading screen can take its time
 local CLEAR_SETTLE = 0.5 -- after the models say loaded, before the shot
+local STILL_WAIT = 15 -- at most, for the character to stop moving before the shot
+
+local function isMoving()
+  return (GetUnitSpeed and (GetUnitSpeed("player") or 0) > 0) or (IsFalling and IsFalling()) or false
+end
 
 function ns.portraitStyle()
   local style = ns.setting("portraitStyle")
@@ -540,7 +545,7 @@ ns.processShots = function()
     grid:Show()
     -- settled: time since both models said loaded. At the first login of a game session a model
     -- can say so before it has drawn, and the shot then has an empty box: CLEAR_SETTLE more first.
-    local waited, settled = 0, 0
+    local waited, settled, moved = 0, 0, 0
     local function shoot()
       grid:SetAlpha(1)
       if clear then showClear() end
@@ -549,11 +554,18 @@ ns.processShots = function()
     local function ready(elapsed)
       waited = waited + (elapsed or 0)
       if clear and not clearLoaded() and waited < CLEAR_WAIT and not InCombatLockdown() then onNextFrame(ready) return end
+      -- The game puts what the character is doing (running, jumping) on the model over the held
+      -- pose, so the shot waits until it stands still (STILL_WAIT at most), and settles again after.
+      if clear and clearLoaded() and isMoving() and moved < STILL_WAIT and not InCombatLockdown() then
+        moved = moved + (elapsed or 0)
+        settled, item.reposed = 0, nil
+        onNextFrame(ready)
+        return
+      end
       if clear and clearLoaded() and settled < CLEAR_SETTLE and not InCombatLockdown() then
         settled = settled + (elapsed or 0)
-        -- A model showing "player" takes up what the character is doing (running) over the held
-        -- pose, so the pose goes on again once it's loaded, with the settle time still to come: set
-        -- on every frame, the models drew nothing (seen: empty squares, several shots in a row).
+        -- The pose goes on again once the character stands still, with the settle time still to
+        -- come: set on every frame, the models drew nothing (seen: empty squares, shots in a row).
         if not item.reposed then
           item.reposed = true
           for _, m in ipairs(clearModels) do pcall(ns.posePortrait, m) end
