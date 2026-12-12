@@ -537,6 +537,40 @@ function ui.choice(parent, items, get, set, width)
   return row
 end
 
+-- A drop-down list: a button showing the picked item's label; a click opens the list under it, a
+-- pick (or a click on the button again) closes it. items, get and set as for ui.choice.
+function ui.dropdown(parent, items, get, set, width)
+  local w = width or 140
+  local b = ui.button(parent, "", w, nil)
+  b:SetHeight(24)
+  local list = CreateFrame("Frame", nil, b)
+  list:SetFrameStrata("DIALOG")
+  list:SetSize(w, #items * 22 + 4)
+  list:SetPoint("TOPLEFT", b, "BOTTOMLEFT", 0, -2)
+  ui.box(list, COLOR.window, COLOR.border)
+  list:Hide()
+  local function draw()
+    local now = get()
+    for _, item in ipairs(items) do
+      if item[1] == now then b:SetText(item[2] .. "  v") return end
+    end
+    b:SetText(items[1][2] .. "  v")
+  end
+  for i, item in ipairs(items) do
+    local row = ui.button(list, item[2], w - 4, function()
+      list:Hide()
+      set(item[1])
+      draw()
+    end)
+    row:SetPoint("TOPLEFT", list, "TOPLEFT", 2, -2 - (i - 1) * 22)
+  end
+  b:SetScript("OnClick", function() list:SetShown(not list:IsShown()) end)
+  b:SetScript("OnHide", function() list:Hide() end)
+  b.draw = draw
+  ui.onRefresh(parent, draw)
+  return b
+end
+
 -- A plain slider from min (0 when not given) to 100 in steps of 5 (the game's slider templates
 -- differ between clients). show: how the value reads beside it (a percentage when not given).
 function ui.slider(parent, label, get, set, min, show)

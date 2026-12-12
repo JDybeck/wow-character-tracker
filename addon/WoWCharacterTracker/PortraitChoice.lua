@@ -176,6 +176,14 @@ function ns.buildPictureSettings(p)
       if model then pcall(model.SetPortraitZoom, model, ns.portraitZoom()) end
     end, math.floor(ns.PORTRAIT_ZOOM_MIN * 100 + 0.5))
   slider:SetPoint("TOPLEFT", spot, "TOPRIGHT", 20, -18)
+  -- Animation: which one the pose is a moment of, right of the sliders.
+  local animLabel = ui.text(p, "GameFontHighlight", "Animation")
+  animLabel:SetPoint("BOTTOMLEFT", slider, "TOPRIGHT", 70, 4)
+  local anim = ui.dropdown(p, ns.PORTRAIT_ANIMS, ns.portraitAnim, function(id)
+    ns.setPortraitAnim(id)
+    if model then pcall(ns.posePortrait, model) end
+  end, 110)
+  anim:SetPoint("TOPLEFT", animLabel, "BOTTOMLEFT", 0, -6)
   -- Pose: which moment of the standing animation the picture holds.
   local pose = ui.slider(p, "Pose",
     function() return ns.portraitPose() end,
@@ -199,6 +207,9 @@ function ns.buildPictureSettings(p)
     ns.setPortraitZoom(nil)
     ns.setPortraitPose(nil)
     ns.setPortraitTurn(nil)
+    ns.setPortraitAnim(nil)
+    anim.draw()
+    if model then pcall(ns.posePortrait, model) end
     slider:SetValue(math.floor(ns.portraitZoom() * 100 + 0.5))
     pose:SetValue(0)
     turn:SetValue(50)
@@ -207,7 +218,7 @@ function ns.buildPictureSettings(p)
   -- One now, whatever the interval (also /wct picture), to see the new framing in the app.
   local now = ui.button(p, "Take a new picture now", 170, function() ns.takePortraitNow() end)
   now:SetPoint("LEFT", reset, "RIGHT", 10, 0)
-  local framing = { zoomTitle, zoomHint, spot, slider, pose, turn, reset, now }
+  local framing = { zoomTitle, zoomHint, spot, slider, animLabel, anim, pose, turn, reset, now }
 
   -- How often the No background picture is taken again at login (per character, or one for all).
   -- Round pictures go every login, so it's for the No background styles too.

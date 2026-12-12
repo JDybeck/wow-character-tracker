@@ -1006,6 +1006,9 @@ public class AddonWindowTests
             ns.portraitPose = function() return 0 end
             ns.setPortraitPose = function() end
             ns.posePortrait = function() end
+            ns.PORTRAIT_ANIMS = { { 0, 'Stand' }, { 67, 'Wave' } }
+            ns.portraitAnim = function() return 0 end
+            ns.setPortraitAnim = function() end
             ns.portraitTurn = function() return 50 end
             ns.setPortraitTurn = function() end
             ns.turnPortrait = function() end
@@ -1022,7 +1025,7 @@ public class AddonWindowTests
         foreach (var label in new[] { "Show a small label next to the pattern", "Pattern corner" })
             Assert.True(Bool(c, $"shownText('{label}') ~= nil"), label);
         c.Lua("ns.showSettingsView('picture')");
-        foreach (var label in new[] { "Style", "How close", "Pose", "Turn", "New picture" })
+        foreach (var label in new[] { "Style", "How close", "Animation", "Pose", "Turn", "New picture" })
             Assert.True(Bool(c, $"shownText('{label}') ~= nil"), label);
         foreach (var button in new[] { "Default", "Take a new picture now" })
             Assert.True(Bool(c, $"find('{button}') ~= nil and onScreen(find('{button}'))"), button);

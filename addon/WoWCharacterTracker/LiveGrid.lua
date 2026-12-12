@@ -935,9 +935,30 @@ function ns.turnPortrait(m)
   m:SetRotation((ns.portraitTurn() - 50) / 50 * TURN_MAX)
 end
 
--- Holds a model showing "player" still at this character's pose.
+-- Which animation the pose is a moment of (the Animation list), per character: Stand until it's
+-- picked. A model without it (a shapeshift form) shows its Stand.
+ns.PORTRAIT_ANIMS = {
+  { 0, "Stand" }, { 60, "Talk" }, { 66, "Bow" }, { 67, "Wave" }, { 68, "Cheer" }, { 69, "Dance" },
+  { 70, "Laugh" }, { 74, "Roar" }, { 75, "Kneel" }, { 82, "Flex" }, { 84, "Point" }, { 113, "Salute" },
+}
+local ANIM_IDS = {}
+for _, a in ipairs(ns.PORTRAIT_ANIMS) do ANIM_IDS[a[1]] = true end
+
+function ns.portraitAnim()
+  local anim, guid = portraitTable("portraitAnim"), myGuid()
+  local id = anim and guid and tonumber(anim[guid]) or 0
+  return ANIM_IDS[id] and id or 0
+end
+
+function ns.setPortraitAnim(id)
+  local anim, guid = portraitTable("portraitAnim"), myGuid()
+  if not (anim and guid) then return end
+  anim[guid] = (id and id ~= 0 and ANIM_IDS[id]) and id or nil
+end
+
+-- Holds a model showing "player" still at this character's animation and pose.
 function ns.posePortrait(m)
-  if m.FreezeAnimation then m:FreezeAnimation(0, 0, math.floor(ns.portraitPose() / 100 * POSE_MS)) end
+  if m.FreezeAnimation then m:FreezeAnimation(ns.portraitAnim(), 0, math.floor(ns.portraitPose() / 100 * POSE_MS)) end
 end
 
 -- nil: back to the default.

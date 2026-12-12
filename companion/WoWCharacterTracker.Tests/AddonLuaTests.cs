@@ -1488,6 +1488,14 @@ public class AddonLuaTests
         Assert.Equal(1500, script.DoString("return m.frame").Number);
         script.Call(ns.Get("setPortraitPose"), DynValue.Nil);
         Assert.True(script.DoString("return WoWCharacterTrackerDB.portraitPose['Player-1-ABC'] == nil").Boolean);
+        // The Animation list: which one the pose is a moment of; an unknown id stays Stand.
+        script.DoString("m = { FreezeAnimation = function(self, a, v, f) self.anim = a end }");
+        script.Call(ns.Get("setPortraitAnim"), 67);
+        script.Call(ns.Get("posePortrait"), script.Globals.Get("m"));
+        Assert.Equal(67, script.DoString("return m.anim").Number);
+        script.Call(ns.Get("setPortraitAnim"), 9999);
+        script.Call(ns.Get("posePortrait"), script.Globals.Get("m"));
+        Assert.Equal(0, script.DoString("return m.anim").Number);
     }
 
     // The Turn slider: which way the character faces, 50 straight at you (not saved), per character.
