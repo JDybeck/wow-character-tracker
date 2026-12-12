@@ -148,7 +148,10 @@ static class CharacterArt
         for (var y = 0; y < h; y++)
             for (var x = 0; x < w; x++)
                 if (Math.Pow(x + 0.5 - cx, 2) + Math.Pow(y + 0.5 - cy, 2) <= r * r && px[(y * w + x) * 4 + 3] < 128) clear++;
-        if (clear <= w * h / 10) return false; // 10% of the picture or less (a real one has about 30%)
+        // 2% of the picture or less (a close-up has about 30%; a light box cut filled to its edges by the
+        // character still has about 4% from the clear room around it, GridDecoder.Cut). The specks of a
+        // round crop of the game world get past this, the top band below stops them.
+        if (clear <= w * h / 50) return false;
         // And a character drawn in it: a picture with only a sliver of one (a model that didn't
         // draw) isn't kept over a new one.
         var solid = 0;

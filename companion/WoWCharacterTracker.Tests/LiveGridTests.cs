@@ -2,6 +2,7 @@ using System.Diagnostics;
 using System.Text;
 using System.Windows.Media;
 using System.Windows.Media.Imaging;
+using WoWCharacterTracker.Services;
 using WoWCharacterTracker.Services.LiveChannel;
 using Xunit.Abstractions;
 
@@ -253,6 +254,11 @@ public class LiveGridTests(ITestOutputHelper output)
         Assert.Equal(255, cut[(off * n + off) * 4 + 3]);
         Assert.Equal(200, cut[((off + 49) * n + off + 49) * 4 + 3]);
         Assert.Equal(0, cut[3]); // room around it
+        // A box the character fills to its edges is still a see-through picture, so it replaces the kept one.
+        var full = new byte[size * size * 4];
+        for (var i = 3; i < full.Length; i += 4) full[i] = 255;
+        var (tight, tn) = GridDecoder.Cut(full, size, (0.25, 0.1, 0.5));
+        Assert.True(CharacterArt.IsSeeThrough(tight, tn, tn));
     }
 
     // Lift on its own: on black a pixel is color x alpha, on white plus 255 x (1 - alpha).

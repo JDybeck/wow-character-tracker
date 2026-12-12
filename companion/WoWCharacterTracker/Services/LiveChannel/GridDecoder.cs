@@ -184,11 +184,13 @@ static class GridDecoder
     // alone (Lift), with a see-through background. Null when there's no such box.
     // Drawn at 128 ("clear") or 192 ("clearhd"), or for a whole-body picture 192 or 288: whichever
     // box is there.
-    static readonly int[] ClearSizes = [128, 192, 288];
+    static readonly int[] ClearSizes = [288, 192, 128]; // biggest first, see ClearPortrait
     const int ClearPad = 4;
     internal const double MinDrawn = 0.03; // a real character is 25-50%, the barbershop sliver 0.1%
     static byte[]? ClearPortrait(BitmapSource frame, double scale, string corner, string crop = "")
     {
+        // Biggest first: a smaller size's search strip sees only part of a bigger box, while a bigger
+        // size's shape check never takes a smaller box.
         foreach (var clearSize in ClearSizes)
             if (FindClearBox(frame, scale, corner, clearSize) is { } box) return LiftBox(frame, box, clearSize, crop);
         return null;
