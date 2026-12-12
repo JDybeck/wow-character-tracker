@@ -153,7 +153,7 @@ function ns.buildPictureSettings(p)
 
   -- The preview, and beside it How close, Pose and Turn.
   local zoomTitle = ui.heading(p, "Framing", styleLabel, -(ui.SECTION_GAP - 4))
-  local zoomHint = ui.hint(p, "For No background pictures, saved for this character. Close-up: scroll to zoom. Whole body: drag the box, scroll on it to size it, scroll beside it to look closer. Right-drag to turn.", zoomTitle)
+  local zoomHint = ui.hint(p, "For No background pictures, saved for this character. Close-up: scroll to zoom. Whole body: drag the box to move it, drag beside it to move the character, scroll on the box to size it, scroll beside it to look closer. Right-drag to turn.", zoomTitle)
   local spot = CreateFrame("Frame", nil, p)
   spot:SetSize(ZOOM_PREVIEW, ZOOM_PREVIEW)
   local fromRow -- Close-up or Whole body, set up once the preview is (it redraws it)
@@ -204,6 +204,7 @@ function ns.buildPictureSettings(p)
   -- a closer camera, so the box stays on the same parts of the character. Not saved.
   local over, lb, dims = nil, nil, {}
   local viewZoom, modelWidth = 1, ZOOM_PREVIEW - 2
+  local modelLeft, modelTop = 0, 0 -- where the render sits in the preview, past its 1 px border
   local canClip = spot.SetClipsChildren ~= nil -- without it a bigger drawing would spill out: no closer look
   if canClip then spot:SetClipsChildren(true) end
   function layoutModel()
@@ -211,7 +212,7 @@ function ns.buildPictureSettings(p)
     local inner = (spot:GetWidth() or ZOOM_PREVIEW) - 2
     model:ClearAllPoints()
     if not ns.portraitWholeBody() then
-      viewZoom, modelWidth = 1, inner
+      viewZoom, modelWidth, modelLeft, modelTop = 1, inner, 0, 0
       model:SetPoint("TOPLEFT", 1, -1)
       model:SetPoint("BOTTOMRIGHT", -1, 1)
       return
@@ -221,8 +222,9 @@ function ns.buildPictureSettings(p)
     local function offset(at) -- the box's middle in the preview's middle, the render covering it
       return math.max(inner - modelWidth, math.min(0, inner / 2 - (at + size / 2) * modelWidth))
     end
+    modelLeft, modelTop = offset(x), offset(y)
     model:SetSize(modelWidth, modelWidth)
-    model:SetPoint("TOPLEFT", spot, "TOPLEFT", 1 + offset(x), -(1 + offset(y)))
+    model:SetPoint("TOPLEFT", spot, "TOPLEFT", 1 + modelLeft, -(1 + modelTop))
   end
   function placeBox()
     if not over then return end
@@ -286,7 +288,9 @@ function ns.buildPictureSettings(p)
       if button ~= "LeftButton" then return end
       if not ns.portraitWholeBody() then return end -- a close-up isn't moved (it fought the camera)
       local a1, a2 = ns.portraitCrop()
-      self.dragFrom = { x / scale, y / scale, a1, a2 }
+      -- On the box it moves the box; beside it, the character moves under a box that stays put.
+      self.dragFrom = { x / scale, y / scale, a1, a2, not lb:IsMouseOver(),
+        modelLeft + a1 * modelWidth, modelTop + a2 * modelWidth }
     end)
     spot:SetScript("OnMouseUp", function(self, button)
       if button == "RightButton" then self.turnFrom = nil else self.dragFrom = nil end
@@ -303,7 +307,15 @@ function ns.buildPictureSettings(p)
       local dx, dy = x / scale - from[1], y / scale - from[2]
       if ns.portraitWholeBody() then
         local _, _, size = ns.portraitCrop()
-        ns.setPortraitCrop(from[3] + dx / modelWidth, from[4] - dy / modelWidth, size)
+        local sign = from[5] and -1 or 1
+        ns.setPortraitCrop(from[3] + sign * dx / modelWidth, from[4] - sign * dy / modelWidth, size)
+        if from[5] then -- the box keeps its spot: the render goes where the box's new part is under it
+          local cx, cy = ns.portraitCrop()
+          modelLeft, modelTop = from[6] - cx * modelWidth, from[7] - cy * modelWidth
+          model:ClearAllPoints()
+          model:SetSize(modelWidth, modelWidth)
+          model:SetPoint("TOPLEFT", spot, "TOPLEFT", 1 + modelLeft, -(1 + modelTop))
+        end
         placeBox() -- the view stays put while dragging; the next zoom centers on the box again
       end
     end)
