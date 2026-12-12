@@ -148,17 +148,27 @@ end
 -- picture meanwhile. Without the setting (an older app, a game without in-game portraits) it's
 -- "round", as before.
 local CLEAR_SIZES = { clear = 128, clearhd = 192 }
--- Whole body (Settings > Picture): the picture is the light box over the whole character. Where a
--- frame can clip what's in it (canClip), each model is drawn bigger, so just the box fills its square
--- at full size, like the preview's closer look (same camera, so the same parts). Without clipping,
--- the whole character is drawn in a bigger square and the app cuts the box out of it (softer).
+-- Where a frame can clip what's in it (ns.canClip), the picture is a square of the whole-body
+-- render: the light box (Whole body) or the close-up's view (ns.portraitView). Each model is drawn
+-- that much bigger and moved, so just that square fills its spot at full size, like the preview.
+-- One camera for both, and only frame sizes and places change, so nothing drifts. Without clipping:
+-- the portrait camera for a close-up, and for Whole body the whole character in a bigger square
+-- that the app cuts the box out of (softer).
 local WHOLE_SIZES = { clear = 192, clearhd = 288 }
-local canClip -- set with the box's frames
-local function clipsWhole() return canClip and ns.portraitWholeBody and ns.portraitWholeBody() end
+local canClip
+function ns.canClip()
+  if canClip == nil then canClip = type(UIParent) == "table" and UIParent.SetClipsChildren ~= nil end
+  return canClip
+end
 local function clearSize(style)
   if not CLEAR_SIZES[style] then return nil end
-  if clipsWhole() or not (ns.portraitWholeBody and ns.portraitWholeBody()) then return CLEAR_SIZES[style] end
+  if ns.canClip() or not (ns.portraitWholeBody and ns.portraitWholeBody()) then return CLEAR_SIZES[style] end
   return WHOLE_SIZES[style]
+end
+-- The square of the render the picture is (canClip): x, y, side as shares of it.
+local function shotSquare()
+  if ns.portraitWholeBody() then return ns.portraitCrop() end
+  return ns.portraitView()
 end
 local CLEAR_PAD, CLEAR_WAIT = 4, 4 -- unseen while loading, so a slow load right after the loading screen can take its time
 local CLEAR_SETTLE = 0.5 -- after the models say loaded, before the shot
@@ -187,8 +197,7 @@ local function clearFrame()
     clearBacks[i] = bg
     -- Each model in a square of its own that cuts it off at the edge (a whole-body box drawn big).
     local clip = CreateFrame("Frame", nil, clearBox)
-    canClip = clip.SetClipsChildren ~= nil
-    if canClip then clip:SetClipsChildren(true) end
+    if ns.canClip() then clip:SetClipsChildren(true) end
     clearClips[i] = clip
     local ok, model = pcall(CreateFrame, "PlayerModel", nil, clip)
     if ok and model then
@@ -217,8 +226,8 @@ local function layoutClear(size)
     local m = clearModels[i]
     if m then
       m:ClearAllPoints()
-      if clipsWhole() then -- the light box on the square: the render size / box, moved to it
-        local x, top, s = ns.portraitCrop()
+      if ns.canClip() then -- the render size / square, moved so the square is on the spot
+        local x, top, s = shotSquare()
         local big = size / s
         m:SetSize(big, big)
         m:SetPoint("TOPLEFT", clearClips[i], "TOPLEFT", -x * big, top * big)
@@ -906,7 +915,7 @@ ns.PORTRAIT_EVERY = { { 0, "Every login" }, { 1, "Daily" }, { 7, "Weekly" }, { 3
 local function portraitTable(key)
   local db = WoWCharacterTrackerDB
   if type(db) ~= "table" then return nil end
-  db.portraitShift = nil -- a test build's drag offset, no longer used
+  db.portraitShift, db.portraitPan = nil, nil -- test builds' drag offsets, no longer used
   if type(db[key]) ~= "table" then db[key] = {} end
   return db[key]
 end
@@ -1002,57 +1011,37 @@ function ns.setPortraitWholeBody(on)
   charSet("portraitFrom", on and "whole" or nil)
 end
 
--- Close-up: how far the character is moved in its square (a drag on the preview), as shares of the
--- square, right and down, per character. The model itself moves in front of the camera
--- (shiftPortrait), so all of it is drawn wherever it goes, never the edge of a drawing.
-local PAN_MAX = 0.4
-function ns.portraitPan()
-  local p = charGet("portraitPan")
-  if type(p) ~= "table" then return 0, 0 end
-  return clamp(tonumber(p.x) or 0, -PAN_MAX, PAN_MAX), clamp(tonumber(p.y) or 0, -PAN_MAX, PAN_MAX)
-end
-
--- Moves a close-up model by the pan: SHIFT_UNITS model units across the square (across is y, up z).
--- Home's model (closeUp) isn't moved.
-local SHIFT_UNITS = 1.5
-function ns.shiftPortrait(m, closeUp)
-  if not m.SetPosition then return end
-  local px, py = 0, 0
-  if not closeUp and not ns.portraitWholeBody() then px, py = ns.portraitPan() end
-  m:SetPosition(0, px * SHIFT_UNITS, -py * SHIFT_UNITS)
-end
-
--- nil: back to the middle.
-function ns.setPortraitPan(x, y)
-  y = y or 0
-  if not x or (math.abs(x) < 0.005 and math.abs(y) < 0.005) then charSet("portraitPan", nil) return end
-  charSet("portraitPan", { x = clamp(x, -PAN_MAX, PAN_MAX), y = clamp(y, -PAN_MAX, PAN_MAX) })
-end
-
--- The light box, as shares of the whole-body square: x, y from its top left, s its side.
-local CROP_MIN = 0.15
-function ns.portraitCrop()
-  local c = charGet("portraitCrop")
-  if type(c) ~= "table" then return 0.3, 0.02, 0.4 end -- head and shoulders, about
-  local size = clamp(tonumber(c.s) or 0.4, CROP_MIN, 1)
+-- A square of the whole-body render, as shares of it: x, y from its top left, s its side, kept on
+-- the render. Saved per character under key; nil x clears it (back to the default).
+local function readSquare(key, dx, dy, ds, min)
+  local c = charGet(key)
+  if type(c) ~= "table" then return dx, dy, ds end
+  local size = clamp(tonumber(c.s) or ds, min, 1)
   return clamp(tonumber(c.x) or 0, 0, 1 - size), clamp(tonumber(c.y) or 0, 0, 1 - size), size
 end
 
-function ns.setPortraitCrop(x, y, size)
-  if not x then charSet("portraitCrop", nil) return end
-  size = clamp(size, CROP_MIN, 1)
-  charSet("portraitCrop", { x = clamp(x, 0, 1 - size), y = clamp(y, 0, 1 - size), s = size })
+local function writeSquare(key, x, y, size, min)
+  if not x then charSet(key, nil) return end
+  size = clamp(size, min, 1)
+  charSet(key, { x = clamp(x, 0, 1 - size), y = clamp(y, 0, 1 - size), s = size })
 end
+
+-- The light box (Whole body): head and shoulders, about, until it's moved.
+local CROP_MIN = 0.15
+function ns.portraitCrop() return readSquare("portraitCrop", 0.3, 0.02, 0.4, CROP_MIN) end
+function ns.setPortraitCrop(x, y, size) writeSquare("portraitCrop", x, y, size, CROP_MIN) end
+
+-- The close-up's view (canClip): the square of the render the preview and the picture show, moved by
+-- a drag and sized by the mouse wheel or How close. The head and shoulders until then.
+ns.VIEW_MIN = 0.1
+function ns.portraitView() return readSquare("portraitView", 0.34, 0.01, 0.32, ns.VIEW_MIN) end
+function ns.setPortraitView(x, y, size) writeSquare("portraitView", x, y, size, ns.VIEW_MIN) end
 
 -- For the check-in: "x,y,s" in thousandths, or nil for a close-up.
 function ns.portraitCropText()
-  if not ns.portraitWholeBody() then
-    -- A moved close-up is taken as it's drawn, not centered again by the app (GridDecoder.Frame).
-    local px, py = ns.portraitPan()
-    if px ~= 0 or py ~= 0 then return "0,0,1000" end
-    return nil
-  end
-  if clipsWhole() then return "0,0,1000" end -- the shot is the box already (layoutClear)
+  -- The shot is the square already (layoutClear): taken as it's drawn, not centered again by the app.
+  if ns.canClip() then return "0,0,1000" end
+  if not ns.portraitWholeBody() then return nil end
   local x, y, size = ns.portraitCrop()
   return string.format("%d,%d,%d", math.floor(x * 1000 + 0.5), math.floor(y * 1000 + 0.5), math.floor(size * 1000 + 0.5))
 end
@@ -1096,8 +1085,9 @@ function ns.framePortrait(m, moving, closeUp)
     if m.SetAnimation then m:SetAnimation(0) end
     return
   end
-  if ns.portraitWholeBody() and not closeUp then m:SetPortraitZoom(0) else ns.aimPortrait(m) end
-  ns.shiftPortrait(m, closeUp)
+  -- The picture and its preview: the whole-body render (a square of it is shown), Home: the portrait camera.
+  if not closeUp and (ns.portraitWholeBody() or ns.canClip()) then m:SetPortraitZoom(0) else ns.aimPortrait(m) end
+  if m.SetPosition then m:SetPosition(0, 0, 0) end
   ns.turnPortrait(m)
   if closeUp and m.SetAnimation then m:SetAnimation(homeAnim()) end -- Home plays it, looping
   if not moving then

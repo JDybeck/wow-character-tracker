@@ -1013,9 +1013,9 @@ public class AddonWindowTests
             ns.setPortraitWholeBody = function() end
             ns.portraitCrop = function() return 0.3, 0.02, 0.4 end
             ns.setPortraitCrop = function() end
-            ns.portraitPan = function() return 0, 0 end
-            ns.setPortraitPan = function() end
-            ns.shiftPortrait = function() end
+            ns.VIEW_MIN = 0.1
+            ns.portraitView = function() return 0.34, 0.01, 0.32 end
+            ns.setPortraitView = function() end
             ns.framePortrait = function() end
             ns.portraitSheathed = function() return true end
             ns.setPortraitSheathed = function() end

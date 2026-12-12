@@ -153,7 +153,7 @@ function ns.buildPictureSettings(p)
 
   -- The preview, and beside it How close, Pose and Turn.
   local zoomTitle = ui.heading(p, "Framing", styleLabel, -(ui.SECTION_GAP - 4))
-  local zoomHint = ui.hint(p, "For No background pictures, saved for this character. Close-up: drag to move, scroll to zoom. Whole body: drag the box to move it, drag its corner or scroll on it to size it, drag beside it to move the character, scroll beside it to look closer. Right-drag to turn.", zoomTitle)
+  local zoomHint = ui.hint(p, "For No background pictures, saved for this character. Close-up: drag to move, scroll to zoom in where the mouse is. Whole body: drag the box to move it, drag its corner or scroll on it to size it, scroll beside it to look closer and drag beside it to look around. Right-drag to turn.", zoomTitle)
   local spot = CreateFrame("Frame", nil, p)
   spot:SetSize(ZOOM_PREVIEW, ZOOM_PREVIEW)
   local fromRow -- Close-up or Whole body, set up once the preview is (it redraws it)
@@ -190,15 +190,27 @@ function ns.buildPictureSettings(p)
     model = nil
   end
   local slider, turn -- How close and Turn, below; the mouse wheel and right-drag move them too
+  -- How close: with clipping, the close-up view's size (0 the whole render, 100 the closest), kept
+  -- around its middle; without, the portrait camera's zoom.
+  local clips = spot.SetClipsChildren ~= nil
+  local function viewToClose(s) return math.floor((1 - s) / (1 - ns.VIEW_MIN) * 100 + 0.5) end
   slider = ui.slider(p, "How close",
-    function() return math.floor(ns.portraitZoom() * 100 + 0.5) end,
+    function()
+      if clips then return viewToClose(select(3, ns.portraitView())) end
+      return math.floor(ns.portraitZoom() * 100 + 0.5)
+    end,
     function(v)
-      ns.setPortraitZoom(v / 100)
-      if model then
-        pcall(model.SetPortraitZoom, model, ns.portraitZoom())
-        pcall(ns.shiftPortrait, model) -- the zoom can put the model back
+      if clips then
+        local x, y, s = ns.portraitView()
+        if viewToClose(s) == v then return end -- set by the wheel already
+        local new = 1 - v / 100 * (1 - ns.VIEW_MIN)
+        ns.setPortraitView(x + (s - new) / 2, y + (s - new) / 2, new)
+        if layoutModel then layoutModel() end
+        return
       end
-    end, math.floor(ns.PORTRAIT_ZOOM_MIN * 100 + 0.5))
+      ns.setPortraitZoom(v / 100)
+      if model then pcall(model.SetPortraitZoom, model, ns.portraitZoom()) end
+    end, clips and 0 or math.floor(ns.PORTRAIT_ZOOM_MIN * 100 + 0.5))
   slider:SetPoint("TOPLEFT", spot, "TOPRIGHT", 20, -18)
   -- Whole body: the light box over the whole character, what's outside it dimmed. It's where the
   -- picture is cut from, as shares of the square (ns.portraitCrop), so it matches at any size.
@@ -215,9 +227,20 @@ function ns.buildPictureSettings(p)
     local inner = (spot:GetWidth() or ZOOM_PREVIEW) - 2
     model:ClearAllPoints()
     if not ns.portraitWholeBody() then
-      viewZoom, modelWidth, modelLeft, modelTop = 1, inner, 0, 0
-      model:SetPoint("TOPLEFT", 1, -1)
-      model:SetPoint("BOTTOMRIGHT", -1, 1)
+      viewZoom = 1
+      if not canClip then
+        modelWidth, modelLeft, modelTop = inner, 0, 0
+        model:SetPoint("TOPLEFT", 1, -1)
+        model:SetPoint("BOTTOMRIGHT", -1, 1)
+        return
+      end
+      -- The view's square of the whole-body render fills the preview (kept on the render, so it
+      -- always covers it), as in the picture.
+      local x, y, s = ns.portraitView()
+      modelWidth = inner / s
+      modelLeft, modelTop = -x * modelWidth, -y * modelWidth
+      model:SetSize(modelWidth, modelWidth)
+      model:SetPoint("TOPLEFT", spot, "TOPLEFT", 1 + modelLeft, -(1 + modelTop))
       return
     end
     modelWidth = inner * viewZoom
@@ -282,6 +305,17 @@ function ns.buildPictureSettings(p)
         viewZoom = canClip and math.max(1, math.min(4, viewZoom + delta * 0.25)) or 1
         layoutModel()
         placeBox()
+      elseif canClip then -- closer toward the spot under the mouse, which stays under it
+        local scale = spot:GetEffectiveScale()
+        local cx, cy = GetCursorPosition()
+        local inner = spot:GetWidth() - 2
+        local u = math.max(0, math.min(1, (cx / scale - spot:GetLeft() - 1) / inner))
+        local v = math.max(0, math.min(1, (spot:GetTop() - cy / scale - 1) / inner))
+        local x, y, s = ns.portraitView()
+        local new = math.max(ns.VIEW_MIN, math.min(1, s * (1 - delta * 0.1)))
+        ns.setPortraitView(x + u * (s - new), y + v * (s - new), new)
+        layoutModel()
+        slider:SetValue(viewToClose(new))
       else
         slider:SetValue(math.floor(ns.portraitZoom() * 100 + 0.5) + delta * 5)
       end
@@ -294,9 +328,10 @@ function ns.buildPictureSettings(p)
         return
       end
       if button ~= "LeftButton" then return end
-      if not ns.portraitWholeBody() then -- a close-up: the drawing moves in its square
-        local px, py = ns.portraitPan()
-        self.dragFrom = { x / scale, y / scale, px, py, pan = true }
+      if not ns.portraitWholeBody() then -- a close-up: the view moves over the render
+        if not canClip then return end
+        local vx, vy = ns.portraitView()
+        self.dragFrom = { x / scale, y / scale, vx, vy, view = true }
         return
       end
       local a1, a2, side = ns.portraitCrop()
@@ -304,9 +339,9 @@ function ns.buildPictureSettings(p)
         self.dragFrom = { x / scale, y / scale, a1, a2, size = side }
         return
       end
-      -- On the box it moves the box; beside it, the character moves under a box that stays put.
-      self.dragFrom = { x / scale, y / scale, a1, a2, not lb:IsMouseOver(),
-        modelLeft + a1 * modelWidth, modelTop + a2 * modelWidth }
+      -- On the box it moves the box; beside it, the character and its box move in the preview
+      -- (a closer look), never past the render's edge.
+      self.dragFrom = { x / scale, y / scale, a1, a2, not lb:IsMouseOver(), modelLeft, modelTop }
     end)
     spot:SetScript("OnMouseUp", function(self, button)
       if button == "RightButton" then self.turnFrom = nil else self.dragFrom = nil end
@@ -326,19 +361,21 @@ function ns.buildPictureSettings(p)
         local grow = math.max(dx, -dy) / modelWidth
         ns.setPortraitCrop(from[3], from[4], math.min(from.size + grow, 1 - math.max(from[3], from[4])))
         placeBox()
-      elseif from.pan then
-        ns.setPortraitPan(from[3] + dx / modelWidth, from[4] - dy / modelWidth)
-        pcall(ns.shiftPortrait, model)
+      elseif from.view then
+        local _, _, s = ns.portraitView()
+        ns.setPortraitView(from[3] - dx / modelWidth, from[4] + dy / modelWidth, s)
+        layoutModel()
       elseif ns.portraitWholeBody() then
-        local _, _, size = ns.portraitCrop()
-        local sign = from[5] and -1 or 1
-        ns.setPortraitCrop(from[3] + sign * dx / modelWidth, from[4] - sign * dy / modelWidth, size)
-        if from[5] then -- the box keeps its spot: the render goes where the box's new part is under it
-          local cx, cy = ns.portraitCrop()
-          modelLeft, modelTop = from[6] - cx * modelWidth, from[7] - cy * modelWidth
+        if from[5] then
+          local inner = self:GetWidth() - 2
+          modelLeft = math.max(inner - modelWidth, math.min(0, from[6] + dx))
+          modelTop = math.max(inner - modelWidth, math.min(0, from[7] - dy))
           model:ClearAllPoints()
           model:SetSize(modelWidth, modelWidth)
           model:SetPoint("TOPLEFT", spot, "TOPLEFT", 1 + modelLeft, -(1 + modelTop))
+        else
+          local _, _, size = ns.portraitCrop()
+          ns.setPortraitCrop(from[3] + dx / modelWidth, from[4] - dy / modelWidth, size)
         end
         placeBox() -- the view stays put while dragging; the next zoom centers on the box again
       end
@@ -405,8 +442,7 @@ function ns.buildPictureSettings(p)
     ns.setPortraitSheathed(nil)
     if weapons then weapons.draw() end
     ns.setPortraitCrop(nil)
-    ns.setPortraitPan(nil)
-    if model then pcall(ns.shiftPortrait, model) end
+    ns.setPortraitView(nil)
     viewZoom = 1
     layoutModel()
     placeBox()

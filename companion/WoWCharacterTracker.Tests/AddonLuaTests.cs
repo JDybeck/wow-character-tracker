@@ -1515,19 +1515,21 @@ public class AddonLuaTests
         Assert.True(script.DoString("return WoWCharacterTrackerDB.portraitTurn['Player-1-ABC'] == nil").Boolean);
     }
 
-    // Close-up: a drag moves the drawing in its square, kept within reach, saved per character.
+    // Close-up: the view is a square of the whole-body render, kept on it, saved per character.
     [Fact]
-    public void A_close_up_can_be_moved_in_its_square()
+    public void A_close_up_view_stays_on_the_render()
     {
         var (script, ns) = LiveScript();
         script.DoString("function UnitGUID() return 'Player-1-ABC' end");
-        Assert.Equal(0, script.Call(ns.Get("portraitPan")).Tuple[0].Number);
-        script.Call(ns.Get("setPortraitPan"), 0.9, -0.1);
-        var pan = script.Call(ns.Get("portraitPan")).Tuple;
-        Assert.Equal(0.4, pan[0].Number, 3); // kept within reach
-        Assert.Equal(-0.1, pan[1].Number, 3);
-        script.Call(ns.Get("setPortraitPan"), DynValue.Nil);
-        Assert.True(script.DoString("return WoWCharacterTrackerDB.portraitPan['Player-1-ABC'] == nil").Boolean);
+        script.Call(ns.Get("setPortraitView"), 0.9, -0.2, 0.3);
+        var view = script.Call(ns.Get("portraitView")).Tuple;
+        Assert.Equal(0.7, view[0].Number, 3); // kept on the render
+        Assert.Equal(0, view[1].Number, 3);
+        Assert.Equal(0.3, view[2].Number, 3);
+        script.Call(ns.Get("setPortraitView"), 0.1, 0.1, 0.01);
+        Assert.Equal(0.1, script.Call(ns.Get("portraitView")).Tuple[2].Number, 3); // VIEW_MIN at most
+        script.Call(ns.Get("setPortraitView"), DynValue.Nil);
+        Assert.True(script.DoString("return WoWCharacterTrackerDB.portraitView['Player-1-ABC'] == nil").Boolean);
     }
 
     // Whole body: the light box goes with the check-in as "x,y,s" in thousandths, kept inside the
