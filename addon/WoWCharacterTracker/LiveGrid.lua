@@ -205,7 +205,7 @@ end
 -- slab of it or nothing, so a gnome is pictured from a bit further back. The app trims a see-through
 -- picture to the character, so it still fills its spot.
 local FAR_RACES = { Gnome = true, Mechagnome = true }
-local FAR_ZOOM = 0.75
+local FAR_ZOOM = 0.85
 function ns.aimPortrait(m)
   local raceFile = UnitRace and select(2, UnitRace("player"))
   m:SetPortraitZoom(FAR_RACES[raceFile or ""] and FAR_ZOOM or 1)

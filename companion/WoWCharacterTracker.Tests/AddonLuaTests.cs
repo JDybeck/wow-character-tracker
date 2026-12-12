@@ -1438,8 +1438,8 @@ public class AddonLuaTests
     // A gnome: the portrait camera ended up inside the model (its hat, or its head), so it stays
     // further back. Other races get the game's portrait zoom.
     [Theory]
-    [InlineData("Gnome", 0.75)]
-    [InlineData("Mechagnome", 0.75)]
+    [InlineData("Gnome", 0.85)]
+    [InlineData("Mechagnome", 0.85)]
     [InlineData("Human", 1.0)]
     public void A_gnome_is_pictured_from_further_back(string race, double zoom)
     {
