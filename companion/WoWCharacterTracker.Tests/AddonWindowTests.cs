@@ -1009,6 +1009,14 @@ public class AddonWindowTests
             ns.PORTRAIT_ANIMS = { { 0, 'Stand' }, { 67, 'Wave' } }
             ns.portraitAnim = function() return 0 end
             ns.setPortraitAnim = function() end
+            ns.portraitWholeBody = function() return false end
+            ns.setPortraitWholeBody = function() end
+            ns.portraitCrop = function() return 0.3, 0.02, 0.4 end
+            ns.setPortraitCrop = function() end
+            ns.portraitShift = function() return 0, 0 end
+            ns.setPortraitShift = function() end
+            ns.shiftPortrait = function() end
+            ns.framePortrait = function() end
             ns.portraitTurn = function() return 50 end
             ns.setPortraitTurn = function() end
             ns.turnPortrait = function() end

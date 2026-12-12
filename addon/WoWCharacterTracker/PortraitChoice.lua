@@ -134,9 +134,7 @@ local function aimed(model)
   pcall(function()
     model:ClearModel()
     model:SetUnit("player")
-    ns.aimPortrait(model)
-    ns.turnPortrait(model)
-    ns.posePortrait(model) -- still, on the frame the picture takes
+    ns.framePortrait(model) -- still, on the frame the picture takes
   end)
 end
 
@@ -154,10 +152,11 @@ function ns.buildPictureSettings(p)
 
   -- The preview, and beside it How close, Pose and Turn.
   local zoomTitle = ui.heading(p, "Framing", styleLabel, -(ui.SECTION_GAP - 4))
-  local zoomHint = ui.hint(p, "For No background pictures, saved for this character. How close: lower shows more of your character.", zoomTitle)
+  local zoomHint = ui.hint(p, "For No background pictures, saved for this character. Close-up: drag the preview to move your character, scroll to zoom. Whole body: drag the box, scroll to size it.", zoomTitle)
   local spot = CreateFrame("Frame", nil, p)
   spot:SetSize(ZOOM_PREVIEW, ZOOM_PREVIEW)
-  spot:SetPoint("TOPLEFT", zoomHint, "BOTTOMLEFT", 0, -10)
+  local fromRow -- Close-up or Whole body, set up once the preview is (it redraws it)
+  spot:SetPoint("TOPLEFT", zoomHint, "BOTTOMLEFT", 0, -44)
   ui.box(spot, C.card, C.border)
   local ok, model = pcall(CreateFrame, "PlayerModel", nil, spot)
   if ok and model then
@@ -169,13 +168,104 @@ function ns.buildPictureSettings(p)
   else
     model = nil
   end
-  local slider = ui.slider(p, "How close",
+  local slider -- How close, below; the mouse wheel moves it too
+  slider = ui.slider(p, "How close",
     function() return math.floor(ns.portraitZoom() * 100 + 0.5) end,
     function(v)
       ns.setPortraitZoom(v / 100)
       if model then pcall(model.SetPortraitZoom, model, ns.portraitZoom()) end
     end, math.floor(ns.PORTRAIT_ZOOM_MIN * 100 + 0.5))
   slider:SetPoint("TOPLEFT", spot, "TOPRIGHT", 20, -18)
+  -- Whole body: the light box over the whole character, what's outside it dimmed. It's where the
+  -- picture is cut from, as shares of the square (ns.portraitCrop), so it matches at any size.
+  local over, lb, dims = nil, nil, {}
+  local function placeBox()
+    if not over then return end
+    local whole = ns.portraitWholeBody()
+    over:SetShown(whole)
+    if not whole then return end
+    local w = over:GetWidth()
+    if not w or w <= 0 then w = ZOOM_PREVIEW - 2 end
+    local x, y, size = ns.portraitCrop()
+    lb:ClearAllPoints()
+    lb:SetPoint("TOPLEFT", over, "TOPLEFT", x * w, -y * w)
+    lb:SetSize(size * w, size * w)
+    for _, d in ipairs(dims) do d:ClearAllPoints() end
+    dims[1]:SetPoint("TOPLEFT", over, "TOPLEFT")
+    dims[1]:SetPoint("BOTTOMRIGHT", over, "TOPRIGHT", 0, -y * w)
+    dims[2]:SetPoint("TOPLEFT", over, "TOPLEFT", 0, -(y + size) * w)
+    dims[2]:SetPoint("BOTTOMRIGHT", over, "BOTTOMRIGHT")
+    dims[3]:SetPoint("TOPLEFT", over, "TOPLEFT", 0, -y * w)
+    dims[3]:SetPoint("BOTTOMRIGHT", lb, "BOTTOMLEFT")
+    dims[4]:SetPoint("TOPLEFT", lb, "TOPRIGHT")
+    dims[4]:SetPoint("BOTTOMRIGHT", over, "TOPRIGHT", 0, -(y + size) * w)
+  end
+  if model then
+    over = CreateFrame("Frame", nil, spot)
+    over:SetAllPoints(model)
+    over:SetFrameLevel((model:GetFrameLevel() or 1) + 2)
+    for i = 1, 4 do
+      dims[i] = over:CreateTexture(nil, "ARTWORK")
+      dims[i]:SetColorTexture(0, 0, 0, 0.55)
+    end
+    lb = CreateFrame("Frame", nil, over)
+    ui.box(lb, { 1, 1, 1, 0.04 }, C.accent)
+  end
+
+  -- On the preview: drag to move the character (close-up) or the light box (whole body), the
+  -- mouse wheel to zoom or to size the box.
+  if model then
+    spot:EnableMouse(true)
+    spot:EnableMouseWheel(true)
+    spot:SetScript("OnMouseWheel", function(_, delta)
+      if ns.portraitWholeBody() then
+        local x, y, size = ns.portraitCrop()
+        local new = size - delta * 0.05
+        ns.setPortraitCrop(x + (size - new) / 2, y + (size - new) / 2, new) -- around its middle
+        placeBox()
+      else
+        slider:SetValue(math.floor(ns.portraitZoom() * 100 + 0.5) + delta * 5)
+      end
+    end)
+    spot:SetScript("OnMouseDown", function(self, button)
+      if button ~= "LeftButton" then return end
+      local scale = self:GetEffectiveScale()
+      local x, y = GetCursorPosition()
+      local a1, a2
+      if ns.portraitWholeBody() then
+        a1, a2 = ns.portraitCrop()
+      else
+        a1, a2 = ns.portraitShift()
+      end
+      self.dragFrom = { x / scale, y / scale, a1, a2 }
+    end)
+    spot:SetScript("OnMouseUp", function(self) self.dragFrom = nil end)
+    spot:SetScript("OnUpdate", function(self)
+      local from = self.dragFrom
+      if not from then return end
+      local scale = self:GetEffectiveScale()
+      local x, y = GetCursorPosition()
+      local dx, dy = x / scale - from[1], y / scale - from[2]
+      if ns.portraitWholeBody() then
+        local _, _, size = ns.portraitCrop()
+        local w = over:GetWidth()
+        ns.setPortraitCrop(from[3] + dx / w, from[4] - dy / w, size)
+        placeBox()
+      else
+        local units = 1.5 / self:GetWidth() -- a drag across the whole preview moves 1.5 model units
+        ns.setPortraitShift(from[3] + dx * units, from[4] + dy * units)
+        pcall(ns.shiftPortrait, model)
+      end
+    end)
+  end
+  fromRow = ui.choice(p, { { "close", "Close-up" }, { "whole", "Whole body" } },
+    function() return ns.portraitWholeBody() and "whole" or "close" end,
+    function(key)
+      ns.setPortraitWholeBody(key == "whole")
+      if model and spot:IsShown() then aimed(model) end
+      ui.refresh(p) -- How close is for the close-up only
+    end, 100)
+  fromRow:SetPoint("TOPLEFT", zoomHint, "BOTTOMLEFT", 0, -10)
   -- Animation: which one the pose is a moment of, right of the sliders.
   local animLabel = ui.text(p, "GameFontHighlight", "Animation")
   animLabel:SetPoint("BOTTOMLEFT", slider, "TOPRIGHT", 70, 4)
@@ -208,7 +298,11 @@ function ns.buildPictureSettings(p)
     ns.setPortraitPose(nil)
     ns.setPortraitTurn(nil)
     ns.setPortraitAnim(nil)
+    ns.setPortraitShift(0, 0)
+    ns.setPortraitCrop(nil)
+    placeBox()
     anim.draw()
+    if model then pcall(ns.shiftPortrait, model) end
     if model then pcall(ns.posePortrait, model) end
     slider:SetValue(math.floor(ns.portraitZoom() * 100 + 0.5))
     pose:SetValue(0)
@@ -218,7 +312,7 @@ function ns.buildPictureSettings(p)
   -- One now, whatever the interval (also /wct picture), to see the new framing in the app.
   local now = ui.button(p, "Take a new picture now", 170, function() ns.takePortraitNow() end)
   now:SetPoint("LEFT", reset, "RIGHT", 10, 0)
-  local framing = { zoomTitle, zoomHint, spot, slider, animLabel, anim, pose, turn, reset, now }
+  local framing = { zoomTitle, zoomHint, fromRow, spot, slider, animLabel, anim, pose, turn, reset, now }
 
   -- How often the No background picture is taken again at login (per character, or one for all).
   -- Round pictures go every login, so it's for the No background styles too.
@@ -239,6 +333,8 @@ function ns.buildPictureSettings(p)
     local style = ns.portraitStyle()
     local clear = style == "clear" or style == "clearhd"
     for _, w in ipairs(framing) do w:SetShown(clear) end
+    slider:SetShown(clear and not ns.portraitWholeBody()) -- the box sizes a whole-body picture
+    placeBox()
     roundNow:SetShown(style == "round")
   end)
   return shared

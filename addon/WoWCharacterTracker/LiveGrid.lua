@@ -11,7 +11,7 @@ local SHORT = {
   boss = "b", instance = "I", item = "m", itemId = "M", quality = "q", gold = "G", killer = "K",
   mount = "w", bought = "B", shot = "S", group = "P", groupSize = "Z", money = "N", crests = "R",
   maxLevel = "X", guild = "U", surname = "L", opponent = "O", fled = "F", rating = "T", step = "H", bracket = "D", talentExport = "J", talentCalc = "Q", region = "A", lost = "Y", opponentInfo = "V", keystone = "W", zoneType = "f",
-  mplusScore = "j", pvpRatings = "pr", faction = "fa", spellId = "sp", keyLevel = "kl", upgrades = "ku", profession = "pf", boe = "be", mat = "mt", askedKind = "ak", midBoss = "mb", run = "rn", bosses = "bs", drops = "dr", cleared = "cl", achievement = "an", achievementId = "ai", reputation = "rp", factionId = "fi", renown = "rr", quest = "qn", sell = "sv", bag = "sb", extras = "ex", extraIds = "ei", pvp = "pv", picture = "pc", -- single letters are used up, so new keys get two
+  mplusScore = "j", pvpRatings = "pr", faction = "fa", spellId = "sp", keyLevel = "kl", upgrades = "ku", profession = "pf", boe = "be", mat = "mt", askedKind = "ak", midBoss = "mb", run = "rn", bosses = "bs", drops = "dr", cleared = "cl", achievement = "an", achievementId = "ai", reputation = "rp", factionId = "fi", renown = "rr", quest = "qn", sell = "sv", bag = "sb", extras = "ex", extraIds = "ei", pvp = "pv", picture = "pc", crop = "cr", -- single letters are used up, so new keys get two
 }
 
 -- Too long for the data grid; these only reach the app through the saved file. (The talent
@@ -148,6 +148,13 @@ end
 -- picture meanwhile. Without the setting (an older app, a game without in-game portraits) it's
 -- "round", as before.
 local CLEAR_SIZES = { clear = 128, clearhd = 192 }
+-- Whole body (Settings > Picture): the picture is cut from the light box over the whole character,
+-- so the models are drawn bigger to stay about as sharp.
+local WHOLE_SIZES = { clear = 192, clearhd = 288 }
+local function clearSize(style)
+  if not CLEAR_SIZES[style] then return nil end
+  return ns.portraitWholeBody and ns.portraitWholeBody() and WHOLE_SIZES[style] or CLEAR_SIZES[style]
+end
 local CLEAR_PAD, CLEAR_WAIT = 4, 4 -- unseen while loading, so a slow load right after the loading screen can take its time
 local CLEAR_SETTLE = 0.5 -- after the models say loaded, before the shot
 
@@ -227,9 +234,7 @@ local function loadClear(size)
     local ok = pcall(function()
       m:ClearModel()
       m:SetUnit("player")
-      ns.aimPortrait(m)
-      ns.turnPortrait(m)
-      ns.posePortrait(m)
+      ns.framePortrait(m)
     end)
     if not ok then return false end
   end
@@ -516,7 +521,7 @@ ns.processShots = function()
     ns.doing("data grid screenshot")
     drawGrid(item.bits)
     local style = item.portrait and ns.portraitStyle() or "none"
-    local clear = CLEAR_SIZES[style] and loadClear(CLEAR_SIZES[style])
+    local clear = CLEAR_SIZES[style] and loadClear(clearSize(style))
     local round = style == "round" or (CLEAR_SIZES[style] and not clear)
     showPortrait(round)
     useGridShotSettings(clear or round)
@@ -637,6 +642,8 @@ function ns.sendLive(e, now)
     if ns.portraitStyle() ~= "none" and ns.portraitStyle() ~= "ask" then portraitWaiting = true end
   elseif e.kind == "portrait" or (e.kind == "snapshot" and not portraitSent) then e.picture = ns.portraitStyle()
   elseif e.kind == "snapshot" then e.picture = "none" end
+  -- Whole body: where the light box is, for the app to cut the picture from.
+  e.crop = CLEAR_SIZES[e.picture or ""] and ns.portraitCropText() or nil
   local line = encode(e)
   if #batch > 0 and batchBytes + 1 + #line > BATCH_BYTES then queueBatch() end
   if #batch == 0 then batchStarted = time() end
@@ -884,7 +891,7 @@ local function myGuid() return UnitGUID and UnitGUID("player") end
 -- camera can end up inside a gnome's hat or head and draw only a slab of it (FAR_ZOOM).
 local FAR_RACES = { Gnome = true, Mechagnome = true }
 local FAR_ZOOM = 0.8
-ns.PORTRAIT_ZOOM_MIN = 0.5
+ns.PORTRAIT_ZOOM_MIN = 0 -- the whole body
 
 function ns.portraitZoomDefault()
   local raceFile = UnitRace and select(2, UnitRace("player"))
@@ -954,6 +961,82 @@ function ns.setPortraitAnim(id)
   local anim, guid = portraitTable("portraitAnim"), myGuid()
   if not (anim and guid) then return end
   anim[guid] = (id and id ~= 0 and ANIM_IDS[id]) and id or nil
+end
+
+-- Where the character sits in the picture: moved across (y) and up (z) from where the camera puts
+-- it, in model units (SHIFT_MAX either way), by dragging the preview in Settings > Picture.
+local SHIFT_MAX = 1.5
+function ns.portraitShift()
+  local shift, guid = portraitTable("portraitShift"), myGuid()
+  local v = shift and guid and type(shift[guid]) == "table" and shift[guid] or nil
+  if not v then return 0, 0 end
+  return tonumber(v.y) or 0, tonumber(v.z) or 0
+end
+
+function ns.setPortraitShift(y, z)
+  local shift, guid = portraitTable("portraitShift"), myGuid()
+  if not (shift and guid) then return end
+  y = math.max(-SHIFT_MAX, math.min(SHIFT_MAX, y or 0))
+  z = math.max(-SHIFT_MAX, math.min(SHIFT_MAX, z or 0))
+  shift[guid] = (math.abs(y) > 0.001 or math.abs(z) > 0.001) and { y = y, z = z } or nil
+end
+
+function ns.shiftPortrait(m)
+  if not m.SetPosition then return end
+  local y, z = ns.portraitShift()
+  m:SetPosition(0, y, z)
+end
+
+-- Close-up (the portrait camera, How close and dragging) or Whole body (the whole character, and a
+-- light box over it that the picture is cut from), per character.
+function ns.portraitWholeBody()
+  local from, guid = portraitTable("portraitFrom"), myGuid()
+  return from and guid and from[guid] == "whole" or false
+end
+
+function ns.setPortraitWholeBody(on)
+  local from, guid = portraitTable("portraitFrom"), myGuid()
+  if from and guid then from[guid] = on and "whole" or nil end
+end
+
+-- The light box, as shares of the whole-body square: x, y from its top left, s its side.
+local CROP_MIN = 0.15
+function ns.portraitCrop()
+  local crop, guid = portraitTable("portraitCrop"), myGuid()
+  local c = crop and guid and type(crop[guid]) == "table" and crop[guid] or nil
+  if not c then return 0.3, 0.02, 0.4 end -- head and shoulders, about
+  local size = math.max(CROP_MIN, math.min(1, tonumber(c.s) or 0.4))
+  return math.max(0, math.min(1 - size, tonumber(c.x) or 0)), math.max(0, math.min(1 - size, tonumber(c.y) or 0)), size
+end
+
+function ns.setPortraitCrop(x, y, size)
+  local crop, guid = portraitTable("portraitCrop"), myGuid()
+  if not (crop and guid) then return end
+  if not x then crop[guid] = nil return end
+  size = math.max(CROP_MIN, math.min(1, size))
+  crop[guid] = { x = math.max(0, math.min(1 - size, x)), y = math.max(0, math.min(1 - size, y)), s = size }
+end
+
+-- For the check-in: "x,y,s" in thousandths, or nil for a close-up.
+function ns.portraitCropText()
+  if not ns.portraitWholeBody() then return nil end
+  local x, y, size = ns.portraitCrop()
+  return string.format("%d,%d,%d", math.floor(x * 1000 + 0.5), math.floor(y * 1000 + 0.5), math.floor(size * 1000 + 0.5))
+end
+
+-- All of this character's framing on a model showing "player": zoom (the whole body: none), turn,
+-- where it sits, and the animation and moment it's held at. The picture, its preview and the Home
+-- card all go through here. closeUp: the Home card, which shows the close-up either way.
+function ns.framePortrait(m, moving, closeUp)
+  if ns.portraitWholeBody() and not closeUp then
+    m:SetPortraitZoom(0)
+    if m.SetPosition then m:SetPosition(0, 0, 0) end
+  else
+    ns.aimPortrait(m)
+    ns.shiftPortrait(m)
+  end
+  ns.turnPortrait(m)
+  if not moving then ns.posePortrait(m) end
 end
 
 -- Holds a model showing "player" still at this character's animation and pose.

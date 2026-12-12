@@ -1450,7 +1450,7 @@ public class AddonLuaTests
         Assert.Equal(zoom, script.DoString("return m.zoom").Number, 3);
     }
 
-    // The Zoom slider (Settings > Picture): per character, kept between 0.5 and 1, and the default
+    // The How close slider (Settings > Picture): per character, kept between 0 and 1, and the default
     // isn't saved (a later change of default reaches it).
     [Fact]
     public void The_picture_zoom_is_saved_per_character()
@@ -1463,8 +1463,8 @@ public class AddonLuaTests
         Assert.Equal(0.65, Zoom(), 3);
         script.Call(ns.Get("aimPortrait"), script.Globals.Get("m"));
         Assert.Equal(0.65, script.DoString("return m.zoom").Number, 3);
-        script.Call(ns.Get("setPortraitZoom"), 0.2);
-        Assert.Equal(0.5, Zoom(), 3);
+        script.Call(ns.Get("setPortraitZoom"), -0.3);
+        Assert.Equal(0.0, Zoom(), 3); // 0 is the whole body
         script.DoString("me = 'Player-1-DEF' function UnitRace() return 'Human', 'Human' end");
         Assert.Equal(1.0, Zoom(), 3); // another character: its own
         script.Call(ns.Get("setPortraitZoom"), 1.0);
@@ -1512,6 +1512,23 @@ public class AddonLuaTests
         Assert.Equal(Math.PI / 3, script.DoString("return m.r").Number, 3);
         script.Call(ns.Get("setPortraitTurn"), 50);
         Assert.True(script.DoString("return WoWCharacterTrackerDB.portraitTurn['Player-1-ABC'] == nil").Boolean);
+    }
+
+    // Whole body: the light box goes with the check-in as "x,y,s" in thousandths, kept inside the
+    // square; a close-up sends none.
+    [Fact]
+    public void A_whole_body_picture_sends_its_light_box()
+    {
+        var (script, ns) = LiveScript();
+        script.DoString("function UnitGUID() return 'Player-1-ABC' end m = { SetPortraitZoom = function(self, z) self.zoom = z end, SetRotation = function() end }");
+        Assert.True(ns.Get("portraitCropText").Function.Call().IsNil());
+        script.Call(ns.Get("setPortraitWholeBody"), true);
+        script.Call(ns.Get("setPortraitCrop"), 0.9, 0.1, 0.4);
+        Assert.Equal("600,100,400", ns.Get("portraitCropText").Function.Call().String);
+        script.Call(ns.Get("framePortrait"), script.Globals.Get("m"));
+        Assert.Equal(0, script.DoString("return m.zoom").Number);
+        script.Call(ns.Get("framePortrait"), script.Globals.Get("m"), true, true); // the Home card: close-up
+        Assert.Equal(1, script.DoString("return m.zoom").Number);
     }
 
     // "Same for all characters": one interval for every character, starting from this one's.

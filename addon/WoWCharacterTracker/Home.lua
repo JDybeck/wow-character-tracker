@@ -1049,8 +1049,7 @@ function ns.buildHomeTab(p)
         model:SetScript("OnShow", function(self)
           pcall(function()
             self:SetUnit("player")
-            ns.aimPortrait(self)
-            ns.turnPortrait(self)
+            ns.framePortrait(self, true, true) -- framed like the picture, but alive
           end)
         end)
         liveModel = model
@@ -1064,8 +1063,7 @@ function ns.buildHomeTab(p)
         pcall(function()
           liveModel:ClearModel()
           liveModel:SetUnit("player")
-          ns.aimPortrait(liveModel)
-          ns.turnPortrait(liveModel)
+          ns.framePortrait(liveModel, true, true)
         end)
       end
     end

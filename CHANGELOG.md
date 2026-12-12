@@ -8,7 +8,7 @@ Update the addon with the app (it does this by itself) and /reload in game.
 
 ### New
 
-- **Frame your own picture.** Settings > Picture in the addon has **How close**, **Animation** (Stand, Wave, Dance, Salute and more), **Pose** (which moment of it the picture holds) and **Turn** (which way you face) sliders, with a preview of your character held still just like the picture. It's saved per character, and **Default** puts it back. **Take a new picture now** sits right beside it.
+- **Frame your own picture.** Settings > Picture in the addon has a preview of your character held still just like the picture. Pick **Close-up** (drag to move your character, scroll or **How close** to zoom) or **Whole body** (your full character with a light box: drag it to move it, scroll to size it, and the picture is what's inside). **Animation** (Stand, Wave, Dance, Salute and more), **Pose** (which moment of it) and **Turn** (which way you face) work for both. It's saved per character, **Default** puts it all back, and **Take a new picture now** sits right beside it.
 - **Settings has tabs**: **General**, **Picture** and **Advanced**, instead of one long page.
 
 ### Fixes and tweaks
