@@ -1515,25 +1515,21 @@ public class AddonLuaTests
         Assert.True(script.DoString("return WoWCharacterTrackerDB.portraitTurn['Player-1-ABC'] == nil").Boolean);
     }
 
-    // Whole body: the light box goes with the check-in as "x,y,s" in thousandths, kept inside the
-    // square; a close-up is taken as drawn ("0,0,1000").
+    // Home's card shows the game's close-up (the default zoom), not this character's.
     [Fact]
-    public void A_whole_body_picture_sends_its_light_box()
+    public void Home_shows_the_default_close_up()
     {
         var (script, ns) = LiveScript();
         script.DoString("function UnitGUID() return 'Player-1-ABC' end m = { SetPortraitZoom = function(self, z) self.zoom = z end, SetRotation = function() end }");
-        Assert.Equal("0,0,1000", ns.Get("portraitCropText").Function.Call().String);
-        script.Call(ns.Get("setPortraitWholeBody"), true);
-        script.Call(ns.Get("setPortraitCrop"), 0.9, 0.1, 0.4);
-        Assert.Equal("600,100,400", ns.Get("portraitCropText").Function.Call().String);
+        script.Call(ns.Get("setPortraitZoom"), 0.4);
         script.Call(ns.Get("framePortrait"), script.Globals.Get("m"));
-        Assert.Equal(0, script.DoString("return m.zoom").Number);
-        script.Call(ns.Get("framePortrait"), script.Globals.Get("m"), true, true); // the Home card: close-up
+        Assert.Equal(0.4, script.DoString("return m.zoom").Number, 3);
+        script.Call(ns.Get("framePortrait"), script.Globals.Get("m"), true, true); // the Home card
         Assert.Equal(1, script.DoString("return m.zoom").Number);
     }
 
-    // Close-up: a drag's move goes to the model (preview and picture alike), kept in reach; the
-    // whole body and Home stay in the middle.
+    // A drag's move goes to the model (preview and picture alike), kept in reach; Home stays in
+    // the middle.
     [Fact]
     public void A_close_up_move_goes_to_the_model()
     {

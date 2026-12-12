@@ -148,14 +148,6 @@ end
 -- picture meanwhile. Without the setting (an older app, a game without in-game portraits) it's
 -- "round", as before.
 local CLEAR_SIZES = { clear = 128, clearhd = 192 }
--- Whole body: the whole character drawn in a bigger square, and the app cuts the light box out of
--- it (portraitCropText). A close-up: the game's portrait camera at this character's zoom.
-local WHOLE_SIZES = { clear = 192, clearhd = 288 }
-local function clearSize(style)
-  if not CLEAR_SIZES[style] then return nil end
-  if ns.portraitWholeBody and ns.portraitWholeBody() then return WHOLE_SIZES[style] end
-  return CLEAR_SIZES[style]
-end
 local CLEAR_PAD, CLEAR_WAIT = 4, 4 -- unseen while loading, so a slow load right after the loading screen can take its time
 local CLEAR_SETTLE = 0.5 -- after the models say loaded, before the shot
 
@@ -529,7 +521,7 @@ ns.processShots = function()
     ns.doing("data grid screenshot")
     drawGrid(item.bits)
     local style = item.portrait and ns.portraitStyle() or "none"
-    local clear = CLEAR_SIZES[style] and loadClear(clearSize(style))
+    local clear = CLEAR_SIZES[style] and loadClear(CLEAR_SIZES[style])
     local round = style == "round" or (CLEAR_SIZES[style] and not clear)
     showPortrait(round)
     useGridShotSettings(clear or round)
@@ -650,8 +642,8 @@ function ns.sendLive(e, now)
     if ns.portraitStyle() ~= "none" and ns.portraitStyle() ~= "ask" then portraitWaiting = true end
   elseif e.kind == "portrait" or (e.kind == "snapshot" and not portraitSent) then e.picture = ns.portraitStyle()
   elseif e.kind == "snapshot" then e.picture = "none" end
-  -- Whole body: where the light box is, for the app to cut the picture from.
-  e.crop = CLEAR_SIZES[e.picture or ""] and ns.portraitCropText() or nil
+  -- Taken as it's drawn, as the preview shows it, not centered again by the app.
+  e.crop = CLEAR_SIZES[e.picture or ""] and "0,0,1000" or nil
   local line = encode(e)
   if #batch > 0 and batchBytes + 1 + #line > BATCH_BYTES then queueBatch() end
   if #batch == 0 then batchStarted = time() end
@@ -888,7 +880,8 @@ ns.PORTRAIT_EVERY = { { 0, "Every login" }, { 1, "Daily" }, { 7, "Weekly" }, { 3
 local function portraitTable(key)
   local db = WoWCharacterTrackerDB
   if type(db) ~= "table" then return nil end
-  db.portraitShift, db.portraitPan = nil, nil -- test builds' drag offsets, no longer used
+  -- Test builds' framing (drag offsets, Whole body), no longer used.
+  db.portraitShift, db.portraitPan, db.portraitFrom, db.portraitCrop, db.portraitView = nil, nil, nil, nil, nil
   if type(db[key]) ~= "table" then db[key] = {} end
   return db[key]
 end
@@ -988,45 +981,7 @@ function ns.setPortraitAnim(id)
   charSet("portraitAnim", (id and id ~= 0 and ANIM_IDS[id]) and id or nil)
 end
 
--- Close-up (the portrait camera and How close) or Whole body (the whole character, and a
--- light box over it that the picture is cut from), per character.
-function ns.portraitWholeBody()
-  return charGet("portraitFrom") == "whole"
-end
-
-function ns.setPortraitWholeBody(on)
-  charSet("portraitFrom", on and "whole" or nil)
-end
-
--- A square of the whole-body render, as shares of it: x, y from its top left, s its side, kept on
--- the render. Saved per character under key; nil x clears it.
-local function readSquare(key, dx, dy, ds, min)
-  local c = charGet(key)
-  if type(c) ~= "table" then return dx, dy, ds end
-  local size = clamp(tonumber(c.s) or ds, min, 1)
-  return clamp(tonumber(c.x) or 0, 0, 1 - size), clamp(tonumber(c.y) or 0, 0, 1 - size), size
-end
-
-local function writeSquare(key, x, y, size, min)
-  if not x then charSet(key, nil) return end
-  size = clamp(size, min, 1)
-  charSet(key, { x = clamp(x, 0, 1 - size), y = clamp(y, 0, 1 - size), s = size })
-end
-
--- The light box (Whole body): head and shoulders, about, until it's moved.
-local CROP_MIN = 0.15
-function ns.portraitCrop() return readSquare("portraitCrop", 0.3, 0.02, 0.4, CROP_MIN) end
-function ns.setPortraitCrop(x, y, size) writeSquare("portraitCrop", x, y, size, CROP_MIN) end
-
--- For the check-in: "x,y,s" in thousandths. A close-up is taken as it's drawn, as the preview
--- shows it, not centered again by the app.
-function ns.portraitCropText()
-  if not ns.portraitWholeBody() then return "0,0,1000" end
-  local x, y, size = ns.portraitCrop()
-  return string.format("%d,%d,%d", math.floor(x * 1000 + 0.5), math.floor(y * 1000 + 0.5), math.floor(size * 1000 + 0.5))
-end
-
--- Close-up: where the character is moved to in front of the portrait camera (a drag on the
+-- Where the character is moved to in front of the portrait camera (a drag on the
 -- preview), in model units across (y) and up (z), per character. The model itself moves, so it's
 -- drawn whole wherever it goes, and the preview and the picture both get it from framePortrait.
 local MOVE_MAX = 1.5
@@ -1042,11 +997,11 @@ function ns.setPortraitMove(y, z)
   charSet("portraitMove", { y = clamp(y, -MOVE_MAX, MOVE_MAX), z = clamp(z, -MOVE_MAX, MOVE_MAX) })
 end
 
--- The model where the close-up's move puts it (the whole body and Home: in the middle).
+-- The model where the move puts it (Home: in the middle).
 function ns.movePortrait(m, closeUp)
   if not m.SetPosition then return end
   local y, z = 0, 0
-  if not closeUp and not ns.portraitWholeBody() then y, z = ns.portraitMove() end
+  if not closeUp then y, z = ns.portraitMove() end
   m:SetPosition(0, y, z)
 end
 
@@ -1078,9 +1033,9 @@ local function homeAnim()
   return v == ns.HOME_SAME and ns.portraitAnim() or v
 end
 
--- All of this character's framing on a model showing "player": zoom (the whole body: none), turn,
--- weapons, and the animation and moment it's held at. The picture, its preview and the Home
--- card all go through here. closeUp: the Home card, which shows the close-up either way.
+-- All of this character's framing on a model showing "player": zoom, where it's moved to, turn,
+-- tilt, weapons, and the animation and moment it's held at. The picture, its preview and the Home
+-- card all go through here. closeUp: the Home card (the default close-up, facing you).
 function ns.framePortrait(m, moving, closeUp)
   if closeUp and ns.portraitHomeStandard() then
     m:SetPortraitZoom(ns.portraitZoomDefault())
@@ -1089,10 +1044,7 @@ function ns.framePortrait(m, moving, closeUp)
     if m.SetAnimation then m:SetAnimation(0) end
     return
   end
-  -- The picture and its preview: the whole-body render (a square of it is shown), Home: the portrait camera.
-  if not closeUp and ns.portraitWholeBody() then
-    m:SetPortraitZoom(0)
-  elseif closeUp then
+  if closeUp then
     m:SetPortraitZoom(ns.portraitZoomDefault()) -- Home: the game's close-up, as before
   else
     ns.aimPortrait(m)
