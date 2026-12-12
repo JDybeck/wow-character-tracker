@@ -371,7 +371,7 @@ function ns.buildPictureSettings(p)
     function(v)
       ns.setPortraitPose(v)
       if model then pcall(ns.posePortrait, model) end
-    end, nil, nil, 1) -- every 1%, so it scrubs smoothly
+    end, nil, function(v) return string.format("%.1f%%", v) end, 0.1) -- 3 ms a step, as fine as the drag goes
   pose:SetPoint("TOPLEFT", slider, "BOTTOMLEFT", 0, -30)
   -- Turn: which way the character faces, straight at you in the middle.
   turn = ui.slider(p, "Turn",
