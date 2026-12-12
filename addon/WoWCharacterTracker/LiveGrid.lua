@@ -551,9 +551,13 @@ ns.processShots = function()
       if clear and not clearLoaded() and waited < CLEAR_WAIT and not InCombatLockdown() then onNextFrame(ready) return end
       if clear and clearLoaded() and settled < CLEAR_SETTLE and not InCombatLockdown() then
         settled = settled + (elapsed or 0)
-        -- A model showing "player" takes up what the character is doing (running, jumping) over the
-        -- held pose, so the pose goes on again each frame until the shot.
-        for _, m in ipairs(clearModels) do pcall(ns.posePortrait, m) end
+        -- A model showing "player" takes up what the character is doing (running) over the held
+        -- pose, so the pose goes on again once it's loaded, with the settle time still to come: set
+        -- on every frame, the models drew nothing (seen: empty squares, several shots in a row).
+        if not item.reposed then
+          item.reposed = true
+          for _, m in ipairs(clearModels) do pcall(ns.posePortrait, m) end
+        end
         onNextFrame(ready)
         return
       end
