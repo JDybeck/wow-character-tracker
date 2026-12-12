@@ -1003,6 +1003,12 @@ public class AddonWindowTests
             ns.portraitZoom = function() return 0.8 end
             ns.PORTRAIT_ZOOM_MIN = 0.5
             ns.setPortraitZoom = function() end
+            ns.portraitPose = function() return 0 end
+            ns.setPortraitPose = function() end
+            ns.posePortrait = function() end
+            ns.portraitTurn = function() return 50 end
+            ns.setPortraitTurn = function() end
+            ns.turnPortrait = function() end
             ns.PORTRAIT_EVERY = { { 0, 'Every login' }, { -1, 'Never' } }
             ns.portraitEvery = function() return 0 end
             ns.setPortraitEvery = function() end
@@ -1016,11 +1022,16 @@ public class AddonWindowTests
         foreach (var label in new[] { "Show a small label next to the pattern", "Pattern corner" })
             Assert.True(Bool(c, $"shownText('{label}') ~= nil"), label);
         c.Lua("ns.showSettingsView('picture')");
-        foreach (var label in new[] { "Style", "How close", "New picture" })
+        foreach (var label in new[] { "Style", "How close", "Pose", "Turn", "New picture" })
             Assert.True(Bool(c, $"shownText('{label}') ~= nil"), label);
         foreach (var button in new[] { "Default", "Take a new picture now" })
             Assert.True(Bool(c, $"find('{button}') ~= nil and onScreen(find('{button}'))"), button);
         Assert.True(Bool(c, "shownText('Keep all history') == nil"));
+        // Round: no framing, just a new picture.
+        c.Lua("ns.portraitStyle = function() return 'round' end");
+        c.Lua("ns.showSettingsView('picture')");
+        Assert.True(Bool(c, "shownText('How close') == nil and shownText('New picture') == nil"));
+        Assert.True(Bool(c, "(function() for _, f in ipairs(frames) do if f.text == 'Take a new picture now' and onScreen(f) then return true end end return false end)()"));
     }
 
     // The Settings tab links to the app's page and the tip page, with the app and without it.

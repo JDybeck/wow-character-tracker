@@ -538,8 +538,8 @@ function ui.choice(parent, items, get, set, width)
 end
 
 -- A plain slider from min (0 when not given) to 100 in steps of 5 (the game's slider templates
--- differ between clients).
-function ui.slider(parent, label, get, set, min)
+-- differ between clients). show: how the value reads beside it (a percentage when not given).
+function ui.slider(parent, label, get, set, min, show)
   local s = CreateFrame("Slider", nil, parent)
   s:SetOrientation("HORIZONTAL")
   s:SetSize(220, 17)
@@ -559,7 +559,7 @@ function ui.slider(parent, label, get, set, min)
   value:SetPoint("LEFT", s, "RIGHT", 10, 0)
   s:SetScript("OnValueChanged", function(_, v)
     v = math.floor(v / 5 + 0.5) * 5
-    value:SetText(v .. "%")
+    value:SetText(show and show(v) or v .. "%")
     set(v)
   end)
   ui.onRefresh(parent, function() s:SetValue(get()) end)

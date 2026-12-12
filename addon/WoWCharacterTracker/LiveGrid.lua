@@ -201,7 +201,7 @@ local function hideClear()
 end
 
 -- Points a model frame showing "player" at your head and shoulders, like the game's portrait, at
--- this character's picture zoom (ns.portraitZoom, the Zoom slider in Settings > Picture).
+-- this character's picture zoom (ns.portraitZoom, the How close slider in Settings > Picture).
 function ns.aimPortrait(m)
   m:SetPortraitZoom(ns.portraitZoom and ns.portraitZoom() or 1)
 end
@@ -228,8 +228,8 @@ local function loadClear(size)
       m:ClearModel()
       m:SetUnit("player")
       ns.aimPortrait(m)
-      m:SetRotation(0)
-      if m.FreezeAnimation then m:FreezeAnimation(0, 0, 0) end
+      ns.turnPortrait(m)
+      ns.posePortrait(m)
     end)
     if not ok then return false end
   end
@@ -896,6 +896,48 @@ function ns.portraitZoom()
   local z = zoom and guid and tonumber(zoom[guid])
   if not z then return ns.portraitZoomDefault() end
   return math.max(ns.PORTRAIT_ZOOM_MIN, math.min(1, z))
+end
+
+-- The picture is held still on one frame of the standing animation, so the two models match pixel
+-- for pixel: which one is the character's pose (0-100 across the first POSE_MS, the Pose slider in
+-- Settings > Picture). 0, the animation's start, until it's moved.
+local POSE_MS = 3000
+function ns.portraitPose()
+  local pose, guid = portraitTable("portraitPose"), myGuid()
+  local v = pose and guid and tonumber(pose[guid]) or 0
+  return math.max(0, math.min(100, v))
+end
+
+function ns.setPortraitPose(v)
+  local pose, guid = portraitTable("portraitPose"), myGuid()
+  if not (pose and guid) then return end
+  v = v and math.max(0, math.min(100, v)) or 0
+  pose[guid] = v > 0 and v or nil
+end
+
+-- Which way the character faces in the picture: 0-100 across TURN_MAX either way, 50 straight at
+-- you (the Turn slider), per character.
+local TURN_MAX = math.rad(60)
+function ns.portraitTurn()
+  local turn, guid = portraitTable("portraitTurn"), myGuid()
+  local v = turn and guid and tonumber(turn[guid]) or 50
+  return math.max(0, math.min(100, v))
+end
+
+function ns.setPortraitTurn(v)
+  local turn, guid = portraitTable("portraitTurn"), myGuid()
+  if not (turn and guid) then return end
+  v = v and math.max(0, math.min(100, v)) or 50
+  turn[guid] = v ~= 50 and v or nil
+end
+
+function ns.turnPortrait(m)
+  m:SetRotation((ns.portraitTurn() - 50) / 50 * TURN_MAX)
+end
+
+-- Holds a model showing "player" still at this character's pose.
+function ns.posePortrait(m)
+  if m.FreezeAnimation then m:FreezeAnimation(0, 0, math.floor(ns.portraitPose() / 100 * POSE_MS)) end
 end
 
 -- nil: back to the default.

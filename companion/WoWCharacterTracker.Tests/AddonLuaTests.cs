@@ -1474,6 +1474,38 @@ public class AddonLuaTests
         Assert.Equal(0.8, Zoom(), 3); // back to the default
     }
 
+    // The Pose slider: which frame of the standing animation the picture holds, per character.
+    [Fact]
+    public void The_picture_pose_picks_the_frozen_frame()
+    {
+        var (script, ns) = LiveScript();
+        script.DoString("function UnitGUID() return 'Player-1-ABC' end " +
+            "m = { FreezeAnimation = function(self, a, v, f) self.frame = f end }");
+        script.Call(ns.Get("posePortrait"), script.Globals.Get("m"));
+        Assert.Equal(0, script.DoString("return m.frame").Number);
+        script.Call(ns.Get("setPortraitPose"), 50);
+        script.Call(ns.Get("posePortrait"), script.Globals.Get("m"));
+        Assert.Equal(1500, script.DoString("return m.frame").Number);
+        script.Call(ns.Get("setPortraitPose"), DynValue.Nil);
+        Assert.True(script.DoString("return WoWCharacterTrackerDB.portraitPose['Player-1-ABC'] == nil").Boolean);
+    }
+
+    // The Turn slider: which way the character faces, 50 straight at you (not saved), per character.
+    [Fact]
+    public void The_picture_turn_sets_the_rotation()
+    {
+        var (script, ns) = LiveScript();
+        script.DoString("function UnitGUID() return 'Player-1-ABC' end " +
+            "m = { SetRotation = function(self, r) self.r = r end }");
+        script.Call(ns.Get("turnPortrait"), script.Globals.Get("m"));
+        Assert.Equal(0, script.DoString("return m.r").Number, 3);
+        script.Call(ns.Get("setPortraitTurn"), 100);
+        script.Call(ns.Get("turnPortrait"), script.Globals.Get("m"));
+        Assert.Equal(Math.PI / 3, script.DoString("return m.r").Number, 3);
+        script.Call(ns.Get("setPortraitTurn"), 50);
+        Assert.True(script.DoString("return WoWCharacterTrackerDB.portraitTurn['Player-1-ABC'] == nil").Boolean);
+    }
+
     // "Same for all characters": one interval for every character, starting from this one's.
     [Fact]
     public void The_interval_can_be_the_same_for_all_characters()

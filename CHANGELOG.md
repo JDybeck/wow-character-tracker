@@ -8,7 +8,7 @@ Update the addon with the app (it does this by itself) and /reload in game.
 
 ### New
 
-- **Choose how close your picture is.** Settings > Picture in the addon has a **How close** slider with a live preview of your character, so you see the framing before the picture is taken. It's saved per character, and **Default** puts it back. **Take a new picture now** sits right beside it.
+- **Frame your own picture.** Settings > Picture in the addon has **How close**, **Pose** (which moment of your standing animation the picture holds) and **Turn** (which way you face) sliders, with a preview of your character held still just like the picture. It's saved per character, and **Default** puts it back. **Take a new picture now** sits right beside it.
 - **Settings has tabs**: **General**, **Picture** and **Advanced**, instead of one long page.
 
 ### Fixes and tweaks

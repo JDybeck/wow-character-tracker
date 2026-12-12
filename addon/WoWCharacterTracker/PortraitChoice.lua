@@ -125,17 +125,18 @@ function ns.askPortraitStyle()
   f:Show()
 end
 
--- Settings > Picture: the style, how close the camera is (Zoom, per character) with a live preview
--- of what a No background picture takes, how often a new one is taken, and one now. Returns the
--- lowest control, for what goes under it.
-local ZOOM_PREVIEW = 128
+-- Settings > Picture: the style; how close the camera is, the pose it holds and which way the
+-- character faces (per character), beside a preview of what a No background picture takes, held
+-- still like the picture; how often a new one is taken, and one now. Returns the lowest control.
+local ZOOM_PREVIEW = 168 -- as tall as the three sliders and the buttons beside it
 
 local function aimed(model)
   pcall(function()
     model:ClearModel()
     model:SetUnit("player")
     ns.aimPortrait(model)
-    model:SetRotation(0)
+    ns.turnPortrait(model)
+    ns.posePortrait(model) -- still, on the frame the picture takes
   end)
 end
 
@@ -148,11 +149,12 @@ function ns.buildPictureSettings(p)
     function(key)
       ns.editSettings(function(s) s.portraitStyle = key end)
       if key ~= "none" then ns.sendPortrait() end
+      ui.refresh(p) -- Framing shows for the No background styles only
     end, 130) -- room for "No background, small"
 
-  -- Zoom: the slider, and beside it the character as the picture will frame it, live.
-  local zoomTitle = ui.heading(p, "Zoom", styleLabel, -(ui.SECTION_GAP - 4))
-  local zoomHint = ui.hint(p, "For No background pictures. Lower shows more of your character. Saved for this character.", zoomTitle)
+  -- The preview, and beside it How close, Pose and Turn.
+  local zoomTitle = ui.heading(p, "Framing", styleLabel, -(ui.SECTION_GAP - 4))
+  local zoomHint = ui.hint(p, "For No background pictures, saved for this character. How close: lower shows more of your character.", zoomTitle)
   local spot = CreateFrame("Frame", nil, p)
   spot:SetSize(ZOOM_PREVIEW, ZOOM_PREVIEW)
   spot:SetPoint("TOPLEFT", zoomHint, "BOTTOMLEFT", 0, -10)
@@ -161,7 +163,9 @@ function ns.buildPictureSettings(p)
   if ok and model then
     model:SetPoint("TOPLEFT", 1, -1)
     model:SetPoint("BOTTOMRIGHT", -1, 1)
+    -- Loaded only while it's on screen: the window closed (or another view) unloads it.
     spot:SetScript("OnShow", function() aimed(model) end)
+    spot:SetScript("OnHide", function() pcall(model.ClearModel, model) end)
   else
     model = nil
   end
@@ -171,25 +175,60 @@ function ns.buildPictureSettings(p)
       ns.setPortraitZoom(v / 100)
       if model then pcall(model.SetPortraitZoom, model, ns.portraitZoom()) end
     end, math.floor(ns.PORTRAIT_ZOOM_MIN * 100 + 0.5))
-  slider:SetPoint("TOPLEFT", spot, "TOPRIGHT", 20, -24)
+  slider:SetPoint("TOPLEFT", spot, "TOPRIGHT", 20, -18)
+  -- Pose: which moment of the standing animation the picture holds.
+  local pose = ui.slider(p, "Pose",
+    function() return ns.portraitPose() end,
+    function(v)
+      ns.setPortraitPose(v)
+      if model then pcall(ns.posePortrait, model) end
+    end)
+  pose:SetPoint("TOPLEFT", slider, "BOTTOMLEFT", 0, -30)
+  -- Turn: which way the character faces, straight at you in the middle.
+  local turn = ui.slider(p, "Turn",
+    function() return ns.portraitTurn() end,
+    function(v)
+      ns.setPortraitTurn(v)
+      if model then pcall(ns.turnPortrait, model) end
+    end, nil, function(v)
+      if v == 50 then return "Straight" end
+      return v < 50 and "Left" or "Right"
+    end)
+  turn:SetPoint("TOPLEFT", pose, "BOTTOMLEFT", 0, -30)
   local reset = ui.button(p, "Default", 80, function()
     ns.setPortraitZoom(nil)
+    ns.setPortraitPose(nil)
+    ns.setPortraitTurn(nil)
     slider:SetValue(math.floor(ns.portraitZoom() * 100 + 0.5))
+    pose:SetValue(0)
+    turn:SetValue(50)
   end)
-  reset:SetPoint("TOPLEFT", slider, "BOTTOMLEFT", 0, -14)
+  reset:SetPoint("TOPLEFT", turn, "BOTTOMLEFT", 0, -14)
   -- One now, whatever the interval (also /wct picture), to see the new framing in the app.
   local now = ui.button(p, "Take a new picture now", 170, function() ns.takePortraitNow() end)
   now:SetPoint("LEFT", reset, "RIGHT", 10, 0)
+  local framing = { zoomTitle, zoomHint, spot, slider, pose, turn, reset, now }
 
   -- How often the No background picture is taken again at login (per character, or one for all).
-  local everyLabel = ui.labeledChoice(p, spot, 0, -22, "New picture", ns.PORTRAIT_EVERY, ns.portraitEvery,
+  -- Round pictures go every login, so it's for the No background styles too.
+  local everyLabel, everyRow = ui.labeledChoice(p, spot, 0, -22, "New picture", ns.PORTRAIT_EVERY, ns.portraitEvery,
     function(days) ns.setPortraitEvery(days) end, 104)
-  local shared = ui.checkbox(p, "Same for all characters",
-    "How often a No background picture is taken. Round pictures are small and go every login.",
+  local shared = ui.checkbox(p, "Same for all characters", "How often a new picture is taken at login.",
     ns.portraitEveryShared, function(on)
       ns.setPortraitEveryShared(on)
       ui.refresh(p)
     end)
   shared:SetPoint("TOPLEFT", everyLabel, "BOTTOMLEFT", -4, -10)
+  -- Round: one now, under the style (the only thing it has).
+  local roundNow = ui.button(p, "Take a new picture now", 170, function() ns.takePortraitNow() end)
+  roundNow:SetPoint("TOPLEFT", styleLabel, "BOTTOMLEFT", 0, -16)
+  for _, w in ipairs({ everyLabel, everyRow, shared }) do framing[#framing + 1] = w end
+
+  ui.onRefresh(p, function()
+    local style = ns.portraitStyle()
+    local clear = style == "clear" or style == "clearhd"
+    for _, w in ipairs(framing) do w:SetShown(clear) end
+    roundNow:SetShown(style == "round")
+  end)
   return shared
 end
