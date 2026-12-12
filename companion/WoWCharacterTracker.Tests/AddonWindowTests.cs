@@ -1027,6 +1027,9 @@ public class AddonWindowTests
             ns.portraitEveryShared = function() return false end
             ns.portraitHomeStandard = function() return false end
             ns.setPortraitHomeStandard = function() end
+            ns.HOME_SAME = -1
+            ns.homeAnimChoice = function() return -1 end
+            ns.setHomeAnimChoice = function() end
             """);
         c.Call("openWindow", "settings");
         foreach (var label in new[] { "Instant posting", "Character Tracker app" })

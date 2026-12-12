@@ -1067,6 +1067,24 @@ function ns.setPortraitHomeStandard(on)
   if type(WoWCharacterTrackerDB) == "table" then WoWCharacterTrackerDB.homeStandard = on and true or nil end
 end
 
+-- The animation Home's live model plays (not standard): one of ns.PORTRAIT_ANIMS for all characters,
+-- or HOME_SAME (the default) for each character's picture animation.
+ns.HOME_SAME = -1
+function ns.homeAnimChoice()
+  local v = type(WoWCharacterTrackerDB) == "table" and tonumber(WoWCharacterTrackerDB.homeAnim)
+  return v and ANIM_IDS[v] and v or ns.HOME_SAME
+end
+
+function ns.setHomeAnimChoice(id)
+  if type(WoWCharacterTrackerDB) ~= "table" then return end
+  WoWCharacterTrackerDB.homeAnim = (id and ANIM_IDS[id]) and id or nil
+end
+
+local function homeAnim()
+  local v = ns.homeAnimChoice()
+  return v == ns.HOME_SAME and ns.portraitAnim() or v
+end
+
 -- All of this character's framing on a model showing "player": zoom (the whole body: none), turn,
 -- weapons, and the animation and moment it's held at. The picture, its preview and the Home
 -- card all go through here. closeUp: the Home card, which shows the close-up either way.
@@ -1075,6 +1093,7 @@ function ns.framePortrait(m, moving, closeUp)
     m:SetPortraitZoom(ns.portraitZoomDefault())
     if m.SetPosition then m:SetPosition(0, 0, 0) end
     m:SetRotation(0)
+    if m.SetAnimation then m:SetAnimation(0) end
     return
   end
   if ns.portraitWholeBody() and not closeUp then
@@ -1085,6 +1104,7 @@ function ns.framePortrait(m, moving, closeUp)
     if m.SetPosition then m:SetPosition(0, 0, 0) end
   end
   ns.turnPortrait(m)
+  if closeUp and m.SetAnimation then m:SetAnimation(homeAnim()) end -- Home plays it, looping
   if not moving then
     if m.SetSheathed then m:SetSheathed(ns.portraitSheathed()) end
     ns.posePortrait(m)

@@ -423,17 +423,29 @@ function ns.buildPictureSettings(p)
   shared:SetPoint("TOPLEFT", everyLabel, "BOTTOMLEFT", -4, -10)
   -- Home's live model: this framing (zoom and turn), or the standard close-up facing you.
   local homeStandard = ui.checkbox(p, "Use standard for Home", "Home shows your character close up and facing you, not with this framing.",
-    ns.portraitHomeStandard, function(on) ns.setPortraitHomeStandard(on) end)
+    ns.portraitHomeStandard, function(on)
+      ns.setPortraitHomeStandard(on)
+      ui.refresh(p) -- Home animation is for this framing only
+    end)
   homeStandard:SetPoint("TOPLEFT", shared, "BOTTOMLEFT", 0, -22)
+  -- Not standard: which animation Home plays (the same list and drop-down as the picture's).
+  local homeAnimItems = { { ns.HOME_SAME, "Same as picture" } }
+  for _, a in ipairs(ns.PORTRAIT_ANIMS) do homeAnimItems[#homeAnimItems + 1] = a end
+  local homeAnimLabel = ui.text(p, "GameFontHighlight", "Home animation")
+  homeAnimLabel:SetPoint("TOPLEFT", homeStandard, "BOTTOMLEFT", 4, -30)
+  local homeAnim = ui.dropdown(p, homeAnimItems, ns.homeAnimChoice, function(id) ns.setHomeAnimChoice(id) end, 130)
+  homeAnim:SetPoint("LEFT", homeAnimLabel, "RIGHT", 10, 0)
   -- Round: one now, under the style (the only thing it has).
   local roundNow = ui.button(p, "Take a new picture now", 170, function() ns.takePortraitNow() end)
   roundNow:SetPoint("TOPLEFT", styleLabel, "BOTTOMLEFT", 0, -16)
-  for _, w in ipairs({ everyLabel, everyRow, shared, homeStandard }) do framing[#framing + 1] = w end
+  for _, w in ipairs({ everyLabel, everyRow, shared, homeStandard, homeAnimLabel, homeAnim }) do framing[#framing + 1] = w end
 
   ui.onRefresh(p, function()
     local style = ns.portraitStyle()
     local clear = style == "clear" or style == "clearhd"
     for _, w in ipairs(framing) do w:SetShown(clear) end
+    homeAnimLabel:SetShown(clear and not ns.portraitHomeStandard())
+    homeAnim:SetShown(clear and not ns.portraitHomeStandard())
     local whole = ns.portraitWholeBody()
     slider:SetShown(clear and not whole) -- the box sizes a whole-body picture
     local size = whole and WHOLE_PREVIEW or ZOOM_PREVIEW
