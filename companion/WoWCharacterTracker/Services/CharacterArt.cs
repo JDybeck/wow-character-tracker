@@ -2,6 +2,7 @@ using System.Windows;
 using System.Collections.Concurrent;
 using System.Windows.Media;
 using System.Windows.Media.Imaging;
+using WoWCharacterTracker.Services.LiveChannel;
 
 namespace WoWCharacterTracker.Services;
 
@@ -75,7 +76,7 @@ static class CharacterArt
             if (SeeThroughFiles.TryGetValue(path, out var known) && known.Stamp == stamp) return (known.SeeThrough, known.Trim);
             var png = File.ReadAllBytes(path);
             var seeThrough = IsSeeThrough(png) == true;
-            var trim = seeThrough ? DrawnBounds(png) : Whole;
+            var trim = seeThrough ? Framed : Whole;
             SeeThroughFiles[path] = (stamp, seeThrough, trim);
             return (seeThrough, trim);
         }
@@ -83,6 +84,13 @@ static class CharacterArt
     }
 
     static readonly Rect Whole = new(0, 0, 1, 1);
+
+    // The square the player framed in game, inside the clear room GridDecoder leaves around it: a
+    // see-through picture is shown as that square, as the addon's preview shows it, not cut down
+    // to the character (a whole body came out as a thin strip at the spot's side).
+    internal static readonly Rect Framed = new(
+        GridDecoder.FrameRoom / 2 / (1 + GridDecoder.FrameRoom), GridDecoder.FrameRoom / 2 / (1 + GridDecoder.FrameRoom),
+        1 / (1 + GridDecoder.FrameRoom), 1 / (1 + GridDecoder.FrameRoom));
 
     // Where a see-through picture's character is drawn, as a share of the picture (for an ImageBrush's
     // Viewbox): the clear room GridDecoder.Frame leaves around it is cut off, so the character fills

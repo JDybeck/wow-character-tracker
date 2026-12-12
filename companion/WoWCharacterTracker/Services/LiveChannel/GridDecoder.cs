@@ -267,7 +267,8 @@ static class GridDecoder
     // high and off to one side, so the circle would cut off hair and ears. On a bigger see-through
     // square (FrameRoom more), it's centered across on what's drawn and moved down so the top of it
     // sits FrameTop from the top; the bottom (shoulders) may still run off, as on a bust.
-    const double FrameRoom = 0.3, FrameTop = 0.12;
+    internal const double FrameRoom = 0.3;
+    const double FrameTop = 0.12;
     internal static (byte[] Pixels, int Size) Frame(byte[] px, int size)
     {
         // Where it's drawn, soft edges too: rows and columns with a fair few pixels, so the odd stray one (a
