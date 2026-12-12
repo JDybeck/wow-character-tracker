@@ -60,6 +60,9 @@ record Entry
     // "round", "clear", "clearhd", or "none"/"ask" for no picture); "" from an older addon, which always had one.
     public string Picture { get; init; } = "";
     public bool CarriesPicture => Picture is "" or "round" or "clear" or "clearhd";
+    // Whole body (the addon's Settings > Picture): the light box the picture is cut from, "x,y,s" in
+    // thousandths of the drawn square. Empty for a close-up.
+    public string Crop { get; init; } = "";
     public string OpponentInfo { get; init; } = ""; // duel / makgora: "level~CLASSFILE~Class~Race" (from 0.16.0)
 
     // "level 21 Human Warrior", or "" when the addon couldn't see the opponent.
@@ -190,6 +193,7 @@ record Entry
             Lost = s("lost") is "true" or "1",
             Pvp = s("pvp") is "true" or "1",
             Picture = s("picture"),
+            Crop = s("crop"),
             OpponentInfo = s("opponentInfo"),
             Rating = (int)n("rating"),
             Step = (int)n("step"),

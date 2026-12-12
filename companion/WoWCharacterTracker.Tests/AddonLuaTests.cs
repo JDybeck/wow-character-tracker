@@ -1132,8 +1132,9 @@ public class AddonLuaTests
             models, portraitTex, frames, shotAlpha = {}, 0, {}, nil
             local function any() return setmetatable({}, { __index = function() return function() return any() end end }) end
             CreateFrame = function(kind, _, parent)
-              local f = { shown = false, alpha = 1 }
-              if kind == 'PlayerModel' then table.insert(models, f) clearBox = parent end
+              local f = { shown = false, alpha = 1, owner = parent }
+              -- Each model sits in a clipping square of its own, on the box.
+              if kind == 'PlayerModel' then table.insert(models, f) clearBox = rawget(parent, 'owner') or parent end
               if kind == 'Frame' and parent == nil then table.insert(frames, f) end
               return setmetatable(f, { __index = function(_, k)
                 if k == 'SetScript' then return function(self, name, fn) if name == 'OnUpdate' then scripts.OnUpdate = fn else rawset(self, name, fn) end end end
@@ -1435,19 +1436,132 @@ public class AddonLuaTests
         Assert.Equal(2, said.Count);
     }
 
-    // A gnome: the portrait camera ended up inside the model (its hat, or its head), so it stays
-    // further back. Other races get the game's portrait zoom.
+    // A gnome: the portrait camera ended up inside the model (its hat, or its head), so by default
+    // it stays further back. Other races get the game's portrait zoom.
     [Theory]
-    [InlineData("Gnome", 0.75)]
-    [InlineData("Mechagnome", 0.75)]
+    [InlineData("Gnome", 0.8)]
+    [InlineData("Mechagnome", 0.8)]
     [InlineData("Human", 1.0)]
     public void A_gnome_is_pictured_from_further_back(string race, double zoom)
     {
         var (script, ns) = LiveScript();
-        script.DoString($"function UnitRace() return '{race}', '{race}' end " +
+        script.DoString($"function UnitRace() return '{race}', '{race}' end function UnitGUID() return 'Player-1-ABC' end " +
             "m = { SetPortraitZoom = function(self, z) self.zoom = z end }");
         script.Call(ns.Get("aimPortrait"), script.Globals.Get("m"));
         Assert.Equal(zoom, script.DoString("return m.zoom").Number, 3);
+    }
+
+    // The How close slider (Settings > Picture): per character, kept between 0 and 1, and the default
+    // isn't saved (a later change of default reaches it).
+    [Fact]
+    public void The_picture_zoom_is_saved_per_character()
+    {
+        var (script, ns) = LiveScript();
+        script.DoString("me = 'Player-1-ABC' function UnitGUID() return me end function UnitRace() return 'Gnome', 'Gnome' end " +
+            "m = { SetPortraitZoom = function(self, z) self.zoom = z end }");
+        double Zoom() => ns.Get("portraitZoom").Function.Call().Number;
+        script.Call(ns.Get("setPortraitZoom"), 0.65);
+        Assert.Equal(0.65, Zoom(), 3);
+        script.Call(ns.Get("aimPortrait"), script.Globals.Get("m"));
+        Assert.Equal(0.65, script.DoString("return m.zoom").Number, 3);
+        script.Call(ns.Get("setPortraitZoom"), -0.3);
+        Assert.Equal(0.0, Zoom(), 3); // 0 is the whole body
+        script.DoString("me = 'Player-1-DEF' function UnitRace() return 'Human', 'Human' end");
+        Assert.Equal(1.0, Zoom(), 3); // another character: its own
+        script.Call(ns.Get("setPortraitZoom"), 1.0);
+        Assert.True(script.DoString("return WoWCharacterTrackerDB.portraitZoom['Player-1-DEF'] == nil").Boolean);
+        script.DoString("me = 'Player-1-ABC' function UnitRace() return 'Gnome', 'Gnome' end");
+        script.Call(ns.Get("setPortraitZoom"), DynValue.Nil);
+        Assert.Equal(0.8, Zoom(), 3); // back to the default
+    }
+
+    // The Pose slider: which frame of the standing animation the picture holds, per character.
+    [Fact]
+    public void The_picture_pose_picks_the_frozen_frame()
+    {
+        var (script, ns) = LiveScript();
+        script.DoString("function UnitGUID() return 'Player-1-ABC' end " +
+            "m = { FreezeAnimation = function(self, a, v, f) self.frame = f end }");
+        script.Call(ns.Get("posePortrait"), script.Globals.Get("m"));
+        Assert.Equal(0, script.DoString("return m.frame").Number);
+        script.Call(ns.Get("setPortraitPose"), 50);
+        script.Call(ns.Get("posePortrait"), script.Globals.Get("m"));
+        Assert.Equal(1500, script.DoString("return m.frame").Number);
+        script.Call(ns.Get("setPortraitPose"), DynValue.Nil);
+        Assert.True(script.DoString("return WoWCharacterTrackerDB.portraitPose['Player-1-ABC'] == nil").Boolean);
+        // The Animation list: which one the pose is a moment of; an unknown id stays Stand.
+        script.DoString("m = { FreezeAnimation = function(self, a, v, f) self.anim = a end }");
+        script.Call(ns.Get("setPortraitAnim"), 67);
+        script.Call(ns.Get("posePortrait"), script.Globals.Get("m"));
+        Assert.Equal(67, script.DoString("return m.anim").Number);
+        script.Call(ns.Get("setPortraitAnim"), 9999);
+        script.Call(ns.Get("posePortrait"), script.Globals.Get("m"));
+        Assert.Equal(0, script.DoString("return m.anim").Number);
+    }
+
+    // The Turn slider: which way the character faces, 50 straight at you (not saved), per character.
+    [Fact]
+    public void The_picture_turn_sets_the_rotation()
+    {
+        var (script, ns) = LiveScript();
+        script.DoString("function UnitGUID() return 'Player-1-ABC' end " +
+            "m = { SetRotation = function(self, r) self.r = r end }");
+        script.Call(ns.Get("turnPortrait"), script.Globals.Get("m"));
+        Assert.Equal(0, script.DoString("return m.r").Number, 3);
+        script.Call(ns.Get("setPortraitTurn"), 100);
+        script.Call(ns.Get("turnPortrait"), script.Globals.Get("m"));
+        Assert.Equal(Math.PI, script.DoString("return m.r").Number, 3); // all the way round to its back
+        script.Call(ns.Get("setPortraitTurn"), 50);
+        Assert.True(script.DoString("return WoWCharacterTrackerDB.portraitTurn['Player-1-ABC'] == nil").Boolean);
+    }
+
+    // Close-up: the view is a square of the whole-body render, kept on it, saved per character.
+    [Fact]
+    public void A_close_up_view_stays_on_the_render()
+    {
+        var (script, ns) = LiveScript();
+        script.DoString("function UnitGUID() return 'Player-1-ABC' end");
+        script.Call(ns.Get("setPortraitView"), 0.9, -0.2, 0.3);
+        var view = script.Call(ns.Get("portraitView")).Tuple;
+        Assert.Equal(0.7, view[0].Number, 3); // kept on the render
+        Assert.Equal(0, view[1].Number, 3);
+        Assert.Equal(0.3, view[2].Number, 3);
+        script.Call(ns.Get("setPortraitView"), 0.1, 0.1, 0.01);
+        Assert.Equal(0.1, script.Call(ns.Get("portraitView")).Tuple[2].Number, 3); // VIEW_MIN at most
+        script.Call(ns.Get("setPortraitView"), DynValue.Nil);
+        Assert.True(script.DoString("return WoWCharacterTrackerDB.portraitView['Player-1-ABC'] == nil").Boolean);
+    }
+
+    // Whole body: the light box goes with the check-in as "x,y,s" in thousandths, kept inside the
+    // square; a close-up sends none.
+    [Fact]
+    public void A_whole_body_picture_sends_its_light_box()
+    {
+        var (script, ns) = LiveScript();
+        script.DoString("function UnitGUID() return 'Player-1-ABC' end m = { SetPortraitZoom = function(self, z) self.zoom = z end, SetRotation = function() end }");
+        Assert.True(ns.Get("portraitCropText").Function.Call().IsNil());
+        script.Call(ns.Get("setPortraitWholeBody"), true);
+        script.Call(ns.Get("setPortraitCrop"), 0.9, 0.1, 0.4);
+        Assert.Equal("600,100,400", ns.Get("portraitCropText").Function.Call().String);
+        script.Call(ns.Get("framePortrait"), script.Globals.Get("m"));
+        Assert.Equal(0, script.DoString("return m.zoom").Number);
+        script.Call(ns.Get("framePortrait"), script.Globals.Get("m"), true, true); // the Home card: close-up
+        Assert.Equal(1, script.DoString("return m.zoom").Number);
+    }
+
+    // Weapons follow the animation (out for Combat) until Sheathed / Unsheathed is picked.
+    [Fact]
+    public void Weapons_follow_the_animation_until_picked()
+    {
+        var (script, ns) = LiveScript();
+        script.DoString("function UnitGUID() return 'Player-1-ABC' end");
+        Assert.True(ns.Get("portraitSheathed").Function.Call().Boolean);
+        script.Call(ns.Get("setPortraitAnim"), 26);
+        Assert.False(ns.Get("portraitSheathed").Function.Call().Boolean);
+        script.Call(ns.Get("setPortraitSheathed"), true);
+        Assert.True(ns.Get("portraitSheathed").Function.Call().Boolean);
+        script.Call(ns.Get("setPortraitSheathed"), DynValue.Nil);
+        Assert.False(ns.Get("portraitSheathed").Function.Call().Boolean);
     }
 
     // "Same for all characters": one interval for every character, starting from this one's.

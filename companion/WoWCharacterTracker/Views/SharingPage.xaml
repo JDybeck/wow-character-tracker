@@ -425,7 +425,8 @@
               <TextBlock Style="{StaticResource OptionTitle}" Text="Hide the whole interface in screenshots (like Alt+Z)"/>
             </CheckBox>
             <StackPanel Orientation="Horizontal" Margin="0,10,0,0" Visibility="{Binding HasInGamePortraits, Converter={StaticResource Visible}}">
-              <TextBlock Text="Your picture" Foreground="{StaticResource TextSoft}" FontSize="{StaticResource FontBody}" VerticalAlignment="Center" Width="96"/>
+              <TextBlock Text="Your picture" Foreground="{StaticResource TextSoft}" FontSize="{StaticResource FontBody}" VerticalAlignment="Center" Width="96"
+                         ToolTip="Shown in the app, in the addon and on your Discord posts"/>
               <RadioButton Style="{StaticResource DetailTab}" Content="Round" IsChecked="{Binding PortraitRound}" Margin="0,0,6,0" GroupName="PortraitStyle"
                            ToolTip="The game's round portrait, from a screenshot at login (a small one shows at the top of the screen for one frame)"/>
               <RadioButton Style="{StaticResource DetailTab}" Content="No background, small" IsChecked="{Binding PortraitClear}" Margin="0,0,6,0" GroupName="PortraitStyle"

@@ -152,11 +152,11 @@ static class GridDecoder
     // the game world behind it comes along. Returns it as a PNG, or null when the spot is empty (an
     // older addon, or the portrait didn't draw).
     const int PortraitX = 160 * 2 + 4 + 230 + 4, PortraitSize = 64;
-    public static byte[]? CropPortrait(BitmapSource frame, double cellSize, string corner = "TOPLEFT")
+    public static byte[]? CropPortrait(BitmapSource frame, double cellSize, string corner = "TOPLEFT", string crop = "")
     {
         try
         {
-            if (ClearPortrait(frame, cellSize / 2, corner) is { } clear) return clear;
+            if (ClearPortrait(frame, cellSize / 2, corner, crop) is { } clear) return clear;
             if (PortraitSpot(frame, cellSize / 2, corner) is not { } r) return null;
             var size = r.Width;
             var px = new byte[size * size * 4];
@@ -182,18 +182,21 @@ static class GridDecoder
     // model, on black above and on white below, inside a magenta box ClearPad wide around and between
     // them, halfway down the screen's edge on the grid's side. The two pictures give the character
     // alone (Lift), with a see-through background. Null when there's no such box.
-    // Drawn at 128 ("clear") or 192 ("clearhd"): whichever box is there.
-    static readonly int[] ClearSizes = [128, 192];
+    // Drawn at 128 ("clear") or 192 ("clearhd"), or for a whole-body picture 192 or 288: whichever
+    // box is there.
+    static readonly int[] ClearSizes = [288, 192, 128]; // biggest first, see ClearPortrait
     const int ClearPad = 4;
     internal const double MinDrawn = 0.03; // a real character is 25-50%, the barbershop sliver 0.1%
-    static byte[]? ClearPortrait(BitmapSource frame, double scale, string corner)
+    static byte[]? ClearPortrait(BitmapSource frame, double scale, string corner, string crop = "")
     {
+        // Biggest first: a smaller size's search strip sees only part of a bigger box, while a bigger
+        // size's shape check never takes a smaller box.
         foreach (var clearSize in ClearSizes)
-            if (FindClearBox(frame, scale, corner, clearSize) is { } box) return LiftBox(frame, box, clearSize);
+            if (FindClearBox(frame, scale, corner, clearSize) is { } box) return LiftBox(frame, box, clearSize, crop);
         return null;
     }
 
-    static byte[]? LiftBox(BitmapSource frame, System.Windows.Int32Rect box, int clearSize)
+    static byte[]? LiftBox(BitmapSource frame, System.Windows.Int32Rect box, int clearSize, string crop = "")
     {
         var s = box.Width / (double)(clearSize + 2 * ClearPad);
         int size = (int)Math.Round(clearSize * s), pad = (int)Math.Round(ClearPad * s), second = (int)Math.Round((2 * ClearPad + clearSize) * s);
@@ -206,7 +209,7 @@ static class GridDecoder
         if (Enumerable.Range(0, size * size).Count(i => px[i * 4 + 3] > 128) < size * size * MinDrawn) return null;
         // A camera inside the model (seen on a gnome) draws a flat slab of hat or shoulder: no picture either.
         if (IsSlab(px, size)) return null;
-        var (framed, n) = Frame(px, size);
+        var (framed, n) = ParseCrop(crop) is { } c ? Cut(px, size, c) : Frame(px, size);
         var png = new PngBitmapEncoder();
         png.Frames.Add(BitmapFrame.Create(BitmapSource.Create(n, n, 96, 96, PixelFormats.Bgra32, null, framed, n * 4)));
         using var outMs = new MemoryStream();
@@ -230,6 +233,34 @@ static class GridDecoder
         if (left < 0 || top < 0) return false;
         int w = right - left + 1, h = bottom - top + 1;
         return h < size * 0.4 && w >= 2 * h;
+    }
+
+    // The light box of a whole-body picture: x, y and side as shares of the square, or null.
+    internal static (double X, double Y, double S)? ParseCrop(string crop)
+    {
+        var parts = crop.Split(',');
+        if (parts.Length != 3) return null;
+        var v = new double[3];
+        for (var i = 0; i < 3; i++)
+            if (!int.TryParse(parts[i], System.Globalization.NumberStyles.Integer, System.Globalization.CultureInfo.InvariantCulture, out var t)) return null;
+            else v[i] = t / 1000.0;
+        if (v[2] < 0.05 || v[2] > 1) return null;
+        return (Math.Clamp(v[0], 0, 1 - v[2]), Math.Clamp(v[1], 0, 1 - v[2]), v[2]);
+    }
+
+    // The light box cut out as the player placed it, centered on a square with FrameRoom more clear
+    // room around it, like Frame's: a box cutting through the head still has a clear top band, so
+    // it's told apart from a round portrait (CharacterArt.IsSeeThrough).
+    internal static (byte[] Pixels, int Size) Cut(byte[] px, int size, (double X, double Y, double S) c)
+    {
+        int side = Math.Max(1, (int)Math.Round(c.S * size)), x0 = (int)Math.Round(c.X * size), y0 = (int)Math.Round(c.Y * size);
+        side = Math.Min(side, Math.Min(size - x0, size - y0));
+        var n = (int)Math.Round(side * (1 + FrameRoom));
+        int off = (n - side) / 2;
+        var outPx = new byte[n * n * 4];
+        for (var y = 0; y < side; y++)
+            Array.Copy(px, ((y0 + y) * size + x0) * 4, outPx, ((off + y) * n + off) * 4, side * 4);
+        return (outPx, n);
     }
 
     // The see-through character framed for a round picture: the game's portrait zoom puts the head
