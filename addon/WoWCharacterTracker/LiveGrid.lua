@@ -589,8 +589,16 @@ ns.processShots = function()
     -- can say so before it has drawn, and the shot then has an empty box: CLEAR_SETTLE more first.
     local waited, settled = 0, 0
     local function shoot()
+      if clear and ns.canClip() and not item.clipShown then
+        -- A clipped model isn't drawn on the frame it comes on the screen (seen: empty squares in
+        -- the shot), so the box goes up one frame early and the shot is taken on the next.
+        item.clipShown = true
+        showClear()
+        onNextFrame(shoot)
+        return
+      end
       grid:SetAlpha(1)
-      if clear then showClear() end
+      if clear and not item.clipShown then showClear() end
       takeShot(item)
     end
     local function ready(elapsed)
