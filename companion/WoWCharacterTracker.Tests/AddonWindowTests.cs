@@ -1035,6 +1035,9 @@ public class AddonWindowTests
         c.Lua("ns.showSettingsView('picture')");
         foreach (var label in new[] { "Style", "How close", "Animation", "Pose", "Turn", "New picture" })
             Assert.True(Bool(c, $"shownText('{label}') ~= nil"), label);
+        // The Animation list uses the addon's arrow texture, never a text arrow.
+        Assert.True(Bool(c, "find('Stand') ~= nil"));
+        Assert.True(Bool(c, "(function() for _, f in ipairs(frames) do if type(f.text) == 'string' and (f.text:find(' v$') or f.text:find('%^$')) then return false end end return true end)()"));
         foreach (var button in new[] { "Default", "Take a new picture now" })
             Assert.True(Bool(c, $"find('{button}') ~= nil and onScreen(find('{button}'))"), button);
         Assert.True(Bool(c, "shownText('Keep all history') == nil"));

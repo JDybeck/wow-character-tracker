@@ -129,6 +129,7 @@ end
 -- character faces (per character), beside a preview of what a No background picture takes, held
 -- still like the picture; how often a new one is taken, and one now. Returns the lowest control.
 local ZOOM_PREVIEW = 168 -- as tall as the three sliders and the buttons beside it
+local WHOLE_PREVIEW = 300 -- a whole character, big enough to place the light box on
 
 local function aimed(model)
   pcall(function()
@@ -152,7 +153,7 @@ function ns.buildPictureSettings(p)
 
   -- The preview, and beside it How close, Pose and Turn.
   local zoomTitle = ui.heading(p, "Framing", styleLabel, -(ui.SECTION_GAP - 4))
-  local zoomHint = ui.hint(p, "For No background pictures, saved for this character. Close-up: drag the preview to move your character, scroll to zoom. Whole body: drag the box, scroll to size it.", zoomTitle)
+  local zoomHint = ui.hint(p, "For No background pictures, saved for this character. Close-up: drag the preview to move your character, scroll to zoom. Whole body: drag the box, scroll to size it. Right-drag to turn.", zoomTitle)
   local spot = CreateFrame("Frame", nil, p)
   spot:SetSize(ZOOM_PREVIEW, ZOOM_PREVIEW)
   local fromRow -- Close-up or Whole body, set up once the preview is (it redraws it)
@@ -164,11 +165,14 @@ function ns.buildPictureSettings(p)
     model:SetPoint("BOTTOMRIGHT", -1, 1)
     -- Loaded only while it's on screen: the window closed (or another view) unloads it.
     spot:SetScript("OnShow", function() aimed(model) end)
-    spot:SetScript("OnHide", function() pcall(model.ClearModel, model) end)
+    spot:SetScript("OnHide", function(self)
+      self.dragFrom, self.turnFrom = nil, nil
+      pcall(model.ClearModel, model)
+    end)
   else
     model = nil
   end
-  local slider -- How close, below; the mouse wheel moves it too
+  local slider, turn -- How close and Turn, below; the mouse wheel and right-drag move them too
   slider = ui.slider(p, "How close",
     function() return math.floor(ns.portraitZoom() * 100 + 0.5) end,
     function(v)
@@ -184,8 +188,7 @@ function ns.buildPictureSettings(p)
     local whole = ns.portraitWholeBody()
     over:SetShown(whole)
     if not whole then return end
-    local w = over:GetWidth()
-    if not w or w <= 0 then w = ZOOM_PREVIEW - 2 end
+    local w = (spot:GetWidth() or WHOLE_PREVIEW) - 2
     local x, y, size = ns.portraitCrop()
     lb:ClearAllPoints()
     lb:SetPoint("TOPLEFT", over, "TOPLEFT", x * w, -y * w)
@@ -228,9 +231,13 @@ function ns.buildPictureSettings(p)
       end
     end)
     spot:SetScript("OnMouseDown", function(self, button)
-      if button ~= "LeftButton" then return end
       local scale = self:GetEffectiveScale()
       local x, y = GetCursorPosition()
+      if button == "RightButton" then -- turns the character: a drag across the preview, all the way
+        self.turnFrom = { x / scale, ns.portraitTurn() }
+        return
+      end
+      if button ~= "LeftButton" then return end
       local a1, a2
       if ns.portraitWholeBody() then
         a1, a2 = ns.portraitCrop()
@@ -239,16 +246,22 @@ function ns.buildPictureSettings(p)
       end
       self.dragFrom = { x / scale, y / scale, a1, a2 }
     end)
-    spot:SetScript("OnMouseUp", function(self) self.dragFrom = nil end)
+    spot:SetScript("OnMouseUp", function(self, button)
+      if button == "RightButton" then self.turnFrom = nil else self.dragFrom = nil end
+    end)
     spot:SetScript("OnUpdate", function(self)
-      local from = self.dragFrom
-      if not from then return end
       local scale = self:GetEffectiveScale()
       local x, y = GetCursorPosition()
+      local turning = self.turnFrom
+      if turning then
+        turn:SetValue(math.floor(turning[2] + (x / scale - turning[1]) * 100 / self:GetWidth() + 0.5))
+      end
+      local from = self.dragFrom
+      if not from then return end
       local dx, dy = x / scale - from[1], y / scale - from[2]
       if ns.portraitWholeBody() then
         local _, _, size = ns.portraitCrop()
-        local w = over:GetWidth()
+        local w = spot:GetWidth() - 2
         ns.setPortraitCrop(from[3] + dx / w, from[4] - dy / w, size)
         placeBox()
       else
@@ -280,10 +293,10 @@ function ns.buildPictureSettings(p)
     function(v)
       ns.setPortraitPose(v)
       if model then pcall(ns.posePortrait, model) end
-    end)
+    end, nil, nil, 1) -- every 1%, so it scrubs smoothly
   pose:SetPoint("TOPLEFT", slider, "BOTTOMLEFT", 0, -30)
   -- Turn: which way the character faces, straight at you in the middle.
-  local turn = ui.slider(p, "Turn",
+  turn = ui.slider(p, "Turn",
     function() return ns.portraitTurn() end,
     function(v)
       ns.setPortraitTurn(v)
@@ -291,7 +304,7 @@ function ns.buildPictureSettings(p)
     end, nil, function(v)
       if v == 50 then return "Straight" end
       return v < 50 and "Left" or "Right"
-    end)
+    end, 1)
   turn:SetPoint("TOPLEFT", pose, "BOTTOMLEFT", 0, -30)
   local reset = ui.button(p, "Default", 80, function()
     ns.setPortraitZoom(nil)
@@ -333,7 +346,13 @@ function ns.buildPictureSettings(p)
     local style = ns.portraitStyle()
     local clear = style == "clear" or style == "clearhd"
     for _, w in ipairs(framing) do w:SetShown(clear) end
-    slider:SetShown(clear and not ns.portraitWholeBody()) -- the box sizes a whole-body picture
+    local whole = ns.portraitWholeBody()
+    slider:SetShown(clear and not whole) -- the box sizes a whole-body picture
+    local size = whole and WHOLE_PREVIEW or ZOOM_PREVIEW
+    if spot:GetWidth() ~= size then
+      spot:SetSize(size, size)
+      if C_Timer then C_Timer.After(0, function() ui.fitHeight(p:GetParent() or p) end) end
+    end
     placeBox()
     roundNow:SetShown(style == "round")
   end)
