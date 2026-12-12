@@ -1521,10 +1521,10 @@ public class AddonLuaTests
     {
         var (script, ns) = LiveScript();
         script.DoString("function UnitGUID() return 'Player-1-ABC' end");
-        script.Call(ns.Get("setPortraitView"), 0.9, -0.2, 0.3);
+        script.Call(ns.Get("setPortraitView"), 1.5, -0.2, 0.3);
         var view = script.Call(ns.Get("portraitView")).Tuple;
-        Assert.Equal(0.7, view[0].Number, 3); // kept on the render
-        Assert.Equal(0, view[1].Number, 3);
+        Assert.Equal(1, view[0].Number, 3); // kept near the render: 0.3 past its edge at most
+        Assert.Equal(-0.2, view[1].Number, 3);
         Assert.Equal(0.3, view[2].Number, 3);
         script.Call(ns.Get("setPortraitView"), 0.1, 0.1, 0.01);
         Assert.Equal(0.1, script.Call(ns.Get("portraitView")).Tuple[2].Number, 3); // VIEW_MIN at most

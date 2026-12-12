@@ -1016,6 +1016,9 @@ public class AddonWindowTests
             ns.VIEW_MIN = 0.1
             ns.portraitView = function() return 0.34, 0.01, 0.32 end
             ns.setPortraitView = function() end
+            ns.portraitTilt = function() return 50 end
+            ns.setPortraitTilt = function() end
+            ns.tiltPortrait = function() end
             ns.framePortrait = function() end
             ns.portraitSheathed = function() return true end
             ns.setPortraitSheathed = function() end

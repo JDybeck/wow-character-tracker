@@ -153,7 +153,7 @@ function ns.buildPictureSettings(p)
 
   -- The preview, and beside it How close, Pose and Turn.
   local zoomTitle = ui.heading(p, "Framing", styleLabel, -(ui.SECTION_GAP - 4))
-  local zoomHint = ui.hint(p, "For No background pictures, saved for this character. Close-up: drag to move, scroll to zoom in where the mouse is. Whole body: drag the box to move it, drag its corner or scroll on it to size it, scroll beside it to look closer and drag beside it to look around. Right-drag to turn.", zoomTitle)
+  local zoomHint = ui.hint(p, "For No background pictures, saved for this character. Close-up: drag to move, scroll to zoom in where the mouse is. Whole body: drag the box to move it, drag its corner or scroll on it to size it, scroll beside it to look closer and drag beside it to look around. Right-drag to turn and tilt.", zoomTitle)
   local spot = CreateFrame("Frame", nil, p)
   spot:SetSize(ZOOM_PREVIEW, ZOOM_PREVIEW)
   local fromRow -- Close-up or Whole body, set up once the preview is (it redraws it)
@@ -189,7 +189,7 @@ function ns.buildPictureSettings(p)
   else
     model = nil
   end
-  local slider, turn -- How close and Turn, below; the mouse wheel and right-drag move them too
+  local slider, turn, tilt -- How close, Turn and Tilt, below; the mouse wheel and right-drag move them too
   -- How close: with clipping, the close-up view's size (0 the whole render, 100 the closest), kept
   -- around its middle; without, the portrait camera's zoom.
   local clips = spot.SetClipsChildren ~= nil
@@ -324,7 +324,7 @@ function ns.buildPictureSettings(p)
       local scale = self:GetEffectiveScale()
       local x, y = GetCursorPosition()
       if button == "RightButton" then -- turns the character: a drag across the preview, all the way
-        self.turnFrom = { x / scale, ns.portraitTurn() }
+        self.turnFrom = { x / scale, ns.portraitTurn(), y / scale, ns.portraitTilt() }
         return
       end
       if button ~= "LeftButton" then return end
@@ -353,6 +353,9 @@ function ns.buildPictureSettings(p)
       if turning then
         -- Round and round: past the back it comes in from the other side.
         turn:SetValue(math.floor(turning[2] + (x / scale - turning[1]) * 100 / self:GetWidth() + 0.5) % 100)
+        if tilt then -- and up or down: the camera's angle
+          tilt:SetValue(math.max(0, math.min(100, math.floor(turning[4] + (y / scale - turning[3]) * 100 / self:GetHeight() + 0.5))))
+        end
       end
       local from = self.dragFrom
       if not from then return end
@@ -434,10 +437,25 @@ function ns.buildPictureSettings(p)
       return math.abs(deg) .. "\194\176 " .. (deg < 0 and "left" or "right")
     end, 1)
   turn:SetPoint("TOPLEFT", pose, "BOTTOMLEFT", 0, -30)
+  -- Tilt: the camera's angle up or down, where the game can (Model:SetPitch).
+  if model and model.SetPitch then
+    tilt = ui.slider(p, "Tilt",
+      function() return ns.portraitTilt() end,
+      function(v)
+        ns.setPortraitTilt(v)
+        pcall(ns.tiltPortrait, model)
+      end, nil, function(v)
+        local deg = math.floor((v - 50) * 0.6 + 0.5)
+        if deg == 0 then return "Level" end
+        return math.abs(deg) .. "\194\176 " .. (deg < 0 and "down" or "up")
+      end, 1)
+    tilt:SetPoint("TOPLEFT", turn, "BOTTOMLEFT", 0, -30)
+  end
   local reset = ui.button(p, "Default", 80, function()
     ns.setPortraitZoom(nil)
     ns.setPortraitPose(nil)
     ns.setPortraitTurn(nil)
+    ns.setPortraitTilt(nil)
     ns.setPortraitAnim(nil)
     ns.setPortraitSheathed(nil)
     if weapons then weapons.draw() end
@@ -448,16 +466,15 @@ function ns.buildPictureSettings(p)
     placeBox()
     anim.draw()
     if model then pcall(ns.posePortrait, model) end
-    slider:SetValue(math.floor(ns.portraitZoom() * 100 + 0.5))
-    pose:SetValue(0)
-    turn:SetValue(50)
+    ui.refresh(p) -- the sliders show the defaults
   end)
-  reset:SetPoint("TOPLEFT", turn, "BOTTOMLEFT", 0, -14)
+  reset:SetPoint("TOPLEFT", tilt or turn, "BOTTOMLEFT", 0, -14)
   -- One now, whatever the interval (also /wct picture), to see the new framing in the app.
   local now = ui.button(p, "Take a new picture now", 170, function() ns.takePortraitNow() end)
   now:SetPoint("LEFT", reset, "RIGHT", 10, 0)
   local framing = { zoomTitle, zoomHint, fromRow, spot, slider, animLabel, anim, pose, turn, reset, now }
   if weapons then framing[#framing + 1] = weapons end
+  if tilt then framing[#framing + 1] = tilt end
 
   -- How often the No background picture is taken again at login (per character, or one for all).
   -- Round pictures go every login, so it's for the No background styles too.

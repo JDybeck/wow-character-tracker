@@ -983,6 +983,20 @@ function ns.turnPortrait(m)
   m:SetRotation((ns.portraitTurn() - 50) / 50 * TURN_MAX)
 end
 
+-- The camera's angle up or down at the character: 0-100 across TILT_MAX either way, 50 level (the
+-- Tilt slider), per character. Only where the model can (Model:SetPitch); Home stays level.
+local TILT_MAX = math.rad(30)
+function ns.portraitTilt() return clamp(tonumber(charGet("portraitTilt")) or 50, 0, 100) end
+
+function ns.setPortraitTilt(v)
+  v = v and clamp(v, 0, 100) or 50
+  charSet("portraitTilt", v ~= 50 and v or nil)
+end
+
+function ns.tiltPortrait(m, closeUp)
+  if m.SetPitch then m:SetPitch(closeUp and 0 or (ns.portraitTilt() - 50) / 50 * TILT_MAX) end
+end
+
 -- Which animation the pose is a moment of (the Animation list), per character: Stand until it's
 -- picked. A model without it (a shapeshift form) shows its Stand.
 ns.PORTRAIT_ANIMS = {
@@ -1012,18 +1026,19 @@ function ns.setPortraitWholeBody(on)
 end
 
 -- A square of the whole-body render, as shares of it: x, y from its top left, s its side, kept on
--- the render. Saved per character under key; nil x clears it (back to the default).
-local function readSquare(key, dx, dy, ds, min)
+-- the render, or up to margin past its edges. Saved per character under key; nil x clears it.
+local function readSquare(key, dx, dy, ds, min, margin)
   local c = charGet(key)
   if type(c) ~= "table" then return dx, dy, ds end
-  local size = clamp(tonumber(c.s) or ds, min, 1)
-  return clamp(tonumber(c.x) or 0, 0, 1 - size), clamp(tonumber(c.y) or 0, 0, 1 - size), size
+  local size, m = clamp(tonumber(c.s) or ds, min, 1), margin or 0
+  return clamp(tonumber(c.x) or 0, -m, 1 - size + m), clamp(tonumber(c.y) or 0, -m, 1 - size + m), size
 end
 
-local function writeSquare(key, x, y, size, min)
+local function writeSquare(key, x, y, size, min, margin)
   if not x then charSet(key, nil) return end
+  local m = margin or 0
   size = clamp(size, min, 1)
-  charSet(key, { x = clamp(x, 0, 1 - size), y = clamp(y, 0, 1 - size), s = size })
+  charSet(key, { x = clamp(x, -m, 1 - size + m), y = clamp(y, -m, 1 - size + m), s = size })
 end
 
 -- The light box (Whole body): head and shoulders, about, until it's moved.
@@ -1034,8 +1049,11 @@ function ns.setPortraitCrop(x, y, size) writeSquare("portraitCrop", x, y, size, 
 -- The close-up's view (canClip): the square of the render the preview and the picture show, moved by
 -- a drag and sized by the mouse wheel or How close. The head and shoulders until then.
 ns.VIEW_MIN = 0.1
-function ns.portraitView() return readSquare("portraitView", 0.34, 0.01, 0.32, ns.VIEW_MIN) end
-function ns.setPortraitView(x, y, size) writeSquare("portraitView", x, y, size, ns.VIEW_MIN) end
+-- It may go VIEW_ROOM past the render's edges (the character placed off-center); past the render
+-- there's nothing drawn, so it's clear in the picture.
+local VIEW_ROOM = 0.3
+function ns.portraitView() return readSquare("portraitView", 0.34, 0.01, 0.32, ns.VIEW_MIN, VIEW_ROOM) end
+function ns.setPortraitView(x, y, size) writeSquare("portraitView", x, y, size, ns.VIEW_MIN, VIEW_ROOM) end
 
 -- For the check-in: "x,y,s" in thousandths, or nil for a close-up.
 function ns.portraitCropText()
@@ -1086,9 +1104,16 @@ function ns.framePortrait(m, moving, closeUp)
     return
   end
   -- The picture and its preview: the whole-body render (a square of it is shown), Home: the portrait camera.
-  if not closeUp and (ns.portraitWholeBody() or ns.canClip()) then m:SetPortraitZoom(0) else ns.aimPortrait(m) end
+  if not closeUp and (ns.portraitWholeBody() or ns.canClip()) then
+    m:SetPortraitZoom(0)
+  elseif closeUp then
+    m:SetPortraitZoom(ns.portraitZoomDefault()) -- Home: the game's close-up, as before
+  else
+    ns.aimPortrait(m)
+  end
   if m.SetPosition then m:SetPosition(0, 0, 0) end
   ns.turnPortrait(m)
+  ns.tiltPortrait(m, closeUp)
   if closeUp and m.SetAnimation then m:SetAnimation(homeAnim()) end -- Home plays it, looping
   if not moving then
     if m.SetSheathed then m:SetSheathed(ns.portraitSheathed()) end
