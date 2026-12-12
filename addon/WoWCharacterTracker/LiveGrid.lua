@@ -1112,7 +1112,7 @@ function ns.framePortrait(m, moving, closeUp)
     ns.aimPortrait(m)
   end
   if m.SetPosition then m:SetPosition(0, 0, 0) end
-  ns.turnPortrait(m)
+  if closeUp then m:SetRotation(0) else ns.turnPortrait(m) end -- Home faces you
   ns.tiltPortrait(m, closeUp)
   if closeUp and m.SetAnimation then m:SetAnimation(homeAnim()) end -- Home plays it, looping
   if not moving then

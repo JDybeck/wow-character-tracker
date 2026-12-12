@@ -514,6 +514,15 @@ function ns.buildPictureSettings(p)
     local whole = ns.portraitWholeBody()
     slider:SetShown(clear and not whole) -- the box sizes a whole-body picture
     local size = whole and WHOLE_PREVIEW or ZOOM_PREVIEW
+    -- New picture goes under whichever is lower: the preview (Whole body's big one) or the controls
+    -- beside the small close-up one (they run past it).
+    everyLabel:ClearAllPoints()
+    if whole then
+      everyLabel:SetPoint("TOPLEFT", spot, "BOTTOMLEFT", 0, -22)
+    else
+      everyLabel:SetPoint("TOP", reset, "BOTTOM", 0, -22)
+      everyLabel:SetPoint("LEFT", spot, "LEFT")
+    end
     if spot:GetWidth() ~= size then
       spot:SetSize(size, size)
       if C_Timer then C_Timer.After(0, function() ui.fitHeight(p:GetParent() or p) end) end
