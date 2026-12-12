@@ -160,8 +160,14 @@ function ns.canClip()
   if canClip == nil then canClip = type(UIParent) == "table" and UIParent.SetClipsChildren ~= nil end
   return canClip
 end
+-- Where a model can move its camera in (SetCamDistanceScale) and slide its picture
+-- (SetViewTranslation), the shot points the whole-body render's camera at just the square instead:
+-- the square fills the model at full size, sharp, in the same small box, and nothing is clipped.
+-- (Known: Forever has both.)
+local camShot
 local function clearSize(style)
   if not CLEAR_SIZES[style] then return nil end
+  if camShot() then return CLEAR_SIZES[style] end
   if ns.canClip() or (ns.portraitWholeBody and ns.portraitWholeBody()) then return WHOLE_SIZES[style] end
   return CLEAR_SIZES[style]
 end
@@ -180,8 +186,9 @@ function ns.portraitStyle()
 end
 
 local clearBox, clearModels, clearBacks
+local clearFrame
 
-local function clearFrame()
+function clearFrame()
   if clearBox then return clearBox end
   clearBox = CreateFrame("Frame", nil, nil) -- no parent: stays up with the UI hidden, like the grid
   clearBox:SetFrameStrata("TOOLTIP")
@@ -201,6 +208,7 @@ local function clearFrame()
       pcall(model.SetScript, model, "OnModelLoaded", function(self)
         self.loaded = true
         pcall(ns.framePortrait, self)
+        pcall(aimShot, self)
       end)
       clearModels[i] = model
     end
@@ -209,8 +217,26 @@ local function clearFrame()
   return clearBox
 end
 
+function camShot()
+  if not ns.canClip() then return false end
+  local m = clearFrame() and clearModels[1]
+  return m and m.SetCamDistanceScale ~= nil and m.SetViewTranslation ~= nil or false
+end
+
+-- The camera of a shot model on the square (camShot): in by the square's side, so it fills the
+-- model, and the picture slid so the square's middle is the model's middle. Pixels: the box is at
+-- one unit a pixel (pixelScale).
+local function aimShot(m)
+  if not camShot() then return end
+  local x, y, s = shotSquare()
+  local size = clearBox.size or m:GetWidth()
+  m:SetCamDistanceScale(s)
+  m:SetViewTranslation((0.5 - (x + s / 2)) / s * size, ((y + s / 2) - 0.5) / s * size)
+end
+
 -- The box and the two pictures at size (CLEAR_SIZES).
 local function layoutClear(size)
+  clearBox.size = size
   clearBox:SetSize(size + 2 * CLEAR_PAD, 2 * size + 3 * CLEAR_PAD)
   for i = 1, 2 do
     local y = -(CLEAR_PAD + (i - 1) * (size + CLEAR_PAD))
@@ -257,6 +283,7 @@ local function loadClear(size)
       m:ClearModel()
       m:SetUnit("player")
       ns.framePortrait(m)
+      aimShot(m)
     end)
     if not ok then return false end
   end
@@ -1046,6 +1073,7 @@ function ns.setPortraitView(x, y, size) writeSquare("portraitView", x, y, size, 
 -- close-up without clipping (the portrait camera, centered by the app). A view partly past the
 -- render is moved back onto it: the shot holds just the render.
 function ns.portraitCropText()
+  if camShot() then return "0,0,1000" end -- the shot is the square already (aimShot)
   if not (ns.canClip() or ns.portraitWholeBody()) then return nil end
   local x, y, size = shotSquare()
   size = math.min(1, size)
