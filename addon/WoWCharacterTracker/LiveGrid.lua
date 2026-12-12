@@ -148,12 +148,17 @@ end
 -- picture meanwhile. Without the setting (an older app, a game without in-game portraits) it's
 -- "round", as before.
 local CLEAR_SIZES = { clear = 128, clearhd = 192 }
--- Whole body (Settings > Picture): the picture is cut from the light box over the whole character,
--- so the models are drawn bigger to stay about as sharp.
+-- Whole body (Settings > Picture): the picture is the light box over the whole character. Where a
+-- frame can clip what's in it (canClip), each model is drawn bigger, so just the box fills its square
+-- at full size, like the preview's closer look (same camera, so the same parts). Without clipping,
+-- the whole character is drawn in a bigger square and the app cuts the box out of it (softer).
 local WHOLE_SIZES = { clear = 192, clearhd = 288 }
+local canClip -- set with the box's frames
+local function clipsWhole() return canClip and ns.portraitWholeBody and ns.portraitWholeBody() end
 local function clearSize(style)
   if not CLEAR_SIZES[style] then return nil end
-  return ns.portraitWholeBody and ns.portraitWholeBody() and WHOLE_SIZES[style] or CLEAR_SIZES[style]
+  if clipsWhole() or not (ns.portraitWholeBody and ns.portraitWholeBody()) then return CLEAR_SIZES[style] end
+  return WHOLE_SIZES[style]
 end
 local CLEAR_PAD, CLEAR_WAIT = 4, 4 -- unseen while loading, so a slow load right after the loading screen can take its time
 local CLEAR_SETTLE = 0.5 -- after the models say loaded, before the shot
@@ -164,7 +169,7 @@ function ns.portraitStyle()
   return "round"
 end
 
-local clearBox, clearModels, clearBacks
+local clearBox, clearModels, clearBacks, clearClips
 
 local function clearFrame()
   if clearBox then return clearBox end
@@ -175,12 +180,17 @@ local function clearFrame()
   local backing = clearBox:CreateTexture(nil, "BACKGROUND", nil, -8)
   backing:SetColorTexture(1, 0, 1, 1)
   backing:SetAllPoints()
-  clearModels, clearBacks = {}, {}
+  clearModels, clearBacks, clearClips = {}, {}, {}
   for i, shade in ipairs({ 0, 1 }) do
     local bg = clearBox:CreateTexture(nil, "BACKGROUND", nil, 0)
     bg:SetColorTexture(shade, shade, shade, 1)
     clearBacks[i] = bg
-    local ok, model = pcall(CreateFrame, "PlayerModel", nil, clearBox)
+    -- Each model in a square of its own that cuts it off at the edge (a whole-body box drawn big).
+    local clip = CreateFrame("Frame", nil, clearBox)
+    canClip = clip.SetClipsChildren ~= nil
+    if canClip then clip:SetClipsChildren(true) end
+    clearClips[i] = clip
+    local ok, model = pcall(CreateFrame, "PlayerModel", nil, clip)
     if ok and model then
       -- The framing again once it's loaded: set before, the camera can miss it.
       pcall(model.SetScript, model, "OnModelLoaded", function(self)
@@ -199,10 +209,22 @@ local function layoutClear(size)
   clearBox:SetSize(size + 2 * CLEAR_PAD, 2 * size + 3 * CLEAR_PAD)
   for i = 1, 2 do
     local y = -(CLEAR_PAD + (i - 1) * (size + CLEAR_PAD))
-    for _, part in ipairs({ clearBacks[i], clearModels[i] }) do
+    for _, part in ipairs({ clearBacks[i], clearClips[i] }) do
       part:ClearAllPoints()
       part:SetPoint("TOPLEFT", CLEAR_PAD, y)
       part:SetSize(size, size)
+    end
+    local m = clearModels[i]
+    if m then
+      m:ClearAllPoints()
+      if clipsWhole() then -- the light box on the square: the render size / box, moved to it
+        local x, top, s = ns.portraitCrop()
+        local big = size / s
+        m:SetSize(big, big)
+        m:SetPoint("TOPLEFT", clearClips[i], "TOPLEFT", -x * big, top * big)
+      else
+        m:SetAllPoints(clearClips[i])
+      end
     end
   end
 end
@@ -1001,6 +1023,7 @@ end
 -- For the check-in: "x,y,s" in thousandths, or nil for a close-up.
 function ns.portraitCropText()
   if not ns.portraitWholeBody() then return nil end
+  if clipsWhole() then return "0,0,1000" end -- the shot is the box already (layoutClear)
   local x, y, size = ns.portraitCrop()
   return string.format("%d,%d,%d", math.floor(x * 1000 + 0.5), math.floor(y * 1000 + 0.5), math.floor(size * 1000 + 0.5))
 end
