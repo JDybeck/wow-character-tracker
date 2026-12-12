@@ -1515,23 +1515,6 @@ public class AddonLuaTests
         Assert.True(script.DoString("return WoWCharacterTrackerDB.portraitTurn['Player-1-ABC'] == nil").Boolean);
     }
 
-    // Close-up: the view is a square of the whole-body render, kept on it, saved per character.
-    [Fact]
-    public void A_close_up_view_stays_on_the_render()
-    {
-        var (script, ns) = LiveScript();
-        script.DoString("function UnitGUID() return 'Player-1-ABC' end");
-        script.Call(ns.Get("setPortraitView"), 1.5, -0.2, 0.3);
-        var view = script.Call(ns.Get("portraitView")).Tuple;
-        Assert.Equal(1, view[0].Number, 3); // kept near the render: 0.3 past its edge at most
-        Assert.Equal(-0.2, view[1].Number, 3);
-        Assert.Equal(0.3, view[2].Number, 3);
-        script.Call(ns.Get("setPortraitView"), 0.1, 0.1, 0.01);
-        Assert.Equal(0.1, script.Call(ns.Get("portraitView")).Tuple[2].Number, 3); // VIEW_MIN at most
-        script.Call(ns.Get("setPortraitView"), DynValue.Nil);
-        Assert.True(script.DoString("return WoWCharacterTrackerDB.portraitView['Player-1-ABC'] == nil").Boolean);
-    }
-
     // Whole body: the light box goes with the check-in as "x,y,s" in thousandths, kept inside the
     // square; a close-up sends none.
     [Fact]

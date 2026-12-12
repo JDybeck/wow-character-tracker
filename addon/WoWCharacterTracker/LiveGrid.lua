@@ -148,27 +148,13 @@ end
 -- picture meanwhile. Without the setting (an older app, a game without in-game portraits) it's
 -- "round", as before.
 local CLEAR_SIZES = { clear = 128, clearhd = 192 }
--- Where a frame can clip what's in it (ns.canClip), the picture is a square of the whole-body
--- render: the light box (Whole body) or the close-up's view (ns.portraitView), as in the preview.
--- The shot draws the whole render in a bigger square and the app cuts that square out of it
--- (portraitCropText). Drawing just the square at full size, a model bigger than a clipping frame,
--- gave empty squares in game every time, so the shot doesn't clip. Without clipping: the portrait
--- camera for a close-up, and for Whole body the same cut of the light box.
+-- Whole body: the whole character drawn in a bigger square, and the app cuts the light box out of
+-- it (portraitCropText). A close-up: the game's portrait camera at this character's zoom.
 local WHOLE_SIZES = { clear = 192, clearhd = 288 }
-local canClip
-function ns.canClip()
-  if canClip == nil then canClip = type(UIParent) == "table" and UIParent.SetClipsChildren ~= nil end
-  return canClip
-end
 local function clearSize(style)
   if not CLEAR_SIZES[style] then return nil end
-  if ns.canClip() or (ns.portraitWholeBody and ns.portraitWholeBody()) then return WHOLE_SIZES[style] end
+  if ns.portraitWholeBody and ns.portraitWholeBody() then return WHOLE_SIZES[style] end
   return CLEAR_SIZES[style]
-end
--- The square of the render the picture is (canClip): x, y, side as shares of it.
-local function shotSquare()
-  if ns.portraitWholeBody() then return ns.portraitCrop() end
-  return ns.portraitView()
 end
 local CLEAR_PAD, CLEAR_WAIT = 4, 4 -- unseen while loading, so a slow load right after the loading screen can take its time
 local CLEAR_SETTLE = 0.5 -- after the models say loaded, before the shot
@@ -1013,19 +999,18 @@ function ns.setPortraitWholeBody(on)
 end
 
 -- A square of the whole-body render, as shares of it: x, y from its top left, s its side, kept on
--- the render, or up to margin past its edges. Saved per character under key; nil x clears it.
-local function readSquare(key, dx, dy, ds, min, margin)
+-- the render. Saved per character under key; nil x clears it.
+local function readSquare(key, dx, dy, ds, min)
   local c = charGet(key)
   if type(c) ~= "table" then return dx, dy, ds end
-  local size, m = clamp(tonumber(c.s) or ds, min, 1), margin or 0
-  return clamp(tonumber(c.x) or 0, -m, 1 - size + m), clamp(tonumber(c.y) or 0, -m, 1 - size + m), size
+  local size = clamp(tonumber(c.s) or ds, min, 1)
+  return clamp(tonumber(c.x) or 0, 0, 1 - size), clamp(tonumber(c.y) or 0, 0, 1 - size), size
 end
 
-local function writeSquare(key, x, y, size, min, margin)
+local function writeSquare(key, x, y, size, min)
   if not x then charSet(key, nil) return end
-  local m = margin or 0
   size = clamp(size, min, 1)
-  charSet(key, { x = clamp(x, -m, 1 - size + m), y = clamp(y, -m, 1 - size + m), s = size })
+  charSet(key, { x = clamp(x, 0, 1 - size), y = clamp(y, 0, 1 - size), s = size })
 end
 
 -- The light box (Whole body): head and shoulders, about, until it's moved.
@@ -1033,23 +1018,10 @@ local CROP_MIN = 0.15
 function ns.portraitCrop() return readSquare("portraitCrop", 0.3, 0.02, 0.4, CROP_MIN) end
 function ns.setPortraitCrop(x, y, size) writeSquare("portraitCrop", x, y, size, CROP_MIN) end
 
--- The close-up's view (canClip): the square of the render the preview and the picture show, moved by
--- a drag and sized by the mouse wheel or How close. The head and shoulders until then.
-ns.VIEW_MIN = 0.1
--- It may go VIEW_ROOM past the render's edges (the character placed off-center); past the render
--- there's nothing drawn, so it's clear in the picture.
-local VIEW_ROOM = 0.3
-function ns.portraitView() return readSquare("portraitView", 0.34, 0.01, 0.32, ns.VIEW_MIN, VIEW_ROOM) end
-function ns.setPortraitView(x, y, size) writeSquare("portraitView", x, y, size, ns.VIEW_MIN, VIEW_ROOM) end
-
--- For the check-in: the square of the shot the app cuts out, "x,y,s" in thousandths, or nil for a
--- close-up without clipping (the portrait camera, centered by the app). A view partly past the
--- render is moved back onto it: the shot holds just the render.
+-- For the check-in: "x,y,s" in thousandths, or nil for a close-up.
 function ns.portraitCropText()
-  if not (ns.canClip() or ns.portraitWholeBody()) then return nil end
-  local x, y, size = shotSquare()
-  size = math.min(1, size)
-  x, y = clamp(x, 0, 1 - size), clamp(y, 0, 1 - size)
+  if not ns.portraitWholeBody() then return nil end
+  local x, y, size = ns.portraitCrop()
   return string.format("%d,%d,%d", math.floor(x * 1000 + 0.5), math.floor(y * 1000 + 0.5), math.floor(size * 1000 + 0.5))
 end
 
@@ -1093,7 +1065,7 @@ function ns.framePortrait(m, moving, closeUp)
     return
   end
   -- The picture and its preview: the whole-body render (a square of it is shown), Home: the portrait camera.
-  if not closeUp and (ns.portraitWholeBody() or ns.canClip()) then
+  if not closeUp and ns.portraitWholeBody() then
     m:SetPortraitZoom(0)
   elseif closeUp then
     m:SetPortraitZoom(ns.portraitZoomDefault()) -- Home: the game's close-up, as before
