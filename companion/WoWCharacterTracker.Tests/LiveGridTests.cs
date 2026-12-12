@@ -2,6 +2,7 @@ using System.Diagnostics;
 using System.Text;
 using System.Windows.Media;
 using System.Windows.Media.Imaging;
+using WoWCharacterTracker.Services;
 using WoWCharacterTracker.Services.LiveChannel;
 using Xunit.Abstractions;
 
@@ -233,6 +234,31 @@ public class LiveGridTests(ITestOutputHelper output)
         var px = new byte[size * size * 4];
         for (var y = y0; y < y1; y++) for (var x = x0; x < x1; x++) px[(y * size + x) * 4 + 3] = 255;
         Assert.Equal(slab, GridDecoder.IsSlab(px, size));
+    }
+
+    // Whole body: the light box (thousandths of the square) is cut out as placed, with clear room
+    // around it; a bad crop text means the usual framing.
+    [Fact]
+    public void A_whole_body_picture_is_cut_from_its_light_box()
+    {
+        Assert.Null(GridDecoder.ParseCrop(""));
+        Assert.Null(GridDecoder.ParseCrop("1,2"));
+        Assert.Equal((0.25, 0.1, 0.5), GridDecoder.ParseCrop("250,100,500"));
+        const int size = 100;
+        var px = new byte[size * size * 4];
+        px[(10 * size + 25) * 4 + 3] = 255; // the box's top left pixel
+        px[(59 * size + 74) * 4 + 3] = 200; // its bottom right
+        var (cut, n) = GridDecoder.Cut(px, size, (0.25, 0.1, 0.5));
+        Assert.Equal(65, n);
+        int off = (65 - 50) / 2;
+        Assert.Equal(255, cut[(off * n + off) * 4 + 3]);
+        Assert.Equal(200, cut[((off + 49) * n + off + 49) * 4 + 3]);
+        Assert.Equal(0, cut[3]); // room around it
+        // A box the character fills to its edges is still a see-through picture, so it replaces the kept one.
+        var full = new byte[size * size * 4];
+        for (var i = 3; i < full.Length; i += 4) full[i] = 255;
+        var (tight, tn) = GridDecoder.Cut(full, size, (0.25, 0.1, 0.5));
+        Assert.True(CharacterArt.IsSeeThrough(tight, tn, tn));
     }
 
     // Lift on its own: on black a pixel is color x alpha, on white plus 255 x (1 - alpha).

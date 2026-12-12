@@ -124,3 +124,242 @@ function ns.askPortraitStyle()
   f.every.draw()
   f:Show()
 end
+
+-- Settings > Picture: the style; how close the camera is, the pose it holds and which way the
+-- character faces (per character), beside a preview of what a No background picture takes, held
+-- still like the picture; how often a new one is taken, and one now. Returns the lowest control.
+local ZOOM_PREVIEW = 168 -- as tall as the three sliders and the buttons beside it
+
+local function aimed(model)
+  pcall(function()
+    model:ClearModel()
+    model:SetUnit("player")
+    ns.framePortrait(model) -- still, on the frame the picture takes
+  end)
+end
+
+function ns.buildPictureSettings(p)
+  local title = ui.heading(p, "Character picture")
+  local hint = ui.hint(p, "The app takes it from a screenshot when you log in. It shows in the app and on your Discord posts.", title)
+  local styles = {}
+  for i, style in ipairs(ns.PORTRAIT_STYLES) do styles[i] = { style[1], style[2] } end
+  local styleLabel = ui.labeledChoice(p, hint, 0, -14, "Style", styles, ns.portraitStyle,
+    function(key)
+      ns.editSettings(function(s) s.portraitStyle = key end)
+      if key ~= "none" then ns.sendPortrait() end
+      ui.refresh(p) -- Framing shows for the No background styles only
+    end, 130) -- room for "No background, small"
+
+  -- The preview, and beside it How close, Pose and Turn.
+  local zoomTitle = ui.heading(p, "Framing", styleLabel, -(ui.SECTION_GAP - 4))
+  local zoomHint = ui.hint(p, "For No background pictures, saved for this character. Drag to move, scroll to zoom in where the mouse is, right-drag to turn and tilt.", zoomTitle)
+  local spot = CreateFrame("Frame", nil, p)
+  spot:SetSize(ZOOM_PREVIEW, ZOOM_PREVIEW)
+  spot:SetPoint("TOPLEFT", zoomHint, "BOTTOMLEFT", 0, -14)
+  ui.box(spot, C.card, C.border)
+  local ok, model = pcall(CreateFrame, "PlayerModel", nil, spot)
+  if ok and model then
+    model:SetPoint("TOPLEFT", 1, -1)
+    model:SetPoint("BOTTOMRIGHT", -1, 1)
+    -- Loaded only while it's on screen: the window closed (or another view) unloads it.
+    spot:SetScript("OnShow", function() aimed(model) end)
+    -- The framing again once the model has loaded: set before, the camera can miss it (the
+    -- character was off the preview after switching tabs).
+    pcall(model.SetScript, model, "OnModelLoaded", function(self)
+      pcall(ns.framePortrait, self)
+    end)
+    spot:SetScript("OnHide", function(self)
+      self.dragFrom, self.turnFrom = nil, nil
+      pcall(model.ClearModel, model)
+    end)
+  else
+    model = nil
+  end
+  local slider, turn, tilt -- How close, Turn and Tilt, below; the mouse wheel and right-drag move them too
+  -- About how many model units the close-up's square spans: fewer the closer the camera.
+  local function moveUnits() return 0.5 + 2 * (1 - ns.portraitZoom()) end
+  -- How close: the close-up's portrait camera zoom.
+  slider = ui.slider(p, "How close",
+    function() return math.floor(ns.portraitZoom() * 100 + 0.5) end,
+    function(v)
+      ns.setPortraitZoom(v / 100)
+      if model then -- the zoom puts the model back in the middle: moved again
+        pcall(model.SetPortraitZoom, model, ns.portraitZoom())
+        pcall(ns.movePortrait, model)
+      end
+    end, math.floor(ns.PORTRAIT_ZOOM_MIN * 100 + 0.5))
+  slider:SetPoint("TOPLEFT", spot, "TOPRIGHT", 20, -18)
+  -- On the preview: drag to move the character, the mouse wheel to zoom toward the mouse;
+  -- right-drag to turn and tilt.
+  if model then
+    spot:EnableMouse(true)
+    spot:EnableMouseWheel(true)
+    spot:SetScript("OnMouseWheel", function(_, delta)
+      -- closer, and toward the spot under the mouse
+      local scale = spot:GetEffectiveScale()
+      local cx, cy = GetCursorPosition()
+      local inner = spot:GetWidth() - 2
+      local u = math.max(0, math.min(1, (cx / scale - spot:GetLeft() - 1) / inner)) - 0.5
+      local v = math.max(0, math.min(1, (spot:GetTop() - cy / scale - 1) / inner)) - 0.5
+      local my, mz = ns.portraitMove()
+      local step = delta * 0.1 * moveUnits()
+      ns.setPortraitMove(my - u * step, mz + v * step)
+      slider:SetValue(math.floor(ns.portraitZoom() * 100 + 0.5) + delta * 5)
+      pcall(ns.movePortrait, model)
+    end)
+    spot:SetScript("OnMouseDown", function(self, button)
+      local scale = self:GetEffectiveScale()
+      local x, y = GetCursorPosition()
+      if button == "RightButton" then -- turns the character: a drag across the preview, all the way
+        self.turnFrom = { x / scale, ns.portraitTurn(), y / scale, ns.portraitTilt() }
+        return
+      end
+      if button ~= "LeftButton" then return end
+      local my, mz = ns.portraitMove()
+      self.dragFrom = { x / scale, y / scale, my, mz }
+    end)
+    spot:SetScript("OnMouseUp", function(self, button)
+      if button == "RightButton" then self.turnFrom = nil else self.dragFrom = nil end
+    end)
+    spot:SetScript("OnUpdate", function(self)
+      local scale = self:GetEffectiveScale()
+      local x, y = GetCursorPosition()
+      local turning = self.turnFrom
+      if turning then
+        -- Round and round: past the back it comes in from the other side.
+        turn:SetValue(math.floor(turning[2] + (x / scale - turning[1]) * 100 / self:GetWidth() + 0.5) % 100)
+        if tilt then -- and up or down: the camera's angle
+          tilt:SetValue(math.max(0, math.min(100, math.floor(turning[4] + (y / scale - turning[3]) * 100 / self:GetHeight() + 0.5))))
+        end
+      end
+      local from = self.dragFrom
+      if not from then return end
+      local dx, dy = x / scale - from[1], y / scale - from[2]
+      local units = moveUnits() / (self:GetWidth() - 2)
+      ns.setPortraitMove(from[3] + dx * units, from[4] + dy * units)
+      pcall(ns.movePortrait, model)
+    end)
+  end
+  -- Animation: which one the pose is a moment of, right of the sliders.
+  local animLabel = ui.text(p, "GameFontHighlight", "Animation")
+  animLabel:SetPoint("BOTTOMLEFT", slider, "TOPRIGHT", 70, 4)
+  local anim, weapons
+  anim = ui.dropdown(p, ns.PORTRAIT_ANIMS, ns.portraitAnim, function(id)
+    ns.setPortraitAnim(id)
+    if model then
+      if model.SetSheathed then pcall(model.SetSheathed, model, ns.portraitSheathed()) end
+      pcall(ns.posePortrait, model)
+    end
+    if weapons then weapons.draw() end -- weapons follow the animation until picked
+  end, 110)
+  anim:SetPoint("TOPLEFT", animLabel, "BOTTOMLEFT", 0, -6)
+  -- Weapons: out or away (where the game's model frames can do that).
+  if model and model.SetSheathed then
+    weapons = ui.choice(p, { { "away", "Sheathed" }, { "out", "Unsheathed" } },
+      function() return ns.portraitSheathed() and "away" or "out" end,
+      function(key)
+        ns.setPortraitSheathed(key == "away")
+        pcall(model.SetSheathed, model, ns.portraitSheathed())
+        pcall(ns.posePortrait, model)
+      end, 90)
+    weapons:SetPoint("TOPLEFT", anim, "BOTTOMLEFT", 0, -10)
+  end
+  -- Pose: which moment of the standing animation the picture holds.
+  local pose = ui.slider(p, "Pose",
+    function() return ns.portraitPose() end,
+    function(v)
+      ns.setPortraitPose(v)
+      if model then pcall(ns.posePortrait, model) end
+    end, nil, function(v) return string.format("%.1f%%", v) end, 0.1) -- 3 ms a step, as fine as the drag goes
+  pose:SetPoint("TOPLEFT", slider, "BOTTOMLEFT", 0, -30)
+  -- Turn: which way the character faces, straight at you in the middle.
+  turn = ui.slider(p, "Turn",
+    function() return ns.portraitTurn() end,
+    function(v)
+      ns.setPortraitTurn(v)
+      if model then pcall(ns.turnPortrait, model) end
+    end, nil, function(v)
+      local deg = math.floor((v - 50) * 3.6 + 0.5)
+      if deg == 0 then return "Straight" end
+      if math.abs(deg) >= 176 then return "Back" end
+      return math.abs(deg) .. "\194\176 " .. (deg < 0 and "left" or "right")
+    end, 1)
+  turn:SetPoint("TOPLEFT", pose, "BOTTOMLEFT", 0, -30)
+  -- Tilt: the camera's angle up or down, where the game can (Model:SetPitch).
+  if model and model.SetPitch then
+    tilt = ui.slider(p, "Tilt",
+      function() return ns.portraitTilt() end,
+      function(v)
+        ns.setPortraitTilt(v)
+        pcall(ns.tiltPortrait, model)
+      end, nil, function(v)
+        local deg = math.floor((v - 50) * 0.6 + 0.5)
+        if deg == 0 then return "Level" end
+        return math.abs(deg) .. "\194\176 " .. (deg < 0 and "down" or "up")
+      end, 1)
+    tilt:SetPoint("TOPLEFT", turn, "BOTTOMLEFT", 0, -30)
+  end
+  local reset = ui.button(p, "Default", 80, function()
+    ns.setPortraitZoom(nil)
+    ns.setPortraitPose(nil)
+    ns.setPortraitTurn(nil)
+    ns.setPortraitTilt(nil)
+    ns.setPortraitAnim(nil)
+    ns.setPortraitSheathed(nil)
+    if weapons then weapons.draw() end
+    ns.setPortraitMove(nil)
+    anim.draw()
+    if model then pcall(ns.posePortrait, model) end
+    ui.refresh(p) -- the sliders show the defaults
+  end)
+  reset:SetPoint("TOPLEFT", tilt or turn, "BOTTOMLEFT", 0, -14)
+  -- One now, whatever the interval (also /wct picture), to see the new framing in the app.
+  local now = ui.button(p, "Take a new picture now", 170, function() ns.takePortraitNow() end)
+  now:SetPoint("LEFT", reset, "RIGHT", 10, 0)
+  local framing = { zoomTitle, zoomHint, spot, slider, animLabel, anim, pose, turn, reset, now }
+  if weapons then framing[#framing + 1] = weapons end
+  if tilt then framing[#framing + 1] = tilt end
+
+  -- How often the No background picture is taken again at login (per character, or one for all).
+  -- Round pictures go every login, so it's for the No background styles too.
+  local everyLabel, everyRow = ui.labeledChoice(p, spot, 0, -22, "New picture", ns.PORTRAIT_EVERY, ns.portraitEvery,
+    function(days) ns.setPortraitEvery(days) end, 104)
+  -- Under the controls beside the preview, which run past it.
+  everyLabel:ClearAllPoints()
+  everyLabel:SetPoint("TOP", reset, "BOTTOM", 0, -22)
+  everyLabel:SetPoint("LEFT", spot, "LEFT")
+  local shared = ui.checkbox(p, "Same for all characters", "How often a new picture is taken at login.",
+    ns.portraitEveryShared, function(on)
+      ns.setPortraitEveryShared(on)
+      ui.refresh(p)
+    end)
+  shared:SetPoint("TOPLEFT", everyLabel, "BOTTOMLEFT", -4, -10)
+  -- Home's live model: this framing (zoom and turn), or the standard close-up facing you.
+  local homeStandard = ui.checkbox(p, "Use standard for Home", "Home shows your character close up and facing you, not with this framing.",
+    ns.portraitHomeStandard, function(on)
+      ns.setPortraitHomeStandard(on)
+      ui.refresh(p) -- Home animation is for this framing only
+    end)
+  homeStandard:SetPoint("TOPLEFT", shared, "BOTTOMLEFT", 0, -22)
+  -- Not standard: which animation Home plays (the same list and drop-down as the picture's).
+  local homeAnimItems = { { ns.HOME_SAME, "Same as picture" } }
+  for _, a in ipairs(ns.PORTRAIT_ANIMS) do homeAnimItems[#homeAnimItems + 1] = a end
+  local homeAnimLabel = ui.text(p, "GameFontHighlight", "Home animation")
+  homeAnimLabel:SetPoint("TOPLEFT", homeStandard, "BOTTOMLEFT", 4, -30)
+  local homeAnim = ui.dropdown(p, homeAnimItems, ns.homeAnimChoice, function(id) ns.setHomeAnimChoice(id) end, 130)
+  homeAnim:SetPoint("LEFT", homeAnimLabel, "RIGHT", 10, 0)
+  -- Round: one now, under the style (the only thing it has).
+  local roundNow = ui.button(p, "Take a new picture now", 170, function() ns.takePortraitNow() end)
+  roundNow:SetPoint("TOPLEFT", styleLabel, "BOTTOMLEFT", 0, -16)
+  for _, w in ipairs({ everyLabel, everyRow, shared, homeStandard, homeAnimLabel, homeAnim }) do framing[#framing + 1] = w end
+
+  ui.onRefresh(p, function()
+    local style = ns.portraitStyle()
+    local clear = style == "clear" or style == "clearhd"
+    for _, w in ipairs(framing) do w:SetShown(clear) end
+    homeAnimLabel:SetShown(clear and not ns.portraitHomeStandard())
+    homeAnim:SetShown(clear and not ns.portraitHomeStandard())
+    roundNow:SetShown(style == "round")
+  end)
+  return shared
+end

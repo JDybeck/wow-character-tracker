@@ -537,13 +537,55 @@ function ui.choice(parent, items, get, set, width)
   return row
 end
 
--- A plain slider from 0 to 100 in steps of 5 (the game's slider templates differ between clients).
-function ui.slider(parent, label, get, set)
+-- A drop-down list: a button showing the picked item's label; a click opens the list under it, a
+-- pick (or a click on the button again) closes it. items, get and set as for ui.choice.
+function ui.dropdown(parent, items, get, set, width)
+  local w = width or 140
+  local b = ui.button(parent, "", w, nil)
+  b:SetHeight(24)
+  local list = CreateFrame("Frame", nil, b)
+  list:SetFrameStrata("DIALOG")
+  list:SetSize(w, #items * 22 + 4)
+  list:SetPoint("TOPLEFT", b, "BOTTOMLEFT", 0, -2)
+  ui.box(list, COLOR.window, COLOR.border)
+  list:Hide()
+  -- The label with the addon's fold arrow (ui.setToggle), up while the list is open.
+  local function draw()
+    local now, label = get(), items[1][2]
+    for _, item in ipairs(items) do
+      if item[1] == now then label = item[2] end
+    end
+    ui.setToggle(b, label, list:IsShown())
+  end
+  for i, item in ipairs(items) do
+    local row = ui.button(list, item[2], w - 4, function()
+      list:Hide()
+      set(item[1])
+      draw()
+    end)
+    row:SetPoint("TOPLEFT", list, "TOPLEFT", 2, -2 - (i - 1) * 22)
+  end
+  b:SetScript("OnClick", function()
+    list:SetShown(not list:IsShown())
+    draw()
+  end)
+  b:SetScript("OnHide", function() list:Hide() end)
+  list:SetScript("OnHide", function() draw() end)
+  b.draw = draw
+  ui.onRefresh(parent, draw)
+  return b
+end
+
+-- A plain slider from min (0 when not given) to 100 in steps of step (5 when not given) (the game's
+-- slider templates differ between clients). show: how the value reads beside it (a percentage when
+-- not given).
+function ui.slider(parent, label, get, set, min, show, step)
+  step = step or 5
   local s = CreateFrame("Slider", nil, parent)
   s:SetOrientation("HORIZONTAL")
   s:SetSize(220, 17)
-  s:SetMinMaxValues(0, 100)
-  s:SetValueStep(5)
+  s:SetMinMaxValues(min or 0, 100)
+  s:SetValueStep(step)
   if s.SetObeyStepOnDrag then s:SetObeyStepOnDrag(true) end
   s:EnableMouse(true)
   s:SetThumbTexture("Interface\\Buttons\\UI-SliderBar-Button-Horizontal")
@@ -557,8 +599,8 @@ function ui.slider(parent, label, get, set)
   local value = ui.text(s, "GameFontHighlightSmall")
   value:SetPoint("LEFT", s, "RIGHT", 10, 0)
   s:SetScript("OnValueChanged", function(_, v)
-    v = math.floor(v / 5 + 0.5) * 5
-    value:SetText(v .. "%")
+    v = math.floor(v / step + 0.5) * step
+    value:SetText(show and show(v) or v .. "%")
     set(v)
   end)
   ui.onRefresh(parent, function() s:SetValue(get()) end)

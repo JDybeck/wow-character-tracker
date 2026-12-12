@@ -11,7 +11,7 @@ local SHORT = {
   boss = "b", instance = "I", item = "m", itemId = "M", quality = "q", gold = "G", killer = "K",
   mount = "w", bought = "B", shot = "S", group = "P", groupSize = "Z", money = "N", crests = "R",
   maxLevel = "X", guild = "U", surname = "L", opponent = "O", fled = "F", rating = "T", step = "H", bracket = "D", talentExport = "J", talentCalc = "Q", region = "A", lost = "Y", opponentInfo = "V", keystone = "W", zoneType = "f",
-  mplusScore = "j", pvpRatings = "pr", faction = "fa", spellId = "sp", keyLevel = "kl", upgrades = "ku", profession = "pf", boe = "be", mat = "mt", askedKind = "ak", midBoss = "mb", run = "rn", bosses = "bs", drops = "dr", cleared = "cl", achievement = "an", achievementId = "ai", reputation = "rp", factionId = "fi", renown = "rr", quest = "qn", sell = "sv", bag = "sb", extras = "ex", extraIds = "ei", pvp = "pv", picture = "pc", -- single letters are used up, so new keys get two
+  mplusScore = "j", pvpRatings = "pr", faction = "fa", spellId = "sp", keyLevel = "kl", upgrades = "ku", profession = "pf", boe = "be", mat = "mt", askedKind = "ak", midBoss = "mb", run = "rn", bosses = "bs", drops = "dr", cleared = "cl", achievement = "an", achievementId = "ai", reputation = "rp", factionId = "fi", renown = "rr", quest = "qn", sell = "sv", bag = "sb", extras = "ex", extraIds = "ei", pvp = "pv", picture = "pc", crop = "cr", -- single letters are used up, so new keys get two
 }
 
 -- Too long for the data grid; these only reach the app through the saved file. (The talent
@@ -175,7 +175,11 @@ local function clearFrame()
     clearBacks[i] = bg
     local ok, model = pcall(CreateFrame, "PlayerModel", nil, clearBox)
     if ok and model then
-      pcall(model.SetScript, model, "OnModelLoaded", function(self) self.loaded = true end)
+      -- The framing again once it's loaded: set before, the camera can miss it.
+      pcall(model.SetScript, model, "OnModelLoaded", function(self)
+        self.loaded = true
+        pcall(ns.framePortrait, self)
+      end)
       clearModels[i] = model
     end
   end
@@ -188,10 +192,13 @@ local function layoutClear(size)
   clearBox:SetSize(size + 2 * CLEAR_PAD, 2 * size + 3 * CLEAR_PAD)
   for i = 1, 2 do
     local y = -(CLEAR_PAD + (i - 1) * (size + CLEAR_PAD))
-    for _, part in ipairs({ clearBacks[i], clearModels[i] }) do
-      part:ClearAllPoints()
-      part:SetPoint("TOPLEFT", CLEAR_PAD, y)
-      part:SetSize(size, size)
+    clearBacks[i]:ClearAllPoints()
+    clearBacks[i]:SetPoint("TOPLEFT", CLEAR_PAD, y)
+    clearBacks[i]:SetSize(size, size)
+    local m = clearModels[i]
+    if m then
+      m:ClearAllPoints()
+      m:SetAllPoints(clearBacks[i])
     end
   end
 end
@@ -200,15 +207,10 @@ local function hideClear()
   if clearBox then clearBox:Hide() end
 end
 
--- Points a model frame showing "player" at your head and shoulders, like the game's portrait. On a
--- gnome the portrait camera can end up inside the model (a hat, or the head itself) and draw only a
--- slab of it or nothing, so a gnome is pictured from a bit further back. The app trims a see-through
--- picture to the character, so it still fills its spot.
-local FAR_RACES = { Gnome = true, Mechagnome = true }
-local FAR_ZOOM = 0.75
+-- Points a model frame showing "player" at your head and shoulders, like the game's portrait, at
+-- this character's picture zoom (ns.portraitZoom, the How close slider in Settings > Picture).
 function ns.aimPortrait(m)
-  local raceFile = UnitRace and select(2, UnitRace("player"))
-  m:SetPortraitZoom(FAR_RACES[raceFile or ""] and FAR_ZOOM or 1)
+  m:SetPortraitZoom(ns.portraitZoom and ns.portraitZoom() or 1)
 end
 
 -- Starts loading the two models unseen; false when they can't be (no model frames, or a fight).
@@ -232,9 +234,7 @@ local function loadClear(size)
     local ok = pcall(function()
       m:ClearModel()
       m:SetUnit("player")
-      ns.aimPortrait(m)
-      m:SetRotation(0)
-      if m.FreezeAnimation then m:FreezeAnimation(0, 0, 0) end
+      ns.framePortrait(m)
     end)
     if not ok then return false end
   end
@@ -642,6 +642,8 @@ function ns.sendLive(e, now)
     if ns.portraitStyle() ~= "none" and ns.portraitStyle() ~= "ask" then portraitWaiting = true end
   elseif e.kind == "portrait" or (e.kind == "snapshot" and not portraitSent) then e.picture = ns.portraitStyle()
   elseif e.kind == "snapshot" then e.picture = "none" end
+  -- Taken as it's drawn, as the preview shows it, not centered again by the app.
+  e.crop = CLEAR_SIZES[e.picture or ""] and "0,0,1000" or nil
   local line = encode(e)
   if #batch > 0 and batchBytes + 1 + #line > BATCH_BYTES then queueBatch() end
   if #batch == 0 then batchStarted = time() end
@@ -878,11 +880,209 @@ ns.PORTRAIT_EVERY = { { 0, "Every login" }, { 1, "Daily" }, { 7, "Weekly" }, { 3
 local function portraitTable(key)
   local db = WoWCharacterTrackerDB
   if type(db) ~= "table" then return nil end
+  -- Test builds' framing (drag offsets, Whole body), no longer used.
+  db.portraitShift, db.portraitPan, db.portraitFrom, db.portraitCrop, db.portraitView = nil, nil, nil, nil, nil
   if type(db[key]) ~= "table" then db[key] = {} end
   return db[key]
 end
 
 local function myGuid() return UnitGUID and UnitGUID("player") end
+
+-- This character's saved value under key (a WoWCharacterTrackerDB table by GUID), and setting it
+-- (nil clears it, so a default isn't saved).
+local function charGet(key)
+  local t, guid = portraitTable(key), myGuid()
+  return t and guid and t[guid]
+end
+
+local function charSet(key, v)
+  local t, guid = portraitTable(key), myGuid()
+  if t and guid then t[guid] = v end
+end
+
+local function clamp(v, lo, hi) return math.max(lo, math.min(hi, v)) end
+
+-- How close the picture's camera is, per character: 1 is the game's portrait close-up, lower is
+-- further back (ZOOM_MIN at most). Until it's moved: 1, but a gnome a bit further back, since the
+-- camera can end up inside a gnome's hat or head and draw only a slab of it (FAR_ZOOM).
+local FAR_RACES = { Gnome = true, Mechagnome = true }
+local FAR_ZOOM = 0.8
+ns.PORTRAIT_ZOOM_MIN = 0 -- the whole body
+
+function ns.portraitZoomDefault()
+  local raceFile = UnitRace and select(2, UnitRace("player"))
+  return FAR_RACES[raceFile or ""] and FAR_ZOOM or 1
+end
+
+function ns.portraitZoom()
+  local z = tonumber(charGet("portraitZoom"))
+  if not z then return ns.portraitZoomDefault() end
+  return clamp(z, ns.PORTRAIT_ZOOM_MIN, 1)
+end
+
+-- The picture is held still on one frame of the standing animation, so the two models match pixel
+-- for pixel: which one is the character's pose (0-100 across the first POSE_MS, the Pose slider in
+-- Settings > Picture). 0, the animation's start, until it's moved.
+local POSE_MS = 3000
+function ns.portraitPose()
+  return clamp(tonumber(charGet("portraitPose")) or 0, 0, 100)
+end
+
+function ns.setPortraitPose(v)
+  v = v and clamp(v, 0, 100) or 0
+  charSet("portraitPose", v > 0 and v or nil)
+end
+
+-- Which way the character faces in the picture: 0-100 all the way round, 50 straight at you and
+-- either end its back (the Turn slider), per character.
+local TURN_MAX = math.pi
+function ns.portraitTurn()
+  return clamp(tonumber(charGet("portraitTurn")) or 50, 0, 100)
+end
+
+function ns.setPortraitTurn(v)
+  v = v and clamp(v, 0, 100) or 50
+  charSet("portraitTurn", v ~= 50 and v or nil)
+end
+
+function ns.turnPortrait(m)
+  m:SetRotation((ns.portraitTurn() - 50) / 50 * TURN_MAX)
+end
+
+-- The camera's angle up or down at the character: 0-100 across TILT_MAX either way, 50 level (the
+-- Tilt slider), per character. Only where the model can (Model:SetPitch); Home stays level.
+local TILT_MAX = math.rad(30)
+function ns.portraitTilt() return clamp(tonumber(charGet("portraitTilt")) or 50, 0, 100) end
+
+function ns.setPortraitTilt(v)
+  v = v and clamp(v, 0, 100) or 50
+  charSet("portraitTilt", v ~= 50 and v or nil)
+end
+
+function ns.tiltPortrait(m, closeUp)
+  if m.SetPitch then m:SetPitch(closeUp and 0 or (ns.portraitTilt() - 50) / 50 * TILT_MAX) end
+end
+
+-- Which animation the pose is a moment of (the Animation list), per character: Stand until it's
+-- picked. A model without it (a shapeshift form) shows its Stand.
+ns.PORTRAIT_ANIMS = {
+  { 0, "Stand" }, { 26, "Combat" }, { 17, "Attack" }, { 60, "Talk" }, { 66, "Bow" }, { 67, "Wave" }, { 68, "Cheer" }, { 69, "Dance" },
+  { 70, "Laugh" }, { 74, "Roar" }, { 75, "Kneel" }, { 82, "Flex" }, { 84, "Point" }, { 113, "Salute" },
+}
+local ANIM_IDS = {}
+for _, a in ipairs(ns.PORTRAIT_ANIMS) do ANIM_IDS[a[1]] = true end
+
+function ns.portraitAnim()
+  local id = tonumber(charGet("portraitAnim")) or 0
+  return ANIM_IDS[id] and id or 0
+end
+
+function ns.setPortraitAnim(id)
+  charSet("portraitAnim", (id and id ~= 0 and ANIM_IDS[id]) and id or nil)
+end
+
+-- Where the character is moved to in front of the portrait camera (a drag on the
+-- preview), in model units across (y) and up (z), per character. The model itself moves, so it's
+-- drawn whole wherever it goes, and the preview and the picture both get it from framePortrait.
+local MOVE_MAX = 1.5
+function ns.portraitMove()
+  local p = charGet("portraitMove")
+  if type(p) ~= "table" then return 0, 0 end
+  return clamp(tonumber(p.y) or 0, -MOVE_MAX, MOVE_MAX), clamp(tonumber(p.z) or 0, -MOVE_MAX, MOVE_MAX)
+end
+
+-- nil: back to the middle.
+function ns.setPortraitMove(y, z)
+  if not y or (y == 0 and z == 0) then charSet("portraitMove", nil) return end
+  charSet("portraitMove", { y = clamp(y, -MOVE_MAX, MOVE_MAX), z = clamp(z, -MOVE_MAX, MOVE_MAX) })
+end
+
+-- The model where the move puts it (Home: in the middle).
+function ns.movePortrait(m, closeUp)
+  if not m.SetPosition then return end
+  local y, z = 0, 0
+  if not closeUp then y, z = ns.portraitMove() end
+  m:SetPosition(0, y, z)
+end
+
+-- Home's live model in the standard close-up (the game's portrait, facing you), not this
+-- character's framing: one choice for all characters.
+function ns.portraitHomeStandard()
+  return type(WoWCharacterTrackerDB) == "table" and WoWCharacterTrackerDB.homeStandard == true
+end
+
+function ns.setPortraitHomeStandard(on)
+  if type(WoWCharacterTrackerDB) == "table" then WoWCharacterTrackerDB.homeStandard = on and true or nil end
+end
+
+-- The animation Home's live model plays (not standard): one of ns.PORTRAIT_ANIMS for all characters,
+-- or HOME_SAME (the default) for each character's picture animation.
+ns.HOME_SAME = -1
+function ns.homeAnimChoice()
+  local v = type(WoWCharacterTrackerDB) == "table" and tonumber(WoWCharacterTrackerDB.homeAnim)
+  return v and ANIM_IDS[v] and v or ns.HOME_SAME
+end
+
+function ns.setHomeAnimChoice(id)
+  if type(WoWCharacterTrackerDB) ~= "table" then return end
+  WoWCharacterTrackerDB.homeAnim = (id and ANIM_IDS[id]) and id or nil
+end
+
+local function homeAnim()
+  local v = ns.homeAnimChoice()
+  return v == ns.HOME_SAME and ns.portraitAnim() or v
+end
+
+-- All of this character's framing on a model showing "player": zoom, where it's moved to, turn,
+-- tilt, weapons, and the animation and moment it's held at. The picture, its preview and the Home
+-- card all go through here. closeUp: the Home card (the default close-up, facing you).
+function ns.framePortrait(m, moving, closeUp)
+  if closeUp and ns.portraitHomeStandard() then
+    m:SetPortraitZoom(ns.portraitZoomDefault())
+    if m.SetPosition then m:SetPosition(0, 0, 0) end
+    m:SetRotation(0)
+    if m.SetAnimation then m:SetAnimation(0) end
+    return
+  end
+  if closeUp then
+    m:SetPortraitZoom(ns.portraitZoomDefault()) -- Home: the game's close-up, as before
+  else
+    ns.aimPortrait(m)
+  end
+  ns.movePortrait(m, closeUp)
+  if closeUp then m:SetRotation(0) else ns.turnPortrait(m) end -- Home faces you
+  ns.tiltPortrait(m, closeUp)
+  if closeUp and m.SetAnimation then m:SetAnimation(homeAnim()) end -- Home plays it, looping
+  if not moving then
+    if m.SetSheathed then m:SetSheathed(ns.portraitSheathed()) end
+    ns.posePortrait(m)
+  end
+end
+
+-- Weapons out or away in the picture, per character: nil until picked, and then they follow the
+-- animation (out for Combat and Attack).
+local WEAPONS_OUT = { [26] = true, [17] = true }
+function ns.portraitSheathed()
+  local v = charGet("portraitSheathe")
+  if v == "out" then return false elseif v == "away" then return true end
+  return not WEAPONS_OUT[ns.portraitAnim()]
+end
+
+-- true: away, false: out, nil: follow the animation.
+function ns.setPortraitSheathed(away)
+  if away == nil then charSet("portraitSheathe", nil) else charSet("portraitSheathe", away and "away" or "out") end
+end
+
+-- Holds a model showing "player" still at this character's animation and pose.
+function ns.posePortrait(m)
+  if m.FreezeAnimation then m:FreezeAnimation(ns.portraitAnim(), 0, math.floor(ns.portraitPose() / 100 * POSE_MS)) end
+end
+
+-- nil: back to the default.
+function ns.setPortraitZoom(z)
+  if z then z = clamp(z, ns.PORTRAIT_ZOOM_MIN, 1) end
+  charSet("portraitZoom", (z and math.abs(z - ns.portraitZoomDefault()) > 0.001) and z or nil)
+end
 
 function ns.portraitEveryShared()
   return type(WoWCharacterTrackerDB) == "table" and WoWCharacterTrackerDB.portraitEveryShared == true

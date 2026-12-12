@@ -1044,6 +1044,16 @@ function ns.buildHomeTab(p)
       local ok, model = pcall(CreateFrame, "PlayerModel", nil, portrait)
       if ok and model then
         model:SetAllPoints()
+        -- Loaded only while it's on screen: closing the window unloads it, opening loads you again.
+        model:SetScript("OnHide", function(self) pcall(self.ClearModel, self) end)
+        -- Framed again once loaded: set before, the camera can miss it.
+        pcall(model.SetScript, model, "OnModelLoaded", function(self) pcall(ns.framePortrait, self, true, true) end)
+        model:SetScript("OnShow", function(self)
+          pcall(function()
+            self:SetUnit("player")
+            ns.framePortrait(self, true, true) -- framed like the picture, but alive
+          end)
+        end)
         liveModel = model
       else
         live, whole = false, ns.portraitWhole(me.guid)
@@ -1055,8 +1065,7 @@ function ns.buildHomeTab(p)
         pcall(function()
           liveModel:ClearModel()
           liveModel:SetUnit("player")
-          ns.aimPortrait(liveModel)
-          liveModel:SetRotation(0)
+          ns.framePortrait(liveModel, true, true)
         end)
       end
     end

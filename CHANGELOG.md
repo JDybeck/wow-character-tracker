@@ -2,6 +2,21 @@
 
 The app shows the notes for a new version when it finds an update, and the newest three under **What's new**. Each release takes its notes from its section here. A section has an optional intro, then `### New` for features and `### Fixes and tweaks` for the rest, leave out the one that's empty.
 
+## v0.50.0
+
+Update the addon with the app (it does this by itself) and /reload in game.
+
+### New
+
+- **Frame your own picture.** Settings > Picture in the addon has a preview of your character held still just like the picture, and the picture is what the preview shows. Drag to move your character, scroll or **How close** to zoom in where the mouse is, and right-drag to turn. Pick the **Animation** (Stand, Combat, Attack, Wave, Dance, Salute and more), the **Pose** (which moment of it), **Turn** (all the way round) and **Tilt** (the camera's angle). It's saved per character, **Default** puts it all back, and **Take a new picture now** sits right beside it. Home can show the same framing or the standard close-up (**Use standard for Home**), with its own animation.
+- **Settings has tabs**: **General**, **Picture** and **Advanced**, instead of one long page.
+
+### Fixes and tweaks
+
+- **Gnome pictures show the whole head again.** The camera sat so close on a gnome that a No background picture could show only a hat or a forehead. Gnomes now start a little further back. Type `/wct picture` for a new one.
+- **A broken picture no longer replaces a good one.** A picture that's only a flat strip of the character is dropped, and the one you had stays.
+- **Changing your hat or shoulders** now reminds you in chat that `/wct picture` takes a new picture, whatever the picture interval.
+
 ## v0.49.0
 
 Update the addon with the app (it does this by itself) and /reload in game.
