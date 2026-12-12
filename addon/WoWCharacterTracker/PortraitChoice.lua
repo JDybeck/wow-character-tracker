@@ -221,7 +221,14 @@ function ns.buildPictureSettings(p)
     spot:SetScript("OnMouseUp", function(self, button)
       if button == "RightButton" then self.turnFrom = nil else self.dragFrom = nil end
     end)
-    spot:SetScript("OnUpdate", function(self)
+    spot:SetScript("OnUpdate", function(self, elapsed)
+      -- The model takes up what the character is doing (running) over the held pose: put back
+      -- a few times a second, as the shot does.
+      self.reposeIn = (self.reposeIn or 0) - (elapsed or 0)
+      if self.reposeIn <= 0 then
+        self.reposeIn = 0.2
+        pcall(ns.posePortrait, model)
+      end
       local scale = self:GetEffectiveScale()
       local x, y = GetCursorPosition()
       local turning = self.turnFrom
