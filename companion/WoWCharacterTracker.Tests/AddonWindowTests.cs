@@ -104,7 +104,7 @@ public class AddonWindowTests
     {
         var c = new FriendsLuaTests.Client(Me, "{}", db, settings);
         c.Lua(Widgets);
-        foreach (var file in new[] { "Today.lua", "NoteBox.lua", "Ui.lua", "RecipeSkills.lua", "RecipeWindow.lua", "Shell.lua", "Calendar.lua", "Home.lua", "Window.lua", "Options.lua", "Commands.lua" })
+        foreach (var file in new[] { "Today.lua", "NoteBox.lua", "Ui.lua", "PortraitChoice.lua", "RecipeSkills.lua", "RecipeWindow.lua", "Shell.lua", "Calendar.lua", "Home.lua", "Window.lua", "Options.lua", "Commands.lua" })
             c.Script.Call(c.Script.LoadString(File.ReadAllText(Path.Combine(AddonLuaTests.AddonDir, file)), codeFriendlyName: file), "WoWCharacterTracker", c.Ns);
         return c;
     }
@@ -984,20 +984,43 @@ public class AddonWindowTests
         Assert.False(Bool(c, "win.shown"));
     }
 
+    // Settings in views: General, Picture (with the app, once it offers the picture choice) and Advanced.
     [Fact]
     public void The_settings_tab_shows_what_needs_the_app_only_with_the_app()
     {
         var c = Load();
         c.Call("openWindow", "settings");
-        foreach (var label in new[] { "Instant posting", "Show a small label next to the pattern" })
-            Assert.True(Bool(c, $"shownText('{label}') == nil"), label);
-        Assert.True(Bool(c, "shownText('Keep all history') ~= nil and shownText('Show the minimap button') ~= nil"));
-        Assert.True(Bool(c, "shownText('Character Tracker app') ~= nil"));
+        Assert.True(Bool(c, "shownText('Show the minimap button') ~= nil and shownText('Character Tracker app') ~= nil"));
+        Assert.True(Bool(c, "shownText('Instant posting') == nil and find('Picture') == nil")); // no Picture view
+        c.Lua("ns.showSettingsView('advanced')");
+        Assert.True(Bool(c, "shownText('Keep all history') ~= nil and shownText('Show the minimap button') == nil"));
+        Assert.True(Bool(c, "shownText('Show a small label next to the pattern') == nil"));
 
-        c = Load(settings: "{ post = {} }");
+        c = Load(settings: "{ post = {}, portraitStyle = 'clearhd' }");
+        // LiveGrid.lua's side, stubbed.
+        c.Lua("""
+            ns.portraitStyle = function() return 'clearhd' end
+            ns.portraitZoom = function() return 0.8 end
+            ns.PORTRAIT_ZOOM_MIN = 0.5
+            ns.setPortraitZoom = function() end
+            ns.PORTRAIT_EVERY = { { 0, 'Every login' }, { -1, 'Never' } }
+            ns.portraitEvery = function() return 0 end
+            ns.setPortraitEvery = function() end
+            ns.portraitEveryShared = function() return false end
+            """);
         c.Call("openWindow", "settings");
-        foreach (var label in new[] { "Instant posting", "Show a small label next to the pattern", "Pattern corner", "Character Tracker app" })
+        foreach (var label in new[] { "Instant posting", "Character Tracker app" })
             Assert.True(Bool(c, $"shownText('{label}') ~= nil"), label);
+        Assert.True(Bool(c, "find('Picture') ~= nil and onScreen(find('Picture'))")); // the view's switch button
+        c.Lua("ns.showSettingsView('advanced')");
+        foreach (var label in new[] { "Show a small label next to the pattern", "Pattern corner" })
+            Assert.True(Bool(c, $"shownText('{label}') ~= nil"), label);
+        c.Lua("ns.showSettingsView('picture')");
+        foreach (var label in new[] { "Style", "How close", "New picture" })
+            Assert.True(Bool(c, $"shownText('{label}') ~= nil"), label);
+        foreach (var button in new[] { "Default", "Take a new picture now" })
+            Assert.True(Bool(c, $"find('{button}') ~= nil and onScreen(find('{button}'))"), button);
+        Assert.True(Bool(c, "shownText('Keep all history') == nil"));
     }
 
     // The Settings tab links to the app's page and the tip page, with the app and without it.

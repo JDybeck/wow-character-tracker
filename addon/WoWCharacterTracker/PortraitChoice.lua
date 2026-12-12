@@ -124,3 +124,72 @@ function ns.askPortraitStyle()
   f.every.draw()
   f:Show()
 end
+
+-- Settings > Picture: the style, how close the camera is (Zoom, per character) with a live preview
+-- of what a No background picture takes, how often a new one is taken, and one now. Returns the
+-- lowest control, for what goes under it.
+local ZOOM_PREVIEW = 128
+
+local function aimed(model)
+  pcall(function()
+    model:ClearModel()
+    model:SetUnit("player")
+    ns.aimPortrait(model)
+    model:SetRotation(0)
+  end)
+end
+
+function ns.buildPictureSettings(p)
+  local title = ui.heading(p, "Character picture")
+  local hint = ui.hint(p, "The app takes it from a screenshot when you log in.", title)
+  local styles = {}
+  for i, style in ipairs(ns.PORTRAIT_STYLES) do styles[i] = { style[1], style[2] } end
+  local styleLabel = ui.labeledChoice(p, hint, 0, -14, "Style", styles, ns.portraitStyle,
+    function(key)
+      ns.editSettings(function(s) s.portraitStyle = key end)
+      if key ~= "none" then ns.sendPortrait() end
+    end, 130) -- room for "No background, small"
+
+  -- Zoom: the slider, and beside it the character as the picture will frame it, live.
+  local zoomTitle = ui.heading(p, "Zoom", styleLabel, -(ui.SECTION_GAP - 4))
+  local zoomHint = ui.hint(p, "For No background pictures. Lower shows more of your character. Saved for this character.", zoomTitle)
+  local spot = CreateFrame("Frame", nil, p)
+  spot:SetSize(ZOOM_PREVIEW, ZOOM_PREVIEW)
+  spot:SetPoint("TOPLEFT", zoomHint, "BOTTOMLEFT", 0, -10)
+  ui.box(spot, C.card, C.border)
+  local ok, model = pcall(CreateFrame, "PlayerModel", nil, spot)
+  if ok and model then
+    model:SetPoint("TOPLEFT", 1, -1)
+    model:SetPoint("BOTTOMRIGHT", -1, 1)
+    spot:SetScript("OnShow", function() aimed(model) end)
+  else
+    model = nil
+  end
+  local slider = ui.slider(p, "How close",
+    function() return math.floor(ns.portraitZoom() * 100 + 0.5) end,
+    function(v)
+      ns.setPortraitZoom(v / 100)
+      if model then pcall(model.SetPortraitZoom, model, ns.portraitZoom()) end
+    end, math.floor(ns.PORTRAIT_ZOOM_MIN * 100 + 0.5))
+  slider:SetPoint("TOPLEFT", spot, "TOPRIGHT", 20, -24)
+  local reset = ui.button(p, "Default", 80, function()
+    ns.setPortraitZoom(nil)
+    slider:SetValue(math.floor(ns.portraitZoom() * 100 + 0.5))
+  end)
+  reset:SetPoint("TOPLEFT", slider, "BOTTOMLEFT", 0, -14)
+  -- One now, whatever the interval (also /wct picture), to see the new framing in the app.
+  local now = ui.button(p, "Take a new picture now", 170, function() ns.takePortraitNow() end)
+  now:SetPoint("LEFT", reset, "RIGHT", 10, 0)
+
+  -- How often the No background picture is taken again at login (per character, or one for all).
+  local everyLabel = ui.labeledChoice(p, spot, 0, -22, "New picture", ns.PORTRAIT_EVERY, ns.portraitEvery,
+    function(days) ns.setPortraitEvery(days) end, 104)
+  local shared = ui.checkbox(p, "Same for all characters",
+    "How often a No background picture is taken. Round pictures are small and go every login.",
+    ns.portraitEveryShared, function(on)
+      ns.setPortraitEveryShared(on)
+      ui.refresh(p)
+    end)
+  shared:SetPoint("TOPLEFT", everyLabel, "BOTTOMLEFT", -4, -10)
+  return shared
+end

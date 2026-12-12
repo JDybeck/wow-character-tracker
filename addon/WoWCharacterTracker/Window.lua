@@ -2336,8 +2336,48 @@ end
 
 -- The Settings tab, in sections: General, Look, Note box, This character, Advanced and the app.
 -- Instant posting and the pattern only do something with the app.
-local function buildSettings(p)
+-- The Settings tab in views, a switch on top picking one (kept while the game runs), like Sharing:
+-- General (the window, its look, the note box, this character, the app), Picture (the app's
+-- picture of your character, where the app takes one) and Advanced.
+local function buildSettings(page)
   local withApp = ns.hasApp()
+  local views = { { "general", "General" } }
+  if withApp and ns.setting("portraitStyle") ~= nil and ns.buildPictureSettings then views[#views + 1] = { "picture", "Picture" } end
+  views[#views + 1] = { "advanced", "Advanced" }
+  local panes, parts = {}, {}
+  local function show(key)
+    page.view = key
+    for k, pane in pairs(panes) do
+      pane:SetShown(k == key)
+      ui.refresh(pane)
+    end
+  end
+  local function pick(key)
+    show(key)
+    local holder = tabs.settings and tabs.settings.holder
+    if holder and holder ~= page and holder.SetVerticalScroll then holder:SetVerticalScroll(0) end
+    if C_Timer then C_Timer.After(0, function() ui.fitHeight(page) end) end
+  end
+  local switch = ui.choice(page, views, function() return page.view end, pick, 96)
+  switch:SetPoint("TOPLEFT", page, "TOPLEFT", 16, -14)
+  for _, view in ipairs(views) do
+    local pane = CreateFrame("Frame", nil, page)
+    pane:SetPoint("TOPLEFT", switch, "BOTTOMLEFT", -16, -4)
+    pane:SetPoint("RIGHT", page, "RIGHT")
+    pane:SetHeight(1)
+    panes[view[1]] = pane
+    parts[#parts + 1] = pane
+  end
+  page.fitParts = parts
+  page.showView = function(key)
+    if not panes[key] then return end
+    pick(key)
+    switch.draw()
+  end
+  ns.showSettingsView = page.showView
+
+  -- General
+  local p = panes.general
   local generalTitle = ui.heading(p, "General")
   -- Minimap.lua's, loaded after this file.
   local minimap = ui.checkbox(p, "Show the minimap button", "Hidden, /wct still opens this window.",
@@ -2391,49 +2431,7 @@ local function buildSettings(p)
     end)
   ignore:SetPoint("TOPLEFT", thisTitle, "BOTTOMLEFT", -2, -6)
 
-  local advancedTitle = ui.heading(p, "Advanced", ignore, ui.gapAfter(ignore))
-  local keepAll = ui.checkbox(p, "Keep all history", "Every loot, duel and battleground stays in the saved file, which keeps growing. Applies on your next /reload.",
-    function() return ns.setting("keepAllHistory") == true end,
-    function(on) ns.editSettings(function(s) s.keepAllHistory = on end) end)
-  keepAll:SetPoint("TOPLEFT", advancedTitle, "BOTTOMLEFT", -2, -6)
-  last = keepAll
-  if withApp then
-    local corners = {}
-    for i, c in ipairs(CORNERS) do corners[i] = { c, CORNER_NAMES[c] } end
-    local cornerLabel = ui.labeledChoice(p, keepAll, 4, -30, "Pattern corner", corners, currentCorner,
-      function(key) ns.editSettings(function(s) s.gridCorner = key end) end, 96)
-    local gridLabel = ui.checkbox(p, "Show a small label next to the pattern", nil,
-      function() return isOn("gridLabel") end,
-      function(on) ns.editSettings(function(s) s.gridLabel = on end) end)
-    gridLabel:SetPoint("TOPLEFT", cornerLabel, "BOTTOMLEFT", -6, -10)
-    last = gridLabel
-    -- The picture of your character the app takes at login (PortraitChoice.lua), where the app uses one.
-    if ns.setting("portraitStyle") ~= nil then
-      local styles = {}
-      for i, style in ipairs(ns.PORTRAIT_STYLES) do styles[i] = { style[1], style[2] } end
-      last = ui.labeledChoice(p, gridLabel, 6, -14, "Character picture", styles, ns.portraitStyle,
-        function(key)
-          ns.editSettings(function(s) s.portraitStyle = key end)
-          if key ~= "none" then ns.sendPortrait() end
-        end, 130) -- room for "No background, small"
-      -- How often the No background picture is taken again at login (per character, or one for all).
-      last = ui.labeledChoice(p, last, 0, -14, "New picture", ns.PORTRAIT_EVERY, ns.portraitEvery,
-        function(days) ns.setPortraitEvery(days) end, 104)
-      local shared = ui.checkbox(p, "Same for all characters",
-        "How often a No background picture is taken. Round pictures are small and go every login.",
-        ns.portraitEveryShared, function(on)
-          ns.setPortraitEveryShared(on)
-          ui.refresh(p)
-        end)
-      shared:SetPoint("TOPLEFT", last, "BOTTOMLEFT", -4, -10)
-      -- One now, whatever the interval (also /wct picture). Under the box's tip line.
-      local now = ui.button(p, "Take a new picture now", 170, function() ns.takePortraitNow() end)
-      now:SetPoint("TOPLEFT", shared, "BOTTOMLEFT", 4, -22)
-      last = now
-    end
-  end
-
-  local appTitle = ui.heading(p, "Character Tracker app", last, ui.gapAfter(last))
+  local appTitle = ui.heading(p, "Character Tracker app", ignore, ui.gapAfter(ignore))
   local appText = ui.text(p, "GameFontHighlightSmall")
   appText:SetPoint("TOPLEFT", appTitle, "BOTTOMLEFT", 0, -6)
   ui.wrap(appText)
@@ -2448,6 +2446,30 @@ local function buildSettings(p)
   ui.wrap(tipText)
   local tipLink = ui.copyBox(p, ns.TIP_URL, 380)
   tipLink:SetPoint("TOPLEFT", tipText, "BOTTOMLEFT", 0, -6)
+
+  -- Picture (PortraitChoice.lua)
+  if panes.picture then ns.buildPictureSettings(panes.picture) end
+
+  -- Advanced
+  p = panes.advanced
+  local advancedTitle = ui.heading(p, "Advanced")
+  local keepAll = ui.checkbox(p, "Keep all history", "Every loot, duel and battleground stays in the saved file, which keeps growing. Applies on your next /reload.",
+    function() return ns.setting("keepAllHistory") == true end,
+    function(on) ns.editSettings(function(s) s.keepAllHistory = on end) end)
+  keepAll:SetPoint("TOPLEFT", advancedTitle, "BOTTOMLEFT", -2, -6)
+  if withApp then
+    local corners = {}
+    for i, c in ipairs(CORNERS) do corners[i] = { c, CORNER_NAMES[c] } end
+    local cornerLabel = ui.labeledChoice(p, keepAll, 4, -30, "Pattern corner", corners, currentCorner,
+      function(key) ns.editSettings(function(s) s.gridCorner = key end) end, 96)
+    local gridLabel = ui.checkbox(p, "Show a small label next to the pattern", nil,
+      function() return isOn("gridLabel") end,
+      function(on) ns.editSettings(function(s) s.gridLabel = on end) end)
+    gridLabel:SetPoint("TOPLEFT", cornerLabel, "BOTTOMLEFT", -6, -10)
+  end
+
+  show("general")
+  ui.onRefresh(page, function() show(page.view) end)
 end
 
 -- The window ------------------------------------------------------------------------------------

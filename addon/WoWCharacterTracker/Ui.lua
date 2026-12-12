@@ -537,12 +537,13 @@ function ui.choice(parent, items, get, set, width)
   return row
 end
 
--- A plain slider from 0 to 100 in steps of 5 (the game's slider templates differ between clients).
-function ui.slider(parent, label, get, set)
+-- A plain slider from min (0 when not given) to 100 in steps of 5 (the game's slider templates
+-- differ between clients).
+function ui.slider(parent, label, get, set, min)
   local s = CreateFrame("Slider", nil, parent)
   s:SetOrientation("HORIZONTAL")
   s:SetSize(220, 17)
-  s:SetMinMaxValues(0, 100)
+  s:SetMinMaxValues(min or 0, 100)
   s:SetValueStep(5)
   if s.SetObeyStepOnDrag then s:SetObeyStepOnDrag(true) end
   s:EnableMouse(true)

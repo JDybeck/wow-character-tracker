@@ -200,15 +200,10 @@ local function hideClear()
   if clearBox then clearBox:Hide() end
 end
 
--- Points a model frame showing "player" at your head and shoulders, like the game's portrait. On a
--- gnome the portrait camera can end up inside the model (a hat, or the head itself) and draw only a
--- slab of it or nothing, so a gnome is pictured from a bit further back. The app trims a see-through
--- picture to the character, so it still fills its spot.
-local FAR_RACES = { Gnome = true, Mechagnome = true }
-local FAR_ZOOM = 0.8
+-- Points a model frame showing "player" at your head and shoulders, like the game's portrait, at
+-- this character's picture zoom (ns.portraitZoom, the Zoom slider in Settings > Picture).
 function ns.aimPortrait(m)
-  local raceFile = UnitRace and select(2, UnitRace("player"))
-  m:SetPortraitZoom(FAR_RACES[raceFile or ""] and FAR_ZOOM or 1)
+  m:SetPortraitZoom(ns.portraitZoom and ns.portraitZoom() or 1)
 end
 
 -- Starts loading the two models unseen; false when they can't be (no model frames, or a fight).
@@ -883,6 +878,33 @@ local function portraitTable(key)
 end
 
 local function myGuid() return UnitGUID and UnitGUID("player") end
+
+-- How close the picture's camera is, per character: 1 is the game's portrait close-up, lower is
+-- further back (ZOOM_MIN at most). Until it's moved: 1, but a gnome a bit further back, since the
+-- camera can end up inside a gnome's hat or head and draw only a slab of it (FAR_ZOOM).
+local FAR_RACES = { Gnome = true, Mechagnome = true }
+local FAR_ZOOM = 0.8
+ns.PORTRAIT_ZOOM_MIN = 0.5
+
+function ns.portraitZoomDefault()
+  local raceFile = UnitRace and select(2, UnitRace("player"))
+  return FAR_RACES[raceFile or ""] and FAR_ZOOM or 1
+end
+
+function ns.portraitZoom()
+  local zoom, guid = portraitTable("portraitZoom"), myGuid()
+  local z = zoom and guid and tonumber(zoom[guid])
+  if not z then return ns.portraitZoomDefault() end
+  return math.max(ns.PORTRAIT_ZOOM_MIN, math.min(1, z))
+end
+
+-- nil: back to the default.
+function ns.setPortraitZoom(z)
+  local zoom, guid = portraitTable("portraitZoom"), myGuid()
+  if not (zoom and guid) then return end
+  if z then z = math.max(ns.PORTRAIT_ZOOM_MIN, math.min(1, z)) end
+  zoom[guid] = (z and math.abs(z - ns.portraitZoomDefault()) > 0.001) and z or nil
+end
 
 function ns.portraitEveryShared()
   return type(WoWCharacterTrackerDB) == "table" and WoWCharacterTrackerDB.portraitEveryShared == true

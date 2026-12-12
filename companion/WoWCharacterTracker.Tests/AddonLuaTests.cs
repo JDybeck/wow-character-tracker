@@ -1435,8 +1435,8 @@ public class AddonLuaTests
         Assert.Equal(2, said.Count);
     }
 
-    // A gnome: the portrait camera ended up inside the model (its hat, or its head), so it stays
-    // further back. Other races get the game's portrait zoom.
+    // A gnome: the portrait camera ended up inside the model (its hat, or its head), so by default
+    // it stays further back. Other races get the game's portrait zoom.
     [Theory]
     [InlineData("Gnome", 0.8)]
     [InlineData("Mechagnome", 0.8)]
@@ -1444,10 +1444,34 @@ public class AddonLuaTests
     public void A_gnome_is_pictured_from_further_back(string race, double zoom)
     {
         var (script, ns) = LiveScript();
-        script.DoString($"function UnitRace() return '{race}', '{race}' end " +
+        script.DoString($"function UnitRace() return '{race}', '{race}' end function UnitGUID() return 'Player-1-ABC' end " +
             "m = { SetPortraitZoom = function(self, z) self.zoom = z end }");
         script.Call(ns.Get("aimPortrait"), script.Globals.Get("m"));
         Assert.Equal(zoom, script.DoString("return m.zoom").Number, 3);
+    }
+
+    // The Zoom slider (Settings > Picture): per character, kept between 0.5 and 1, and the default
+    // isn't saved (a later change of default reaches it).
+    [Fact]
+    public void The_picture_zoom_is_saved_per_character()
+    {
+        var (script, ns) = LiveScript();
+        script.DoString("me = 'Player-1-ABC' function UnitGUID() return me end function UnitRace() return 'Gnome', 'Gnome' end " +
+            "m = { SetPortraitZoom = function(self, z) self.zoom = z end }");
+        double Zoom() => ns.Get("portraitZoom").Function.Call().Number;
+        script.Call(ns.Get("setPortraitZoom"), 0.65);
+        Assert.Equal(0.65, Zoom(), 3);
+        script.Call(ns.Get("aimPortrait"), script.Globals.Get("m"));
+        Assert.Equal(0.65, script.DoString("return m.zoom").Number, 3);
+        script.Call(ns.Get("setPortraitZoom"), 0.2);
+        Assert.Equal(0.5, Zoom(), 3);
+        script.DoString("me = 'Player-1-DEF' function UnitRace() return 'Human', 'Human' end");
+        Assert.Equal(1.0, Zoom(), 3); // another character: its own
+        script.Call(ns.Get("setPortraitZoom"), 1.0);
+        Assert.True(script.DoString("return WoWCharacterTrackerDB.portraitZoom['Player-1-DEF'] == nil").Boolean);
+        script.DoString("me = 'Player-1-ABC' function UnitRace() return 'Gnome', 'Gnome' end");
+        script.Call(ns.Get("setPortraitZoom"), DynValue.Nil);
+        Assert.Equal(0.8, Zoom(), 3); // back to the default
     }
 
     // "Same for all characters": one interval for every character, starting from this one's.
