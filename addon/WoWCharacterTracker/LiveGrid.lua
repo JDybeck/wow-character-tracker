@@ -222,10 +222,8 @@ local function layoutClear(size)
         local big = size / s
         m:SetSize(big, big)
         m:SetPoint("TOPLEFT", clearClips[i], "TOPLEFT", -x * big, top * big)
-      elseif canClip and not ns.portraitWholeBody() then -- a close-up moved in its square
-        local px, py = ns.portraitPan()
-        m:SetSize(size, size)
-        m:SetPoint("TOPLEFT", clearClips[i], "TOPLEFT", px * size, -py * size)
+      elseif canClip and not ns.portraitWholeBody() then
+        ns.placeCloseUp(m, clearClips[i], size, 0)
       else
         m:SetAllPoints(clearClips[i])
       end
@@ -1014,6 +1012,17 @@ function ns.portraitPan()
   local p = charGet("portraitPan")
   if type(p) ~= "table" then return 0, 0 end
   return clamp(tonumber(p.x) or 0, -PAN_MAX, PAN_MAX), clamp(tonumber(p.y) or 0, -PAN_MAX, PAN_MAX)
+end
+
+-- A close-up model in its clipping square (holder, side size, inset px from its top left), moved by
+-- the pan: drawn three squares wide with the square in the middle, so a drag sideways shows more of
+-- the character, not the drawing's edge. Wider shows more at the same size (the camera's height
+-- sets the scale), so it looks as it does in a square. The preview and the picture both use it.
+function ns.placeCloseUp(m, holder, size, inset)
+  local px, py = ns.portraitPan()
+  m:ClearAllPoints()
+  m:SetSize(size * 3, size)
+  m:SetPoint("TOPLEFT", holder, "TOPLEFT", inset + (px - 1) * size, -(inset + py * size))
 end
 
 -- nil: back to the middle.

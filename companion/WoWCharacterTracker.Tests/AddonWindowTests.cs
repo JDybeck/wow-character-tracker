@@ -1015,6 +1015,7 @@ public class AddonWindowTests
             ns.setPortraitCrop = function() end
             ns.portraitPan = function() return 0, 0 end
             ns.setPortraitPan = function() end
+            ns.placeCloseUp = function() end
             ns.framePortrait = function() end
             ns.portraitSheathed = function() return true end
             ns.setPortraitSheathed = function() end
