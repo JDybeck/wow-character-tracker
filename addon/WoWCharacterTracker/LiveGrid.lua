@@ -197,7 +197,6 @@ local function clearFrame()
     clearBacks[i] = bg
     -- Each model in a square of its own that cuts it off at the edge (a whole-body box drawn big).
     local clip = CreateFrame("Frame", nil, clearBox)
-    if ns.canClip() then clip:SetClipsChildren(true) end
     clearClips[i] = clip
     local ok, model = pcall(CreateFrame, "PlayerModel", nil, clip)
     if ok and model then
@@ -238,8 +237,16 @@ local function layoutClear(size)
   end
 end
 
+-- Clipping on for the shot's frame only: a model cut off by a frame off the screen may never load
+-- (seen: after the full-size change no see-through picture came, the round one went instead).
+local function clipClear(on)
+  if not (clearClips and ns.canClip()) then return end
+  for _, clip in ipairs(clearClips) do clip:SetClipsChildren(on) end
+end
+
 local function hideClear()
   if clearBox then clearBox:Hide() end
+  clipClear(false)
 end
 
 -- Points a model frame showing "player" at your head and shoulders, like the game's portrait, at
@@ -261,7 +268,11 @@ local function loadClear(size)
   local side = corner():find("RIGHT") and "RIGHT" or "LEFT"
   box.side = side
   box:ClearAllPoints()
-  box:SetPoint(side, nil, side, (side == "LEFT" and -1 or 1) * (size + 2 * CLEAR_PAD + 64), 0)
+  -- Far enough that a model drawn bigger than its square (a view of the whole-body render, unclipped
+  -- while loading) stays off it too.
+  local square = ns.canClip() and select(3, shotSquare()) or 1
+  box:SetPoint(side, nil, side, (side == "LEFT" and -1 or 1) * (size / square * 2 + 2 * CLEAR_PAD + 64), 0)
+  clipClear(false)
   for _, m in ipairs(clearModels) do
     m.loaded = false
     -- Your current look (forms too), close up like a portrait, held still on the same frame so
@@ -280,6 +291,7 @@ end
 
 -- The one frame of the shot: the box at its spot on the screen's edge (where the app looks for it), seen.
 local function showClear()
+  clipClear(true)
   clearBox:ClearAllPoints()
   clearBox:SetPoint(clearBox.side, nil, clearBox.side, 0, 0)
   clearBox:SetAlpha(1)
