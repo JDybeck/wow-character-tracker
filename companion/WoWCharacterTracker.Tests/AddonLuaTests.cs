@@ -1516,13 +1516,13 @@ public class AddonLuaTests
     }
 
     // Whole body: the light box goes with the check-in as "x,y,s" in thousandths, kept inside the
-    // square; a close-up sends none.
+    // square; a close-up is taken as drawn ("0,0,1000").
     [Fact]
     public void A_whole_body_picture_sends_its_light_box()
     {
         var (script, ns) = LiveScript();
         script.DoString("function UnitGUID() return 'Player-1-ABC' end m = { SetPortraitZoom = function(self, z) self.zoom = z end, SetRotation = function() end }");
-        Assert.True(ns.Get("portraitCropText").Function.Call().IsNil());
+        Assert.Equal("0,0,1000", ns.Get("portraitCropText").Function.Call().String);
         script.Call(ns.Get("setPortraitWholeBody"), true);
         script.Call(ns.Get("setPortraitCrop"), 0.9, 0.1, 0.4);
         Assert.Equal("600,100,400", ns.Get("portraitCropText").Function.Call().String);
@@ -1530,6 +1530,23 @@ public class AddonLuaTests
         Assert.Equal(0, script.DoString("return m.zoom").Number);
         script.Call(ns.Get("framePortrait"), script.Globals.Get("m"), true, true); // the Home card: close-up
         Assert.Equal(1, script.DoString("return m.zoom").Number);
+    }
+
+    // Close-up: a drag's move goes to the model (preview and picture alike), kept in reach; the
+    // whole body and Home stay in the middle.
+    [Fact]
+    public void A_close_up_move_goes_to_the_model()
+    {
+        var (script, ns) = LiveScript();
+        script.DoString("function UnitGUID() return 'Player-1-ABC' end m = { SetPortraitZoom = function() end, SetRotation = function() end, SetPosition = function(self, x, y, z) self.y, self.z = y, z end }");
+        script.Call(ns.Get("setPortraitMove"), 0.5, -9);
+        script.Call(ns.Get("framePortrait"), script.Globals.Get("m"));
+        Assert.Equal(0.5, script.DoString("return m.y").Number, 3);
+        Assert.Equal(-1.5, script.DoString("return m.z").Number, 3);
+        script.Call(ns.Get("framePortrait"), script.Globals.Get("m"), true, true); // Home
+        Assert.Equal(0, script.DoString("return m.y").Number);
+        script.Call(ns.Get("setPortraitMove"), DynValue.Nil);
+        Assert.True(script.DoString("return WoWCharacterTrackerDB.portraitMove['Player-1-ABC'] == nil").Boolean);
     }
 
     // Weapons follow the animation (out for Combat) until Sheathed / Unsheathed is picked.

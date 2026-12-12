@@ -1018,11 +1018,36 @@ local CROP_MIN = 0.15
 function ns.portraitCrop() return readSquare("portraitCrop", 0.3, 0.02, 0.4, CROP_MIN) end
 function ns.setPortraitCrop(x, y, size) writeSquare("portraitCrop", x, y, size, CROP_MIN) end
 
--- For the check-in: "x,y,s" in thousandths, or nil for a close-up.
+-- For the check-in: "x,y,s" in thousandths. A close-up is taken as it's drawn, as the preview
+-- shows it, not centered again by the app.
 function ns.portraitCropText()
-  if not ns.portraitWholeBody() then return nil end
+  if not ns.portraitWholeBody() then return "0,0,1000" end
   local x, y, size = ns.portraitCrop()
   return string.format("%d,%d,%d", math.floor(x * 1000 + 0.5), math.floor(y * 1000 + 0.5), math.floor(size * 1000 + 0.5))
+end
+
+-- Close-up: where the character is moved to in front of the portrait camera (a drag on the
+-- preview), in model units across (y) and up (z), per character. The model itself moves, so it's
+-- drawn whole wherever it goes, and the preview and the picture both get it from framePortrait.
+local MOVE_MAX = 1.5
+function ns.portraitMove()
+  local p = charGet("portraitMove")
+  if type(p) ~= "table" then return 0, 0 end
+  return clamp(tonumber(p.y) or 0, -MOVE_MAX, MOVE_MAX), clamp(tonumber(p.z) or 0, -MOVE_MAX, MOVE_MAX)
+end
+
+-- nil: back to the middle.
+function ns.setPortraitMove(y, z)
+  if not y or (y == 0 and z == 0) then charSet("portraitMove", nil) return end
+  charSet("portraitMove", { y = clamp(y, -MOVE_MAX, MOVE_MAX), z = clamp(z, -MOVE_MAX, MOVE_MAX) })
+end
+
+-- The model where the close-up's move puts it (the whole body and Home: in the middle).
+function ns.movePortrait(m, closeUp)
+  if not m.SetPosition then return end
+  local y, z = 0, 0
+  if not closeUp and not ns.portraitWholeBody() then y, z = ns.portraitMove() end
+  m:SetPosition(0, y, z)
 end
 
 -- Home's live model in the standard close-up (the game's portrait, facing you), not this
@@ -1072,7 +1097,7 @@ function ns.framePortrait(m, moving, closeUp)
   else
     ns.aimPortrait(m)
   end
-  if m.SetPosition then m:SetPosition(0, 0, 0) end
+  ns.movePortrait(m, closeUp)
   if closeUp then m:SetRotation(0) else ns.turnPortrait(m) end -- Home faces you
   ns.tiltPortrait(m, closeUp)
   if closeUp and m.SetAnimation then m:SetAnimation(homeAnim()) end -- Home plays it, looping
