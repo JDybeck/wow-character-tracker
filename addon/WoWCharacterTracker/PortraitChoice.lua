@@ -153,7 +153,7 @@ function ns.buildPictureSettings(p)
 
   -- The preview, and beside it How close, Pose and Turn.
   local zoomTitle = ui.heading(p, "Framing", styleLabel, -(ui.SECTION_GAP - 4))
-  local zoomHint = ui.hint(p, "For No background pictures, saved for this character. Close-up: drag the preview to move your character, scroll to zoom. Whole body: drag the box, scroll to size it. Right-drag to turn.", zoomTitle)
+  local zoomHint = ui.hint(p, "For No background pictures, saved for this character. Close-up: drag the preview to move your character, scroll to zoom. Whole body: drag the box, scroll on it to size it, scroll beside it to look closer. Right-drag to turn.", zoomTitle)
   local spot = CreateFrame("Frame", nil, p)
   spot:SetSize(ZOOM_PREVIEW, ZOOM_PREVIEW)
   local fromRow -- Close-up or Whole body, set up once the preview is (it redraws it)
@@ -182,13 +182,37 @@ function ns.buildPictureSettings(p)
   slider:SetPoint("TOPLEFT", spot, "TOPRIGHT", 20, -18)
   -- Whole body: the light box over the whole character, what's outside it dimmed. It's where the
   -- picture is cut from, as shares of the square (ns.portraitCrop), so it matches at any size.
+  -- A closer look (the mouse wheel outside the box): the whole-body render is drawn bigger inside the
+  -- preview, cut off at its edge, centered on the box. Only a bigger drawing of the same render, not
+  -- a closer camera, so the box stays on the same parts of the character. Not saved.
   local over, lb, dims = nil, nil, {}
+  local viewZoom, modelWidth = 1, ZOOM_PREVIEW - 2
+  local canClip = spot.SetClipsChildren ~= nil -- without it a bigger drawing would spill out: no closer look
+  if canClip then spot:SetClipsChildren(true) end
+  local function layoutModel()
+    if not model then return end
+    local inner = (spot:GetWidth() or ZOOM_PREVIEW) - 2
+    model:ClearAllPoints()
+    if not ns.portraitWholeBody() then
+      viewZoom, modelWidth = 1, inner
+      model:SetPoint("TOPLEFT", 1, -1)
+      model:SetPoint("BOTTOMRIGHT", -1, 1)
+      return
+    end
+    modelWidth = inner * viewZoom
+    local x, y, size = ns.portraitCrop()
+    local function offset(at) -- the box's middle in the preview's middle, the render covering it
+      return math.max(inner - modelWidth, math.min(0, inner / 2 - (at + size / 2) * modelWidth))
+    end
+    model:SetSize(modelWidth, modelWidth)
+    model:SetPoint("TOPLEFT", spot, "TOPLEFT", 1 + offset(x), -(1 + offset(y)))
+  end
   local function placeBox()
     if not over then return end
     local whole = ns.portraitWholeBody()
     over:SetShown(whole)
     if not whole then return end
-    local w = (spot:GetWidth() or WHOLE_PREVIEW) - 2
+    local w = modelWidth
     local x, y, size = ns.portraitCrop()
     lb:ClearAllPoints()
     lb:SetPoint("TOPLEFT", over, "TOPLEFT", x * w, -y * w)
@@ -221,10 +245,15 @@ function ns.buildPictureSettings(p)
     spot:EnableMouse(true)
     spot:EnableMouseWheel(true)
     spot:SetScript("OnMouseWheel", function(_, delta)
-      if ns.portraitWholeBody() then
+      if ns.portraitWholeBody() and lb:IsMouseOver() then
         local x, y, size = ns.portraitCrop()
         local new = size - delta * 0.05
         ns.setPortraitCrop(x + (size - new) / 2, y + (size - new) / 2, new) -- around its middle
+        layoutModel()
+        placeBox()
+      elseif ns.portraitWholeBody() then
+        viewZoom = canClip and math.max(1, math.min(4, viewZoom + delta * 0.25)) or 1
+        layoutModel()
         placeBox()
       else
         slider:SetValue(math.floor(ns.portraitZoom() * 100 + 0.5) + delta * 5)
@@ -261,9 +290,8 @@ function ns.buildPictureSettings(p)
       local dx, dy = x / scale - from[1], y / scale - from[2]
       if ns.portraitWholeBody() then
         local _, _, size = ns.portraitCrop()
-        local w = spot:GetWidth() - 2
-        ns.setPortraitCrop(from[3] + dx / w, from[4] - dy / w, size)
-        placeBox()
+        ns.setPortraitCrop(from[3] + dx / modelWidth, from[4] - dy / modelWidth, size)
+        placeBox() -- the view stays put while dragging; the next zoom centers on the box again
       else
         local units = 1.5 / self:GetWidth() -- a drag across the whole preview moves 1.5 model units
         ns.setPortraitShift(from[3] + dx * units, from[4] + dy * units)
@@ -331,6 +359,8 @@ function ns.buildPictureSettings(p)
     if weapons then weapons.draw() end
     ns.setPortraitShift(0, 0)
     ns.setPortraitCrop(nil)
+    viewZoom = 1
+    layoutModel()
     placeBox()
     anim.draw()
     if model then pcall(ns.shiftPortrait, model) end
@@ -372,6 +402,7 @@ function ns.buildPictureSettings(p)
       spot:SetSize(size, size)
       if C_Timer then C_Timer.After(0, function() ui.fitHeight(p:GetParent() or p) end) end
     end
+    layoutModel()
     placeBox()
     roundNow:SetShown(style == "round")
   end)

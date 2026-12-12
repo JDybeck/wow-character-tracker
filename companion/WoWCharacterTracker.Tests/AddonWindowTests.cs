@@ -1017,6 +1017,8 @@ public class AddonWindowTests
             ns.setPortraitShift = function() end
             ns.shiftPortrait = function() end
             ns.framePortrait = function() end
+            ns.portraitSheathed = function() return true end
+            ns.setPortraitSheathed = function() end
             ns.portraitTurn = function() return 50 end
             ns.setPortraitTurn = function() end
             ns.turnPortrait = function() end
