@@ -1134,7 +1134,7 @@ public class AddonLuaTests
             CreateFrame = function(kind, _, parent)
               local f = { shown = false, alpha = 1, owner = parent }
               -- Each model sits in a clipping square of its own, on the box.
-              if kind == 'DressUpModel' or kind == 'PlayerModel' then table.insert(models, f) clearBox = rawget(parent, 'owner') or parent end
+              if kind == 'PlayerModel' then table.insert(models, f) clearBox = rawget(parent, 'owner') or parent end
               if kind == 'Frame' and parent == nil then table.insert(frames, f) end
               return setmetatable(f, { __index = function(_, k)
                 if k == 'SetScript' then return function(self, name, fn) if name == 'OnUpdate' then scripts.OnUpdate = fn else rawset(self, name, fn) end end end

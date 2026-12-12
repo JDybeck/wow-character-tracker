@@ -157,15 +157,13 @@ function ns.portraitStyle()
   return "round"
 end
 
--- A 3D model of your character for the picture, its preview and Home: a DressUpModel (the
--- character sheet's) where there is one. It can sheathe the weapons (Forever's PlayerModel can't)
--- and holds the picked pose rather than taking up what the character is doing (running, combat
--- stance). A PlayerModel otherwise; nil if neither can be made.
+-- A 3D model of your character for the picture, its preview and Home: one PlayerModel kind for
+-- all, so the picture is what the preview shows. (Forever's DressUpModel can sheathe, but ignores
+-- the portrait zoom and moves by other units: the character flew off with How close. Tried
+-- 2026-12-12, don't switch back without a way to frame it the same.) nil if it can't be made.
 function ns.characterModel(parent)
-  for _, kind in ipairs({ "DressUpModel", "PlayerModel" }) do
-    local ok, model = pcall(CreateFrame, kind, nil, parent)
-    if ok and model then return model end
-  end
+  local ok, model = pcall(CreateFrame, "PlayerModel", nil, parent)
+  return ok and model or nil
 end
 
 local clearBox, clearModels, clearBacks
@@ -544,19 +542,8 @@ ns.processShots = function()
     -- can say so before it has drawn, and the shot then has an empty box: CLEAR_SETTLE more first.
     local waited, settled = 0, 0
     local function shoot()
-      if clear and not item.clearShown then
-        -- A DressUpModel keeps the camera it had off the screen (seen: the character a square to
-        -- the right in the shot): on the screen, framed again, and the shot one frame later.
-        item.clearShown = true
-        showClear()
-        for _, m in ipairs(clearModels) do
-          if m.RefreshCamera then pcall(m.RefreshCamera, m) end
-          pcall(ns.framePortrait, m)
-        end
-        onNextFrame(shoot)
-        return
-      end
       grid:SetAlpha(1)
+      if clear then showClear() end
       takeShot(item)
     end
     local function ready(elapsed)
