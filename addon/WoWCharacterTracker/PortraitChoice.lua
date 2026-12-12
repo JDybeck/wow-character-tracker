@@ -153,18 +153,25 @@ function ns.buildPictureSettings(p)
 
   -- The preview, and beside it How close, Pose and Turn.
   local zoomTitle = ui.heading(p, "Framing", styleLabel, -(ui.SECTION_GAP - 4))
-  local zoomHint = ui.hint(p, "For No background pictures, saved for this character. Close-up: drag the preview to move your character, scroll to zoom. Whole body: drag the box, scroll on it to size it, scroll beside it to look closer. Right-drag to turn.", zoomTitle)
+  local zoomHint = ui.hint(p, "For No background pictures, saved for this character. Close-up: scroll to zoom. Whole body: drag the box, scroll on it to size it, scroll beside it to look closer. Right-drag to turn.", zoomTitle)
   local spot = CreateFrame("Frame", nil, p)
   spot:SetSize(ZOOM_PREVIEW, ZOOM_PREVIEW)
   local fromRow -- Close-up or Whole body, set up once the preview is (it redraws it)
   spot:SetPoint("TOPLEFT", zoomHint, "BOTTOMLEFT", 0, -44)
   ui.box(spot, C.card, C.border)
+  local layoutModel -- below, once the light box's pieces are there
   local ok, model = pcall(CreateFrame, "PlayerModel", nil, spot)
   if ok and model then
     model:SetPoint("TOPLEFT", 1, -1)
     model:SetPoint("BOTTOMRIGHT", -1, 1)
     -- Loaded only while it's on screen: the window closed (or another view) unloads it.
     spot:SetScript("OnShow", function() aimed(model) end)
+    -- The framing again once the model has loaded: set before, the camera can miss it (the
+    -- character was off the preview after switching tabs).
+    pcall(model.SetScript, model, "OnModelLoaded", function(self)
+      pcall(ns.framePortrait, self)
+      layoutModel()
+    end)
     spot:SetScript("OnHide", function(self)
       self.dragFrom, self.turnFrom = nil, nil
       pcall(model.ClearModel, model)
@@ -189,7 +196,7 @@ function ns.buildPictureSettings(p)
   local viewZoom, modelWidth = 1, ZOOM_PREVIEW - 2
   local canClip = spot.SetClipsChildren ~= nil -- without it a bigger drawing would spill out: no closer look
   if canClip then spot:SetClipsChildren(true) end
-  local function layoutModel()
+  function layoutModel()
     if not model then return end
     local inner = (spot:GetWidth() or ZOOM_PREVIEW) - 2
     model:ClearAllPoints()
@@ -239,8 +246,8 @@ function ns.buildPictureSettings(p)
     ui.box(lb, { 1, 1, 1, 0.04 }, C.accent)
   end
 
-  -- On the preview: drag to move the character (close-up) or the light box (whole body), the
-  -- mouse wheel to zoom or to size the box.
+  -- On the preview: drag to move the light box (whole body), the mouse wheel to zoom, to size the
+  -- box or to look closer; right-drag to turn.
   if model then
     spot:EnableMouse(true)
     spot:EnableMouseWheel(true)
@@ -267,12 +274,8 @@ function ns.buildPictureSettings(p)
         return
       end
       if button ~= "LeftButton" then return end
-      local a1, a2
-      if ns.portraitWholeBody() then
-        a1, a2 = ns.portraitCrop()
-      else
-        a1, a2 = ns.portraitShift()
-      end
+      if not ns.portraitWholeBody() then return end -- a close-up isn't moved (it fought the camera)
+      local a1, a2 = ns.portraitCrop()
       self.dragFrom = { x / scale, y / scale, a1, a2 }
     end)
     spot:SetScript("OnMouseUp", function(self, button)
@@ -292,10 +295,6 @@ function ns.buildPictureSettings(p)
         local _, _, size = ns.portraitCrop()
         ns.setPortraitCrop(from[3] + dx / modelWidth, from[4] - dy / modelWidth, size)
         placeBox() -- the view stays put while dragging; the next zoom centers on the box again
-      else
-        local units = 1.5 / self:GetWidth() -- a drag across the whole preview moves 1.5 model units
-        ns.setPortraitShift(from[3] + dx * units, from[4] + dy * units)
-        pcall(ns.shiftPortrait, model)
       end
     end)
   end
@@ -357,13 +356,11 @@ function ns.buildPictureSettings(p)
     ns.setPortraitAnim(nil)
     ns.setPortraitSheathed(nil)
     if weapons then weapons.draw() end
-    ns.setPortraitShift(0, 0)
     ns.setPortraitCrop(nil)
     viewZoom = 1
     layoutModel()
     placeBox()
     anim.draw()
-    if model then pcall(ns.shiftPortrait, model) end
     if model then pcall(ns.posePortrait, model) end
     slider:SetValue(math.floor(ns.portraitZoom() * 100 + 0.5))
     pose:SetValue(0)

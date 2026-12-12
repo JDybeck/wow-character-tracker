@@ -182,7 +182,11 @@ local function clearFrame()
     clearBacks[i] = bg
     local ok, model = pcall(CreateFrame, "PlayerModel", nil, clearBox)
     if ok and model then
-      pcall(model.SetScript, model, "OnModelLoaded", function(self) self.loaded = true end)
+      -- The framing again once it's loaded: set before, the camera can miss it.
+      pcall(model.SetScript, model, "OnModelLoaded", function(self)
+        self.loaded = true
+        pcall(ns.framePortrait, self)
+      end)
       clearModels[i] = model
     end
   end
@@ -963,31 +967,7 @@ function ns.setPortraitAnim(id)
   anim[guid] = (id and id ~= 0 and ANIM_IDS[id]) and id or nil
 end
 
--- Where the character sits in the picture: moved across (y) and up (z) from where the camera puts
--- it, in model units (SHIFT_MAX either way), by dragging the preview in Settings > Picture.
-local SHIFT_MAX = 1.5
-function ns.portraitShift()
-  local shift, guid = portraitTable("portraitShift"), myGuid()
-  local v = shift and guid and type(shift[guid]) == "table" and shift[guid] or nil
-  if not v then return 0, 0 end
-  return tonumber(v.y) or 0, tonumber(v.z) or 0
-end
-
-function ns.setPortraitShift(y, z)
-  local shift, guid = portraitTable("portraitShift"), myGuid()
-  if not (shift and guid) then return end
-  y = math.max(-SHIFT_MAX, math.min(SHIFT_MAX, y or 0))
-  z = math.max(-SHIFT_MAX, math.min(SHIFT_MAX, z or 0))
-  shift[guid] = (math.abs(y) > 0.001 or math.abs(z) > 0.001) and { y = y, z = z } or nil
-end
-
-function ns.shiftPortrait(m)
-  if not m.SetPosition then return end
-  local y, z = ns.portraitShift()
-  m:SetPosition(0, y, z)
-end
-
--- Close-up (the portrait camera, How close and dragging) or Whole body (the whole character, and a
+-- Close-up (the portrait camera and How close) or Whole body (the whole character, and a
 -- light box over it that the picture is cut from), per character.
 function ns.portraitWholeBody()
   local from, guid = portraitTable("portraitFrom"), myGuid()
@@ -1025,7 +1005,7 @@ function ns.portraitCropText()
 end
 
 -- All of this character's framing on a model showing "player": zoom (the whole body: none), turn,
--- where it sits, and the animation and moment it's held at. The picture, its preview and the Home
+-- weapons, and the animation and moment it's held at. The picture, its preview and the Home
 -- card all go through here. closeUp: the Home card, which shows the close-up either way.
 function ns.framePortrait(m, moving, closeUp)
   if ns.portraitWholeBody() and not closeUp then
@@ -1033,7 +1013,7 @@ function ns.framePortrait(m, moving, closeUp)
     if m.SetPosition then m:SetPosition(0, 0, 0) end
   else
     ns.aimPortrait(m)
-    ns.shiftPortrait(m)
+    if m.SetPosition then m:SetPosition(0, 0, 0) end
   end
   ns.turnPortrait(m)
   if not moving then
