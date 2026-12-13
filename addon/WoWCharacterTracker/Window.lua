@@ -2358,6 +2358,13 @@ local function buildSettings(page)
     if holder and holder ~= page and holder.SetVerticalScroll then holder:SetVerticalScroll(0) end
     if C_Timer then C_Timer.After(0, function() ui.fitHeight(page) end) end
   end
+  -- A view picked from outside the tab (ns.openPictureSettings), when this tab has it.
+  page.pickView = function(key)
+    if not panes[key] then return false end
+    pick(key)
+    ui.refresh(page) -- the switch shows it too
+    return true
+  end
   local switch = ui.choice(page, views, function() return page.view end, pick, 96)
   switch:SetPoint("TOPLEFT", page, "TOPLEFT", 16, -14)
   for _, view in ipairs(views) do
@@ -2527,6 +2534,14 @@ selectTab = function(key)
   if BY_KEY[key].fit and page ~= tabs[key].holder and C_Timer then
     C_Timer.After(0, function() ui.fitHeight(page) end) -- the next frame, once the anchors are resolved
   end
+end
+
+-- Settings > Picture, where the No background picture is framed (/wct frame, the framing tip).
+-- Without that view (no app yet, no style picked) the Settings tab's first one.
+function ns.openPictureSettings()
+  ns.openWindow("settings")
+  local page = tabs.settings and tabs.settings.page
+  return page and page.pickView and page.pickView("picture") or false
 end
 
 -- The Friends tab's What you share: the Sharing tab's Friends view.

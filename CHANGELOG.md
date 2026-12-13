@@ -10,6 +10,7 @@ Update the addon with the app (it does this by itself) and /reload in game.
 
 - **Frame your own picture.** Settings > Picture in the addon has a preview of your character held still just like the picture, and the picture is what the preview shows. Drag to move your character, scroll or **How close** to zoom in where the mouse is, and right-drag to turn. Pick the **Animation** (Stand, Combat, Attack, Wave, Dance, Salute and more), the **Pose** (which moment of it), **Turn** (all the way round) and **Tilt** (the camera's angle). The picture holds your pose even if you're running when it's taken, and the app shows it just as the preview does. It's saved per character, **Default** puts it all back, and **Take a new picture now** sits right beside it. Home can show the same framing or the standard close-up (**Use standard for Home**), with its own animation.
 - **Settings has tabs**: **General**, **Picture** and **Advanced**, instead of one long page.
+- **A tip on framing your picture.** With a No background picture, a chat line now and then (at most every 2 hours of play) reminds you that you can move, zoom, turn and pose your character. Type `/wct frame` to go straight to Settings > Picture. The tips stop once you've changed the framing.
 
 ### Fixes and tweaks
 
