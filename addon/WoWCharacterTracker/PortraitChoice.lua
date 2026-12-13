@@ -168,6 +168,7 @@ function ns.buildPictureSettings(p)
     -- still has its framing when it shows again. A new look loads it again (needsLoad).
     spot:SetScript("OnShow", function()
       ns.rememberPreviewScale(model) -- the picture's models take it (LiveGrid.lua)
+      spot.cameraFor = 1.5 -- OnUpdate sets our camera again every frame for this long
       if model.loaded and not model.needsLoad then
         -- Our own camera set again (the same numbers, so nothing moves when it hadn't): shown
         -- again, the game put its own camera back a moment after (the framing went back to the
@@ -267,12 +268,21 @@ function ns.buildPictureSettings(p)
       -- The model takes up what the character is doing (running) over the held pose: put back
       -- a few times a second while moving and once after, not all the time (the character crept
       -- about the preview while standing still).
+      -- Every frame for a moment after showing, when the game is most likely to put its camera back.
+      if (self.cameraFor or 0) > 0 then
+        self.cameraFor = self.cameraFor - (elapsed or 0)
+        if model.ownCamera == true then pcall(ns.movePortrait, model) end
+      end
       self.reposeIn = (self.reposeIn or 0) - (elapsed or 0)
       if self.reposeIn <= 0 then
         self.reposeIn = 0.2
         local moving = ns.isMoving and ns.isMoving()
         if moving or self.wasMoving then pcall(ns.posePortrait, model) end
         self.wasMoving = moving
+        -- Our camera set again (the same numbers, nothing moves): back from another tab the game
+        -- put its default camera back later than any timer after the show caught, until a click
+        -- on the preview set ours again (2026-12-13).
+        if model.ownCamera == true then pcall(ns.movePortrait, model) end
       end
       local scale = self:GetEffectiveScale()
       local x, y = GetCursorPosition()
