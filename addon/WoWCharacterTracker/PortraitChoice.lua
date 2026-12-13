@@ -162,19 +162,20 @@ function ns.buildPictureSettings(p)
     model:SetPoint("TOPLEFT", 1, -1)
     model:SetPoint("BOTTOMRIGHT", -1, 1)
     ns.previewModel = model
-    -- Loaded only while it's on screen: the window closed (or another view) unloads it.
+    -- Loaded once, the first time it shows, and kept: loaded again on every show (it was cleared
+    -- on hide), the character slid off the preview and was gone after switching tabs. A hidden
+    -- model isn't drawn, so keeping it costs nothing; the framing goes on again on each show.
     spot:SetScript("OnShow", function()
       ns.rememberPreviewScale(model) -- the picture's models take it (LiveGrid.lua)
-      aimed(model)
+      if model.loadedOnce then pcall(ns.framePortrait, model) else aimed(model) end
     end)
-    -- The framing again once the model has loaded: set before, the camera can miss it (the
-    -- character was off the preview after switching tabs).
+    -- The framing again once the model has loaded: set before, the camera can miss it.
     pcall(model.SetScript, model, "OnModelLoaded", function(self)
+      self.loadedOnce = true
       pcall(ns.framePortrait, self)
     end)
     spot:SetScript("OnHide", function(self)
       self.dragFrom, self.turnFrom = nil, nil
-      pcall(model.ClearModel, model)
     end)
   else
     model = nil
