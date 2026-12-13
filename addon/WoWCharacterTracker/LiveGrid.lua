@@ -139,22 +139,23 @@ local function pixelScale()
 end
 
 -- The picture of the character the check-in shot carries, an In game setting (portraitStyle):
--- "round", the game's round portrait (gridPortrait); "clear" (128 px) or "clearhd" (288 px; 192 before 0.50.0),
--- see-through: the character drawn twice as a 3D model, on black above and on white below, inside a
+-- "round", the game's round portrait (gridPortrait); "clear" or "clearhd" (both now
+-- as big as the Framing preview, ns.clearSize), see-through: the character drawn twice as a 3D model, on black above and on white below, inside a
 -- magenta box, and the app works out the character alone from the two (GridDecoder, same numbers),
 -- the box halfway down the screen's edge on the grid's side, away from the middle of the screen,
 -- its models loaded unseen (alpha 0) and out of combat only; "none", no picture (the app shows the
 -- armory's); "ask" until the player picks one in the box at login (PortraitChoice.lua), and no
 -- picture meanwhile. Without the setting (an older app, a game without in-game portraits) it's
 -- "round", as before.
-local CLEAR_SIZES = { clear = 128, clearhd = 288 }
+local CLEAR_SIZES = { clear = true, clearhd = true }
 -- The Framing preview's model, in its own units (PortraitChoice.lua).
 ns.PREVIEW_MODEL = 166
 
--- The game's camera for a model goes with the frame's effective scale (seen in /wct picture: the
--- camera's distance followed the model's scale, whatever its size), so the picture's models get the
--- preview's effective scale, remembered when the preview shows (the window can be scaled), and the
--- UI's until then.
+-- What a model shows goes with both its frame's effective scale and its size in its own units (seen
+-- in /wct picture: the camera's distance followed the model's scale, and with the same camera a
+-- bigger frame showed more around the character). So the picture's models are the preview's very
+-- size and effective scale (remembered when the preview shows, as the window can be scaled; the
+-- UI's until then), which makes them as many pixels as the preview too.
 function ns.rememberPreviewScale(model)
   local ok, scale = pcall(model.GetEffectiveScale, model)
   if ok and type(scale) == "number" and scale > 0 and type(WoWCharacterTrackerDB) == "table" then
@@ -167,14 +168,19 @@ local function previewScale()
   if saved and saved > 0 then return saved end
   return UIParent and UIParent.GetEffectiveScale and UIParent:GetEffectiveScale() or 1
 end
+
+-- The picture's square in screen pixels (the app is told it with the crop).
+function ns.clearSize()
+  return math.floor(ns.PREVIEW_MODEL * previewScale() / pixelScale() + 0.5)
+end
+
 local CLEAR_PAD, CLEAR_WAIT = 4, 4 -- unseen while loading, so a slow load right after the loading screen can take its time
 local CLEAR_SETTLE = 0.5 -- after the models say loaded, before the shot
 local STILL_WAIT = 15 -- at most, for the character to stop moving before the shot
--- On the screen before the shot: the model's camera eases into place once the box moves on (seen:
--- the character sliding up from below the square, the shot taken before it got there).
--- On screen before the shot. Since the models load with a pixel column on screen their camera has
--- settled by then, so the box shows for the shot's frame only, as before 0.50.0.
-local CLEAR_ON_SCREEN = 0
+-- Frames on screen before the shot's. Since the models load with a pixel column on screen their
+-- camera has settled by then, but a model is drawn where it was the frame before: shot in the frame
+-- the box came in, the character sat off to the side, cut off at the square's edge.
+local CLEAR_ON_SCREEN = 2
 
 -- Where the model's camera is (and what it looks at), as one string, to tell when it stops
 -- easing into place; nil where the game can't say.
@@ -614,14 +620,14 @@ ns.processShots = function()
   item.inCombat = InCombatLockdown() and true or nil
   -- Never wait forever on a screenshot event that doesn't come (that counts as failed). A see-through
   -- portrait may wait CLEAR_WAIT for its models first; the round one doesn't wait.
-  local clearWait = item.portrait and CLEAR_SIZES[ns.portraitStyle()] and (CLEAR_WAIT + CLEAR_SETTLE + STILL_WAIT + CLEAR_ON_SCREEN) or 0
+  local clearWait = item.portrait and CLEAR_SIZES[ns.portraitStyle()] and (CLEAR_WAIT + CLEAR_SETTLE + STILL_WAIT + 1) or 0
   C_Timer.After(5 + (item.delay or 0) + clearWait, function() if shotItem == item then ns.shotDone(false) end end)
 
   if item.bits then
     ns.doing("data grid screenshot")
     drawGrid(item.bits)
     local style = item.portrait and ns.portraitStyle() or "none"
-    local clear = CLEAR_SIZES[style] and loadClear(CLEAR_SIZES[style])
+    local clear = CLEAR_SIZES[style] and loadClear(ns.clearSize())
     local round = style == "round" or (CLEAR_SIZES[style] and not clear)
     showPortrait(round)
     useGridShotSettings(clear or round)
@@ -633,14 +639,13 @@ ns.processShots = function()
     -- can say so before it has drawn, and the shot then has an empty box: CLEAR_SETTLE more first.
     local waited, settled, moved = 0, 0, 0
     local onScreen
-    local function shoot(elapsed)
+    local function shoot()
       if clear and not onScreen then
         showClear()
         onScreen = 0
-        if CLEAR_ON_SCREEN > 0 then onNextFrame(shoot) return end
       end
       if clear and onScreen < CLEAR_ON_SCREEN and not InCombatLockdown() then
-        onScreen = onScreen + (elapsed or 0)
+        onScreen = onScreen + 1
         onNextFrame(shoot)
         return
       end
@@ -769,7 +774,8 @@ function ns.sendLive(e, now)
   elseif e.kind == "portrait" or (e.kind == "snapshot" and not portraitSent) then e.picture = ns.portraitStyle()
   elseif e.kind == "snapshot" then e.picture = "none" end
   -- Taken as it's drawn, as the preview shows it, not centered again by the app.
-  e.crop = CLEAR_SIZES[e.picture or ""] and "0,0,1000" or nil
+  -- and the box's size in pixels, the preview's (ns.clearSize)
+  e.crop = CLEAR_SIZES[e.picture or ""] and ("0,0,1000," .. ns.clearSize()) or nil
   local line = encode(e)
   if #batch > 0 and batchBytes + 1 + #line > BATCH_BYTES then queueBatch() end
   if #batch == 0 then batchStarted = time() end
