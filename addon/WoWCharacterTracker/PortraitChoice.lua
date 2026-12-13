@@ -321,8 +321,8 @@ function ns.buildPictureSettings(p)
     if weapons then weapons.draw() end
     ns.setPortraitMove(nil)
     anim.draw()
-    if model then pcall(ns.posePortrait, model) end
     ui.refresh(p) -- the sliders show the defaults
+    if model then aimed(model) end -- loaded again and framed afresh, whatever state it was in
   end)
   reset:SetPoint("TOPLEFT", tilt or turn, "BOTTOMLEFT", 0, -14)
   -- One now, whatever the interval (also /wct picture), to see the new framing in the app.
