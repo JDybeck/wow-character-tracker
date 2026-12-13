@@ -151,7 +151,7 @@ sealed class EventEmbeds(Flavor flavor)
         return (e.Timed ? $"\U0001F5DD️ {e.Char} timed {Format.KeyRun(e)}!" : $"{e.Char} finished {Format.KeyRun(e)}", lines);
     }
 
-    // A dungeon run in one post: how long, the bosses, the group by role, and who got what.
+    // A dungeon run (or a raid, e.Raid) in one post: how long, the bosses, the group by role, and who got what.
     (string, List<string>) RunText(Entry e)
     {
         var bosses = e.BossList;
@@ -167,7 +167,12 @@ sealed class EventEmbeds(Flavor flavor)
             .Concat(e.Members.Select(m => (m.Name, Role: Roles.Of(m.Role, m.ClassFile, m.Spec, retail), Line: Who(m.Name, m.Level, m.Race, m.Spec, m.Class))))
             .OrderBy(p => p.Role switch { Roles.Tank => 0, Roles.Healer => 1, "" => 3, _ => 2 })
             .ToList();
-        if (party.Count > 1)
+        if (e.Raid && e.Members.Count == 0 && e.GroupSize > 5)
+        {
+            lines.Add("");
+            lines.Add($"With a raid of {e.GroupSize}.");
+        }
+        else if (party.Count > 1)
         {
             lines.Add("");
             lines.Add("**Group:**");

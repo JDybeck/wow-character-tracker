@@ -9,6 +9,7 @@ Update the addon with the app (it does this by itself) and /reload in game.
 ### New
 
 - **Every raid boss is a highlight.** In a raid each boss kill is now a moment, not only the last boss: it shows in Highlights, friends see it, the stream gets its VICTORY! alert, and it posts to Discord under **Boss kills** (with **First kill only** on, only the first time). Dungeons still count their end boss only.
+- **A raid summary.** When you leave a raid (or 15 minutes after its last boss), one post sums it up: how long it took, every boss killed, the raid's size and the loot. Bosses you've killed before aren't posted one by one with **First kill only** on, so this is where they show. It comes with **Boss kills**, and doesn't need **Dungeon runs**.
 
 ## v0.50.0
 

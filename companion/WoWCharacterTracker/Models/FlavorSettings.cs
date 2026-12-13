@@ -459,6 +459,9 @@ class FlavorSettings
         "loot" => e.Quality == 4 ? PostEpic : e.Quality == 3 && PostRare && e.PassesRareRule(RareBoeOnly),
         "mount" => PostMounts,
         "boss" => PostBosses && SkipBossBecause(e) is null,
+        // A raid's summary (Runs.lua): one post at its end, with the bosses, so a boss killed before
+        // still shows when First kill only keeps its own post back.
+        "run" when e.Raid => PostBosses && e.BossList.Count > 0 && SkipBossBecause(e) is null,
         "run" => PostRuns && (e.Cleared || e.Drops.Length > 0) && SkipBossBecause(e) is null,
         "keyrun" => PostKeyRuns && e.KeyLevel >= KeyRunMinLevel && (e.Timed || !KeyRunTimedOnly),
         "death" => PostDeaths,
