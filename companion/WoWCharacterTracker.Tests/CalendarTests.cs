@@ -149,6 +149,16 @@ public class CalendarTests
     [Fact]
     public void Addon_window_rows_match_the_apps()
     {
+        // The game's os.date always writes English day and month names; MoonSharp's follows this PC's
+        // culture ("fre 11 dec." on a Swedish PC), so the script runs in English like the game.
+        var before = System.Globalization.CultureInfo.CurrentCulture;
+        System.Globalization.CultureInfo.CurrentCulture = System.Globalization.CultureInfo.InvariantCulture;
+        try { AddonRows(); }
+        finally { System.Globalization.CultureInfo.CurrentCulture = before; }
+    }
+
+    static void AddonRows()
+    {
         var script = new Script();
         script.Globals["NOW"] = Now;
         script.DoString("function time(t) if t then return os.time(t) end return NOW end date = os.date");

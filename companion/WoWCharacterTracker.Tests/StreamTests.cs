@@ -422,4 +422,15 @@ public class StreamTests
         // Below max: always the level times.
         Assert.Null(StreamSnapshot.Build(Ronnie, Climb(), Now, new StreamOptions { MaxLevelPanel = "journey" }).Side);
     }
+
+    // The day the clocks change (summer time starts 28 March 2027 in Sweden): midnight and noon have
+    // different offsets, which used to throw for the rest of that day. Only catches it on a PC with summer time.
+    [Fact]
+    public void Today_works_on_the_day_the_clocks_change()
+    {
+        var noon = new DateTime(2027, 3, 28, 12, 0, 0, DateTimeKind.Local);
+        var now = new DateTimeOffset(noon);
+        var s = StreamSnapshot.Build(Ronnie, [], now, new StreamOptions { Range = "today" });
+        Assert.NotNull(s);
+    }
 }

@@ -351,6 +351,13 @@ sealed class CharacterRow : Observable
     string newTag = "";
     public string NewTag { get => newTag; set => Set(ref newTag, value); }
 
+    // Deleting a tag that's in use asks first, right under the tags: which tag, and the question.
+    string? tagToDelete;
+    public string? TagToDelete { get => tagToDelete; set { if (Set(ref tagToDelete, value)) Raise(nameof(AsksDeleteTag)); } }
+    public bool AsksDeleteTag => TagToDelete is not null;
+    string deleteTagQuestion = "";
+    public string DeleteTagQuestion { get => deleteTagQuestion; set => Set(ref deleteTagQuestion, value); }
+
     // Remove from list asks first, right there in the details.
     bool confirmRemove;
     public bool ConfirmRemove { get => confirmRemove; set => Set(ref confirmRemove, value); }
