@@ -35,6 +35,36 @@ public sealed class EventShotsTests : IDisposable
         Assert.Equal($"{local:yyyy-MM-dd HH.mm.ss} Aldric dinged level 12.jpg", Path.GetFileName(path));
     }
 
+    // Forever has surnames: the character's folder is the full name.
+    [Fact]
+    public void A_forever_characters_folder_has_the_surname()
+    {
+        var path = EventShots.PathFor(dir, Level("Aldric", 1_700_000_000) with { Surname = "Stonehand" }, "a.jpg");
+        Assert.Equal(Path.Combine(ShotsDir, "WoW Character Tracker", "Aldric Stonehand"), Path.GetDirectoryName(path));
+    }
+
+    // A folder from before surnames is renamed to the full name the next time a picture is kept,
+    // and its pictures are still found.
+    [Fact]
+    public void An_old_first_name_folder_becomes_the_full_name_folder()
+    {
+        EventShots.Register(dir);
+        var at = DateTimeOffset.UtcNow.ToUnixTimeSeconds();
+        var earlier = Level("Aldric", at - 60) with { Id = "old", Surname = "Stonehand" };
+        var oldPath = Path.Combine(EventShots.Dir(dir), "Aldric", Path.GetFileName(EventShots.PathFor(dir, earlier, "x.jpg")));
+        Directory.CreateDirectory(Path.GetDirectoryName(oldPath)!);
+        File.WriteAllBytes(oldPath, [1]);
+        Assert.Equal(oldPath, EventShots.Find(earlier));
+
+        var e = Level("Aldric", at) with { Id = "new", Surname = "Stonehand" };
+        var kept = EventShots.Keep(dir, Picture("n.jpg", DateTime.Now), [e])[e.Id];
+
+        var fullDir = Path.Combine(EventShots.Dir(dir), "Aldric Stonehand");
+        Assert.Equal(fullDir, Path.GetDirectoryName(kept));
+        Assert.False(Directory.Exists(Path.Combine(EventShots.Dir(dir), "Aldric")));
+        Assert.Equal(EventShots.PathFor(dir, earlier, "x.jpg"), EventShots.Find(earlier));
+    }
+
     [Fact]
     public void Names_lose_what_Windows_doesnt_allow_in_a_file_name() =>
         Assert.Equal("Aldric killed Onyxia Big one", EventShots.Safe("Aldric killed \"Onyxia\": Big one?..", 120));
