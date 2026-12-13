@@ -335,7 +335,9 @@ function ns.buildPictureSettings(p)
     ns.setPortraitMove(nil)
     anim.draw()
     ui.refresh(p) -- the sliders show the defaults
-    if model then pcall(ns.framePortrait, model) end -- framed afresh at the defaults (centred first)
+    -- Loaded again and framed afresh: framed without a reload, the camera stayed aimed where the
+    -- model was moved to (the character off to the side).
+    if model then aimed(model) end
   end)
   reset:SetPoint("TOPLEFT", tilt or turn, "BOTTOMLEFT", 0, -14)
   -- One now, whatever the interval (also /wct picture), to see the new framing in the app.
