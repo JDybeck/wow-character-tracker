@@ -914,7 +914,6 @@ function ns.refreshPortrait(appearanceApplied)
   if shownLook == nil then shownLook = look return end -- the check-in's
   if not appearanceApplied and look == shownLook then return end
   shownLook = look
-  if ns.previewModel then ns.previewModel.loadedOnce = nil end -- the Framing preview loads the new look next time it shows
   if ns.portraitNever() then ns.lookChanged() return end
   -- One event for a few changes in a row (the barbershop applies them together, the portrait
   -- updates more than once), a few seconds on: right after the barbershop the new look is still

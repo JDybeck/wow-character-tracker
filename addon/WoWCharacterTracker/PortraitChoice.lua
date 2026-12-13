@@ -162,17 +162,16 @@ function ns.buildPictureSettings(p)
     model:SetPoint("TOPLEFT", 1, -1)
     model:SetPoint("BOTTOMRIGHT", -1, 1)
     ns.previewModel = model
-    -- Loaded once, the first time it shows, and kept as it is: loaded again on every show (it was
-    -- cleared on hide), and even framed again on show, the character slid about and was gone after
-    -- switching tabs (the camera eases from where it was). A hidden model isn't drawn, so keeping it
-    -- costs nothing, and it still has its framing when it shows again.
+    -- Loaded afresh a frame after it shows, once the window has its layout: loaded in OnShow
+    -- itself, or kept from before and framed again there, the character came back thrown off after
+    -- switching tabs (a shoulder, too close), while Default, the same load on a preview already
+    -- showing, always put it right.
     spot:SetScript("OnShow", function()
       ns.rememberPreviewScale(model) -- the picture's models take it (LiveGrid.lua)
-      if not model.loadedOnce then aimed(model) end
+      C_Timer.After(0, function() if spot:IsVisible() then aimed(model) end end)
     end)
     -- The framing again once the model has loaded: set before, the camera can miss it.
     pcall(model.SetScript, model, "OnModelLoaded", function(self)
-      self.loadedOnce = true
       pcall(ns.framePortrait, self)
     end)
     spot:SetScript("OnHide", function(self)

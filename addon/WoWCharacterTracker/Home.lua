@@ -1048,10 +1048,15 @@ function ns.buildHomeTab(p)
         model:SetScript("OnHide", function(self) pcall(self.ClearModel, self) end)
         -- Framed again once loaded: set before, the camera can miss it.
         pcall(model.SetScript, model, "OnModelLoaded", function(self) pcall(ns.framePortrait, self, true, true) end)
+        -- Loaded a frame after it shows, once the window has its layout (loaded in OnShow itself,
+        -- it could come up thrown off or empty, like the Framing preview).
         model:SetScript("OnShow", function(self)
-          pcall(function()
-            self:SetUnit("player")
-            ns.framePortrait(self, true, true) -- framed like the picture, but alive
+          C_Timer.After(0, function()
+            if not self:IsVisible() then return end
+            pcall(function()
+              self:SetUnit("player")
+              ns.framePortrait(self, true, true) -- framed like the picture, but alive
+            end)
           end)
         end)
         liveModel = model
