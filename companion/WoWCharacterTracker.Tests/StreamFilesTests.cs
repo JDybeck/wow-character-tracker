@@ -8,7 +8,8 @@ namespace WoWCharacterTracker.Tests;
 // source each time its file changes).
 public class StreamFilesTests
 {
-    static readonly DateTimeOffset Now = new(2026, 10, 18, 20, 0, 0, TimeSpan.Zero);
+    // In this PC's own time zone, as the app's DateTimeOffset.Now is (a UTC+0 clock breaks on Swedish time).
+    static readonly DateTimeOffset Now = new(2026, 10, 18, 20, 0, 0, TimeZoneInfo.Local.GetUtcOffset(new DateTime(2026, 10, 18)));
     static readonly StreamCharacter CharacterA = new("P-1", "Character A", "Forever", 22, "Paladin", "#F48CBA", "Dwarf", "Realm A",
         "Zone A", "1d 6h", "21", Now.ToUnixTimeSeconds());
 
