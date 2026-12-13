@@ -443,6 +443,22 @@ local function logShot(item, ok)
       item.frameMs and string.format(" frame %dms", item.frameMs) or "", item.timing or ""), 20)
 end
 
+-- Where a model's character is and how it's seen, for /wct picture: to compare the picture's model
+-- with the preview's (ns.previewModel).
+function ns.modelInfo(m)
+  local function get(fn) local ok, a, b, c = pcall(fn, m) if ok then return a, b, c end end
+  local x, y, z = get(m.GetPosition)
+  local w, h = m:GetSize()
+  local s = string.format("pos %.2f %.2f %.2f, pitch %s, size %dx%d", x or 0, y or 0, z or 0,
+    m.GetPitch and string.format("%.2f", get(m.GetPitch) or 0) or "-", w or 0, h or 0)
+  local my, mz = ns.portraitMove()
+  s = s .. string.format(", saved move %.2f %.2f, zoom %.2f", my, mz, ns.portraitZoom and ns.portraitZoom() or 0)
+  if ns.previewModel and ns.previewModel ~= m and ns.previewModel:IsVisible() then
+    s = s .. "; preview " .. ns.modelInfo(ns.previewModel)
+  end
+  return s
+end
+
 -- How long a picture took, in steps (seconds from the request): the models loading, waiting for
 -- the character to stand still, the shot, and the game's answer once the file is written.
 local function pictureTiming(item)
@@ -474,6 +490,7 @@ function ns.shotDone(ok)
       if ns.timeNextPicture and item.timing then
         ns.timeNextPicture = nil
         ns.say("Picture timing in seconds" .. item.timing .. ".")
+        if item.modelInfo then ns.say("Picture model: " .. item.modelInfo) end
       end
     end
     -- A picture that went: the login one waits for its character's interval from now (ns.loginPortrait).
@@ -500,6 +517,7 @@ end
 
 local function takeShot(item)
   item.taken = true
+  if item.bits and item.portrait and clearModels and clearModels[1] then item.modelInfo = ns.modelInfo(clearModels[1]) end
   item.shotAt = GetTime and GetTime()
   if not item.bits then lastEventShot = time() end
   Screenshot()

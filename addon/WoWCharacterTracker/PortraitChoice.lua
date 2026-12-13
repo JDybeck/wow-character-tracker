@@ -161,6 +161,7 @@ function ns.buildPictureSettings(p)
   if model then
     model:SetPoint("TOPLEFT", 1, -1)
     model:SetPoint("BOTTOMRIGHT", -1, 1)
+    ns.previewModel = model
     -- Loaded only while it's on screen: the window closed (or another view) unloads it.
     spot:SetScript("OnShow", function() aimed(model) end)
     -- The framing again once the model has loaded: set before, the camera can miss it (the
