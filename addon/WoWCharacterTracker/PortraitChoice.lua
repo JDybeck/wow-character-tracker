@@ -171,10 +171,11 @@ function ns.buildPictureSettings(p)
       C_Timer.After(0, function() if spot:IsVisible() then aimed(model) end end)
     end)
     -- The framing again once the model has loaded: set before, the camera can miss it.
-    -- On the frame after, as a second Default did: framed on the load itself, the model's own
-    -- camera could still win and Default needed two clicks.
+    -- On the frame after and once more a moment later, as a second Default did: after a fresh
+    -- load the first framing landed wrong (empty, off at the edge, too close) and the next one right.
     pcall(model.SetScript, model, "OnModelLoaded", function(self)
       C_Timer.After(0, function() pcall(ns.framePortrait, self) end)
+      C_Timer.After(0.3, function() if self:IsVisible() then pcall(ns.framePortrait, self) end end)
     end)
     spot:SetScript("OnHide", function(self)
       self.dragFrom, self.turnFrom = nil, nil
