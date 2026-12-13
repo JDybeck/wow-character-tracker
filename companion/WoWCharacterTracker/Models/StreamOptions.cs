@@ -98,7 +98,7 @@ class StreamOptions
     // The first moment that counts (unix seconds, 0 = all time).
     public long From(DateTimeOffset now) => RangeMode switch
     {
-        "today" => new DateTimeOffset(now.LocalDateTime.Date, now.Offset).ToUnixTimeSeconds(),
+        "today" => new DateTimeOffset(now.LocalDateTime.Date).ToUnixTimeSeconds(),
         "now" => Since,
         _ => 0,
     };

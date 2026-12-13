@@ -49,8 +49,9 @@ sealed record StreamSnapshot(
         var shown = levels.Take(LevelsShown).Select(e => new StreamLevel(e.Level, Took(e))).ToList();
         var newest = levels.FirstOrDefault();
 
-        // Today: since local midnight (and since "Start counting now", when that's later).
-        var midnight = new DateTimeOffset(now.LocalDateTime.Date, now.Offset).ToUnixTimeSeconds();
+        // Today: since local midnight (and since "Start counting now", when that's later). Midnight gets its
+        // own offset: on the day the clocks change it differs from now's, and mixing them throws.
+        var midnight = new DateTimeOffset(now.LocalDateTime.Date).ToUnixTimeSeconds();
         var today = levels.Where(e => e.At >= midnight).ToList();
         var timed = today.Where(e => e.Seconds > 0).ToList();
         var todayText = today.Count == 0 ? "No levels yet today"
