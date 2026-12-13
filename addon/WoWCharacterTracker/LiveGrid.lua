@@ -198,6 +198,7 @@ end
 local function isMoving()
   return (GetUnitSpeed and (GetUnitSpeed("player") or 0) > 0) or (IsFalling and IsFalling()) or false
 end
+ns.isMoving = isMoving
 
 function ns.portraitStyle()
   local style = ns.setting("portraitStyle")

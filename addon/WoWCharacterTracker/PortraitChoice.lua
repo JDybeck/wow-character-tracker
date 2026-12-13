@@ -171,8 +171,10 @@ function ns.buildPictureSettings(p)
       C_Timer.After(0, function() if spot:IsVisible() then aimed(model) end end)
     end)
     -- The framing again once the model has loaded: set before, the camera can miss it.
+    -- On the frame after, as a second Default did: framed on the load itself, the model's own
+    -- camera could still win and Default needed two clicks.
     pcall(model.SetScript, model, "OnModelLoaded", function(self)
-      pcall(ns.framePortrait, self)
+      C_Timer.After(0, function() pcall(ns.framePortrait, self) end)
     end)
     spot:SetScript("OnHide", function(self)
       self.dragFrom, self.turnFrom = nil, nil
@@ -228,11 +230,14 @@ function ns.buildPictureSettings(p)
     end)
     spot:SetScript("OnUpdate", function(self, elapsed)
       -- The model takes up what the character is doing (running) over the held pose: put back
-      -- a few times a second, as the shot does.
+      -- a few times a second while moving and once after, not all the time (the character crept
+      -- about the preview while standing still).
       self.reposeIn = (self.reposeIn or 0) - (elapsed or 0)
       if self.reposeIn <= 0 then
         self.reposeIn = 0.2
-        pcall(ns.posePortrait, model)
+        local moving = ns.isMoving and ns.isMoving()
+        if moving or self.wasMoving then pcall(ns.posePortrait, model) end
+        self.wasMoving = moving
       end
       local scale = self:GetEffectiveScale()
       local x, y = GetCursorPosition()
