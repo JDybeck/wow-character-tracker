@@ -218,12 +218,15 @@ end
 -- Our own portrait camera. The game's (SetPortraitZoom) aims at wherever the model is at the time
 -- and keeps some of that aim afterwards: after a drag, tab switches and Default, the character
 -- drifted off to the side, a bit further each time (tested in game 2026-12-13). So the game's
--- camera is read once, on a freshly loaded model in the middle, both all the way out (zoom 0) and
--- all the way in (1), and from then on the camera is set from those numbers, How close picking a
--- point between them. The picture's models get the same numbers, so they show what the preview
--- does. Per look (a shapeshift form has its own) and size on screen (the game's camera goes with
--- it, so Home's bigger model learns its own), for this session.
+-- camera is read on a freshly loaded model in the middle, at every twentieth of How close (not
+-- just the two ends: the game's zoom isn't a straight line between them, a point between showed
+-- much closer than the game's), and from then on the camera is set from those numbers. The move is
+-- the camera's too, the model stays in the middle: with the model moved, setting our camera again
+-- (a tab switch) put the character back in the middle. The picture's models share the preview's
+-- numbers (same size and scale, LiveGrid's layoutClear), so they show what it shows; Home's model
+-- is bigger and reads its own (m.cameraTag). Per look (a shapeshift form has its own), this session.
 local cameraBases = {}
+local ZOOM_STEPS = 20
 local function lookKey(m)
   local ok, id = pcall(function() return m.GetModelFileID and m:GetModelFileID() end)
   local look
@@ -232,10 +235,7 @@ local function lookKey(m)
     local form = GetShapeshiftForm and GetShapeshiftForm() or 0
     look = tostring(UnitRace and select(2, UnitRace("player")) or "?") .. ":" .. tostring(form)
   end
-  local okSize, w = pcall(m.GetWidth, m)
-  local okScale, scale = pcall(m.GetEffectiveScale, m)
-  local px = (okSize and type(w) == "number" and okScale and type(scale) == "number") and math.floor(w * scale + 0.5) or 0
-  return look .. "@" .. px
+  return look .. "@" .. (type(m.cameraTag) == "string" and m.cameraTag or "picture")
 end
 function ns.knowsCamera(m) return cameraBases[lookKey(m)] ~= nil end
 
@@ -250,26 +250,35 @@ local function readCamera(m)
   return { px, py, pz, tx, ty, tz }
 end
 
--- Reads the game's camera at both ends on a loaded model (put back in the middle first); false
+-- Reads the game's camera along How close on a loaded model (put back in the middle first); false
 -- where the game can't say or set it, and the model then keeps the game's camera.
 function ns.learnCamera(m)
   if not (m.GetCameraPosition and m.SetCameraPosition and m.SetCameraTarget and m.SetPortraitZoom) then return false end
   if m.SetPosition then m:SetPosition(0, 0, 0) end
-  m:SetPortraitZoom(0)
-  local far = readCamera(m)
-  m:SetPortraitZoom(1)
-  local near = readCamera(m)
-  if not (far and near) then return false end
-  cameraBases[lookKey(m)] = { far = far, near = near }
+  local steps = {}
+  for i = 0, ZOOM_STEPS do
+    m:SetPortraitZoom(i / ZOOM_STEPS)
+    steps[i] = readCamera(m)
+    if not steps[i] then return false end
+  end
+  cameraBases[lookKey(m)] = steps
   return true
 end
 
--- Sets the camera for How close from what learnCamera read; false if there's nothing yet.
-local function ownCamera(m, zoom)
-  local base = m.SetCameraPosition and cameraBases[lookKey(m)]
-  if not base then return false end
+-- Sets the camera for How close and the move from what learnCamera read; false if nothing yet.
+local function ownCamera(m)
+  local steps = m.SetCameraPosition and cameraBases[lookKey(m)]
+  if not steps then return false end
+  local zoom = math.max(0, math.min(1, ns.portraitZoom and ns.portraitZoom() or 1)) * ZOOM_STEPS
+  local i = math.min(ZOOM_STEPS - 1, math.floor(zoom))
+  local f, a, b = zoom - i, steps[i], steps[i + 1]
+  local y, z = ns.portraitMove()
   local c = {}
-  for i = 1, 6 do c[i] = base.far[i] + (base.near[i] - base.far[i]) * zoom end
+  for k = 1, 6 do c[k] = a[k] + (b[k] - a[k]) * f end
+  -- The camera goes the other way, so the character looks moved as before.
+  c[2], c[5] = c[2] - y, c[5] - y
+  c[3], c[6] = c[3] - z, c[6] - z
+  if m.SetPosition then m:SetPosition(0, 0, 0) end
   m:SetCameraPosition(c[1], c[2], c[3])
   m:SetCameraTarget(c[4], c[5], c[6])
   return true
@@ -565,7 +574,7 @@ function ns.modelInfo(m)
     m.GetPitch and string.format("%.2f", get(m.GetPitch) or 0) or "-", w or 0, h or 0)
   local my, mz = ns.portraitMove()
   s = s .. string.format(", saved move %.2f %.2f, zoom %.2f", my, mz, ns.portraitZoom and ns.portraitZoom() or 0)
-  s = s .. ", camera " .. (cameraAt(m) or "-") .. (m.ownCamera and " (own)" or " (game's)")
+  s = s .. ", camera " .. (cameraAt(m) or "-") .. (m.ownCamera == true and " (own)" or " (game's)")
   if ns.previewModel and ns.previewModel ~= m and ns.previewModel:IsVisible() then
     s = s .. "; preview " .. ns.modelInfo(ns.previewModel)
   end
@@ -1198,6 +1207,7 @@ end
 
 -- The model where the move puts it.
 function ns.movePortrait(m)
+  if m.ownCamera == true and ownCamera(m) then return end -- the camera moves instead
   if not m.SetPosition then return end
   local y, z = ns.portraitMove()
   m:SetPosition(0, y, z)
@@ -1246,10 +1256,12 @@ function ns.framePortrait(m, moving, closeUp)
   end
   -- In the middle before the zoom: the zoom aims the camera at where the model is, so on a model
   -- moved already (Home's, shown again) the move stacked up, further each time.
-  if m.SetPosition then m:SetPosition(0, 0, 0) end
-  if not ownCamera(m, ns.portraitZoom()) then ns.aimPortrait(m) end
-  m.ownCamera = cameraBases[lookKey(m)] ~= nil or nil
-  ns.movePortrait(m)
+  m.ownCamera = ownCamera(m) == true or nil -- zoom and move
+  if not m.ownCamera then
+    if m.SetPosition then m:SetPosition(0, 0, 0) end
+    ns.aimPortrait(m)
+    ns.movePortrait(m)
+  end
   ns.turnPortrait(m)
   ns.tiltPortrait(m)
   if closeUp and m.SetAnimation then m:SetAnimation(homeAnim()) end -- Home plays it, looping

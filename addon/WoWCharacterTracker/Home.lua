@@ -1050,6 +1050,7 @@ function ns.buildHomeTab(p)
         pcall(model.SetScript, model, "OnModelLoaded", function(self)
           -- The picture's camera, learnt for this size (LiveGrid.lua learnCamera) unless the
           -- standard close-up shows.
+          self.cameraTag = "home"
           if not ns.portraitHomeStandard() and not ns.knowsCamera(self) then pcall(ns.learnCamera, self) end
           pcall(ns.framePortrait, self, true, true)
         end)

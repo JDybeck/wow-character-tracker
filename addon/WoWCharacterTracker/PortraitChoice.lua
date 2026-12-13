@@ -171,7 +171,7 @@ function ns.buildPictureSettings(p)
       if model.loaded and not model.needsLoad then
         -- Our own camera set again, in case the game moved it while hidden (the same numbers, so
         -- nothing moves when it hadn't). With the game's camera, framing again made it drift.
-        if model.ownCamera then pcall(ns.framePortrait, model, true) end
+        if model.ownCamera == true then pcall(ns.framePortrait, model, true) end
         return
       end
       C_Timer.After(0.1, function()
@@ -207,7 +207,7 @@ function ns.buildPictureSettings(p)
     function() return math.floor(ns.portraitZoom() * 100 + 0.5) end,
     function(v)
       ns.setPortraitZoom(v / 100)
-      if model and model.ownCamera then
+      if model and model.ownCamera == true then
         pcall(ns.framePortrait, model, true) -- our camera, closer or further
       elseif model then -- the zoom puts the model back in the middle: moved again
         pcall(model.SetPosition, model, 0, 0, 0) -- in the middle first, as framePortrait does
