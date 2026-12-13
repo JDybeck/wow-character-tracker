@@ -180,6 +180,16 @@ SlashCmdList["CHARACTERTRACKER"] = function(msg)
     if placed == nil then ns.say("No map position here, try outside an instance.")
     elseif placed then ns.say("Test pin placed just east of you. Open the map to see it, /wct testpin again removes it.")
     else ns.say("Test pin removed.") end
+  elseif msg == "framing" then
+    -- Debug: the Framing preview's position and camera twice a second for 5 s, to see what drifts.
+    local m = ns.previewModel
+    if not (m and m:IsVisible()) then ns.say("Open Settings > Picture first.") return end
+    for i = 0, 10 do
+      C_Timer.After(i * 0.5, function()
+        local ok, info = pcall(ns.modelInfo, m)
+        ns.say(string.format("%.1fs %s", i * 0.5, ok and info or "?"))
+      end)
+    end
   elseif msg == "picture" or msg == "portrait" then
     ns.takePortraitNow() -- a new character picture now, whatever its interval
   elseif msg == "options" or msg == "config" then
