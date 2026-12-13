@@ -1441,7 +1441,7 @@ public class AddonLuaTests
     [Theory]
     [InlineData("Gnome", 0.8)]
     [InlineData("Mechagnome", 0.8)]
-    [InlineData("Human", 1.0)]
+    [InlineData("Human", 0.85)]
     public void A_gnome_is_pictured_from_further_back(string race, double zoom)
     {
         var (script, ns) = LiveScript();
@@ -1467,8 +1467,8 @@ public class AddonLuaTests
         script.Call(ns.Get("setPortraitZoom"), -0.3);
         Assert.Equal(0.0, Zoom(), 3); // 0 is the whole body
         script.DoString("me = 'Player-1-DEF' function UnitRace() return 'Human', 'Human' end");
-        Assert.Equal(1.0, Zoom(), 3); // another character: its own
-        script.Call(ns.Get("setPortraitZoom"), 1.0);
+        Assert.Equal(0.85, Zoom(), 3); // another character: its own
+        script.Call(ns.Get("setPortraitZoom"), 0.85);
         Assert.True(script.DoString("return WoWCharacterTrackerDB.portraitZoom['Player-1-DEF'] == nil").Boolean);
         script.DoString("me = 'Player-1-ABC' function UnitRace() return 'Gnome', 'Gnome' end");
         script.Call(ns.Get("setPortraitZoom"), DynValue.Nil);

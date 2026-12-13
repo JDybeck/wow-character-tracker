@@ -163,7 +163,10 @@ function ns.buildPictureSettings(p)
     model:SetPoint("BOTTOMRIGHT", -1, 1)
     ns.previewModel = model
     -- Loaded only while it's on screen: the window closed (or another view) unloads it.
-    spot:SetScript("OnShow", function() aimed(model) end)
+    spot:SetScript("OnShow", function()
+      ns.rememberPreviewScale(model) -- the picture's models take it (LiveGrid.lua)
+      aimed(model)
+    end)
     -- The framing again once the model has loaded: set before, the camera can miss it (the
     -- character was off the preview after switching tabs).
     pcall(model.SetScript, model, "OnModelLoaded", function(self)

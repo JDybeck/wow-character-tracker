@@ -148,17 +148,33 @@ end
 -- picture meanwhile. Without the setting (an older app, a game without in-game portraits) it's
 -- "round", as before.
 local CLEAR_SIZES = { clear = 128, clearhd = 288 }
--- The Framing preview's model, in its own units (PortraitChoice.lua). The game's camera for a model
--- depends on the frame's size in its own units, not only its shape: the picture's 288 px model saw
--- the character lower and closer than the 166 preview with the same framing. So the picture's
--- models are this size too, scaled up to their pixels.
+-- The Framing preview's model, in its own units (PortraitChoice.lua).
 ns.PREVIEW_MODEL = 166
+
+-- The game's camera for a model goes with the frame's effective scale (seen in /wct picture: the
+-- camera's distance followed the model's scale, whatever its size), so the picture's models get the
+-- preview's effective scale, remembered when the preview shows (the window can be scaled), and the
+-- UI's until then.
+function ns.rememberPreviewScale(model)
+  local ok, scale = pcall(model.GetEffectiveScale, model)
+  if ok and type(scale) == "number" and scale > 0 and type(WoWCharacterTrackerDB) == "table" then
+    WoWCharacterTrackerDB.previewScale = scale
+  end
+end
+
+local function previewScale()
+  local saved = type(WoWCharacterTrackerDB) == "table" and tonumber(WoWCharacterTrackerDB.previewScale)
+  if saved and saved > 0 then return saved end
+  return UIParent and UIParent.GetEffectiveScale and UIParent:GetEffectiveScale() or 1
+end
 local CLEAR_PAD, CLEAR_WAIT = 4, 4 -- unseen while loading, so a slow load right after the loading screen can take its time
 local CLEAR_SETTLE = 0.5 -- after the models say loaded, before the shot
 local STILL_WAIT = 15 -- at most, for the character to stop moving before the shot
 -- On the screen before the shot: the model's camera eases into place once the box moves on (seen:
 -- the character sliding up from below the square, the shot taken before it got there).
-local CLEAR_ON_SCREEN = 0.25 -- on screen before the shot, for the camera's last bit of easing
+-- On screen before the shot. Since the models load with a pixel column on screen their camera has
+-- settled by then, so the box shows for the shot's frame only, as before 0.50.0.
+local CLEAR_ON_SCREEN = 0
 
 -- Where the model's camera is (and what it looks at), as one string, to tell when it stops
 -- easing into place; nil where the game can't say.
@@ -233,7 +249,7 @@ local function layoutClear(size)
     local m = clearModels[i]
     if m then
       m:ClearAllPoints()
-      if m.SetScale then m:SetScale(size / ns.PREVIEW_MODEL) end
+      if m.SetScale then m:SetScale(previewScale() / pixelScale()) end
       m:SetAllPoints(clearBacks[i])
     end
   end
@@ -621,8 +637,7 @@ ns.processShots = function()
       if clear and not onScreen then
         showClear()
         onScreen = 0
-        onNextFrame(shoot)
-        return
+        if CLEAR_ON_SCREEN > 0 then onNextFrame(shoot) return end
       end
       if clear and onScreen < CLEAR_ON_SCREEN and not InCombatLockdown() then
         onScreen = onScreen + (elapsed or 0)
@@ -1015,15 +1030,16 @@ end
 local function clamp(v, lo, hi) return math.max(lo, math.min(hi, v)) end
 
 -- How close the picture's camera is, per character: 1 is the game's portrait close-up, lower is
--- further back (ZOOM_MIN at most). Until it's moved: 1, but a gnome a bit further back, since the
+-- further back (ZOOM_MIN at most). Until it's moved: NEAR_ZOOM, a gnome FAR_ZOOM, since the
 -- camera can end up inside a gnome's hat or head and draw only a slab of it (FAR_ZOOM).
 local FAR_RACES = { Gnome = true, Mechagnome = true }
 local FAR_ZOOM = 0.8
+local NEAR_ZOOM = 0.85 -- the game's own close-up (1) shows only the face
 ns.PORTRAIT_ZOOM_MIN = 0 -- the whole body
 
 function ns.portraitZoomDefault()
   local raceFile = UnitRace and select(2, UnitRace("player"))
-  return FAR_RACES[raceFile or ""] and FAR_ZOOM or 1
+  return FAR_RACES[raceFile or ""] and FAR_ZOOM or NEAR_ZOOM
 end
 
 function ns.portraitZoom()
@@ -1150,7 +1166,8 @@ end
 -- Home" is on (then the game's close-up, facing you), playing its Home animation.
 function ns.framePortrait(m, moving, closeUp)
   if closeUp and ns.portraitHomeStandard() then
-    m:SetPortraitZoom(ns.portraitZoomDefault())
+    local raceFile = UnitRace and select(2, UnitRace("player"))
+    m:SetPortraitZoom(FAR_RACES[raceFile or ""] and FAR_ZOOM or 1) -- the game's own close-up
     if m.SetPosition then m:SetPosition(0, 0, 0) end
     m:SetRotation(0)
     if m.SetAnimation then m:SetAnimation(0) end
