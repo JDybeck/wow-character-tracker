@@ -54,8 +54,9 @@ public class AddonPortraitsTests
         Assert.True(AddonPortraits.IsWhole(tga));
         int Alpha(int x, int y) => tga[18 + ((AddonPortraits.Size - 1 - y) * AddonPortraits.Size + x) * 4 + 3];
         Assert.Equal(0, Alpha(0, 0)); // a rounded corner
-        Assert.Equal(255, Alpha(1, AddonPortraits.Size / 2)); // trimmed: the character reaches the sides
-        Assert.Equal(255, Alpha(AddonPortraits.Size / 2, 1)); // and the top
+        Assert.Equal(255, Alpha(AddonPortraits.Size / 2, AddonPortraits.Size / 2)); // the character
+        Assert.Equal(0, Alpha(2, AddonPortraits.Size / 2)); // framed as drawn, not trimmed: clear room at the sides
+        Assert.Equal(0, Alpha(AddonPortraits.Size / 2, 2)); // and above
 
         var lua = AddonPortraits.IndexLua(new Dictionary<string, int> { [A] = 3, [B] = 1 }, new HashSet<string> { A });
         Assert.Contains($"WoWCharacterTrackerPortraitsWhole = {{\n  [\"{A}\"] = true,\n}}", lua);
