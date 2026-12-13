@@ -22,7 +22,7 @@ Type `/wct` or click the WCT button on the minimap.
 One line in party or raid chat, as you, when something happens. You pick which:
 
 - Dings, with how long the level took: "Ding! Level 23. 22 to 23 took 41m 12s."
-- End boss kills, and Mythic+ runs on Retail
+- Dungeon end boss and raid boss kills, and Mythic+ runs on Retail
 - Epic and legendary loot, as a clickable link
 - New mounts
 - Duel, Mak'gora and battleground wins

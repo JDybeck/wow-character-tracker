@@ -121,7 +121,7 @@ sealed record StreamSnapshot(
         (string Label, int N)[] counts =
         [
             ("Dungeons", Count(e => e.Kind == "boss" && !e.MidBoss && e.ZoneType == "dungeon")),
-            ("Raid bosses", Count(e => e.Kind == "boss" && !e.MidBoss && e.ZoneType == "raid")),
+            ("Raid bosses", Count(e => e.Kind == "boss" && e.ZoneType == "raid")), // every raid boss is a moment
             ("Bosses", Count(e => e.Kind == "boss" && !e.MidBoss && e.ZoneType is not ("dungeon" or "raid"))),
             ("Keys timed", Count(e => e.Kind == "keyrun" && e.Timed)),
             ("Legendaries", gear.Count(e => e.Quality >= 5)),
