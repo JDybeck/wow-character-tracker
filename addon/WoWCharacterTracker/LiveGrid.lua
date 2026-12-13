@@ -153,9 +153,7 @@ local CLEAR_SETTLE = 0.5 -- after the models say loaded, before the shot
 local STILL_WAIT = 15 -- at most, for the character to stop moving before the shot
 -- On the screen before the shot: the model's camera eases into place once the box moves on (seen:
 -- the character sliding up from below the square, the shot taken before it got there).
-local CLEAR_ON_SCREEN = 0.1 -- at least, on screen before the shot
-local CLEAR_ON_SCREEN_MAX = 1.5 -- at most, waiting for the camera to stop moving
-local STEADY_FRAMES = 3 -- frames in a row with the camera where it was
+local CLEAR_ON_SCREEN = 0.25 -- on screen before the shot, for the camera's last bit of easing
 
 -- Where the model's camera is (and what it looks at), as one string, to tell when it stops
 -- easing into place; nil where the game can't say.
@@ -252,13 +250,17 @@ local function loadClear(size)
   if #clearModels ~= 2 then return false end
   layoutClear(size)
   box:SetScale(pixelScale())
-  -- Off the screen while loading, just past its edge (showClear brings it in for the shot's frame):
-  -- a 3D model ignores alpha, its parent's and its own, so alpha 0 hid only the black and white
-  -- backings, and the models showed for most of a second before the shot.
+  -- Off the screen while loading but for the models' outer pixel column (showClear brings it in for
+  -- the shot): a 3D model ignores alpha, its parent's and its own, so alpha 0 hid only the black and
+  -- white backings, and the models showed for most of a second before the shot. Wholly off the
+  -- screen, the game doesn't draw a model, and its camera then glided into place only once on
+  -- screen, over a varying time (the character too high one shot, too low or gone the next). With
+  -- that one column on screen it's drawn, and settles, while loading. The column is the square's
+  -- edge, empty but for the rare elbow.
   local side = corner():find("RIGHT") and "RIGHT" or "LEFT"
   box.side = side
   box:ClearAllPoints()
-  box:SetPoint(side, nil, side, (side == "LEFT" and -1 or 1) * (size + 2 * CLEAR_PAD + 64), 0)
+  box:SetPoint(side, nil, side, (side == "LEFT" and -1 or 1) * (size + CLEAR_PAD - 1), 0)
   for _, m in ipairs(clearModels) do
     m.loaded = false
     -- Your current look (forms too), close up like a portrait, held still on the same frame so
@@ -509,7 +511,7 @@ function ns.shotDone(ok)
       if ns.timeNextPicture and item.timing then
         ns.timeNextPicture = nil
         ns.say("Picture timing in seconds" .. item.timing .. ".")
-        if item.modelInfo then ns.say("Picture model: " .. item.modelInfo .. (item.camera and ("; " .. item.camera) or "")) end
+        if item.modelInfo then ns.say("Picture model: " .. item.modelInfo) end
       end
     end
     -- A picture that went: the login one waits for its character's interval from now (ns.loginPortrait).
@@ -590,7 +592,7 @@ ns.processShots = function()
   item.inCombat = InCombatLockdown() and true or nil
   -- Never wait forever on a screenshot event that doesn't come (that counts as failed). A see-through
   -- portrait may wait CLEAR_WAIT for its models first; the round one doesn't wait.
-  local clearWait = item.portrait and CLEAR_SIZES[ns.portraitStyle()] and (CLEAR_WAIT + CLEAR_SETTLE + STILL_WAIT + CLEAR_ON_SCREEN_MAX) or 0
+  local clearWait = item.portrait and CLEAR_SIZES[ns.portraitStyle()] and (CLEAR_WAIT + CLEAR_SETTLE + STILL_WAIT + CLEAR_ON_SCREEN) or 0
   C_Timer.After(5 + (item.delay or 0) + clearWait, function() if shotItem == item then ns.shotDone(false) end end)
 
   if item.bits then
@@ -608,27 +610,18 @@ ns.processShots = function()
     -- settled: time since both models said loaded. At the first login of a game session a model
     -- can say so before it has drawn, and the shot then has an empty box: CLEAR_SETTLE more first.
     local waited, settled, moved = 0, 0, 0
-    -- On screen, the model's camera eases into place over a varying time (seen: the character
-    -- too high one shot, too low the next): the shot waits until it has stopped for a few frames.
-    local onScreen, lastCamera, steady
+    local onScreen
     local function shoot(elapsed)
       if clear and not onScreen then
         showClear()
-        onScreen, steady = 0, 0
+        onScreen = 0
         onNextFrame(shoot)
         return
       end
-      if clear and not InCombatLockdown() then
+      if clear and onScreen < CLEAR_ON_SCREEN and not InCombatLockdown() then
         onScreen = onScreen + (elapsed or 0)
-        local cam = clearModels[1] and cameraAt(clearModels[1])
-        if cam and cam == lastCamera then steady = steady + 1 else steady = 0 end
-        lastCamera = cam
-        local still = cam and steady >= STEADY_FRAMES or (not cam and onScreen >= 0.25)
-        if onScreen < CLEAR_ON_SCREEN or (not still and onScreen < CLEAR_ON_SCREEN_MAX) then
-          onNextFrame(shoot)
-          return
-        end
-        item.camera = cam and string.format("camera still after %.2f s", onScreen) or "camera unknown"
+        onNextFrame(shoot)
+        return
       end
       grid:SetAlpha(1)
       takeShot(item)
