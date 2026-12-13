@@ -13,6 +13,8 @@ Update the addon with the app (it does this by itself) and /reload in game.
 
 ### Fixes and tweaks
 
+- **Pictures are quicker and match the preview exactly.** A No background picture is now taken in about half a second and is on screen for only two frames. It's the same size and view as the Framing preview, and the app saves it faster.
+- **The Framing preview stays put.** It keeps your framing when you switch tabs, and **Default** brings it back in one click.
 - **Gnome pictures show the whole head again.** The camera sat so close on a gnome that a No background picture could show only a hat or a forehead. Gnomes now start a little further back. Type `/wct picture` for a new one.
 - **A broken picture no longer replaces a good one.** A picture that's only a flat strip of the character is dropped, and the one you had stays.
 - **Changing your hat or shoulders** now reminds you in chat that `/wct picture` takes a new picture, whatever the picture interval.
