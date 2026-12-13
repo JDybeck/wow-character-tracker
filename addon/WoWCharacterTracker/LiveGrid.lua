@@ -1040,7 +1040,8 @@ function ns.takePortraitNow()
     ns.sendPortrait()
     ns.say("Not while dead: the picture is taken once you're alive again.")
   elseif ns.sendPortrait() then
-    ns.timeNextPicture = true
+    -- How long it took and where the model was, in chat: only with /wct picture debug on (testing).
+    ns.timeNextPicture = type(WoWCharacterTrackerDB) == "table" and WoWCharacterTrackerDB.pictureDebug == true or nil
     ns.say("Taking a new picture of this character. The app shows it in a moment.")
   else
     ns.say("Couldn't take a picture right now. Try again in a moment.")

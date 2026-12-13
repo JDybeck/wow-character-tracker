@@ -190,6 +190,11 @@ SlashCmdList["CHARACTERTRACKER"] = function(msg)
         ns.say(string.format("%.1fs %s", i * 0.5, ok and info or "?"))
       end)
     end
+  elseif msg == "picture debug" then
+    -- For testing: a picture taken with /wct picture or the button also says in chat how long it
+    -- took and where its model was. Off for everyone else.
+    WoWCharacterTrackerDB.pictureDebug = not WoWCharacterTrackerDB.pictureDebug or nil
+    ns.say("Picture debug lines are now " .. (WoWCharacterTrackerDB.pictureDebug and "on." or "off."))
   elseif msg == "picture" or msg == "portrait" then
     ns.takePortraitNow() -- a new character picture now, whatever its interval
   elseif msg == "options" or msg == "config" then
@@ -204,7 +209,7 @@ SlashCmdList["CHARACTERTRACKER"] = function(msg)
     ns.resetNoteBox()
     ns.say("Note box moved back to the middle of the screen.")
   elseif msg == "help" then
-    -- The four most need; the rest (times, live, popup, options, debug, note lock/reset) still work.
+    -- The four most need; the rest (times, live, popup, options, debug, picture debug, framing, note lock/reset) still work.
     ns.say("/wct opens the addon's window on Home: the character you play, its level times and your friends. The minimap button opens it too.")
     ns.say("/wct note shows or hides this character's note.")
     ns.say("/wct friends shares your characters with Battle.net friends who have the addon. /wct friends help for more.")
