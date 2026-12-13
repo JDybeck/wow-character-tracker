@@ -162,18 +162,24 @@ function ns.buildPictureSettings(p)
     model:SetPoint("TOPLEFT", 1, -1)
     model:SetPoint("BOTTOMRIGHT", -1, 1)
     ns.previewModel = model
-    -- Loaded afresh a moment (0.1 s) after it shows, once the window has its layout: loaded in OnShow
-    -- itself, or kept from before and framed again there, the character came back thrown off after
-    -- switching tabs (a shoulder, too close), while Default, the same load on a preview already
-    -- showing, always put it right.
+    -- Loaded the first time it shows (a moment after, once the window has its layout) and kept:
+    -- loaded again on every show, the character came in from the side and glided into place for
+    -- a second each tab switch. A hidden model isn't drawn, so keeping it costs nothing, and it
+    -- still has its framing when it shows again. A new look loads it again (needsLoad).
     spot:SetScript("OnShow", function()
       ns.rememberPreviewScale(model) -- the picture's models take it (LiveGrid.lua)
-      C_Timer.After(0.1, function() if spot:IsVisible() then aimed(model) end end)
+      if model.loaded and not model.needsLoad then return end
+      C_Timer.After(0.1, function()
+        if not spot:IsVisible() then return end
+        model.needsLoad = nil
+        aimed(model)
+      end)
     end)
     -- The framing again once the model has loaded: set before, the camera can miss it.
     -- On the frame after and once more a moment later, as a second Default did: after a fresh
     -- load the first framing landed wrong (empty, off at the edge, too close) and the next one right.
     pcall(model.SetScript, model, "OnModelLoaded", function(self)
+      self.loaded = true
       C_Timer.After(0, function() pcall(ns.framePortrait, self) end)
       C_Timer.After(0.3, function() if self:IsVisible() then pcall(ns.framePortrait, self) end end)
     end)
@@ -329,7 +335,7 @@ function ns.buildPictureSettings(p)
     ns.setPortraitMove(nil)
     anim.draw()
     ui.refresh(p) -- the sliders show the defaults
-    if model then aimed(model) end -- loaded again and framed afresh, whatever state it was in
+    if model then pcall(ns.framePortrait, model) end -- framed afresh at the defaults (centred first)
   end)
   reset:SetPoint("TOPLEFT", tilt or turn, "BOTTOMLEFT", 0, -14)
   -- One now, whatever the interval (also /wct picture), to see the new framing in the app.
