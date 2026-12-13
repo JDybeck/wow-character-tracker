@@ -166,6 +166,8 @@ static partial class AddonInstaller
                   + $"  hideUI = {B(s.HideUiInShots)},\n"
                   // Where the app uses an in-game portrait: which one, or "ask" until picked (PortraitChoice.lua).
                   + (flavor is { HasInGamePortraits: true } ? $"  portraitStyle = \"{FlavorSettings.PortraitStyleOrNull(s.PortraitStyle) ?? "ask"}\",\n" : "")
+                  // The app reads TGA screenshots (Tga.cs): the addon takes pictures as TGA, much quicker for the game to write.
+                  + "  readsTga = true,\n"
                   + $"  keepAllHistory = {B(s.KeepAllHistory)},\n"
                   + $"  announce = {{ guild = {B(s.AnnounceGuild)}, party = {B(s.AnnounceParty)}, kinds = {{ {LuaSet(s.AnnounceKinds)} }}, "
                   + $"partyKinds = {{ {LuaSet(s.AnnouncePartyKinds ?? s.AnnounceKinds)} }} }},\n"

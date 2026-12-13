@@ -33,6 +33,7 @@ static class GridDecoder
     // The picture, decoded once for both the grid and the portrait (a screenshot is a full screen of pixels).
     public static BitmapSource? Load(byte[] image)
     {
+        if (Tga.Decode(image) is { } tga) return tga;
         try
         {
             using var ms = new MemoryStream(image);

@@ -153,7 +153,22 @@ local CLEAR_SETTLE = 0.5 -- after the models say loaded, before the shot
 local STILL_WAIT = 15 -- at most, for the character to stop moving before the shot
 -- On the screen before the shot: the model's camera eases into place once the box moves on (seen:
 -- the character sliding up from below the square, the shot taken before it got there).
-local CLEAR_ON_SCREEN = 0.25
+local CLEAR_ON_SCREEN = 0.1 -- at least, on screen before the shot
+local CLEAR_ON_SCREEN_MAX = 1.5 -- at most, waiting for the camera to stop moving
+local STEADY_FRAMES = 3 -- frames in a row with the camera where it was
+
+-- Where the model's camera is (and what it looks at), as one string, to tell when it stops
+-- easing into place; nil where the game can't say.
+local function cameraAt(m)
+  local parts = {}
+  for _, name in ipairs({ "GetCameraPosition", "GetCameraTarget", "GetPosition" }) do
+    if m[name] then
+      local ok, a, b, c = pcall(m[name], m)
+      if ok and type(a) == "number" then parts[#parts + 1] = string.format("%.3f %.3f %.3f", a, tonumber(b) or 0, tonumber(c) or 0) end
+    end
+  end
+  return #parts > 0 and table.concat(parts, "|") or nil
+end
 
 local function isMoving()
   return (GetUnitSpeed and (GetUnitSpeed("player") or 0) > 0) or (IsFalling and IsFalling()) or false
@@ -363,7 +378,10 @@ local setCVar = (C_CVar and C_CVar.SetCVar) or SetCVar
 local function useGridShotSettings(portrait)
   -- Still set from a grid shot that ended in combat: what's saved is the player's own.
   savedCVars = savedCVars or { format = getCVar("screenshotFormat"), quality = getCVar("screenshotQuality") }
-  pcall(setCVar, "screenshotFormat", portrait and "png" or "jpeg")
+  -- A picture as TGA where the app reads it: nothing to compress, so the game writes it about a
+  -- second quicker than a full-screen PNG. Lossless either way, as the see-through picture needs.
+  local tga = WoWCharacterTrackerSettings and WoWCharacterTrackerSettings.readsTga
+  pcall(setCVar, "screenshotFormat", portrait and (tga and "tga" or "png") or "jpeg")
   pcall(setCVar, "screenshotQuality", "3")
   if ActionStatus and ActionStatus.UnregisterEvent then ActionStatus:UnregisterEvent("SCREENSHOT_SUCCEEDED") end
 end
@@ -453,6 +471,7 @@ function ns.modelInfo(m)
     m.GetPitch and string.format("%.2f", get(m.GetPitch) or 0) or "-", w or 0, h or 0)
   local my, mz = ns.portraitMove()
   s = s .. string.format(", saved move %.2f %.2f, zoom %.2f", my, mz, ns.portraitZoom and ns.portraitZoom() or 0)
+  s = s .. ", camera " .. (cameraAt(m) or "-")
   if ns.previewModel and ns.previewModel ~= m and ns.previewModel:IsVisible() then
     s = s .. "; preview " .. ns.modelInfo(ns.previewModel)
   end
@@ -490,7 +509,7 @@ function ns.shotDone(ok)
       if ns.timeNextPicture and item.timing then
         ns.timeNextPicture = nil
         ns.say("Picture timing in seconds" .. item.timing .. ".")
-        if item.modelInfo then ns.say("Picture model: " .. item.modelInfo) end
+        if item.modelInfo then ns.say("Picture model: " .. item.modelInfo .. (item.camera and ("; " .. item.camera) or "")) end
       end
     end
     -- A picture that went: the login one waits for its character's interval from now (ns.loginPortrait).
@@ -571,7 +590,7 @@ ns.processShots = function()
   item.inCombat = InCombatLockdown() and true or nil
   -- Never wait forever on a screenshot event that doesn't come (that counts as failed). A see-through
   -- portrait may wait CLEAR_WAIT for its models first; the round one doesn't wait.
-  local clearWait = item.portrait and CLEAR_SIZES[ns.portraitStyle()] and (CLEAR_WAIT + CLEAR_SETTLE + STILL_WAIT + CLEAR_ON_SCREEN) or 0
+  local clearWait = item.portrait and CLEAR_SIZES[ns.portraitStyle()] and (CLEAR_WAIT + CLEAR_SETTLE + STILL_WAIT + CLEAR_ON_SCREEN_MAX) or 0
   C_Timer.After(5 + (item.delay or 0) + clearWait, function() if shotItem == item then ns.shotDone(false) end end)
 
   if item.bits then
@@ -589,18 +608,27 @@ ns.processShots = function()
     -- settled: time since both models said loaded. At the first login of a game session a model
     -- can say so before it has drawn, and the shot then has an empty box: CLEAR_SETTLE more first.
     local waited, settled, moved = 0, 0, 0
-    local onScreen
+    -- On screen, the model's camera eases into place over a varying time (seen: the character
+    -- too high one shot, too low the next): the shot waits until it has stopped for a few frames.
+    local onScreen, lastCamera, steady
     local function shoot(elapsed)
       if clear and not onScreen then
         showClear()
-        onScreen = 0
+        onScreen, steady = 0, 0
         onNextFrame(shoot)
         return
       end
-      if clear and onScreen < CLEAR_ON_SCREEN and not InCombatLockdown() then
+      if clear and not InCombatLockdown() then
         onScreen = onScreen + (elapsed or 0)
-        onNextFrame(shoot)
-        return
+        local cam = clearModels[1] and cameraAt(clearModels[1])
+        if cam and cam == lastCamera then steady = steady + 1 else steady = 0 end
+        lastCamera = cam
+        local still = cam and steady >= STEADY_FRAMES or (not cam and onScreen >= 0.25)
+        if onScreen < CLEAR_ON_SCREEN or (not still and onScreen < CLEAR_ON_SCREEN_MAX) then
+          onNextFrame(shoot)
+          return
+        end
+        item.camera = cam and string.format("camera still after %.2f s", onScreen) or "camera unknown"
       end
       grid:SetAlpha(1)
       takeShot(item)
