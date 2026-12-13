@@ -107,10 +107,9 @@ static partial class AddonPortraits
         Int32Rect square;
         if (whole)
         {
-            var t = CharacterArt.DrawnBounds(all, w, h);
-            int tx = (int)Math.Round(t.X * w), ty = (int)Math.Round(t.Y * h), tw = (int)Math.Round(t.Width * w), th = (int)Math.Round(t.Height * h);
-            var side = Math.Max(1, Math.Min(tw, th));
-            square = new Int32Rect(Math.Clamp(tx + (tw - side) / 2, 0, w - side), Math.Clamp(ty, 0, h - side), side, side);
+            var t = CharacterArt.Framed; // as framed in game, like the app shows it
+            int side = Math.Max(1, (int)Math.Round(t.Width * Math.Min(w, h)));
+            square = new Int32Rect(Math.Clamp((int)Math.Round(t.X * w), 0, w - side), Math.Clamp((int)Math.Round(t.Y * h), 0, h - side), side, side);
         }
         else
         {

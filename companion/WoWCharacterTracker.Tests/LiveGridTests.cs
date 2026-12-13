@@ -236,10 +236,10 @@ public class LiveGridTests(ITestOutputHelper output)
         Assert.Equal(slab, GridDecoder.IsSlab(px, size));
     }
 
-    // Whole body: the light box (thousandths of the square) is cut out as placed, with clear room
-    // around it; a bad crop text means the usual framing.
+    // The crop (thousandths of the square) is cut out as placed, with clear room around it; a bad
+    // crop text means the usual framing.
     [Fact]
-    public void A_whole_body_picture_is_cut_from_its_light_box()
+    public void A_picture_is_cut_from_its_crop()
     {
         Assert.Null(GridDecoder.ParseCrop(""));
         Assert.Null(GridDecoder.ParseCrop("1,2"));

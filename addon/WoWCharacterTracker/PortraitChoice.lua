@@ -58,8 +58,8 @@ local function buildBox()
       spot.tex = spot:CreateTexture(nil, "ARTWORK")
       spot.tex:SetAllPoints()
     elseif style[1] == "clear" or style[1] == "clearhd" then
-      local ok, model = pcall(CreateFrame, "PlayerModel", nil, spot)
-      if ok and model then
+      local model = ns.characterModel(spot)
+      if model then
         model:SetAllPoints()
         spot.model = model
       end
@@ -157,8 +157,8 @@ function ns.buildPictureSettings(p)
   spot:SetSize(ZOOM_PREVIEW, ZOOM_PREVIEW)
   spot:SetPoint("TOPLEFT", zoomHint, "BOTTOMLEFT", 0, -14)
   ui.box(spot, C.card, C.border)
-  local ok, model = pcall(CreateFrame, "PlayerModel", nil, spot)
-  if ok and model then
+  local model = ns.characterModel(spot)
+  if model then
     model:SetPoint("TOPLEFT", 1, -1)
     model:SetPoint("BOTTOMRIGHT", -1, 1)
     -- Loaded only while it's on screen: the window closed (or another view) unloads it.
@@ -221,7 +221,14 @@ function ns.buildPictureSettings(p)
     spot:SetScript("OnMouseUp", function(self, button)
       if button == "RightButton" then self.turnFrom = nil else self.dragFrom = nil end
     end)
-    spot:SetScript("OnUpdate", function(self)
+    spot:SetScript("OnUpdate", function(self, elapsed)
+      -- The model takes up what the character is doing (running) over the held pose: put back
+      -- a few times a second, as the shot does.
+      self.reposeIn = (self.reposeIn or 0) - (elapsed or 0)
+      if self.reposeIn <= 0 then
+        self.reposeIn = 0.2
+        pcall(ns.posePortrait, model)
+      end
       local scale = self:GetEffectiveScale()
       local x, y = GetCursorPosition()
       local turning = self.turnFrom

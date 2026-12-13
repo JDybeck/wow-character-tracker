@@ -182,9 +182,8 @@ static class GridDecoder
     // model, on black above and on white below, inside a magenta box ClearPad wide around and between
     // them, halfway down the screen's edge on the grid's side. The two pictures give the character
     // alone (Lift), with a see-through background. Null when there's no such box.
-    // Drawn at 128 ("clear") or 192 ("clearhd"), or for a whole-body picture 192 or 288: whichever
-    // box is there.
-    static readonly int[] ClearSizes = [288, 192, 128]; // biggest first, see ClearPortrait
+    // Drawn at 128 ("clear") or 192 ("clearhd"): whichever box is there.
+    static readonly int[] ClearSizes = [192, 128]; // biggest first, see ClearPortrait
     const int ClearPad = 4;
     internal const double MinDrawn = 0.03; // a real character is 25-50%, the barbershop sliver 0.1%
     static byte[]? ClearPortrait(BitmapSource frame, double scale, string corner, string crop = "")
@@ -235,7 +234,8 @@ static class GridDecoder
         return h < size * 0.4 && w >= 2 * h;
     }
 
-    // The light box of a whole-body picture: x, y and side as shares of the square, or null.
+    // The square to cut out of the picture (the check-in's crop): x, y and side as shares of it, or
+    // null. The addon sends "0,0,1000", the picture as framed in game.
     internal static (double X, double Y, double S)? ParseCrop(string crop)
     {
         var parts = crop.Split(',');
@@ -248,7 +248,7 @@ static class GridDecoder
         return (Math.Clamp(v[0], 0, 1 - v[2]), Math.Clamp(v[1], 0, 1 - v[2]), v[2]);
     }
 
-    // The light box cut out as the player placed it, centered on a square with FrameRoom more clear
+    // The crop's square cut out as placed, centered on a square with FrameRoom more clear
     // room around it, like Frame's: a box cutting through the head still has a clear top band, so
     // it's told apart from a round portrait (CharacterArt.IsSeeThrough).
     internal static (byte[] Pixels, int Size) Cut(byte[] px, int size, (double X, double Y, double S) c)
@@ -267,7 +267,8 @@ static class GridDecoder
     // high and off to one side, so the circle would cut off hair and ears. On a bigger see-through
     // square (FrameRoom more), it's centered across on what's drawn and moved down so the top of it
     // sits FrameTop from the top; the bottom (shoulders) may still run off, as on a bust.
-    const double FrameRoom = 0.3, FrameTop = 0.12;
+    internal const double FrameRoom = 0.3;
+    const double FrameTop = 0.12;
     internal static (byte[] Pixels, int Size) Frame(byte[] px, int size)
     {
         // Where it's drawn, soft edges too: rows and columns with a fair few pixels, so the odd stray one (a

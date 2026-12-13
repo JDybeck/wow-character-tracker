@@ -2,6 +2,7 @@ using System.Windows;
 using System.Collections.Concurrent;
 using System.Windows.Media;
 using System.Windows.Media.Imaging;
+using WoWCharacterTracker.Services.LiveChannel;
 
 namespace WoWCharacterTracker.Services;
 
@@ -75,7 +76,7 @@ static class CharacterArt
             if (SeeThroughFiles.TryGetValue(path, out var known) && known.Stamp == stamp) return (known.SeeThrough, known.Trim);
             var png = File.ReadAllBytes(path);
             var seeThrough = IsSeeThrough(png) == true;
-            var trim = seeThrough ? DrawnBounds(png) : Whole;
+            var trim = seeThrough ? Framed : Whole;
             SeeThroughFiles[path] = (stamp, seeThrough, trim);
             return (seeThrough, trim);
         }
@@ -84,35 +85,12 @@ static class CharacterArt
 
     static readonly Rect Whole = new(0, 0, 1, 1);
 
-    // Where a see-through picture's character is drawn, as a share of the picture (for an ImageBrush's
-    // Viewbox): the clear room GridDecoder.Frame leaves around it is cut off, so the character fills
-    // the spot. Rows and columns with only the odd stray pixel don't count. The whole picture when
-    // nothing is found.
-    internal static Rect DrawnBounds(byte[] png)
-    {
-        try
-        {
-            var (px, w, h) = Pixels(png);
-            return DrawnBounds(px, w, h);
-        }
-        catch (Exception ex) when (ex is NotSupportedException or ArgumentException or InvalidOperationException or FileFormatException or IOException) { return Whole; }
-    }
-
-    internal static Rect DrawnBounds(byte[] px, int w, int h)
-    {
-        var rows = new int[h];
-        var cols = new int[w];
-        for (var y = 0; y < h; y++)
-            for (var x = 0; x < w; x++)
-                if (px[(y * w + x) * 4 + 3] > 40) { rows[y]++; cols[x]++; }
-        var least = Math.Max(2, Math.Min(w, h) / 50);
-        int left = Array.FindIndex(cols, c => c >= least), right = Array.FindLastIndex(cols, c => c >= least);
-        int top = Array.FindIndex(rows, r => r >= least), bottom = Array.FindLastIndex(rows, r => r >= least);
-        if (left < 0 || top < 0 || right <= left || bottom <= top) return Whole;
-        // A sliver (a model that only partly drew) isn't blown up to fill the spot.
-        if (right - left + 1 < w * 0.3 || bottom - top + 1 < h * 0.3) return Whole;
-        return new Rect((double)left / w, (double)top / h, (double)(right - left + 1) / w, (double)(bottom - top + 1) / h);
-    }
+    // The square the player framed in game, inside the clear room GridDecoder leaves around it: a
+    // see-through picture is shown as that square, as the addon's preview shows it, not cut down
+    // to the character (a whole body came out as a thin strip at the spot's side).
+    internal static readonly Rect Framed = new(
+        GridDecoder.FrameRoom / 2 / (1 + GridDecoder.FrameRoom), GridDecoder.FrameRoom / 2 / (1 + GridDecoder.FrameRoom),
+        1 / (1 + GridDecoder.FrameRoom), 1 / (1 + GridDecoder.FrameRoom));
 
     // A PNG's pixels as top-down BGRA.
     static (byte[] Px, int W, int H) Pixels(byte[] png)
