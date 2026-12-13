@@ -151,6 +151,9 @@ local CLEAR_SIZES = { clear = 128, clearhd = 192 }
 local CLEAR_PAD, CLEAR_WAIT = 4, 4 -- unseen while loading, so a slow load right after the loading screen can take its time
 local CLEAR_SETTLE = 0.5 -- after the models say loaded, before the shot
 local STILL_WAIT = 15 -- at most, for the character to stop moving before the shot
+-- On the screen before the shot: the model's camera eases into place once the box moves on (seen:
+-- the character sliding up from below the square, the shot taken before it got there).
+local CLEAR_ON_SCREEN = 0.25
 
 local function isMoving()
   return (GetUnitSpeed and (GetUnitSpeed("player") or 0) > 0) or (IsFalling and IsFalling()) or false
@@ -528,7 +531,7 @@ ns.processShots = function()
   item.inCombat = InCombatLockdown() and true or nil
   -- Never wait forever on a screenshot event that doesn't come (that counts as failed). A see-through
   -- portrait may wait CLEAR_WAIT for its models first; the round one doesn't wait.
-  local clearWait = item.portrait and CLEAR_SIZES[ns.portraitStyle()] and (CLEAR_WAIT + CLEAR_SETTLE) or 0
+  local clearWait = item.portrait and CLEAR_SIZES[ns.portraitStyle()] and (CLEAR_WAIT + CLEAR_SETTLE + STILL_WAIT + CLEAR_ON_SCREEN) or 0
   C_Timer.After(5 + (item.delay or 0) + clearWait, function() if shotItem == item then ns.shotDone(false) end end)
 
   if item.bits then
@@ -546,9 +549,20 @@ ns.processShots = function()
     -- settled: time since both models said loaded. At the first login of a game session a model
     -- can say so before it has drawn, and the shot then has an empty box: CLEAR_SETTLE more first.
     local waited, settled, moved = 0, 0, 0
-    local function shoot()
+    local onScreen
+    local function shoot(elapsed)
+      if clear and not onScreen then
+        showClear()
+        onScreen = 0
+        onNextFrame(shoot)
+        return
+      end
+      if clear and onScreen < CLEAR_ON_SCREEN and not InCombatLockdown() then
+        onScreen = onScreen + (elapsed or 0)
+        onNextFrame(shoot)
+        return
+      end
       grid:SetAlpha(1)
-      if clear then showClear() end
       takeShot(item)
     end
     local function ready(elapsed)
