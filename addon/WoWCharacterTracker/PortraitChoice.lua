@@ -169,9 +169,17 @@ function ns.buildPictureSettings(p)
     spot:SetScript("OnShow", function()
       ns.rememberPreviewScale(model) -- the picture's models take it (LiveGrid.lua)
       if model.loaded and not model.needsLoad then
-        -- Our own camera set again, in case the game moved it while hidden (the same numbers, so
-        -- nothing moves when it hadn't). With the game's camera, framing again made it drift.
-        if model.ownCamera == true then pcall(ns.framePortrait, model, true) end
+        -- Our own camera set again (the same numbers, so nothing moves when it hadn't): shown
+        -- again, the game put its own camera back a moment after (the framing went back to the
+        -- default on a tab switch, tested 2026-12-13), so now, on the next frame and a bit later.
+        -- With the game's camera, framing again made it drift.
+        local function again()
+          if model.ownCamera == true and spot:IsVisible() then pcall(ns.framePortrait, model, true) end
+        end
+        again()
+        C_Timer.After(0, again)
+        C_Timer.After(0.1, again)
+        C_Timer.After(0.3, again)
         return
       end
       C_Timer.After(0.1, function()
