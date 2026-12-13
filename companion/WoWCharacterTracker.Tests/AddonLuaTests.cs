@@ -1524,12 +1524,14 @@ public class AddonLuaTests
         script.Call(ns.Get("setPortraitZoom"), 0.4);
         script.Call(ns.Get("framePortrait"), script.Globals.Get("m"));
         Assert.Equal(0.4, script.DoString("return m.zoom").Number, 3);
-        script.Call(ns.Get("framePortrait"), script.Globals.Get("m"), true, true); // the Home card
+        script.Call(ns.Get("framePortrait"), script.Globals.Get("m"), true, true); // the Home card: this framing too
+        Assert.Equal(0.4, script.DoString("return m.zoom").Number, 3);
+        script.Call(ns.Get("setPortraitHomeStandard"), true); // unless standard is picked
+        script.Call(ns.Get("framePortrait"), script.Globals.Get("m"), true, true);
         Assert.Equal(1, script.DoString("return m.zoom").Number);
     }
 
-    // A drag's move goes to the model (preview and picture alike), kept in reach; Home stays in
-    // the middle.
+    // A drag's move goes to the model (preview, picture and Home alike), kept in reach.
     [Fact]
     public void A_close_up_move_goes_to_the_model()
     {
@@ -1539,8 +1541,8 @@ public class AddonLuaTests
         script.Call(ns.Get("framePortrait"), script.Globals.Get("m"));
         Assert.Equal(0.5, script.DoString("return m.y").Number, 3);
         Assert.Equal(-1.5, script.DoString("return m.z").Number, 3);
-        script.Call(ns.Get("framePortrait"), script.Globals.Get("m"), true, true); // Home
-        Assert.Equal(0, script.DoString("return m.y").Number);
+        script.Call(ns.Get("framePortrait"), script.Globals.Get("m"), true, true); // Home: moved too
+        Assert.Equal(0.5, script.DoString("return m.y").Number, 3);
         script.Call(ns.Get("setPortraitMove"), DynValue.Nil);
         Assert.True(script.DoString("return WoWCharacterTrackerDB.portraitMove['Player-1-ABC'] == nil").Boolean);
     }

@@ -148,6 +148,11 @@ end
 -- picture meanwhile. Without the setting (an older app, a game without in-game portraits) it's
 -- "round", as before.
 local CLEAR_SIZES = { clear = 128, clearhd = 288 }
+-- The Framing preview's model, in its own units (PortraitChoice.lua). The game's camera for a model
+-- depends on the frame's size in its own units, not only its shape: the picture's 288 px model saw
+-- the character lower and closer than the 166 preview with the same framing. So the picture's
+-- models are this size too, scaled up to their pixels.
+ns.PREVIEW_MODEL = 166
 local CLEAR_PAD, CLEAR_WAIT = 4, 4 -- unseen while loading, so a slow load right after the loading screen can take its time
 local CLEAR_SETTLE = 0.5 -- after the models say loaded, before the shot
 local STILL_WAIT = 15 -- at most, for the character to stop moving before the shot
@@ -228,6 +233,7 @@ local function layoutClear(size)
     local m = clearModels[i]
     if m then
       m:ClearAllPoints()
+      if m.SetScale then m:SetScale(size / ns.PREVIEW_MODEL) end
       m:SetAllPoints(clearBacks[i])
     end
   end
@@ -511,9 +517,7 @@ function ns.shotDone(ok)
       if ns.timeNextPicture and item.timing then
         ns.timeNextPicture = nil
         ns.say("Picture timing in seconds" .. item.timing .. ".")
-        if item.modelInfo then
-          ns.say("Picture model: " .. item.modelInfo .. (item.previewCamera and "; preview's camera" or "; own camera"))
-        end
+        if item.modelInfo then ns.say("Picture model: " .. item.modelInfo) end
       end
     end
     -- A picture that went: the login one waits for its character's interval from now (ns.loginPortrait).
@@ -616,7 +620,6 @@ ns.processShots = function()
     local function shoot(elapsed)
       if clear and not onScreen then
         showClear()
-        if item.previewCamera then for _, m in ipairs(clearModels) do pcall(ns.cameraLikePreview, m) end end
         onScreen = 0
         onNextFrame(shoot)
         return
@@ -648,11 +651,7 @@ ns.processShots = function()
         -- come: set on every frame, the models drew nothing (seen: empty squares, shots in a row).
         if not item.reposed then
           item.reposed = true
-          for _, m in ipairs(clearModels) do
-            pcall(ns.posePortrait, m)
-            local ok, put = pcall(ns.cameraLikePreview, m)
-            item.previewCamera = ok and put or nil
-          end
+          for _, m in ipairs(clearModels) do pcall(ns.posePortrait, m) end
         end
         onNextFrame(ready)
         return
@@ -1072,8 +1071,8 @@ function ns.setPortraitTilt(v)
   charSet("portraitTilt", v ~= 50 and v or nil)
 end
 
-function ns.tiltPortrait(m, closeUp)
-  if m.SetPitch then m:SetPitch(closeUp and 0 or (ns.portraitTilt() - 50) / 50 * TILT_MAX) end
+function ns.tiltPortrait(m)
+  if m.SetPitch then m:SetPitch((ns.portraitTilt() - 50) / 50 * TILT_MAX) end
 end
 
 -- Which animation the pose is a moment of (the Animation list), per character: Stand until it's
@@ -1110,11 +1109,10 @@ function ns.setPortraitMove(y, z)
   charSet("portraitMove", { y = clamp(y, -MOVE_MAX, MOVE_MAX), z = clamp(z, -MOVE_MAX, MOVE_MAX) })
 end
 
--- The model where the move puts it (Home: in the middle).
-function ns.movePortrait(m, closeUp)
+-- The model where the move puts it.
+function ns.movePortrait(m)
   if not m.SetPosition then return end
-  local y, z = 0, 0
-  if not closeUp then y, z = ns.portraitMove() end
+  local y, z = ns.portraitMove()
   m:SetPosition(0, y, z)
 end
 
@@ -1148,7 +1146,8 @@ end
 
 -- All of this character's framing on a model showing "player": zoom, where it's moved to, turn,
 -- tilt, weapons, and the animation and moment it's held at. The picture, its preview and the Home
--- card all go through here. closeUp: the Home card (the default close-up, facing you).
+-- card all go through here. closeUp: the Home card, with this framing too unless "Use standard for
+-- Home" is on (then the game's close-up, facing you), playing its Home animation.
 function ns.framePortrait(m, moving, closeUp)
   if closeUp and ns.portraitHomeStandard() then
     m:SetPortraitZoom(ns.portraitZoomDefault())
@@ -1157,14 +1156,10 @@ function ns.framePortrait(m, moving, closeUp)
     if m.SetAnimation then m:SetAnimation(0) end
     return
   end
-  if closeUp then
-    m:SetPortraitZoom(ns.portraitZoomDefault()) -- Home: the game's close-up, as before
-  else
-    ns.aimPortrait(m)
-  end
-  ns.movePortrait(m, closeUp)
-  if closeUp then m:SetRotation(0) else ns.turnPortrait(m) end -- Home faces you
-  ns.tiltPortrait(m, closeUp)
+  ns.aimPortrait(m)
+  ns.movePortrait(m)
+  ns.turnPortrait(m)
+  ns.tiltPortrait(m)
   if closeUp and m.SetAnimation then m:SetAnimation(homeAnim()) end -- Home plays it, looping
   if not moving then
     if m.SetSheathed then m:SetSheathed(ns.portraitSheathed()) end
@@ -1184,32 +1179,6 @@ end
 -- true: away, false: out, nil: follow the animation.
 function ns.setPortraitSheathed(away)
   if away == nil then charSet("portraitSheathe", nil) else charSet("portraitSheathe", away and "away" or "out") end
-end
-
--- The preview's camera, per character, with the framing it was for. The game works out a model's
--- camera from more than the framing (the frame's spot on the screen, its size while loading): the
--- picture's model, with the same zoom, move and tilt, saw the character lower and closer than the
--- preview. So the picture takes the preview's camera as it is, while the framing still matches.
-local function framingKey()
-  local y, z = ns.portraitMove()
-  return string.format("%.3f %.3f %.3f %d %d %s", ns.portraitZoom(), y, z, ns.portraitTurn(), ns.portraitTilt(), tostring(UnitRace and select(2, UnitRace("player")) or ""))
-end
-
-function ns.rememberPreviewCamera(m)
-  if not (m.GetCameraPosition and m.GetCameraTarget) then return end
-  local ok, px, py, pz = pcall(m.GetCameraPosition, m)
-  local ok2, tx, ty, tz = pcall(m.GetCameraTarget, m)
-  if not (ok and ok2 and type(px) == "number" and type(tx) == "number") then return end
-  charSet("portraitCamera", { key = framingKey(), px, py, pz, tx, ty, tz })
-end
-
--- The preview's camera on a picture model, if it was for this framing; true when it was put on.
-function ns.cameraLikePreview(m)
-  local c = charGet("portraitCamera")
-  if type(c) ~= "table" or c.key ~= framingKey() or not (m.SetCameraPosition and m.SetCameraTarget) then return false end
-  local ok = pcall(m.SetCameraPosition, m, c[1], c[2], c[3])
-  local ok2 = pcall(m.SetCameraTarget, m, c[4], c[5], c[6])
-  return ok and ok2
 end
 
 -- Holds a model showing "player" still at this character's animation and pose.

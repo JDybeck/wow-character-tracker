@@ -128,7 +128,7 @@ end
 -- Settings > Picture: the style; how close the camera is, the pose it holds and which way the
 -- character faces (per character), beside a preview of what a No background picture takes, held
 -- still like the picture; how often a new one is taken, and one now. Returns the lowest control.
-local ZOOM_PREVIEW = 168 -- as tall as the three sliders and the buttons beside it
+local ZOOM_PREVIEW = (ns.PREVIEW_MODEL or 166) + 2 -- as tall as the three sliders and the buttons beside it; the model 1 in
 
 local function aimed(model)
   pcall(function()
@@ -229,7 +229,6 @@ function ns.buildPictureSettings(p)
       if self.reposeIn <= 0 then
         self.reposeIn = 0.2
         pcall(ns.posePortrait, model)
-        pcall(ns.rememberPreviewCamera, model) -- the picture takes this camera (ns.cameraLikePreview)
       end
       local scale = self:GetEffectiveScale()
       local x, y = GetCursorPosition()
