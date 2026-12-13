@@ -517,7 +517,10 @@ end
 
 local function takeShot(item)
   item.taken = true
-  if item.bits and item.portrait and clearModels and clearModels[1] then item.modelInfo = ns.modelInfo(clearModels[1]) end
+  if item.bits and item.portrait and clearModels and clearModels[1] then
+    local ok, info = pcall(ns.modelInfo, clearModels[1])
+    item.modelInfo = ok and info or nil
+  end
   item.shotAt = GetTime and GetTime()
   if not item.bits then lastEventShot = time() end
   Screenshot()
