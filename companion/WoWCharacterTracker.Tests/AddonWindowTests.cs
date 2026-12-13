@@ -636,7 +636,7 @@ public class AddonWindowTests
         var c = Load(settings: AppSettings(s => (s.PostEpic, s.PostMounts) = (true, false)));
         c.Lua(CellLua);
         c.Call("openWindow", "sharing");
-        Assert.True(Bool(c, "shownText('Level-ups') ~= nil and shownText('End boss kills') ~= nil"));
+        Assert.True(Bool(c, "shownText('Level-ups') ~= nil and shownText('Boss kills') ~= nil"));
         Assert.True(Bool(c, "shownText('Mythic+ runs') == nil")); // Retail's
         Assert.True(Bool(c, "shownText('Guild') == nil")); // guild chat is off until it works
         Assert.Equal("custom", c.Lua("return ns.currentPreset()").String); // the edit isn't Normal
@@ -672,7 +672,7 @@ public class AddonWindowTests
         c.Lua("click('Quiet')");
         Assert.Equal("quiet", c.Lua("return ns.currentPreset()").String);
         Assert.Equal("quiet", c.Lua("return WoWCharacterTrackerDB.gameSettings.preset").String);
-        Assert.True(Bool(c, "not cell('End boss kills', 1).checked and cell('Level-ups', 1).checked"));
+        Assert.True(Bool(c, "not cell('Boss kills', 1).checked and cell('Level-ups', 1).checked"));
         Assert.Equal(10, Num(c, "ns.filters().before"));
 
         var s = Flavors.Forever.Defaults();
@@ -713,7 +713,7 @@ public class AddonWindowTests
 
         c.Lua("clickCell('New mounts', 3); clickCell('Level-ups', 3)");
         Assert.True(Bool(c, "ns.setting('announce').party == true")); // boss kills still ticked
-        c.Lua("clickCell('End boss kills', 3)");
+        c.Lua("clickCell('Boss kills', 3)");
         Assert.True(Bool(c, "ns.setting('announce').party == false"));
     }
 

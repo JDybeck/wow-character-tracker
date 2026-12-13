@@ -1998,6 +1998,41 @@ public class AddonLuaTests
         Assert.Equal(zoneType, Assert.Single(events).Get("zoneType").String);
     }
 
+    // In a raid every boss kill is a moment (Highlights, friends, the post), the ones before the last
+    // marked midBoss; in a dungeon a boss before the end boss still isn't one.
+    [Theory]
+    [InlineData("raid", "Chillhowl", true, true)]
+    [InlineData("raid", "Sonya Darkhallow", true, false)]
+    [InlineData("party", "Rhahk'Zor", false, false)]
+    public void Every_raid_boss_is_a_moment(string instanceType, string boss, bool recorded, bool midBoss)
+    {
+        var script = new Script();
+        script.DoString($$"""
+            function time() return 5000 end
+            function GetBuildInfo() return "x", "1", "Oct 1 2026", 16001 end
+            function IsInInstance() return true, "{{instanceType}}" end
+            function UnitGUID() return "Player-1" end
+            """);
+        var ns = new Table(script);
+        var events = new List<Table>();
+        var said = new List<string>();
+        ns["say"] = (Action<string>)said.Add;
+        ns["recentBosses"] = new Table(script);
+        foreach (var file in new[] { "Shared.lua", "Character.lua", "Events.lua" })
+            script.Call(script.LoadString(File.ReadAllText(Path.Combine(AddonDir, file))), "WoWCharacterTracker", ns);
+        ns["addEvent"] = (Action<Table>)events.Add;
+        ns["offerAsk"] = (Action<Table>)(_ => { });
+
+        script.Call(ns.Get("recordBoss"), boss);
+
+        if (!recorded) { Assert.Empty(events); return; }
+        var e = Assert.Single(events);
+        Assert.Equal("boss", e.Get("kind").String);
+        Assert.Equal(boss, e.Get("boss").String);
+        Assert.Equal(midBoss, e.Get("midBoss").Boolean);
+        Assert.Equal(midBoss ? $"Raid boss down: {boss}." : $"End boss down: {boss}.", Assert.Single(said));
+    }
+
     [Fact]
     public void Nothing_for_losses_kinds_left_out_or_no_channel()
     {

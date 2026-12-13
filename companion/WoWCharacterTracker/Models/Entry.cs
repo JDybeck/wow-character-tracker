@@ -117,6 +117,7 @@ record Entry
     public string Bosses { get; init; } = "";    // "Name^Name"
     public string Drops { get; init; } = "";     // "who~itemId~quality~name^...", who "" = this character
     public bool Cleared { get; init; }
+    public bool Raid { get; init; }              // run: a raid's summary (posted under Boss kills), not a dungeon run
     public IReadOnlyList<string> BossList => Bosses.Length == 0 ? [] : Bosses.Split('^');
     public IReadOnlyList<RunDrop> DropList => Drops.Length == 0 ? [] : [.. Drops.Split('^')
         .Select(d => d.Split('~'))
@@ -221,6 +222,7 @@ record Entry
             Bosses = s("bosses"),
             Drops = s("drops"),
             Cleared = s("cleared") is "true" or "1",
+            Raid = s("raid") is "true" or "1",
         };
     }
 
