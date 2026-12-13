@@ -1053,6 +1053,8 @@ function ns.buildHomeTab(p)
           self.cameraTag = "home"
           if not ns.portraitHomeStandard() and not ns.knowsCamera(self) then pcall(ns.learnCamera, self) end
           pcall(ns.framePortrait, self, true, true)
+          -- Again a moment later: the game puts its own camera back after reading it.
+          C_Timer.After(0.1, function() if self:IsVisible() then pcall(ns.framePortrait, self, true, true) end end)
         end)
         -- Loaded a frame after it shows, once the window has its layout (loaded in OnShow itself,
         -- it could come up thrown off or empty, like the Framing preview).

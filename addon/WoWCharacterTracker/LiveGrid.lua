@@ -255,14 +255,18 @@ end
 function ns.learnCamera(m)
   if not (m.GetCameraPosition and m.SetCameraPosition and m.SetCameraTarget and m.SetPortraitZoom) then return false end
   if m.SetPosition then m:SetPosition(0, 0, 0) end
-  local steps = {}
+  local steps, ok = {}, true
   for i = 0, ZOOM_STEPS do
     m:SetPortraitZoom(i / ZOOM_STEPS)
     steps[i] = readCamera(m)
-    if not steps[i] then return false end
+    if not steps[i] then ok = false break end
   end
-  cameraBases[lookKey(m)] = steps
-  return true
+  -- The game's zoom back to How close: it puts its camera back again a moment later (on show, on
+  -- layout), and left at the sweep's last step the preview sat on its closest view (zoom 1),
+  -- whatever How close said, while the picture was right (2026-12-13).
+  m:SetPortraitZoom(ns.portraitZoom and ns.portraitZoom() or 1)
+  if ok then cameraBases[lookKey(m)] = steps end
+  return ok
 end
 
 -- Sets the camera for How close and the move from what learnCamera read; false if nothing yet.

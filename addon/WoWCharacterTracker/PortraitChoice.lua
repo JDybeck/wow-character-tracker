@@ -194,12 +194,19 @@ function ns.buildPictureSettings(p)
     pcall(model.SetScript, model, "OnModelLoaded", function(self)
       self.loaded = true
       -- The game's camera read afresh for this look (LiveGrid.lua learnCamera), then ours set.
-      local function frame()
-        pcall(ns.learnCamera, self)
-        pcall(ns.framePortrait, self)
-      end
+      -- Read once, a moment after the load (read on the load's frame, it could be off); framed
+      -- on the next frame and again after the reading, and a bit after that, as the game puts
+      -- its own camera back a moment later.
+      local function frame() if self:IsVisible() then pcall(ns.framePortrait, self) end end
       C_Timer.After(0, frame)
-      C_Timer.After(0.3, function() if self:IsVisible() then frame() end end)
+      C_Timer.After(0.3, function()
+        if not self:IsVisible() then return end
+        pcall(ns.learnCamera, self)
+        frame()
+        C_Timer.After(0, frame)
+        C_Timer.After(0.1, frame)
+        C_Timer.After(0.3, frame)
+      end)
     end)
     spot:SetScript("OnHide", function(self)
       self.dragFrom, self.turnFrom = nil, nil
