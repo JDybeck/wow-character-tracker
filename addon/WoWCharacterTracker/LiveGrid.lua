@@ -1180,6 +1180,9 @@ function ns.framePortrait(m, moving, closeUp)
     if m.SetAnimation then m:SetAnimation(0) end
     return
   end
+  -- In the middle before the zoom: the zoom aims the camera at where the model is, so on a model
+  -- moved already (Home's, shown again) the move stacked up, further each time.
+  if m.SetPosition then m:SetPosition(0, 0, 0) end
   ns.aimPortrait(m)
   ns.movePortrait(m)
   ns.turnPortrait(m)

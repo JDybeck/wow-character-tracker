@@ -192,6 +192,7 @@ function ns.buildPictureSettings(p)
     function(v)
       ns.setPortraitZoom(v / 100)
       if model then -- the zoom puts the model back in the middle: moved again
+        pcall(model.SetPosition, model, 0, 0, 0) -- in the middle first, as framePortrait does
         pcall(model.SetPortraitZoom, model, ns.portraitZoom())
         pcall(ns.movePortrait, model)
       end
