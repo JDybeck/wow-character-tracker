@@ -162,13 +162,13 @@ function ns.buildPictureSettings(p)
     model:SetPoint("TOPLEFT", 1, -1)
     model:SetPoint("BOTTOMRIGHT", -1, 1)
     ns.previewModel = model
-    -- Loaded afresh a frame after it shows, once the window has its layout: loaded in OnShow
+    -- Loaded afresh a moment (0.1 s) after it shows, once the window has its layout: loaded in OnShow
     -- itself, or kept from before and framed again there, the character came back thrown off after
     -- switching tabs (a shoulder, too close), while Default, the same load on a preview already
     -- showing, always put it right.
     spot:SetScript("OnShow", function()
       ns.rememberPreviewScale(model) -- the picture's models take it (LiveGrid.lua)
-      C_Timer.After(0, function() if spot:IsVisible() then aimed(model) end end)
+      C_Timer.After(0.1, function() if spot:IsVisible() then aimed(model) end end)
     end)
     -- The framing again once the model has loaded: set before, the camera can miss it.
     -- On the frame after and once more a moment later, as a second Default did: after a fresh
