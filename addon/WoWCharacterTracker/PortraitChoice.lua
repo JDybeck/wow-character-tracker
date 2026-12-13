@@ -229,6 +229,7 @@ function ns.buildPictureSettings(p)
       if self.reposeIn <= 0 then
         self.reposeIn = 0.2
         pcall(ns.posePortrait, model)
+        pcall(ns.rememberPreviewCamera, model) -- the picture takes this camera (ns.cameraLikePreview)
       end
       local scale = self:GetEffectiveScale()
       local x, y = GetCursorPosition()
