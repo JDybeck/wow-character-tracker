@@ -110,33 +110,25 @@ public class AddonPortraitsTests
         Assert.Null(CharacterArt.IsSeeThrough([1, 2, 3]));
     }
 
-    // A see-through picture is shown trimmed to where the character is drawn, so it fills its spot.
+    // A see-through picture is shown as framed in game: the square inside the clear room
+    // GridDecoder leaves around it. A sliver of a character (a model that only partly drew) isn't one.
     [Fact]
-    public void A_see_through_picture_is_trimmed_to_the_character()
+    public void A_see_through_picture_is_shown_as_framed()
     {
+        var f = CharacterArt.Framed;
+        Assert.Equal(0.115, f.X, 3);
+        Assert.Equal(0.769, f.Width, 3);
+        Assert.Equal(1, f.X * 2 + f.Width, 6);
+
         const int n = 100;
         var px = new byte[n * n * 4];
-        for (var y = 12; y < 80; y++)
-            for (var x = 15; x < 85; x++)
-                px[(y * n + x) * 4 + 3] = 255;
-        px[(2 * n + 2) * 4 + 3] = 255; // a stray pixel doesn't count
-        var enc = new PngBitmapEncoder();
-        enc.Frames.Add(BitmapFrame.Create(BitmapSource.Create(n, n, 96, 96, PixelFormats.Bgra32, null, px, n * 4)));
-        using var ms = new MemoryStream();
-        enc.Save(ms);
-        Assert.Equal(new System.Windows.Rect(0.15, 0.12, 0.70, 0.68), CharacterArt.DrawnBounds(ms.ToArray()));
-        Assert.Equal(new System.Windows.Rect(0, 0, 1, 1), CharacterArt.DrawnBounds([1, 2, 3]));
-
-        // A sliver of a character (a model that only partly drew) isn't blown up.
-        Array.Clear(px);
         for (var y = 40; y < 50; y++)
             for (var x = 40; x < 50; x++)
                 px[(y * n + x) * 4 + 3] = 255;
-        enc = new PngBitmapEncoder();
+        var enc = new PngBitmapEncoder();
         enc.Frames.Add(BitmapFrame.Create(BitmapSource.Create(n, n, 96, 96, PixelFormats.Bgra32, null, px, n * 4)));
         using var sliver = new MemoryStream();
         enc.Save(sliver);
-        Assert.Equal(new System.Windows.Rect(0, 0, 1, 1), CharacterArt.DrawnBounds(sliver.ToArray()));
         Assert.False(CharacterArt.IsSeeThrough(sliver.ToArray()));
     }
 
