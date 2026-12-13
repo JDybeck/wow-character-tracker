@@ -1910,12 +1910,15 @@ public class AddonLuaTests
         Assert.Equal(mat, Assert.Single(recorded).Get("mat").CastToBool());
     }
 
-    // Rare crafting materials (Trade Goods 7, Reagent 5) aren't moments; rare gear and epic mats are.
+    // Rare and epic crafting materials (Trade Goods 7, Reagent 5) aren't moments; rare and epic gear are.
     [Theory]
     [InlineData(3, "7", false)]
     [InlineData(3, "5", false)]
     [InlineData(3, "4", true)]
-    [InlineData(4, "7", true)]
+    [InlineData(4, "7", false)] // Nexus Crystal
+    [InlineData(4, "5", false)]
+    [InlineData(4, "2", true)]
+    [InlineData(4, "15", true)] // not a crafting material
     public void Rare_reagents_are_not_recorded(int quality, string classId, bool kept)
     {
         var script = new Script();

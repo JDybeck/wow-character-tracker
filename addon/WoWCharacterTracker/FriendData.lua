@@ -76,10 +76,10 @@ local HIGHLIGHT_FIELDS = {
 local FIELD_CATEGORY = { gold = "gold", zone = "location" }
 ns.FRIEND_HIGHLIGHTS = MAX_HIGHLIGHTS
 
--- Rare crafting materials recorded before they stopped being moments (Shared.lua ns.isRareReagent)
+-- Rare and epic crafting materials recorded before they stopped being moments (Shared.lua ns.isCraftingMat)
 -- are skipped both ways: not shared, and not shown when an older addon sends them.
 local function isReagentLoot(e)
-  return e.kind == "loot" and type(e.itemId) == "number" and ns.isRareReagent(e.itemId, e.quality)
+  return e.kind == "loot" and type(e.itemId) == "number" and ns.isCraftingMat(e.itemId, e.quality)
 end
 
 function ns.isFriendHighlight(e)
