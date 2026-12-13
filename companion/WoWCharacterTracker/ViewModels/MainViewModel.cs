@@ -589,7 +589,7 @@ sealed class MainViewModel : Observable
         Log.Info($"Tagged {c.Name} as \"{tag}\". Webhooks can be set to post only for tags, under the gear.");
     }
 
-    // "Delete this tag everywhere" in a tag chip's right-click menu (webhook options).
+    // "Delete this tag everywhere": the x on a character's tag chip, or a webhook tag chip's right-click menu.
     void DeleteTag(string tag)
     {
         Config.DeleteTag(tag);

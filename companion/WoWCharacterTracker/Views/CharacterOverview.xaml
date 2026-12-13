@@ -140,8 +140,19 @@
         </ItemsControl.ItemsPanel>
         <ItemsControl.ItemTemplate>
           <DataTemplate DataType="{x:Type vm:ToggleOption}">
-            <CheckBox Style="{StaticResource OptionChip}" Content="{Binding Name}" IsChecked="{Binding IsOn}" Margin="0,0,6,6"
-                      ToolTip="Put this tag on the character, or take it off. Discord webhooks can filter on tags."/>
+            <!-- The chip puts the tag on this character or takes it off; the x at its end deletes the tag itself. -->
+            <Grid Margin="0,0,6,6">
+              <CheckBox Style="{StaticResource OptionChip}" IsChecked="{Binding IsOn}" AutomationProperties.Name="{Binding Name}"
+                        ToolTip="Put this tag on the character, or take it off. Discord webhooks can filter on tags.">
+                <TextBlock Text="{Binding Name}" Margin="0,0,16,0"/>
+              </CheckBox>
+              <Button Style="{StaticResource GhostButton}" Padding="4,2" Margin="0,0,4,0" HorizontalAlignment="Right" VerticalAlignment="Center"
+                      ToolTip="Delete this tag from all characters and webhooks" AutomationProperties.Name="Delete tag"
+                      Command="{Binding DataContext.DeleteTagCommand, RelativeSource={RelativeSource AncestorType=Window}}"
+                      CommandParameter="{Binding Name}">
+                <TextBlock Style="{StaticResource Icon}" Text="&#xE711;" FontSize="8"/>
+              </Button>
+            </Grid>
           </DataTemplate>
         </ItemsControl.ItemTemplate>
       </ItemsControl>
