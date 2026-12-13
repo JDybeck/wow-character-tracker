@@ -18,6 +18,7 @@ Update the addon with the app (it does this by itself) and /reload in game.
 - **Gnome pictures show the whole head again.** The camera sat so close on a gnome that a No background picture could show only a hat or a forehead. Gnomes now start a little further back. Type `/wct picture` for a new one.
 - **A broken picture no longer replaces a good one.** A picture that's only a flat strip of the character is dropped, and the one you had stays.
 - **Changing your hat or shoulders** now reminds you in chat that `/wct picture` takes a new picture, whatever the picture interval.
+- **Forever screenshot folders have the surname too.** Kept event screenshots now go in a folder with the character's full name (`Screenshots\WoW Character Tracker\Aldric Stonehand`). An old first-name folder is renamed the next time that character gets a screenshot.
 
 ## v0.49.0
 
