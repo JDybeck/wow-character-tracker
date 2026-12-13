@@ -941,3 +941,15 @@ public class UnknownValuesTests
         NoPlaceholders(Row(new TrackerData([], [new Snapshot("Player-1-0000000B", "", "Realm", 10, "Warrior", "WARRIOR", "Orc", "Orc", "male",
             "", "", 0, 0, "", "", "", 0, false, "Normal")])));
 }
+
+public class EfficiencyModeTests
+{
+    // Efficiency mode only while nothing happens: no game running and the window not in use.
+    [Theory]
+    [InlineData(false, false, true)]
+    [InlineData(true, false, false)]
+    [InlineData(false, true, false)]
+    [InlineData(true, true, false)]
+    public void Efficiency_mode_only_when_no_game_and_the_window_is_not_in_use(bool game, bool inUse, bool expected) =>
+        Assert.Equal(expected, EfficiencyMode.Wanted(game, inUse));
+}

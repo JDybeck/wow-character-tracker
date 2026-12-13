@@ -96,7 +96,27 @@ public partial class App : Application
                 if (vm.OpenWithWow && vm.HideWhenGameCloses && window.IsVisible) window.Hide();
                 _ = vm.Updates.AfterGameClosedAsync(); // an update that waited for the game
             }),
-            changed: () => Dispatcher.BeginInvoke(() => vm.GameStartedOrStopped()));
+            changed: () => Dispatcher.BeginInvoke(() =>
+            {
+                vm.GameStartedOrStopped();
+                UpdateEfficiencyMode();
+            }));
+
+        // Efficiency mode while nothing happens: no game, and the window not in use.
+        // (The app's Activated, not the window's: a box of the app's own still counts as in use.)
+        Activated += (_, _) => UpdateEfficiencyMode();
+        Deactivated += (_, _) => UpdateEfficiencyMode();
+        window.IsVisibleChanged += (_, _) => UpdateEfficiencyMode();
+        window.StateChanged += (_, _) => UpdateEfficiencyMode();
+        UpdateEfficiencyMode();
+    }
+
+    // In use: shown, not minimized, and the app is what you're working in.
+    void UpdateEfficiencyMode()
+    {
+        if (quitting || MainWindow is not { } w) return;
+        var inUse = w.IsVisible && w.WindowState != WindowState.Minimized && Windows.OfType<Window>().Any(x => x.IsActive);
+        EfficiencyMode.Update(GameProcesses.AnyClient(), inUse);
     }
 
     // The Start menu shortcut (a COM ShellLink load, and a save when the exe moved) and, after an
