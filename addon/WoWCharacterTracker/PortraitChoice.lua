@@ -23,6 +23,36 @@ local function pick(style)
   ns.editSettings(function(s) s.portraitStyle = style end)
   if box then box:Hide() end
   if style ~= "none" and ns.sendPortrait then ns.sendPortrait() end
+  if style == "clear" or style == "clearhd" then ns.framingTip(true) end -- the box doesn't show the framing
+end
+
+-- The framing tip: a chat line now and then, while the style is No background, on moving, zooming,
+-- turning and posing the picture in Settings > Picture (/wct frame). Not before 5 minutes into a
+-- session, then at most once every 2 hours of play (saved, so a relog doesn't bring it back early),
+-- never in a fight or Incognito. Once the framing has been changed (LiveGrid.lua charSet) it stops
+-- for good. The lines take turns.
+local TIP_EVERY, TIP_CHECK = 2 * 3600, 300
+local TIPS = {
+  "Strike a pose! Your character picture can be moved, zoomed, turned and posed. Type /wct frame.",
+  "Not happy with your close-up? Drag your character around, zoom in or pick a pose. Type /wct frame.",
+  "Want a cooler picture in the app and on Discord? Try a pose, a turn or a dance. Type /wct frame.",
+}
+
+function ns.framingTip(now)
+  local db = WoWCharacterTrackerDB
+  if type(db) ~= "table" or db.framingTipDone or not ns.hasApp() then return end
+  local style = ns.portraitStyle()
+  if style ~= "clear" and style ~= "clearhd" then return end
+  if ns.incognitoActive and ns.incognitoActive() then return end
+  if not now and ((InCombatLockdown and InCombatLockdown()) or time() - (tonumber(db.framingTipAt) or 0) < TIP_EVERY) then return end
+  local n = (tonumber(db.framingTipNext) or 0) % #TIPS + 1
+  db.framingTipAt, db.framingTipNext = time(), n
+  ns.say(TIPS[n])
+end
+
+function ns.startFramingTips()
+  if ns.framingTicker or not C_Timer.NewTicker then return end
+  ns.framingTicker = C_Timer.NewTicker(TIP_CHECK, function() ns.framingTip(false) end)
 end
 
 local CARD_W, PREVIEW = 140, 64

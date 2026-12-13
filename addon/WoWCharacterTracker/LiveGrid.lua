@@ -1107,9 +1107,12 @@ local function charGet(key)
   return t and guid and t[guid]
 end
 
+-- Only the framing controls change these, so a change also means the player has found them: no
+-- more framing tips in chat (PortraitChoice.lua ns.framingTip).
 local function charSet(key, v)
   local t, guid = portraitTable(key), myGuid()
   if t and guid then t[guid] = v end
+  if type(WoWCharacterTrackerDB) == "table" then WoWCharacterTrackerDB.framingTipDone = true end
 end
 
 local function clamp(v, lo, hi) return math.max(lo, math.min(hi, v)) end

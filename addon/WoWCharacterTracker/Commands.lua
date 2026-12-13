@@ -195,6 +195,9 @@ SlashCmdList["CHARACTERTRACKER"] = function(msg)
     -- took and where its model was. Off for everyone else.
     WoWCharacterTrackerDB.pictureDebug = not WoWCharacterTrackerDB.pictureDebug or nil
     ns.say("Picture debug lines are now " .. (WoWCharacterTrackerDB.pictureDebug and "on." or "off."))
+  elseif msg == "frame" then
+    -- Settings > Picture, to move, zoom, turn and pose the No background picture.
+    if not ns.openPictureSettings() then ns.say("Settings > Picture shows once the app is connected and a picture style is picked.") end
   elseif msg == "picture" or msg == "portrait" then
     ns.takePortraitNow() -- a new character picture now, whatever its interval
   elseif msg == "options" or msg == "config" then
@@ -216,7 +219,7 @@ SlashCmdList["CHARACTERTRACKER"] = function(msg)
     ns.say("/wct recipes <name> finds who knows a recipe, among your characters and what friends share.")
     ns.say("/wct professions lists every profession and who has it, yours and friends'.")
     ns.say("/wct rep lists this character's reputations.")
-    ns.say("/wct picture takes a new picture of this character for the app.")
+    ns.say("/wct picture takes a new picture of this character for the app. /wct frame moves, zooms and poses it.")
     ns.say("/wct test checks that instant posting reaches the companion app.")
     ns.say("/wct incognito 1h stops posting and chat lines for an hour (30m, 2h, 4h; off ends it). Nothing from it is posted later.")
   else
