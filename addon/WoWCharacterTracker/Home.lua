@@ -1047,7 +1047,12 @@ function ns.buildHomeTab(p)
         -- Loaded only while it's on screen: closing the window unloads it, opening loads you again.
         model:SetScript("OnHide", function(self) pcall(self.ClearModel, self) end)
         -- Framed again once loaded: set before, the camera can miss it.
-        pcall(model.SetScript, model, "OnModelLoaded", function(self) pcall(ns.framePortrait, self, true, true) end)
+        pcall(model.SetScript, model, "OnModelLoaded", function(self)
+          -- The picture's camera, learnt for this size (LiveGrid.lua learnCamera) unless the
+          -- standard close-up shows.
+          if not ns.portraitHomeStandard() and not ns.knowsCamera(self) then pcall(ns.learnCamera, self) end
+          pcall(ns.framePortrait, self, true, true)
+        end)
         -- Loaded a frame after it shows, once the window has its layout (loaded in OnShow itself,
         -- it could come up thrown off or empty, like the Framing preview).
         model:SetScript("OnShow", function(self)

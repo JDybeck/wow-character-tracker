@@ -168,7 +168,12 @@ function ns.buildPictureSettings(p)
     -- still has its framing when it shows again. A new look loads it again (needsLoad).
     spot:SetScript("OnShow", function()
       ns.rememberPreviewScale(model) -- the picture's models take it (LiveGrid.lua)
-      if model.loaded and not model.needsLoad then return end
+      if model.loaded and not model.needsLoad then
+        -- Our own camera set again, in case the game moved it while hidden (the same numbers, so
+        -- nothing moves when it hadn't). With the game's camera, framing again made it drift.
+        if model.ownCamera then pcall(ns.framePortrait, model, true) end
+        return
+      end
       C_Timer.After(0.1, function()
         if not spot:IsVisible() then return end
         model.needsLoad = nil
@@ -180,8 +185,13 @@ function ns.buildPictureSettings(p)
     -- load the first framing landed wrong (empty, off at the edge, too close) and the next one right.
     pcall(model.SetScript, model, "OnModelLoaded", function(self)
       self.loaded = true
-      C_Timer.After(0, function() pcall(ns.framePortrait, self) end)
-      C_Timer.After(0.3, function() if self:IsVisible() then pcall(ns.framePortrait, self) end end)
+      -- The game's camera read afresh for this look (LiveGrid.lua learnCamera), then ours set.
+      local function frame()
+        pcall(ns.learnCamera, self)
+        pcall(ns.framePortrait, self)
+      end
+      C_Timer.After(0, frame)
+      C_Timer.After(0.3, function() if self:IsVisible() then frame() end end)
     end)
     spot:SetScript("OnHide", function(self)
       self.dragFrom, self.turnFrom = nil, nil
@@ -197,7 +207,9 @@ function ns.buildPictureSettings(p)
     function() return math.floor(ns.portraitZoom() * 100 + 0.5) end,
     function(v)
       ns.setPortraitZoom(v / 100)
-      if model then -- the zoom puts the model back in the middle: moved again
+      if model and model.ownCamera then
+        pcall(ns.framePortrait, model, true) -- our camera, closer or further
+      elseif model then -- the zoom puts the model back in the middle: moved again
         pcall(model.SetPosition, model, 0, 0, 0) -- in the middle first, as framePortrait does
         pcall(model.SetPortraitZoom, model, ns.portraitZoom())
         pcall(ns.movePortrait, model)
