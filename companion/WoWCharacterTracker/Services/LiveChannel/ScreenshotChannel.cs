@@ -243,7 +243,8 @@ sealed class ScreenshotChannel(string flavorDir, Func<string> corner, Func<bool>
     static bool IsPicture(ReadOnlySpan<char> name) =>
         name.EndsWith(".jpg", StringComparison.OrdinalIgnoreCase)
         || name.EndsWith(".jpeg", StringComparison.OrdinalIgnoreCase)
-        || name.EndsWith(".png", StringComparison.OrdinalIgnoreCase);
+        || name.EndsWith(".png", StringComparison.OrdinalIgnoreCase)
+        || name.EndsWith(".tga", StringComparison.OrdinalIgnoreCase);
 
     static DateTime SafeWriteTime(string file)
     {

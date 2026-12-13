@@ -33,6 +33,7 @@ static class GridDecoder
     // The picture, decoded once for both the grid and the portrait (a screenshot is a full screen of pixels).
     public static BitmapSource? Load(byte[] image)
     {
+        if (Tga.Decode(image) is { } tga) return tga;
         try
         {
             using var ms = new MemoryStream(image);
@@ -182,7 +183,8 @@ static class GridDecoder
     // model, on black above and on white below, inside a magenta box ClearPad wide around and between
     // them, halfway down the screen's edge on the grid's side. The two pictures give the character
     // alone (Lift), with a see-through background. Null when there's no such box.
-    // Drawn at 128 ("clear") or 192 ("clearhd"): whichever box is there.
+    // Drawn as big as the addon's Framing preview, which the crop's fourth number says (BoxSize); an
+    // addon before 0.50.0 drew 128 ("clear") or 192 ("clearhd"): whichever box is there.
     static readonly int[] ClearSizes = [192, 128]; // biggest first, see ClearPortrait
     const int ClearPad = 4;
     internal const double MinDrawn = 0.03; // a real character is 25-50%, the barbershop sliver 0.1%
@@ -190,7 +192,7 @@ static class GridDecoder
     {
         // Biggest first: a smaller size's search strip sees only part of a bigger box, while a bigger
         // size's shape check never takes a smaller box.
-        foreach (var clearSize in ClearSizes)
+        foreach (var clearSize in BoxSize(crop) is { } said ? [said] : ClearSizes)
             if (FindClearBox(frame, scale, corner, clearSize) is { } box) return LiftBox(frame, box, clearSize, crop);
         return null;
     }
@@ -234,12 +236,21 @@ static class GridDecoder
         return h < size * 0.4 && w >= 2 * h;
     }
 
+    // The see-through box's square in screen pixels, the crop's fourth number (an addon from 0.50.0
+    // on), or null.
+    internal static int? BoxSize(string crop)
+    {
+        var parts = crop.Split(',');
+        return parts.Length == 4 && int.TryParse(parts[3], System.Globalization.NumberStyles.Integer, System.Globalization.CultureInfo.InvariantCulture, out var n)
+            && n is >= 32 and <= 1024 ? n : null;
+    }
+
     // The square to cut out of the picture (the check-in's crop): x, y and side as shares of it, or
     // null. The addon sends "0,0,1000", the picture as framed in game.
     internal static (double X, double Y, double S)? ParseCrop(string crop)
     {
         var parts = crop.Split(',');
-        if (parts.Length != 3) return null;
+        if (parts.Length is not (3 or 4)) return null;
         var v = new double[3];
         for (var i = 0; i < 3; i++)
             if (!int.TryParse(parts[i], System.Globalization.NumberStyles.Integer, System.Globalization.CultureInfo.InvariantCulture, out var t)) return null;

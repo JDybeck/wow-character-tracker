@@ -128,7 +128,7 @@ end
 -- Settings > Picture: the style; how close the camera is, the pose it holds and which way the
 -- character faces (per character), beside a preview of what a No background picture takes, held
 -- still like the picture; how often a new one is taken, and one now. Returns the lowest control.
-local ZOOM_PREVIEW = 168 -- as tall as the three sliders and the buttons beside it
+local ZOOM_PREVIEW = (ns.PREVIEW_MODEL or 166) + 2 -- as tall as the three sliders and the buttons beside it; the model 1 in
 
 local function aimed(model)
   pcall(function()
@@ -161,16 +161,56 @@ function ns.buildPictureSettings(p)
   if model then
     model:SetPoint("TOPLEFT", 1, -1)
     model:SetPoint("BOTTOMRIGHT", -1, 1)
-    -- Loaded only while it's on screen: the window closed (or another view) unloads it.
-    spot:SetScript("OnShow", function() aimed(model) end)
-    -- The framing again once the model has loaded: set before, the camera can miss it (the
-    -- character was off the preview after switching tabs).
+    ns.previewModel = model
+    -- Loaded the first time it shows (a moment after, once the window has its layout) and kept:
+    -- loaded again on every show, the character came in from the side and glided into place for
+    -- a second each tab switch. A hidden model isn't drawn, so keeping it costs nothing, and it
+    -- still has its framing when it shows again. A new look loads it again (needsLoad).
+    spot:SetScript("OnShow", function()
+      ns.rememberPreviewScale(model) -- the picture's models take it (LiveGrid.lua)
+      spot.cameraFor = 1.5 -- OnUpdate sets our camera again every frame for this long
+      if model.loaded and not model.needsLoad then
+        -- Our own camera set again (the same numbers, so nothing moves when it hadn't): shown
+        -- again, the game put its own camera back a moment after (the framing went back to the
+        -- default on a tab switch, tested 2026-12-13), so now, on the next frame and a bit later.
+        -- With the game's camera, framing again made it drift.
+        local function again()
+          if model.ownCamera == true and spot:IsVisible() then pcall(ns.framePortrait, model, true) end
+        end
+        again()
+        C_Timer.After(0, again)
+        C_Timer.After(0.1, again)
+        C_Timer.After(0.3, again)
+        return
+      end
+      C_Timer.After(0.1, function()
+        if not spot:IsVisible() then return end
+        model.needsLoad = nil
+        aimed(model)
+      end)
+    end)
+    -- The framing again once the model has loaded: set before, the camera can miss it.
+    -- On the frame after and once more a moment later, as a second Default did: after a fresh
+    -- load the first framing landed wrong (empty, off at the edge, too close) and the next one right.
     pcall(model.SetScript, model, "OnModelLoaded", function(self)
-      pcall(ns.framePortrait, self)
+      self.loaded = true
+      -- The game's camera read afresh for this look (LiveGrid.lua learnCamera), then ours set.
+      -- Read once, a moment after the load (read on the load's frame, it could be off); framed
+      -- on the next frame and again after the reading, and a bit after that, as the game puts
+      -- its own camera back a moment later.
+      local function frame() if self:IsVisible() then pcall(ns.framePortrait, self) end end
+      C_Timer.After(0, frame)
+      C_Timer.After(0.3, function()
+        if not self:IsVisible() then return end
+        pcall(ns.learnCamera, self)
+        frame()
+        C_Timer.After(0, frame)
+        C_Timer.After(0.1, frame)
+        C_Timer.After(0.3, frame)
+      end)
     end)
     spot:SetScript("OnHide", function(self)
       self.dragFrom, self.turnFrom = nil, nil
-      pcall(model.ClearModel, model)
     end)
   else
     model = nil
@@ -183,7 +223,10 @@ function ns.buildPictureSettings(p)
     function() return math.floor(ns.portraitZoom() * 100 + 0.5) end,
     function(v)
       ns.setPortraitZoom(v / 100)
-      if model then -- the zoom puts the model back in the middle: moved again
+      if model and model.ownCamera == true then
+        pcall(ns.framePortrait, model, true) -- our camera, closer or further
+      elseif model then -- the zoom puts the model back in the middle: moved again
+        pcall(model.SetPosition, model, 0, 0, 0) -- in the middle first, as framePortrait does
         pcall(model.SetPortraitZoom, model, ns.portraitZoom())
         pcall(ns.movePortrait, model)
       end
@@ -223,11 +266,23 @@ function ns.buildPictureSettings(p)
     end)
     spot:SetScript("OnUpdate", function(self, elapsed)
       -- The model takes up what the character is doing (running) over the held pose: put back
-      -- a few times a second, as the shot does.
+      -- a few times a second while moving and once after, not all the time (the character crept
+      -- about the preview while standing still).
+      -- Every frame for a moment after showing, when the game is most likely to put its camera back.
+      if (self.cameraFor or 0) > 0 then
+        self.cameraFor = self.cameraFor - (elapsed or 0)
+        if model.ownCamera == true then pcall(ns.movePortrait, model) end
+      end
       self.reposeIn = (self.reposeIn or 0) - (elapsed or 0)
       if self.reposeIn <= 0 then
         self.reposeIn = 0.2
-        pcall(ns.posePortrait, model)
+        local moving = ns.isMoving and ns.isMoving()
+        if moving or self.wasMoving then pcall(ns.posePortrait, model) end
+        self.wasMoving = moving
+        -- Our camera set again (the same numbers, nothing moves): back from another tab the game
+        -- put its default camera back later than any timer after the show caught, until a click
+        -- on the preview set ours again (2026-12-13).
+        if model.ownCamera == true then pcall(ns.movePortrait, model) end
       end
       local scale = self:GetEffectiveScale()
       local x, y = GetCursorPosition()
@@ -316,8 +371,10 @@ function ns.buildPictureSettings(p)
     if weapons then weapons.draw() end
     ns.setPortraitMove(nil)
     anim.draw()
-    if model then pcall(ns.posePortrait, model) end
     ui.refresh(p) -- the sliders show the defaults
+    -- Loaded again and framed afresh: framed without a reload, the camera stayed aimed where the
+    -- model was moved to (the character off to the side).
+    if model then aimed(model) end
   end)
   reset:SetPoint("TOPLEFT", tilt or turn, "BOTTOMLEFT", 0, -14)
   -- One now, whatever the interval (also /wct picture), to see the new framing in the app.

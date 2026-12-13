@@ -139,25 +139,66 @@ local function pixelScale()
 end
 
 -- The picture of the character the check-in shot carries, an In game setting (portraitStyle):
--- "round", the game's round portrait (gridPortrait); "clear" (128 px) or "clearhd" (192 px),
--- see-through: the character drawn twice as a 3D model, on black above and on white below, inside a
+-- "round", the game's round portrait (gridPortrait); "clear" or "clearhd" (both now
+-- as big as the Framing preview, ns.clearSize), see-through: the character drawn twice as a 3D model, on black above and on white below, inside a
 -- magenta box, and the app works out the character alone from the two (GridDecoder, same numbers),
 -- the box halfway down the screen's edge on the grid's side, away from the middle of the screen,
 -- its models loaded unseen (alpha 0) and out of combat only; "none", no picture (the app shows the
 -- armory's); "ask" until the player picks one in the box at login (PortraitChoice.lua), and no
 -- picture meanwhile. Without the setting (an older app, a game without in-game portraits) it's
 -- "round", as before.
-local CLEAR_SIZES = { clear = 128, clearhd = 192 }
+local CLEAR_SIZES = { clear = true, clearhd = true }
+-- The Framing preview's model, in its own units (PortraitChoice.lua).
+ns.PREVIEW_MODEL = 166
+
+-- What a model shows goes with both its frame's effective scale and its size in its own units (seen
+-- in /wct picture: the camera's distance followed the model's scale, and with the same camera a
+-- bigger frame showed more around the character). So the picture's models are the preview's very
+-- size and effective scale (remembered when the preview shows, as the window can be scaled; the
+-- UI's until then), which makes them as many pixels as the preview too.
+function ns.rememberPreviewScale(model)
+  local ok, scale = pcall(model.GetEffectiveScale, model)
+  if ok and type(scale) == "number" and scale > 0 and type(WoWCharacterTrackerDB) == "table" then
+    WoWCharacterTrackerDB.previewScale = scale
+  end
+end
+
+local function previewScale()
+  local saved = type(WoWCharacterTrackerDB) == "table" and tonumber(WoWCharacterTrackerDB.previewScale)
+  if saved and saved > 0 then return saved end
+  return UIParent and UIParent.GetEffectiveScale and UIParent:GetEffectiveScale() or 1
+end
+
+-- The picture's square in screen pixels (the app is told it with the crop).
+function ns.clearSize()
+  return math.floor(ns.PREVIEW_MODEL * previewScale() / pixelScale() + 0.5)
+end
+
 local CLEAR_PAD, CLEAR_WAIT = 4, 4 -- unseen while loading, so a slow load right after the loading screen can take its time
 local CLEAR_SETTLE = 0.5 -- after the models say loaded, before the shot
 local STILL_WAIT = 15 -- at most, for the character to stop moving before the shot
--- On the screen before the shot: the model's camera eases into place once the box moves on (seen:
--- the character sliding up from below the square, the shot taken before it got there).
-local CLEAR_ON_SCREEN = 0.25
+-- Frames on screen before the shot's. Since the models load with a pixel column on screen their
+-- camera has settled by then, but a model is drawn where it was the frame before: shot in the frame
+-- the box came in, the character sat off to the side, cut off at the square's edge.
+local CLEAR_ON_SCREEN = 2
+
+-- Where the model's camera is (and what it looks at), as one string, to tell when it stops
+-- easing into place; nil where the game can't say.
+local function cameraAt(m)
+  local parts = {}
+  for _, name in ipairs({ "GetCameraPosition", "GetCameraTarget", "GetPosition" }) do
+    if m[name] then
+      local ok, a, b, c = pcall(m[name], m)
+      if ok and type(a) == "number" then parts[#parts + 1] = string.format("%.3f %.3f %.3f", a, tonumber(b) or 0, tonumber(c) or 0) end
+    end
+  end
+  return #parts > 0 and table.concat(parts, "|") or nil
+end
 
 local function isMoving()
   return (GetUnitSpeed and (GetUnitSpeed("player") or 0) > 0) or (IsFalling and IsFalling()) or false
 end
+ns.isMoving = isMoving
 
 function ns.portraitStyle()
   local style = ns.setting("portraitStyle")
@@ -173,6 +214,80 @@ function ns.characterModel(parent)
   local ok, model = pcall(CreateFrame, "PlayerModel", nil, parent)
   return ok and model or nil
 end
+
+-- Our own portrait camera. The game's (SetPortraitZoom) aims at wherever the model is at the time
+-- and keeps some of that aim afterwards: after a drag, tab switches and Default, the character
+-- drifted off to the side, a bit further each time (tested in game 2026-12-13). So the game's
+-- camera is read on a freshly loaded model in the middle, at every twentieth of How close (not
+-- just the two ends: the game's zoom isn't a straight line between them, a point between showed
+-- much closer than the game's), and from then on the camera is set from those numbers. The move is
+-- the camera's too, the model stays in the middle: with the model moved, setting our camera again
+-- (a tab switch) put the character back in the middle. The picture's models share the preview's
+-- numbers (same size and scale, LiveGrid's layoutClear), so they show what it shows; Home's model
+-- is bigger and reads its own (m.cameraTag). Per look (a shapeshift form has its own), this session.
+local cameraBases = {}
+local ZOOM_STEPS = 20
+local function lookKey(m)
+  local ok, id = pcall(function() return m.GetModelFileID and m:GetModelFileID() end)
+  local look
+  if ok and id then look = "file" .. tostring(id)
+  else
+    local form = GetShapeshiftForm and GetShapeshiftForm() or 0
+    look = tostring(UnitRace and select(2, UnitRace("player")) or "?") .. ":" .. tostring(form)
+  end
+  return look .. "@" .. (type(m.cameraTag) == "string" and m.cameraTag or "picture")
+end
+function ns.knowsCamera(m) return cameraBases[lookKey(m)] ~= nil end
+
+local function readCamera(m)
+  local ok, px, py, pz = pcall(m.GetCameraPosition, m)
+  local ok2, tx, ty, tz = pcall(m.GetCameraTarget, m)
+  if not (ok and ok2) then return nil end
+  for _, v in ipairs({ px, py, pz, tx, ty, tz }) do
+    if type(v) ~= "number" or v ~= v or math.abs(v) > 1000 then return nil end
+  end
+  if (px - tx) ^ 2 + (py - ty) ^ 2 + (pz - tz) ^ 2 < 1e-4 then return nil end -- not set up yet
+  return { px, py, pz, tx, ty, tz }
+end
+
+-- Reads the game's camera along How close on a loaded model (put back in the middle first); false
+-- where the game can't say or set it, and the model then keeps the game's camera.
+function ns.learnCamera(m)
+  if not (m.GetCameraPosition and m.SetCameraPosition and m.SetCameraTarget and m.SetPortraitZoom) then return false end
+  if m.SetPosition then m:SetPosition(0, 0, 0) end
+  local steps, ok = {}, true
+  for i = 0, ZOOM_STEPS do
+    m:SetPortraitZoom(i / ZOOM_STEPS)
+    steps[i] = readCamera(m)
+    if not steps[i] then ok = false break end
+  end
+  -- The game's zoom back to How close: it puts its camera back again a moment later (on show, on
+  -- layout), and left at the sweep's last step the preview sat on its closest view (zoom 1),
+  -- whatever How close said, while the picture was right (2026-12-13).
+  m:SetPortraitZoom(ns.portraitZoom and ns.portraitZoom() or 1)
+  if ok then cameraBases[lookKey(m)] = steps end
+  return ok
+end
+
+-- Sets the camera for How close and the move from what learnCamera read; false if nothing yet.
+local function ownCamera(m)
+  local steps = m.SetCameraPosition and cameraBases[lookKey(m)]
+  if not steps then return false end
+  local zoom = math.max(0, math.min(1, ns.portraitZoom and ns.portraitZoom() or 1)) * ZOOM_STEPS
+  local i = math.min(ZOOM_STEPS - 1, math.floor(zoom))
+  local f, a, b = zoom - i, steps[i], steps[i + 1]
+  local y, z = ns.portraitMove()
+  local c = {}
+  for k = 1, 6 do c[k] = a[k] + (b[k] - a[k]) * f end
+  -- The camera goes the other way, so the character looks moved as before.
+  c[2], c[5] = c[2] - y, c[5] - y
+  c[3], c[6] = c[3] - z, c[6] - z
+  if m.SetPosition then m:SetPosition(0, 0, 0) end
+  m:SetCameraPosition(c[1], c[2], c[3])
+  m:SetCameraTarget(c[4], c[5], c[6])
+  return true
+end
+ns.ownCamera = ownCamera
 
 local clearBox, clearModels, clearBacks
 
@@ -195,6 +310,7 @@ local function clearFrame()
       -- The framing again once it's loaded: set before, the camera can miss it.
       pcall(model.SetScript, model, "OnModelLoaded", function(self)
         self.loaded = true
+        if not cameraBases[lookKey(self)] then pcall(ns.learnCamera, self) end
         pcall(ns.framePortrait, self)
       end)
       clearModels[i] = model
@@ -215,6 +331,7 @@ local function layoutClear(size)
     local m = clearModels[i]
     if m then
       m:ClearAllPoints()
+      if m.SetScale then m:SetScale(previewScale() / pixelScale()) end
       m:SetAllPoints(clearBacks[i])
     end
   end
@@ -230,6 +347,7 @@ function ns.aimPortrait(m)
   m:SetPortraitZoom(ns.portraitZoom and ns.portraitZoom() or 1)
 end
 
+
 -- Starts loading the two models unseen; false when they can't be (no model frames, or a fight).
 local function loadClear(size)
   if InCombatLockdown() then return false end
@@ -237,13 +355,17 @@ local function loadClear(size)
   if #clearModels ~= 2 then return false end
   layoutClear(size)
   box:SetScale(pixelScale())
-  -- Off the screen while loading, just past its edge (showClear brings it in for the shot's frame):
-  -- a 3D model ignores alpha, its parent's and its own, so alpha 0 hid only the black and white
-  -- backings, and the models showed for most of a second before the shot.
+  -- Off the screen while loading but for the models' outer pixel column (showClear brings it in for
+  -- the shot): a 3D model ignores alpha, its parent's and its own, so alpha 0 hid only the black and
+  -- white backings, and the models showed for most of a second before the shot. Wholly off the
+  -- screen, the game doesn't draw a model, and its camera then glided into place only once on
+  -- screen, over a varying time (the character too high one shot, too low or gone the next). With
+  -- that one column on screen it's drawn, and settles, while loading. The column is the square's
+  -- edge, empty but for the rare elbow.
   local side = corner():find("RIGHT") and "RIGHT" or "LEFT"
   box.side = side
   box:ClearAllPoints()
-  box:SetPoint(side, nil, side, (side == "LEFT" and -1 or 1) * (size + 2 * CLEAR_PAD + 64), 0)
+  box:SetPoint(side, nil, side, (side == "LEFT" and -1 or 1) * (size + CLEAR_PAD - 1), 0)
   for _, m in ipairs(clearModels) do
     m.loaded = false
     -- Your current look (forms too), close up like a portrait, held still on the same frame so
@@ -363,7 +485,10 @@ local setCVar = (C_CVar and C_CVar.SetCVar) or SetCVar
 local function useGridShotSettings(portrait)
   -- Still set from a grid shot that ended in combat: what's saved is the player's own.
   savedCVars = savedCVars or { format = getCVar("screenshotFormat"), quality = getCVar("screenshotQuality") }
-  pcall(setCVar, "screenshotFormat", portrait and "png" or "jpeg")
+  -- A picture as TGA where the app reads it: nothing to compress, so the game writes it about a
+  -- second quicker than a full-screen PNG. Lossless either way, as the see-through picture needs.
+  local tga = WoWCharacterTrackerSettings and WoWCharacterTrackerSettings.readsTga
+  pcall(setCVar, "screenshotFormat", portrait and (tga and "tga" or "png") or "jpeg")
   pcall(setCVar, "screenshotQuality", "3")
   if ActionStatus and ActionStatus.UnregisterEvent then ActionStatus:UnregisterEvent("SCREENSHOT_SUCCEEDED") end
 end
@@ -440,7 +565,33 @@ local function logShot(item, ok)
   WoWCharacterTrackerDB.shotLog = ns.appendCapped(WoWCharacterTrackerDB.shotLog or {},
     string.format("%s %s %s%s%s%s", date("%H:%M:%S"), item.bits and "grid" or (item.kind or "event"),
       ok and "ok" or "FAILED", item.inCombat and " in combat" or "", item.retried and " (retry)" or "",
-      item.frameMs and string.format(" frame %dms", item.frameMs) or ""), 20)
+      item.frameMs and string.format(" frame %dms", item.frameMs) or "", item.timing or ""), 20)
+end
+
+-- Where a model's character is and how it's seen, for /wct picture: to compare the picture's model
+-- with the preview's (ns.previewModel).
+function ns.modelInfo(m)
+  local function get(fn) local ok, a, b, c = pcall(fn, m) if ok then return a, b, c end end
+  local x, y, z = get(m.GetPosition)
+  local w, h = m:GetSize()
+  local s = string.format("pos %.2f %.2f %.2f, pitch %s, size %dx%d", x or 0, y or 0, z or 0,
+    m.GetPitch and string.format("%.2f", get(m.GetPitch) or 0) or "-", w or 0, h or 0)
+  local my, mz = ns.portraitMove()
+  s = s .. string.format(", saved move %.2f %.2f, zoom %.2f", my, mz, ns.portraitZoom and ns.portraitZoom() or 0)
+  s = s .. ", camera " .. (cameraAt(m) or "-") .. (m.ownCamera == true and " (own)" or " (game's)")
+  if ns.previewModel and ns.previewModel ~= m and ns.previewModel:IsVisible() then
+    s = s .. "; preview " .. ns.modelInfo(ns.previewModel)
+  end
+  return s
+end
+
+-- How long a picture took, in steps (seconds from the request): the models loading, waiting for
+-- the character to stand still, the shot, and the game's answer once the file is written.
+local function pictureTiming(item)
+  if not (item.t0 and GetTime) then return nil end
+  local function at(t) return t and string.format("%.2f", t - item.t0) or "-" end
+  return string.format("loaded %s, still %s, shot %s, saved %s", at(item.loadedAt), at(item.stillAt),
+    at(item.shotAt), at(GetTime()))
 end
 
 -- ok = false when the game said the screenshot failed or never answered. An event's own picture
@@ -459,6 +610,15 @@ function ns.shotDone(ok)
     showChat()
   end
   if item then
+    if item.portrait and item.bits then
+      item.timing = pictureTiming(item)
+      if item.timing then item.timing = " (" .. item.timing .. ")" end
+      if ns.timeNextPicture and item.timing then
+        ns.timeNextPicture = nil
+        ns.say("Picture timing in seconds" .. item.timing .. ".")
+        if item.modelInfo then ns.say("Picture model: " .. item.modelInfo) end
+      end
+    end
     -- A picture that went: the login one waits for its character's interval from now (ns.loginPortrait).
     if ok ~= false and item.bits and item.portrait and not item.fellBack and ns.portraitTaken then ns.portraitTaken() end
     if item.taken and not item.frameMs then item.logWhenTimed = ok ~= false else logShot(item, ok ~= false) end
@@ -483,6 +643,11 @@ end
 
 local function takeShot(item)
   item.taken = true
+  if item.bits and item.portrait and clearModels and clearModels[1] then
+    local ok, info = pcall(ns.modelInfo, clearModels[1])
+    item.modelInfo = ok and info or nil
+  end
+  item.shotAt = GetTime and GetTime()
   if not item.bits then lastEventShot = time() end
   Screenshot()
   -- The game captures at the end of this frame, so the next frame's start says how long it held.
@@ -528,17 +693,18 @@ ns.processShots = function()
   if not item then return end -- only grids left, PLAYER_REGEN_ENABLED (or coming back to life) picks them up
   shotItem = item
   shotBusy = true
+  item.t0 = GetTime and GetTime()
   item.inCombat = InCombatLockdown() and true or nil
   -- Never wait forever on a screenshot event that doesn't come (that counts as failed). A see-through
   -- portrait may wait CLEAR_WAIT for its models first; the round one doesn't wait.
-  local clearWait = item.portrait and CLEAR_SIZES[ns.portraitStyle()] and (CLEAR_WAIT + CLEAR_SETTLE + STILL_WAIT + CLEAR_ON_SCREEN) or 0
+  local clearWait = item.portrait and CLEAR_SIZES[ns.portraitStyle()] and (CLEAR_WAIT + CLEAR_SETTLE + STILL_WAIT + 1) or 0
   C_Timer.After(5 + (item.delay or 0) + clearWait, function() if shotItem == item then ns.shotDone(false) end end)
 
   if item.bits then
     ns.doing("data grid screenshot")
     drawGrid(item.bits)
     local style = item.portrait and ns.portraitStyle() or "none"
-    local clear = CLEAR_SIZES[style] and loadClear(CLEAR_SIZES[style])
+    local clear = CLEAR_SIZES[style] and loadClear(ns.clearSize())
     local round = style == "round" or (CLEAR_SIZES[style] and not clear)
     showPortrait(round)
     useGridShotSettings(clear or round)
@@ -550,15 +716,13 @@ ns.processShots = function()
     -- can say so before it has drawn, and the shot then has an empty box: CLEAR_SETTLE more first.
     local waited, settled, moved = 0, 0, 0
     local onScreen
-    local function shoot(elapsed)
+    local function shoot()
       if clear and not onScreen then
         showClear()
         onScreen = 0
-        onNextFrame(shoot)
-        return
       end
       if clear and onScreen < CLEAR_ON_SCREEN and not InCombatLockdown() then
-        onScreen = onScreen + (elapsed or 0)
+        onScreen = onScreen + 1
         onNextFrame(shoot)
         return
       end
@@ -568,6 +732,7 @@ ns.processShots = function()
     local function ready(elapsed)
       waited = waited + (elapsed or 0)
       if clear and not clearLoaded() and waited < CLEAR_WAIT and not InCombatLockdown() then onNextFrame(ready) return end
+      if clear and not item.loadedAt and GetTime then item.loadedAt = GetTime() end
       -- The game puts what the character is doing (running, jumping) on the model over the held
       -- pose, so the shot waits until it stands still (STILL_WAIT at most), and settles again after.
       if clear and clearLoaded() and isMoving() and moved < STILL_WAIT and not InCombatLockdown() then
@@ -577,6 +742,7 @@ ns.processShots = function()
         return
       end
       if clear and clearLoaded() and settled < CLEAR_SETTLE and not InCombatLockdown() then
+        if settled == 0 and GetTime then item.stillAt = GetTime() end
         settled = settled + (elapsed or 0)
         -- The pose goes on again once the character stands still, with the settle time still to
         -- come: set on every frame, the models drew nothing (seen: empty squares, shots in a row).
@@ -685,7 +851,8 @@ function ns.sendLive(e, now)
   elseif e.kind == "portrait" or (e.kind == "snapshot" and not portraitSent) then e.picture = ns.portraitStyle()
   elseif e.kind == "snapshot" then e.picture = "none" end
   -- Taken as it's drawn, as the preview shows it, not centered again by the app.
-  e.crop = CLEAR_SIZES[e.picture or ""] and "0,0,1000" or nil
+  -- and the box's size in pixels, the preview's (ns.clearSize)
+  e.crop = CLEAR_SIZES[e.picture or ""] and ("0,0,1000," .. ns.clearSize()) or nil
   local line = encode(e)
   if #batch > 0 and batchBytes + 1 + #line > BATCH_BYTES then queueBatch() end
   if #batch == 0 then batchStarted = time() end
@@ -824,6 +991,7 @@ function ns.refreshPortrait(appearanceApplied)
   if shownLook == nil then shownLook = look return end -- the check-in's
   if not appearanceApplied and look == shownLook then return end
   shownLook = look
+  if ns.previewModel then ns.previewModel.needsLoad = true end -- the Framing preview loads the new look next time it shows
   if ns.portraitNever() then ns.lookChanged() return end
   -- One event for a few changes in a row (the barbershop applies them together, the portrait
   -- updates more than once), a few seconds on: right after the barbershop the new look is still
@@ -872,6 +1040,8 @@ function ns.takePortraitNow()
     ns.sendPortrait()
     ns.say("Not while dead: the picture is taken once you're alive again.")
   elseif ns.sendPortrait() then
+    -- How long it took and where the model was, in chat: only with /wct picture debug on (testing).
+    ns.timeNextPicture = type(WoWCharacterTrackerDB) == "table" and WoWCharacterTrackerDB.pictureDebug == true or nil
     ns.say("Taking a new picture of this character. The app shows it in a moment.")
   else
     ns.say("Couldn't take a picture right now. Try again in a moment.")
@@ -945,15 +1115,16 @@ end
 local function clamp(v, lo, hi) return math.max(lo, math.min(hi, v)) end
 
 -- How close the picture's camera is, per character: 1 is the game's portrait close-up, lower is
--- further back (ZOOM_MIN at most). Until it's moved: 1, but a gnome a bit further back, since the
+-- further back (ZOOM_MIN at most). Until it's moved: NEAR_ZOOM, a gnome FAR_ZOOM, since the
 -- camera can end up inside a gnome's hat or head and draw only a slab of it (FAR_ZOOM).
 local FAR_RACES = { Gnome = true, Mechagnome = true }
 local FAR_ZOOM = 0.8
+local NEAR_ZOOM = 0.85 -- the game's own close-up (1) shows only the face
 ns.PORTRAIT_ZOOM_MIN = 0 -- the whole body
 
 function ns.portraitZoomDefault()
   local raceFile = UnitRace and select(2, UnitRace("player"))
-  return FAR_RACES[raceFile or ""] and FAR_ZOOM or 1
+  return FAR_RACES[raceFile or ""] and FAR_ZOOM or NEAR_ZOOM
 end
 
 function ns.portraitZoom()
@@ -1001,8 +1172,8 @@ function ns.setPortraitTilt(v)
   charSet("portraitTilt", v ~= 50 and v or nil)
 end
 
-function ns.tiltPortrait(m, closeUp)
-  if m.SetPitch then m:SetPitch(closeUp and 0 or (ns.portraitTilt() - 50) / 50 * TILT_MAX) end
+function ns.tiltPortrait(m)
+  if m.SetPitch then m:SetPitch((ns.portraitTilt() - 50) / 50 * TILT_MAX) end
 end
 
 -- Which animation the pose is a moment of (the Animation list), per character: Stand until it's
@@ -1039,11 +1210,11 @@ function ns.setPortraitMove(y, z)
   charSet("portraitMove", { y = clamp(y, -MOVE_MAX, MOVE_MAX), z = clamp(z, -MOVE_MAX, MOVE_MAX) })
 end
 
--- The model where the move puts it (Home: in the middle).
-function ns.movePortrait(m, closeUp)
+-- The model where the move puts it.
+function ns.movePortrait(m)
+  if m.ownCamera == true and ownCamera(m) then return end -- the camera moves instead
   if not m.SetPosition then return end
-  local y, z = 0, 0
-  if not closeUp then y, z = ns.portraitMove() end
+  local y, z = ns.portraitMove()
   m:SetPosition(0, y, z)
 end
 
@@ -1077,23 +1248,27 @@ end
 
 -- All of this character's framing on a model showing "player": zoom, where it's moved to, turn,
 -- tilt, weapons, and the animation and moment it's held at. The picture, its preview and the Home
--- card all go through here. closeUp: the Home card (the default close-up, facing you).
+-- card all go through here. closeUp: the Home card, with this framing too unless "Use standard for
+-- Home" is on (then the game's close-up, facing you), playing its Home animation.
 function ns.framePortrait(m, moving, closeUp)
   if closeUp and ns.portraitHomeStandard() then
-    m:SetPortraitZoom(ns.portraitZoomDefault())
+    local raceFile = UnitRace and select(2, UnitRace("player"))
+    m:SetPortraitZoom(FAR_RACES[raceFile or ""] and FAR_ZOOM or 1) -- the game's own close-up
     if m.SetPosition then m:SetPosition(0, 0, 0) end
     m:SetRotation(0)
     if m.SetAnimation then m:SetAnimation(0) end
     return
   end
-  if closeUp then
-    m:SetPortraitZoom(ns.portraitZoomDefault()) -- Home: the game's close-up, as before
-  else
+  -- In the middle before the zoom: the zoom aims the camera at where the model is, so on a model
+  -- moved already (Home's, shown again) the move stacked up, further each time.
+  m.ownCamera = ownCamera(m) == true or nil -- zoom and move
+  if not m.ownCamera then
+    if m.SetPosition then m:SetPosition(0, 0, 0) end
     ns.aimPortrait(m)
+    ns.movePortrait(m)
   end
-  ns.movePortrait(m, closeUp)
-  if closeUp then m:SetRotation(0) else ns.turnPortrait(m) end -- Home faces you
-  ns.tiltPortrait(m, closeUp)
+  ns.turnPortrait(m)
+  ns.tiltPortrait(m)
   if closeUp and m.SetAnimation then m:SetAnimation(homeAnim()) end -- Home plays it, looping
   if not moving then
     if m.SetSheathed then m:SetSheathed(ns.portraitSheathed()) end

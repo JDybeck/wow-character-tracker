@@ -130,10 +130,11 @@ public class LiveGridTests(ITestOutputHelper output)
     // see-through around it, half see-through at a soft edge, and none of the magenta in it.
     [Theory]
     [InlineData("TOPLEFT", 0, true, 128)] // the addon takes this shot as a PNG
-    [InlineData("TOPRIGHT", 5, true, 192)] // See-through HD
+    [InlineData("TOPRIGHT", 5, true, 174, "0,0,1000,174")] // No background: the Framing preview's size, said with the crop
+    [InlineData("TOPRIGHT", 5, true, 192)] // No background from an addon before 0.50.0
     [InlineData("BOTTOMLEFT", -7, true, 128)]
     [InlineData("BOTTOMRIGHT", 3, false, 192)] // a JPEG still finds it, if not as clean at the box's edges
-    public void A_see_through_portrait_comes_out_without_its_background(string corner, int off, bool asPng, int face)
+    public void A_see_through_portrait_comes_out_without_its_background(string corner, int off, bool asPng, int face, string crop = "")
     {
         const int width = 1920, height = 1080, pad = 4;
         int boxW = face + 2 * pad, boxH = 2 * face + 3 * pad;
@@ -161,8 +162,13 @@ public class LiveGridTests(ITestOutputHelper output)
         }
         var frame = GridDecoder.Load(Shot(Level, corner, 95, width, height, png: asPng, draw: Draw))!;
         Assert.Equal(GridResult.Ok, GridDecoder.Decode(frame, out _, out var cell, out var found, corner));
-        var cut = GridDecoder.CropPortrait(frame, cell, found);
+        var cut = GridDecoder.CropPortrait(frame, cell, found, crop);
         Assert.NotNull(cut);
+        if (crop != "") // taken as drawn: the whole square, with room around it
+        {
+            Assert.InRange(GridDecoder.Load(cut!)!.PixelWidth, face * 1.3 - 6, face * 1.3 + 6);
+            return;
+        }
 
         var pic = GridDecoder.Load(cut!)!;
         Assert.InRange(pic.PixelWidth, face * 1.3 - 6, face * 1.3 + 6); // framed with room around it
@@ -244,6 +250,9 @@ public class LiveGridTests(ITestOutputHelper output)
         Assert.Null(GridDecoder.ParseCrop(""));
         Assert.Null(GridDecoder.ParseCrop("1,2"));
         Assert.Equal((0.25, 0.1, 0.5), GridDecoder.ParseCrop("250,100,500"));
+        Assert.Equal((0.0, 0.0, 1.0), GridDecoder.ParseCrop("0,0,1000,174")); // and the box's size
+        Assert.Equal(174, GridDecoder.BoxSize("0,0,1000,174"));
+        Assert.Null(GridDecoder.BoxSize("0,0,1000"));
         const int size = 100;
         var px = new byte[size * size * 4];
         px[(10 * size + 25) * 4 + 3] = 255; // the box's top left pixel
