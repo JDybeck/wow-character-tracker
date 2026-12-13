@@ -440,7 +440,16 @@ local function logShot(item, ok)
   WoWCharacterTrackerDB.shotLog = ns.appendCapped(WoWCharacterTrackerDB.shotLog or {},
     string.format("%s %s %s%s%s%s", date("%H:%M:%S"), item.bits and "grid" or (item.kind or "event"),
       ok and "ok" or "FAILED", item.inCombat and " in combat" or "", item.retried and " (retry)" or "",
-      item.frameMs and string.format(" frame %dms", item.frameMs) or ""), 20)
+      item.frameMs and string.format(" frame %dms", item.frameMs) or "", item.timing or ""), 20)
+end
+
+-- How long a picture took, in steps (seconds from the request): the models loading, waiting for
+-- the character to stand still, the shot, and the game's answer once the file is written.
+local function pictureTiming(item)
+  if not (item.t0 and GetTime) then return nil end
+  local function at(t) return t and string.format("%.2f", t - item.t0) or "-" end
+  return string.format("loaded %s, still %s, shot %s, saved %s", at(item.loadedAt), at(item.stillAt),
+    at(item.shotAt), at(GetTime()))
 end
 
 -- ok = false when the game said the screenshot failed or never answered. An event's own picture
@@ -459,6 +468,14 @@ function ns.shotDone(ok)
     showChat()
   end
   if item then
+    if item.portrait and item.bits then
+      item.timing = pictureTiming(item)
+      if item.timing then item.timing = " (" .. item.timing .. ")" end
+      if ns.timeNextPicture and item.timing then
+        ns.timeNextPicture = nil
+        ns.say("Picture timing in seconds" .. item.timing .. ".")
+      end
+    end
     -- A picture that went: the login one waits for its character's interval from now (ns.loginPortrait).
     if ok ~= false and item.bits and item.portrait and not item.fellBack and ns.portraitTaken then ns.portraitTaken() end
     if item.taken and not item.frameMs then item.logWhenTimed = ok ~= false else logShot(item, ok ~= false) end
@@ -483,6 +500,7 @@ end
 
 local function takeShot(item)
   item.taken = true
+  item.shotAt = GetTime and GetTime()
   if not item.bits then lastEventShot = time() end
   Screenshot()
   -- The game captures at the end of this frame, so the next frame's start says how long it held.
@@ -528,6 +546,7 @@ ns.processShots = function()
   if not item then return end -- only grids left, PLAYER_REGEN_ENABLED (or coming back to life) picks them up
   shotItem = item
   shotBusy = true
+  item.t0 = GetTime and GetTime()
   item.inCombat = InCombatLockdown() and true or nil
   -- Never wait forever on a screenshot event that doesn't come (that counts as failed). A see-through
   -- portrait may wait CLEAR_WAIT for its models first; the round one doesn't wait.
@@ -568,6 +587,7 @@ ns.processShots = function()
     local function ready(elapsed)
       waited = waited + (elapsed or 0)
       if clear and not clearLoaded() and waited < CLEAR_WAIT and not InCombatLockdown() then onNextFrame(ready) return end
+      if clear and not item.loadedAt and GetTime then item.loadedAt = GetTime() end
       -- The game puts what the character is doing (running, jumping) on the model over the held
       -- pose, so the shot waits until it stands still (STILL_WAIT at most), and settles again after.
       if clear and clearLoaded() and isMoving() and moved < STILL_WAIT and not InCombatLockdown() then
@@ -577,6 +597,7 @@ ns.processShots = function()
         return
       end
       if clear and clearLoaded() and settled < CLEAR_SETTLE and not InCombatLockdown() then
+        if settled == 0 and GetTime then item.stillAt = GetTime() end
         settled = settled + (elapsed or 0)
         -- The pose goes on again once the character stands still, with the settle time still to
         -- come: set on every frame, the models drew nothing (seen: empty squares, shots in a row).
@@ -872,6 +893,7 @@ function ns.takePortraitNow()
     ns.sendPortrait()
     ns.say("Not while dead: the picture is taken once you're alive again.")
   elseif ns.sendPortrait() then
+    ns.timeNextPicture = true
     ns.say("Taking a new picture of this character. The app shows it in a moment.")
   else
     ns.say("Couldn't take a picture right now. Try again in a moment.")
