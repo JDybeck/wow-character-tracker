@@ -26,6 +26,24 @@ static partial class Format
     };
 
     // "Mining 150/225, Herbalism 75" -> "⛏️ Mining 150, 🌿 Herbalism 75" (posts keep their wording, no max)
+    // "Alpha", "Alpha and Beta", "Alpha, Beta and Gamma"; past max names, "Alpha, Beta and 3 more".
+    public static string AndList(IReadOnlyList<string> names, int max = 6)
+    {
+        if (names.Count > max) return string.Join(", ", names.Take(max)) + $" and {names.Count - max} more";
+        return names.Count <= 1 ? string.Join("", names) : string.Join(", ", names.Take(names.Count - 1)) + " and " + names[^1];
+    }
+
+    // The "Are you sure?" line for deleting a tag that characters or webhooks still use.
+    public static string DeleteTagQuestion(string tag, IReadOnlyList<string> characters, IReadOnlyList<string> webhooks)
+    {
+        var text = $"Delete the tag \"{tag}\"?";
+        if (characters.Count > 0)
+            text += characters.Count == 1 ? $" It's on {characters[0]}." : $" It's on {characters.Count} characters: {AndList(characters)}.";
+        if (webhooks.Count > 0)
+            text += webhooks.Count == 1 ? $" The webhook {webhooks[0]} posts by it." : $" The webhooks {AndList(webhooks)} post by it.";
+        return text + " It's taken off all of them.";
+    }
+
     public static string ProfessionsWithEmoji(string professions) => string.Join(", ", ProfessionSkills.Parse(professions)
         .Select(p => ProfessionEmoji.TryGetValue(p.Name, out var emoji) ? $"{emoji} {p.Text}" : p.Text));
 

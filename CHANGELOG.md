@@ -19,7 +19,7 @@ Update the addon with the app (it does this by itself) and /reload in game.
 - **A broken picture no longer replaces a good one.** A picture that's only a flat strip of the character is dropped, and the one you had stays.
 - **Changing your hat or shoulders** now reminds you in chat that `/wct picture` takes a new picture, whatever the picture interval.
 - **Forever screenshot folders have the surname too.** Kept event screenshots now go in a folder with the character's full name (`Screenshots\WoW Character Tracker\Aldric Stonehand`). An old first-name folder is renamed the next time that character gets a screenshot.
-- **Tags can be deleted.** Each tag on a character's page has an **x** that deletes the tag from all characters and webhooks. A tag that isn't on the character now shows a **+** instead of an x, so clicking it reads as adding it.
+- **Tags can be deleted.** Each tag on a character's page has an **x** that deletes the tag. If characters or webhooks use it, you're asked first, with who has it. A tag that isn't on the character now shows a **+** instead of an x, so clicking it reads as adding it.
 
 ## v0.49.0
 

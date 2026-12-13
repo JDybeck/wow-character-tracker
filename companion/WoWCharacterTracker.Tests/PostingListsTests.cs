@@ -119,4 +119,17 @@ public class PostingListsTests
         Assert.Equal(["a"], config.For(Flavors.Forever).ActiveWebhookIds!); // the first was on by itself there
         Assert.Equal(["A"], config.Webhooks.Select(w => w.Name));
     }
+
+    // The x on a tag in use asks first and names who has it.
+    [Fact]
+    public void Deleting_a_tag_in_use_names_its_characters_and_webhooks()
+    {
+        Assert.Equal("Delete the tag \"Main\"? It's on Alpha. It's taken off all of them.",
+            Format.DeleteTagQuestion("Main", ["Alpha"], []));
+        Assert.Equal("Delete the tag \"Main\"? It's on 3 characters: Alpha, Beta and Gamma. The webhook Guild posts by it. It's taken off all of them.",
+            Format.DeleteTagQuestion("Main", ["Alpha", "Beta", "Gamma"], ["Guild"]));
+        Assert.Equal("Delete the tag \"Main\"? The webhooks Guild and Raid post by it. It's taken off all of them.",
+            Format.DeleteTagQuestion("Main", [], ["Guild", "Raid"]));
+        Assert.Equal("A, B, C, D, E, F and 2 more", Format.AndList(["A", "B", "C", "D", "E", "F", "G", "H"]));
+    }
 }
