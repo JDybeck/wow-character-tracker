@@ -183,8 +183,8 @@ static class GridDecoder
     // model, on black above and on white below, inside a magenta box ClearPad wide around and between
     // them, halfway down the screen's edge on the grid's side. The two pictures give the character
     // alone (Lift), with a see-through background. Null when there's no such box.
-    // Drawn at 128 ("clear") or 192 ("clearhd"): whichever box is there.
-    static readonly int[] ClearSizes = [192, 128]; // biggest first, see ClearPortrait
+    // Drawn at 128 ("clear") or 288 ("clearhd"; 192 from addons before 0.50.0): whichever box is there.
+    static readonly int[] ClearSizes = [288, 192, 128]; // biggest first, see ClearPortrait
     const int ClearPad = 4;
     internal const double MinDrawn = 0.03; // a real character is 25-50%, the barbershop sliver 0.1%
     static byte[]? ClearPortrait(BitmapSource frame, double scale, string corner, string crop = "")

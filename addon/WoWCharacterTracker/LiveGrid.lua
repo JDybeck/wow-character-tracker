@@ -139,7 +139,7 @@ local function pixelScale()
 end
 
 -- The picture of the character the check-in shot carries, an In game setting (portraitStyle):
--- "round", the game's round portrait (gridPortrait); "clear" (128 px) or "clearhd" (192 px),
+-- "round", the game's round portrait (gridPortrait); "clear" (128 px) or "clearhd" (288 px; 192 before 0.50.0),
 -- see-through: the character drawn twice as a 3D model, on black above and on white below, inside a
 -- magenta box, and the app works out the character alone from the two (GridDecoder, same numbers),
 -- the box halfway down the screen's edge on the grid's side, away from the middle of the screen,
@@ -147,7 +147,7 @@ end
 -- armory's); "ask" until the player picks one in the box at login (PortraitChoice.lua), and no
 -- picture meanwhile. Without the setting (an older app, a game without in-game portraits) it's
 -- "round", as before.
-local CLEAR_SIZES = { clear = 128, clearhd = 192 }
+local CLEAR_SIZES = { clear = 128, clearhd = 288 }
 local CLEAR_PAD, CLEAR_WAIT = 4, 4 -- unseen while loading, so a slow load right after the loading screen can take its time
 local CLEAR_SETTLE = 0.5 -- after the models say loaded, before the shot
 local STILL_WAIT = 15 -- at most, for the character to stop moving before the shot

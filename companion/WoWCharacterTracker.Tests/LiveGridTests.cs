@@ -130,7 +130,8 @@ public class LiveGridTests(ITestOutputHelper output)
     // see-through around it, half see-through at a soft edge, and none of the magenta in it.
     [Theory]
     [InlineData("TOPLEFT", 0, true, 128)] // the addon takes this shot as a PNG
-    [InlineData("TOPRIGHT", 5, true, 192)] // See-through HD
+    [InlineData("TOPRIGHT", 5, true, 288)] // No background
+    [InlineData("TOPRIGHT", 5, true, 192)] // No background from an addon before 0.50.0
     [InlineData("BOTTOMLEFT", -7, true, 128)]
     [InlineData("BOTTOMRIGHT", 3, false, 192)] // a JPEG still finds it, if not as clean at the box's edges
     public void A_see_through_portrait_comes_out_without_its_background(string corner, int off, bool asPng, int face)
