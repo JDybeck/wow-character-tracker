@@ -2,6 +2,12 @@
 
 The app shows the notes for a new version when it finds an update, and the newest three under **What's new**. Each release takes its notes from its section here. A section has an optional intro, then `### New` for features and `### Fixes and tweaks` for the rest, leave out the one that's empty.
 
+## v0.50.2
+
+### Fixes and tweaks
+
+- **The addon sees the app again after an update.** When the app updated the addon, the settings it writes for the addon could fail to save, so in game the addon acted as if there was no app: no Picture tab in Settings, no screenshots for posts, until the app was restarted. The app now tries longer, tries again a few seconds later, and checks the file again each time you log in or /reload. If it happened to you, /reload once more.
+
 ## v0.50.1
 
 Update the addon with the app (it does this by itself) and /reload in game.
