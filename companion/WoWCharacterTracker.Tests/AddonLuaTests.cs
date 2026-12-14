@@ -1217,8 +1217,31 @@ public class AddonLuaTests
         if (answerFirst) script.Call(ns.Get("onScreenshotEvent"), true);
         script.DoString("frame(0.28)"); // the frame it held
         if (!answerFirst) script.Call(ns.Get("onScreenshotEvent"), true);
-        Assert.Equal("12:00:00 grid ok frame 280ms", script.DoString("return WoWCharacterTrackerDB.shotLog[1]").String);
+        Assert.Equal("12:00:00 grid loot ok frame 280ms", script.DoString("return WoWCharacterTrackerDB.shotLog[1]").String);
         Assert.Equal(1, script.DoString("return #WoWCharacterTrackerDB.shotLog").Number);
+    }
+
+    // A data grid the game didn't take (it said it failed, or never answered) is taken once more:
+    // its events would otherwise only reach the app with the next /reload. Only once, though.
+    [Theory]
+    [InlineData(true)]
+    [InlineData(false)]
+    public void A_failed_data_grid_is_taken_again_once(bool gameSaysFailed)
+    {
+        var (script, ns) = LiveScript();
+        SendLive(script, ns, "level");
+        script.DoString("wait(3) frame() frame()"); // the shot
+        Assert.Equal(1, script.Globals.Get("shots").Number);
+        if (gameSaysFailed) script.Call(ns.Get("onScreenshotEvent"), false);
+        else script.DoString("wait(6)"); // no answer at all
+
+        script.DoString("wait(2) frame() frame()");
+        Assert.Equal(2, script.Globals.Get("shots").Number); // the retry
+        if (gameSaysFailed) script.Call(ns.Get("onScreenshotEvent"), false);
+        script.DoString("wait(10) frame() frame()");
+        Assert.Equal(2, script.Globals.Get("shots").Number); // and no more
+        Assert.Equal("12:00:00 grid level FAILED frame 16ms", script.DoString("return WoWCharacterTrackerDB.shotLog[1]").String);
+        Assert.Equal("12:00:00 grid level FAILED (retry) frame 16ms", script.DoString("return WoWCharacterTrackerDB.shotLog[2]").String);
     }
 
     // A grid holds about 3.8 KB: a batch that would outgrow it goes as it is.

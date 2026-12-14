@@ -75,18 +75,33 @@ public sealed class ScreenshotChannelTests : IDisposable
         Assert.Single(got);
     }
 
-    // A data shot left from before the app started (taken while it was closed) isn't read: its event
-    // comes with the saved file instead.
+    // A data shot left from long before the app started (taken while it was closed) isn't read: its
+    // event comes with the saved file instead.
     [WindowsFact]
-    public async Task A_data_shot_already_there_at_start_is_left_alone()
+    public async Task An_old_data_shot_already_there_at_start_is_left_alone()
     {
         var file = WriteShot("WoWScrnShot_120826_195959.png");
+        File.SetLastWriteTimeUtc(file, DateTime.UtcNow - ScreenshotChannel.AtStart - TimeSpan.FromMinutes(1));
         using var channel = new ScreenshotChannel(game, () => "TOPLEFT", isRunning: () => true);
         var got = Collect(channel);
         channel.Start();
         await Task.Delay(2500);
         Assert.Empty(got);
         Assert.True(File.Exists(file));
+    }
+
+    // One written just before the app started (it was starting or restarting while the game took
+    // the shot) is still read: otherwise its events would wait for the next /reload.
+    [WindowsFact]
+    public async Task A_fresh_data_shot_already_there_at_start_is_read()
+    {
+        var file = WriteShot("WoWScrnShot_120826_195958.png");
+        using var channel = new ScreenshotChannel(game, () => "TOPLEFT", isRunning: () => true);
+        var got = Collect(channel);
+        channel.Start();
+        Assert.True(await Within(TimeSpan.FromSeconds(4), () => !got.IsEmpty));
+        Assert.Equal("level", Assert.Single(got).Kind);
+        Assert.False(File.Exists(file));
     }
 
     [Fact]
