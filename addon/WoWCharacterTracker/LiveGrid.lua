@@ -573,7 +573,7 @@ end
 -- the screenshot took: that's the hitch a player feels), for /wct debug.
 local function logShot(item, ok)
   WoWCharacterTrackerDB.shotLog = ns.appendCapped(WoWCharacterTrackerDB.shotLog or {},
-    string.format("%s %s %s%s%s%s", date("%H:%M:%S"), item.bits and "grid" or (item.kind or "event"),
+    string.format("%s %s %s%s%s%s", date("%H:%M:%S"), item.bits and ("grid " .. (item.kinds or "")):gsub(" $", "") or (item.kind or "event"),
       ok and "ok" or "FAILED", item.inCombat and " in combat" or "", item.retried and " (retry)" or "",
       item.frameMs and string.format(" frame %dms", item.frameMs) or "", item.timing or ""), 20)
 end
@@ -604,9 +604,12 @@ local function pictureTiming(item)
     at(item.shotAt), at(GetTime()))
 end
 
--- ok = false when the game said the screenshot failed or never answered. An event's own picture
--- that failed in combat is tried once more, first thing after combat (some clients may refuse
--- screenshots mid-fight); the app waits for it.
+-- ok = false when the game said the screenshot failed or never answered. Each shot is tried once
+-- more: an event's own picture first thing after combat (some clients may refuse screenshots
+-- mid-fight; the app waits for it), a data grid right away, since its events would otherwise only
+-- reach the app with the next /reload or logout (a grid with the picture is sent again its own way,
+-- ns.portraitShotFailed). A grid that did get written after all comes twice: the app knows its
+-- events by id, so they're still posted once.
 function ns.shotDone(ok)
   if not shotBusy then return end
   lastShotSecond = math.max(lastShotSecond, time())
@@ -634,8 +637,9 @@ function ns.shotDone(ok)
     if item.taken and not item.frameMs then item.logWhenTimed = ok ~= false else logShot(item, ok ~= false) end
     -- A grid that carried this session's picture and failed: the check-in carries it again.
     if ok == false and item.bits and item.portrait and ns.portraitShotFailed then ns.portraitShotFailed() end
-    if ok == false and not item.bits and not item.retried then
-      item.retried, item.afterCombat, item.delay = true, true, 0.3
+    if ok == false and not item.retried and not (item.bits and item.portrait) then
+      item.retried = true
+      if not item.bits then item.afterCombat, item.delay = true, 0.3 end
       table.insert(shotQueue, 1, item)
     end
   end
@@ -813,12 +817,13 @@ end
 -- An event's own screenshot is still taken right away; the app finds it by its time.
 local BATCH_QUIET, BATCH_MAX, BATCH_BYTES = 3, 10, 3800
 local batch, batchBytes, batchStarted, batchPortrait = {}, 0, 0, false
+local batchKinds = {} -- the events' kinds, for the shot log (/wct debug)
 local batchDue, batchTimer = false, 0
 
 local function queueBatch()
   if #batch == 0 then return end
-  table.insert(shotQueue, { bits = toBits(table.concat(batch, "\n")), portrait = batchPortrait })
-  batch, batchBytes, batchPortrait, batchDue = {}, 0, false, false
+  table.insert(shotQueue, { bits = toBits(table.concat(batch, "\n")), portrait = batchPortrait, kinds = table.concat(batchKinds, ",") })
+  batch, batchBytes, batchPortrait, batchDue, batchKinds = {}, 0, false, false, {}
   ns.processShots()
 end
 
@@ -879,6 +884,7 @@ function ns.sendLive(e, now)
   if #batch == 0 then batchStarted = time() end
   batchBytes = batchBytes + (#batch > 0 and 1 or 0) + #line
   batch[#batch + 1] = line
+  if e and e.kind then batchKinds[#batchKinds + 1] = e.kind end
   -- The check-in and a new look carry the character's picture, unless none is to be taken ("none",
   -- or "ask" until picked); the event says which, so the app doesn't cut one from an empty spot.
   if e.picture and e.picture ~= "none" and e.picture ~= "ask" then batchPortrait = true end

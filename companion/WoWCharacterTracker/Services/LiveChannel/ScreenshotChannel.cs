@@ -42,6 +42,12 @@ sealed class ScreenshotChannel(string flavorDir, Func<string> corner, Func<bool>
     // seen skips the ones already looked at, so it costs a lookup per recent picture, nothing more.
     static readonly TimeSpan LookBack = TimeSpan.FromMinutes(1);
 
+    // Pictures written this shortly before Start are still read: the app may have been starting (or
+    // restarting after an update) while the game wrote a data shot, and its events would otherwise
+    // only arrive with the next /reload or logout. Older ones are left alone: their events come with
+    // the saved file. A data shot read twice is harmless (the tracker knows events by id).
+    internal static readonly TimeSpan AtStart = TimeSpan.FromMinutes(5);
+
     // With when the game took the picture, and the character's portrait from a check-in or new-look shot (or null).
     public event Action<Entry, DateTime, byte[]?>? EntryReceived;
     public event Action<string>? Unreadable; // looked like a data grid but didn't check out
@@ -56,11 +62,12 @@ sealed class ScreenshotChannel(string flavorDir, Func<string> corner, Func<bool>
     {
         lock (pollLock)
         {
-            // Anything already there is old.
-            var startedAt = DateTime.UtcNow;
+            // Anything already there is old, unless it's from the last few minutes (AtStart).
+            var recent = DateTime.UtcNow - AtStart;
             if (Directory.Exists(dir))
-                foreach (var (file, _) in Pictures(dir, DateTime.MinValue)) seen[file] = true;
-            since = startedAt - LookBack;
+                foreach (var (file, written) in Pictures(dir, DateTime.MinValue))
+                    if (written < recent) seen[file] = true;
+            since = recent;
         }
         retry = new Timer(_ => Poll());
         timer = new Timer(_ => { Watch(); Poll(); });
