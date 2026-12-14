@@ -8,10 +8,11 @@ local ADDON, ns = ...
 local ui = ns.ui
 local C = ui.COLOR
 
+-- No background first: it is the standard (the app writes it until another is picked).
 ns.PORTRAIT_STYLES = {
-  { "round", "Round", "The game's round portrait. A small one shows at the top of the screen for one frame at login." },
-  { "clear", "No background, small", "Just your character, no background. Two small ones show at the side of the screen for one frame at login." },
   { "clearhd", "No background", "Just your character, no background, sharp. Two bigger ones show at the side of the screen for one frame at login." },
+  { "clear", "No background, small", "Just your character, no background. Two small ones show at the side of the screen for one frame at login." },
+  { "round", "Round", "The game's round portrait. A small one shows at the top of the screen for one frame at login." },
   { "none", "Armory", "Blizzard's armory picture. Nothing shows in game, but it can be days old and new characters may have none." },
 }
 

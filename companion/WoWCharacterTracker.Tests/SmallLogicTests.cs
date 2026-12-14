@@ -264,14 +264,17 @@ public class RatingTests
         Assert.Equal(30, s.AskSeconds);
     }
 
-    // The picture style: "ask" for the addon until picked (only where the app uses an in-game
-    // portrait), a pick made in game is taken, and the game's "ask" (copied along with another
-    // change made in game) never undoes a pick.
+    // The picture style: No background ("clearhd") until another is picked (only where the app uses
+    // an in-game portrait; a config from before with no pick gets it too), a pick made in game is
+    // taken, and the game's "ask" (from an older addon, copied along with another change made in
+    // game) never undoes a pick.
     [Fact]
-    public void The_portrait_style_is_asked_until_picked_and_synced_both_ways()
+    public void The_portrait_style_is_no_background_until_picked_and_synced_both_ways()
     {
         var s = new FlavorSettings();
-        Assert.Contains("portraitStyle = \"ask\",", AddonInstaller.SettingsLua(s, flavor: Flavors.Forever));
+        Assert.Contains("portraitStyle = \"clearhd\",", AddonInstaller.SettingsLua(s, flavor: Flavors.Forever));
+        Assert.Equal("clearhd", System.Text.Json.JsonSerializer.Deserialize<FlavorSettings>("{\"PortraitStyle\":null}")!.PortraitStyle);
+        Assert.Equal("round", System.Text.Json.JsonSerializer.Deserialize<FlavorSettings>("{\"PortraitStyle\":\"round\"}")!.PortraitStyle);
         Assert.DoesNotContain("portraitStyle", AddonInstaller.SettingsLua(s, flavor: Flavors.Retail));
 
         Assert.True(s.TakeInGame(GameChange(100) with { PortraitStyle = "clear" }));
