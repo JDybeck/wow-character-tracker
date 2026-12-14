@@ -4,9 +4,16 @@ The app shows the notes for a new version when it finds an update, and the newes
 
 ## v0.50.3
 
+Update the addon with the app (it does this by itself) and /reload in game.
+
+The picture changes in this version are still being tested. If your character picture looks wrong, or something else seems off, feedback is very welcome.
+
 ### Fixes and tweaks
 
+- **No background is the standard picture.** New players, and anyone who never picked a picture style, now get the No background picture of their character, without the box asking at login. It's listed first in Settings. A style you already picked stays as it is.
+- **Round pictures show your character again.** A Round picture could come out as whatever was on screen behind it, like another addon's buttons. The portrait now has a moment to draw before the picture is taken, and if it still isn't there, the app keeps your old picture instead.
 - **Farmed dungeon runs get a picture.** A run's post never takes a screenshot of its own, and with **First kill only** on, an end boss you've killed before (like farming Blackrock Spire) doesn't post by itself, so the run went out with no picture at all. The run's post now carries that boss kill's screenshot. A raid's summary does the same with its last boss that wasn't posted.
+- **Posts that went missing until a /reload go out.** When the game didn't take the hidden picture that carries new events to the app, those events (like a level-up) waited for the next /reload. The addon now tries once more right away. The app also reads such pictures taken while it was starting up, after an update for example.
 
 ## v0.50.2
 
