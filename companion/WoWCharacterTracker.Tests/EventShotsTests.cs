@@ -198,4 +198,35 @@ public sealed class EventShotsTests : IDisposable
         Assert.Equal(keep ? 1 : 0, kept.Length);
         if (keep) Assert.EndsWith(" Aldric dinged level 20.jpg", kept[0], StringComparison.Ordinal);
     }
+    // A run's post has no screenshot of its own. With First kill only holding back an end boss killed
+    // before, the run's post carries that boss's picture, so a farmed run isn't posted bare. It isn't
+    // deleted as an unposted boss's picture before the run gets it (keeping off).
+    [Fact]
+    public async Task A_run_post_gets_its_held_back_end_boss_picture()
+    {
+        var at = DateTimeOffset.UtcNow.ToUnixTimeSeconds() - 200;
+        var picture = Picture("WoWScrnShot_boss.jpg", DateTimeOffset.FromUnixTimeSeconds(at).LocalDateTime.AddSeconds(1));
+        string Boss(string id, long when, string run) =>
+            $"{{ id = '{id}', kind = 'boss', boss = 'Hogger', guid = 'Player-1-0000000A', char = 'Aldric', level = 60, at = {when}, shot = true{run} }}";
+        File.WriteAllText(SavedFile, "WoWCharacterTrackerDB = { events = { "
+            + Boss("first", at - 86_400, "") + ", " + Boss("again", at, ", run = 1000")
+            + $", {{ id = 'Player-1-0000000A:run:1000', kind = 'run', guid = 'Player-1-0000000A', char = 'Aldric', level = 60, instance = 'Elwynn Keep', bosses = 'Hogger', cleared = true, at = {at + 70} }}"
+            + " } }");
+
+        var settings = new FlavorSettings { PostBosses = true, PostRuns = true, FirstBossKillOnly = true, KeepShots = false };
+        settings.SetShot("boss", true);
+        var hook = new WebhookInfo { Name = "hook", Url = "https://example.invalid" };
+        var sent = new List<(string Id, string? Shot)>();
+        using var tracker = new Tracker(flavor, dir, () => [hook], () => settings, _ => [hook],
+            (_, e, shot) => { lock (sent) sent.Add((e.Id, shot)); return Task.FromResult(true); }, backfill: true)
+        {
+            KeepShotsSince = at + 1_000, // nothing kept: the picture stays where the game put it
+        };
+        await tracker.SyncAsync(report: true);
+
+        var run = Assert.Single(sent, p => p.Id.EndsWith(":run:1000", StringComparison.Ordinal));
+        Assert.Equal(picture, run.Shot);
+        Assert.DoesNotContain(sent, p => p.Id == "again"); // killed before: its own post stays back
+        Assert.True(File.Exists(picture));
+    }
 }

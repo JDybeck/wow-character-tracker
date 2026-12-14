@@ -27,7 +27,7 @@ static class Moments
             Shot: "mount", Announce: "mount", AnnounceSample: "\"Got a new mount: Swift Palomino!\"", Ask: "mount", Alert: "mount", Test: "mount"),
         new("boss", "Boss kills", "The last boss of a dungeon and every raid boss, with the group. A raid also gets one summary post at its end with every boss killed.", s => s.PostBosses, (s, on) => s.PostBosses = on,
             Shot: "boss", Announce: "boss", AnnounceSample: "\"Killed Edwin VanCleef in The Deadmines!\"", Ask: "boss", Alert: "boss", Test: "boss"),
-        new("run", "Dungeon runs", "One post per dungeon run: the bosses, the group with roles and who got what. The run's loot doesn't post on its own (legendaries still do). The end boss kill still posts by its own row, screenshot included.",
+        new("run", "Dungeon runs", "One post per dungeon run: the bosses, the group with roles and who got what. The run's loot doesn't post on its own (legendaries still do). The end boss kill still posts by its own row, screenshot included; when First kill only keeps it back, the run's post gets its screenshot.",
             s => s.PostRuns, (s, on) => s.PostRuns = on, Test: "run"),
         new("keyrun", "Mythic+ runs", "Finished keys from the level set under Advanced", s => s.PostKeyRuns, (s, on) => s.PostKeyRuns = on,
             Shot: "keyrun", Announce: "keyrun", AnnounceSample: "\"Timed +12 Ara-Kara, City of Echoes (+2)!\"", Ask: "keyrun", Alert: "keyrun", Test: "keyrun"),

@@ -337,7 +337,9 @@ sealed class Tracker : IDisposable
             posted!.Add(e.Id);
             // Without keeping, only posted highlights keep their screenshot. (The addon normally doesn't
             // take one for these, unless the settings changed since the game last loaded them.)
-            if (!s.KeepShots && e.Shot && !NearWantedShot(e, history, s) && ScreenshotFileFor(e, within: 20) is { } unwantedShot)
+            // A boss in a run keeps its picture for the run's post (RunShot).
+            if (!s.KeepShots && e.Shot && !NearWantedShot(e, history, s) && !(e.Kind == "boss" && e.Run != 0)
+                && ScreenshotFileFor(e, within: 20) is { } unwantedShot)
                 Files.TryDelete(unwantedShot);
         }
 
@@ -369,7 +371,8 @@ sealed class Tracker : IDisposable
             var shown = due.Count < forThis.Count;
             var waiting = due.Where(w => failed.Contains(w.Id)).ToList();
             due = [.. due.Except(waiting)];
-            var shot = due.Count > 0 && e.Shot && s.PostsShot(Moments.ShotOf(e)) ? await FindScreenshotAsync(e) : null;
+            var shot = due.Count > 0 && e.Shot && s.PostsShot(Moments.ShotOf(e)) ? await FindScreenshotAsync(e)
+                : due.Count > 0 && e.Kind == "run" ? RunShot(e, history, s) : null;
             // The game only reads its screenshot settings on /reload or login, so a box ticked
             // since then posts without a picture. Say so, instead of leaving it a mystery.
             if (due.Count > 0 && !e.Shot && s.PostsShot(Moments.ShotOf(e)))
@@ -396,6 +399,28 @@ sealed class Tracker : IDisposable
             if (!shown) Posted?.Invoke(e.Moment); // no webhook takes it: handled all the same
         }
         return sent;
+    }
+
+    // A run's post (a dungeon run or a raid's summary) takes no screenshot of its own: it's saved
+    // minutes later, often on a loading screen. It gets the picture of its last boss kill whose own
+    // post didn't go out (First kill only keeps a boss killed before back), so a farmed run isn't
+    // posted without a picture. A boss that did post keeps its picture to itself.
+    string? RunShot(Entry run, List<Entry> history, FlavorSettings s)
+    {
+        if (!s.PostsShot("boss") || RunNumber(run) is not { } number) return null;
+        var boss = history
+            .Where(b => b.Kind == "boss" && b.Shot && b.Guid == run.Guid && b.Run == number && !s.Wants(b, history))
+            .MaxBy(b => b.At);
+        if (boss is null) return null;
+        if (keptShots.TryGetValue(boss.Id, out var kept) && File.Exists(kept)) return kept;
+        return ScreenshotFileFor(boss) ?? EventShots.Find(boss); // still where the game put it, or kept
+    }
+
+    // The id its events carry (their "run"), from the run's own id "<guid>:run:<number>".
+    static long? RunNumber(Entry run)
+    {
+        var at = run.Id.LastIndexOf(":run:", StringComparison.Ordinal);
+        return at >= 0 && long.TryParse(run.Id.AsSpan(at + 5), out var n) ? n : null;
     }
 
     // A wanted event with a screenshot close to this one (in this batch or posted before): the
