@@ -1116,7 +1116,8 @@ public class AddonLuaTests
     // A data grid is on screen for the captured frame only: put up unseen (alpha 0) first, shown and
     // captured in one frame, and gone at the start of the next, before the game has written the file.
     // See-through (portraitStyle "clear") waits, unseen, for its two models first; a fight starting
-    // while they load gets the game's own portrait instead. "none" and "ask" take no picture.
+    // while they load gets the game's own portrait instead, which (like "round") is on screen a couple
+    // of frames before the shot. "none" and "ask" take no picture.
     [Theory]
     [InlineData("round", false)]
     [InlineData("clear", false)]
@@ -1168,13 +1169,22 @@ public class AddonLuaTests
             else script.DoString("for _, m in ipairs(models) do m.OnModelLoaded(m) end");
         }
         // A few frames; a see-through shot waits CLEAR_SETTLE (0.5 s) after the models say loaded.
-        for (var i = 0; i < 60 && script.Globals.Get("shots").Number == 0; i++) script.DoString("frame()");
+        var seenBefore = 0; // frames the grid was on screen before the shot's
+        for (var i = 0; i < 60 && script.Globals.Get("shots").Number == 0; i++)
+        {
+            script.DoString("frame()");
+            if (script.Globals.Get("shots").Number == 0 && GridShown()) seenBefore++;
+        }
         Assert.Equal(1, script.Globals.Get("shots").Number);
         Assert.Equal(1, script.Globals.Get("shotAlpha").Number); // seen in the captured frame
         Assert.True(GridShown());
         script.DoString("frame()");
         Assert.False(GridShown()); // gone the next frame, the game hasn't even answered yet
         var round = style == "round" || (style.StartsWith("clear", StringComparison.Ordinal) && fightStarts);
+        // The round portrait is on screen a couple of frames first, or the game hasn't drawn it yet
+        // and the shot has whatever was behind it; a grid with no picture still goes in one frame.
+        if (round) Assert.True(seenBefore >= 2, $"round portrait on screen {seenBefore} frames before the shot");
+        else if (!style.StartsWith("clear", StringComparison.Ordinal)) Assert.Equal(0, seenBefore);
         if (style.StartsWith("clear", StringComparison.Ordinal) && !fightStarts)
             Assert.Equal(0, script.Globals.Get("shotClearX").Number); // at its spot in the captured frame
         Assert.Equal(round ? 1 : 0, script.Globals.Get("portraitTex").Number);
