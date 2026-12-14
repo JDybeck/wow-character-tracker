@@ -71,8 +71,8 @@ sealed class WriteQueue(Action<string, byte[]>? write = null)
         }
     }
 
-    // A file another program has open for a moment (a virus scanner, a backup, the game reading
-    // Settings.lua) gets two more tries before it's given up on.
+    // A file another program has open for a moment (a virus scanner checking files just copied, a
+    // backup, the game reading Settings.lua) gets four more tries, about 3 s in all, before it's given up on.
     void WriteNow(Job job)
     {
         for (var attempt = 1; ; attempt++)
@@ -84,7 +84,7 @@ sealed class WriteQueue(Action<string, byte[]>? write = null)
                 write(job.Path, job.Bytes);
                 return;
             }
-            catch (Exception ex) when (ex is IOException or UnauthorizedAccessException && attempt < 3)
+            catch (Exception ex) when (ex is IOException or UnauthorizedAccessException && attempt < 5)
             {
                 Thread.Sleep(200 * attempt);
             }

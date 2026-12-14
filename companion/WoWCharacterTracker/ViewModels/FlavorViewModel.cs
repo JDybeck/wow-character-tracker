@@ -955,6 +955,7 @@ sealed class FlavorViewModel : Observable
         {
             main.SelectedFlavor = this;
             ReloadNeeded = false; // a fresh login or /reload has read the new Settings.lua
+            WriteAddonSettings(); // and if that was the wrong one (a write that failed), the next /reload gets ours
             pendingSelect = e.Guid;
             SelectCheckedIn();
         });
@@ -1027,6 +1028,17 @@ sealed class FlavorViewModel : Observable
                 break;
         }
         WriteAddonSettings(); // installing puts the default Settings.lua back
+        // Right after a copy a virus scanner can hold the new files for a while, and a failed write
+        // left the game on the default Settings.lua (no app, no Picture tab) until the next change.
+        // A second try a few seconds later is a no-op when the first one landed (only if changed).
+        if (s.State is not (AddonState.Current or AddonState.Newer))
+        {
+            var folder = flavorDir;
+            _ = Task.Delay(TimeSpan.FromSeconds(5)).ContinueWith(_ => MainViewModel.OnUi(() =>
+            {
+                if (flavorDir == folder && IsOn) WriteAddonSettings();
+            }), TaskScheduler.Default);
+        }
     }
 
     void LogMarkedInterface(AddonSetupStatus s)
