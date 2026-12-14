@@ -10,6 +10,11 @@
 -- Fields: instance, seconds, bosses ("Name^Name"), drops ("who~itemId~quality~name^...", who is ""
 -- for this character), cleared, group, groupSize. Its boss and loot events carry run (its id).
 -- Not on Retail, which has Mythic+ runs.
+--
+-- Raids get a run too (raid = true), whatever the Dungeon runs setting: one summary post at the end
+-- of a raid, under the app's Boss kills row, since a boss killed before isn't posted on its own with
+-- First kill only on. A raid's loot still posts by itself (ns.runId gives no id), and the group is
+-- only its size, as getGroup lists no names for a raid.
 local ADDON, ns = ...
 
 local LOOT_AFTER = 180 -- after the end boss: loot and rolls; logging out inside after this ends the run
@@ -18,9 +23,11 @@ local AWAY = 900       -- out without the end boss (or dead): back by then (a co
 local STALE = 7200     -- inside with nothing happening for this long: a new visit
 local MAX_DROPS = 40   -- room in the post
 
-local function wanted()
+local function wanted(raid)
+  if ns.IS_RETAIL then return false end
+  if raid then return true end
   local post = ns.postRules()
-  return not ns.IS_RETAIL and type(post) == "table" and post.run == true
+  return type(post) == "table" and post.run == true
 end
 
 local function runs()
@@ -34,12 +41,12 @@ local function done()
   return WoWCharacterTrackerDB.runsDone
 end
 
--- The 5-player dungeon we're in, or nil.
+-- The 5-player dungeon or raid we're in, or nil; true as the second value for a raid.
 local function dungeonNow()
   if not (IsInInstance and GetInstanceInfo) then return nil end
   local inside, kind = IsInInstance()
-  if not inside or kind ~= "party" then return nil end
-  return ns.plain((GetInstanceInfo()))
+  if not inside or (kind ~= "party" and kind ~= "raid") then return nil end
+  return ns.plain((GetInstanceInfo())), kind == "raid"
 end
 
 -- This character's run, while inside its dungeon.
@@ -57,6 +64,7 @@ local function touch(run)
   if not ns.getGroup then return end
   local group, size = ns.getGroup() -- not "ns.getGroup and ns.getGroup()": that keeps only the first value
   if group and group ~= "" then run.group, run.groupSize = group, size end
+  if run.raid and type(size) == "number" then run.groupSize = math.max(run.groupSize or 0, size) end -- people leave at the end
 end
 
 local function finish(guid)
@@ -67,9 +75,9 @@ local function finish(guid)
   ns.record("run", {
     instance = run.instance, seconds = math.max(0, ended - run.startedAt),
     bosses = table.concat(run.bosses, "^"), drops = table.concat(run.drops, "^"),
-    cleared = run.clearedAt and true or nil, group = run.group, groupSize = run.groupSize,
+    cleared = run.clearedAt and true or nil, group = run.group, groupSize = run.groupSize, raid = run.raid,
   }, "run:" .. run.id)
-  ns.say(string.format("Dungeon run saved: %s, %d boss%s, %d item%s.", run.instance, #run.bosses,
+  ns.say(string.format("%s saved: %s, %d boss%s, %d item%s.", run.raid and "Raid" or "Dungeon run", run.instance, #run.bosses,
     #run.bosses == 1 and "" or "es", #run.drops, #run.drops == 1 and "" or "s"))
 end
 
@@ -78,7 +86,8 @@ end
 function ns.checkRun(loggingOut)
   local guid = UnitGUID and UnitGUID("player")
   if not guid or not WoWCharacterTrackerDB then return end
-  local run, now, here = runs()[guid], time(), dungeonNow()
+  local run, now = runs()[guid], time()
+  local here, raid = dungeonNow()
   if run then
     local inside = here == run.instance
     local dead = UnitIsDeadOrGhost and UnitIsDeadOrGhost("player")
@@ -102,15 +111,16 @@ function ns.checkRun(loggingOut)
     run = runs()[guid]
   end
   if WoWCharacterTrackerDB.runsDone and done()[guid] ~= here then done()[guid] = nil end
-  if not run and here and wanted() and not loggingOut and not (WoWCharacterTrackerDB.runsDone and done()[guid]) then
-    runs()[guid] = { id = now, instance = here, startedAt = now, lastAt = now, bosses = {}, drops = {} }
+  if not run and here and wanted(raid) and not loggingOut and not (WoWCharacterTrackerDB.runsDone and done()[guid]) then
+    runs()[guid] = { id = now, instance = here, startedAt = now, lastAt = now, bosses = {}, drops = {}, raid = raid or nil }
   end
 end
 
--- The run's id for events that belong to it (and wait for its post), else nil.
+-- The run's id for events that belong to it (and wait for its post), else nil. A raid's loot
+-- posts on its own, so it gets none.
 function ns.runId()
   local run = active()
-  return run and run.id or nil
+  return run and not run.raid and run.id or nil
 end
 
 -- From recordBoss: any boss kill. isEnd: the dungeon's last boss. Returns the run's id, or nil.
@@ -165,7 +175,7 @@ function ns.runLoot(text)
   if not itemId or not name then return end
   if ns.isQuestItem(link) then return end
   local quality = ns.itemQuality(link)
-  if not ns.isFollowed(itemId) and (not quality or quality < 3 or ns.isRareReagent(link, quality)) then return end
+  if not ns.isFollowed(itemId) and (not quality or quality < 3 or ns.isCraftingMat(link, quality)) then return end
   if #run.drops >= MAX_DROPS then return end
   table.insert(run.drops, table.concat({ who or "", itemId, quality or 0, (name:gsub("[~^]", "")) }, "~"))
   touch(run)

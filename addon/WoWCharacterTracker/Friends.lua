@@ -1012,7 +1012,7 @@ local function showRequest(f)
   if ns.showRequestBox then return ns.showRequestBox(f) end
   return ns.popup("CHARACTERTRACKER_FRIEND_REQUEST", {
     text = "%s (Character Tracker)",
-    button1 = "Allow", button2 = "Not now", button3 = "Never",
+    button1 = "Allow", button2 = "Not now", button3 = "Block",
     OnAccept = function(_, data) ns.answerFriendRequest(data, "allow") end,
     OnCancel = function(_, data) ns.answerFriendRequest(data, "notnow") end,
     OnAlt = function(_, data) ns.answerFriendRequest(data, "never") end,
@@ -1123,7 +1123,7 @@ local HELP = {
   "/wct friends maprate live/1m/5m sets how often friends' maps get your position.",
   "/wct friends stop <BattleTag> stops sharing with them, remove <BattleTag> forgets them and what they sent.",
   "/wct friends hide or unhide keeps this character from friends, or shares it again.",
-  "/wct friends unblock <BattleTag> lets someone you said Never to ask again.",
+  "/wct friends unblock <BattleTag> lets someone you blocked ask again.",
   "/wct friends name <BattleTag> <nickname> gives a friend a nickname (here and in the app), without one clears it.",
   "/wct friends chat on or off: friends' level-ups, boss kills, loot and other moments in your chat as they come in.",
   "/wct friends from all, quiet or none: quiet keeps what friends share without telling you (no chat lines or request pop-ups, requests wait on the Friends tab), none takes in nothing from them.",
@@ -1247,7 +1247,7 @@ end
 local function share(tag)
   addContact(tag, true)
   ns.friendsTick()
-  return tell(label(tag) .. " gets your shared characters. They need the addon, with you as a contact.")
+  return tell(label(tag) .. " gets your shared characters once they keep yours (they asked you or share with you). To be sure, use Ask to swap: they get a popup.")
 end
 
 -- One contact's own choice for a category: true, false, or nil for what all friends get.

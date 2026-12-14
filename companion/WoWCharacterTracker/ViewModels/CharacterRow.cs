@@ -34,6 +34,21 @@ sealed class CharacterRow : Observable
     public string FriendTag { get; set; } = "";
     string friendName = "";
     public string FriendName { get => friendName; set => Set(ref friendName, value); } // nickname, else the BattleTag
+    // Friends page: whether this friend's characters show under their header (clicking the header
+    // folds them; FriendsViewModel keeps who's folded, Config.FoldedFriends).
+    bool friendOpen = true;
+    Action<bool>? friendFolded;
+    public bool FriendOpen
+    {
+        get => friendOpen;
+        set { if (Set(ref friendOpen, value)) friendFolded?.Invoke(value); }
+    }
+    public void SetFriendOpen(bool open, Action<bool> changed)
+    {
+        friendFolded = null;
+        FriendOpen = open;
+        friendFolded = changed;
+    }
     // When your addon last heard from that friend (their contact's `seen`), shown as "updated 5m ago".
     public long FriendSynced { get; set; }
     public string FriendSharesText { get; set; } = ""; // "Shares with you: gear, talents" on the friend's header
@@ -336,6 +351,13 @@ sealed class CharacterRow : Observable
     string newTag = "";
     public string NewTag { get => newTag; set => Set(ref newTag, value); }
 
+    // Deleting a tag that's in use asks first, right under the tags: which tag, and the question.
+    string? tagToDelete;
+    public string? TagToDelete { get => tagToDelete; set { if (Set(ref tagToDelete, value)) Raise(nameof(AsksDeleteTag)); } }
+    public bool AsksDeleteTag => TagToDelete is not null;
+    string deleteTagQuestion = "";
+    public string DeleteTagQuestion { get => deleteTagQuestion; set => Set(ref deleteTagQuestion, value); }
+
     // Remove from list asks first, right there in the details.
     bool confirmRemove;
     public bool ConfirmRemove { get => confirmRemove; set => Set(ref confirmRemove, value); }
@@ -381,10 +403,8 @@ sealed class CharacterRow : Observable
     public SolidColorBrush ClassTextBrush => ClassColors.Text(ClassBrush); // for the name and initial (ClassColors.Text)
     public SolidColorBrush ClassSoftBrush => ClassColors.Brush(ClassColors.For(ClassFile), 0x26);
 
-    // "Alliance", "Horde" or "" (Factions.Of): the row's edge, the crest on the portrait, the details' glow.
+    // "Alliance", "Horde" or "" (Factions.Of): the crest on the portrait, the details' glow.
     public string Faction { get; init; } = "";
-    public bool HasFaction => Faction.Length > 0;
-    public SolidColorBrush? FactionBrush => FactionColors.Edge(Faction);
     public Brush? FactionGlow => FactionColors.Glow(Faction);
     public string? FactionCrestUrl => Factions.CrestIcon(Faction) is { } icon ? Wowhead.IconUrl(icon, "small") : null;
 
@@ -400,26 +420,54 @@ sealed class CharacterRow : Observable
     string? pictureUrl;
     public string? PictureUrl { get => pictureUrl; set => Set(ref pictureUrl, value); }
 
+    // The picture is your see-through in-game portrait (the character alone): shown whole, not cut to the circle.
+    bool pictureWhole;
+    public bool PictureWhole { get => pictureWhole; private set => Set(ref pictureWhole, value); }
+
+    // Where the character is drawn in a see-through picture (share of it): the views show only that part, big.
+    System.Windows.Rect pictureTrim = new(0, 0, 1, 1);
+    public System.Windows.Rect PictureTrim { get => pictureTrim; private set => Set(ref pictureTrim, value); }
+
     public PictureSubject Picture => new(Guid, Region, Realm, Name, RaceFile, Sex, ClassFile);
 
     // The picture by the one rule (CharacterPicture); the class icon while the rest is looked up.
+    // A newer load (a style picked, a chip clicked) started while this one waited on the armory:
+    // only the newest one sets the picture, so a slow older answer can't overwrite it.
+    int pictureLoad;
     public async Task LoadPictureAsync(Flavor flavor)
     {
         pictureFlavor = flavor;
+        var load = ++pictureLoad;
         if (IsFriend)
         {
             PictureUrl ??= CharacterArt.ClassIconUrl(ClassFile);
             var armory = await CharacterPicture.ArmoryAsync(flavor, Picture, ArmorySd);
+            if (load != pictureLoad) return;
             HasGamePortrait = armory is not null;
             if (armory is not null && !useStandard) { PictureUrl = armory; return; }
         }
         else
         {
-            HasGamePortrait = CharacterPicture.GamePortrait(flavor, Guid, standardChosen: false) is not null;
-            if (CharacterPicture.GamePortrait(flavor, Guid, useStandard) is { } own) { PictureUrl = own; return; }
-            PictureUrl = CharacterArt.ClassIconUrl(ClassFile);
+            var inGame = CharacterPicture.GamePortrait(flavor, Guid, standardChosen: false) is not null;
+            if (CharacterPicture.GamePortrait(flavor, Guid, useStandard) is { } own)
+            {
+                (HasGamePortrait, FromArmory) = (true, false);
+                var (whole, trim) = await Task.Run(() => CharacterArt.SeeThroughFile(own));
+                PictureUrl = own;
+                PictureTrim = trim;
+                PictureWhole = whole;
+                return;
+            }
+            PictureWhole = false;
+            PictureUrl ??= CharacterArt.ClassIconUrl(ClassFile);
+            // None captured yet: the armory picture, when it has one.
+            var armory = inGame ? null : await CharacterPicture.ArmoryAsync(flavor, Picture, ArmorySd);
+            if (load != pictureLoad) return;
+            ArmoryStyle = CharacterPicture.IsArmoryOnly(flavor) ? "armory" : CharacterPicture.IsUnpicked(flavor) ? "ask" : null;
+            (HasGamePortrait, FromArmory) = (inGame || armory is not null, !inGame && armory is not null);
+            if (armory is not null && !useStandard) { PictureUrl = armory; return; }
         }
-        if (await CharacterPicture.StandardAsync(flavor, Picture) is { } url) PictureUrl = url;
+        if (await CharacterPicture.StandardAsync(flavor, Picture) is { } url && load == pictureLoad) PictureUrl = url;
     }
 
     // Which picture to show when there's more than the standard (race) one: yours on Forever, the
@@ -430,6 +478,18 @@ sealed class CharacterRow : Observable
     Action<bool>? portraitChosen;
     bool hasGamePortrait;
     public bool HasGamePortrait { get => hasGamePortrait; private set => Set(ref hasGamePortrait, value); }
+    // Yours: the armory picture stands in until an in-game portrait is captured (the chip says so).
+    bool fromArmory;
+    public bool FromArmory { get => fromArmory; private set { if (Set(ref fromArmory, value)) { Raise(nameof(GamePortraitLabel)); Raise(nameof(GamePortraitTip)); } } }
+    public string GamePortraitLabel => FromArmory ? "Armory" : "In-game";
+    // Why no in-game portrait is captured: "armory" (Armory picked as the character picture) or
+    // "ask" (no picture picked yet), else null (one comes at the next login).
+    string? armoryStyle;
+    string? ArmoryStyle { get => armoryStyle; set { if (armoryStyle != value) { armoryStyle = value; Raise(nameof(GamePortraitTip)); } } }
+    public string GamePortraitTip => !FromArmory ? "The portrait your character has in game, captured when you log in"
+        : ArmoryStyle == "armory" ? "The armory picture: Armory is picked as the character picture, so no in-game portrait is captured"
+        : ArmoryStyle == "ask" ? "The armory picture, until you pick a character picture in game (the box at login)"
+        : "The armory picture, until the in-game portrait is captured at your next login";
     public bool UseGamePortrait { get => !useStandard; set { if (value) ChoosePortrait(false); } }
     public bool UseStandardPortrait { get => useStandard; set { if (value) ChoosePortrait(true); } }
 

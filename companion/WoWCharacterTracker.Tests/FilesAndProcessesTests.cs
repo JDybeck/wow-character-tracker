@@ -158,7 +158,7 @@ public class FilesAndProcessesTests
             Directory.CreateDirectory(Path.GetDirectoryName(big)!);
             Files.WriteAtomic(big, Png(10, 400));
             Files.WriteAtomic(small, Png(10, 64));
-            Assert.Equal(160, (await WoWCharacterTracker.Ui.ImageCache.PortraitAsync(big))!.PixelWidth);
+            Assert.Equal(240, (await WoWCharacterTracker.Ui.ImageCache.PortraitAsync(big))!.PixelWidth);
             Assert.Equal(64, (await WoWCharacterTracker.Ui.ImageCache.PortraitAsync(small))!.PixelWidth);
         }
         finally { Files.TryDelete(big); Files.TryDelete(small); }

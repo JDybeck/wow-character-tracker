@@ -37,7 +37,7 @@ public class SearchTests
     [Fact]
     public void Topics_open_pages_that_exist()
     {
-        string[] pages = ["settings", "sharing", "data", "uninstall", "friends", "stats", "professions", "followed"];
+        string[] pages = ["settings", "sharing", "data", "uninstall", "friends", "stats", "professions", "items", "followed"];
         Assert.All(SearchTopic.All, t => Assert.Contains(t.Page, pages));
         Assert.All(SearchTopic.All.Where(t => t.Place.Length > 0), t => Assert.Contains(t.Place, new[] { "discord", "stream" }));
     }

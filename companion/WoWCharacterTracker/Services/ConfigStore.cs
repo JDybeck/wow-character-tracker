@@ -120,6 +120,14 @@ sealed class ConfigStore(string dir, WriteQueue writes)
                 s.TakeWeeklyFromAchievements();
                 changed = true;
             }
+            // Forever no longer asks about bosses by default: configs from before drop it once. Retail
+            // never asked, so a boss box there was ticked by the player and stays.
+            if (!s.HasQuietAsk)
+            {
+                if (key == Flavors.Forever.Key) s.StopAskingAboutBosses();
+                else s.HasQuietAsk = true;
+                changed = true;
+            }
             // PvP deaths got their own screenshot box: it starts like the "died" one they shared.
             if (!s.HasPvpDiedShot)
             {

@@ -168,14 +168,15 @@ public sealed class ScreenshotChannelTests : IDisposable
         Make("new.jpg", now);
         Make("new.JPEG", now);
         Make("new.png", now);
-        Make("new.tga", now);
+        Make("new.tga", now); // the addon's pictures
+        Make("new.bmp", now);
         Make("notes.txt", now);
         Directory.CreateDirectory(Path.Combine(Shots, "folder.png"));
 
         var since = now.AddMinutes(-1);
-        Assert.Equal(["new.JPEG", "new.jpg", "new.png"], ScreenshotChannel.Pictures(Shots, since).Select(p => Path.GetFileName(p.File)).Order(StringComparer.Ordinal));
+        Assert.Equal(["new.JPEG", "new.jpg", "new.png", "new.tga"], ScreenshotChannel.Pictures(Shots, since).Select(p => Path.GetFileName(p.File)).Order(StringComparer.Ordinal));
         Assert.All(ScreenshotChannel.Pictures(Shots, since), p => Assert.True(p.Written >= since));
-        Assert.Equal(4, ScreenshotChannel.Pictures(Shots, DateTime.MinValue).Count());
+        Assert.Equal(5, ScreenshotChannel.Pictures(Shots, DateTime.MinValue).Count());
     }
 
     static async Task<bool> Within(TimeSpan time, Func<bool> done)

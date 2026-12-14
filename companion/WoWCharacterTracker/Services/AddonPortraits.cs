@@ -38,10 +38,14 @@ static partial class AddonPortraits
         return result;
     }
 
-    public static string IndexLua(IReadOnlyDictionary<string, int> slots) =>
+    // whole: the characters whose picture is see-through, shown whole without the ring (ns.portraitWhole).
+    public static string IndexLua(IReadOnlyDictionary<string, int> slots, IReadOnlySet<string>? whole = null) =>
         "-- Written by the Character Tracker app: which picture in the Portraits folder is whose. Changes apply on /reload.\n"
         + "WoWCharacterTrackerPortraits = {\n"
         + string.Concat(slots.OrderBy(s => s.Value).Select(s => $"  [{AddonInstaller.LuaString(s.Key)}] = {s.Value},\n"))
+        + "}\n"
+        + "WoWCharacterTrackerPortraitsWhole = {\n"
+        + string.Concat(slots.Where(s => whole?.Contains(s.Key) == true).OrderBy(s => s.Value).Select(s => $"  [{AddonInstaller.LuaString(s.Key)}] = true,\n"))
         + "}\n";
 
     public static Dictionary<string, int> ReadIndex(string lua) =>
@@ -66,50 +70,94 @@ static partial class AddonPortraits
         return tga;
     }
 
-    // Cuts the square into a circle like the game's portraits, with a soft one-pixel edge.
-    public static void RoundOff(byte[] bgra, int size)
+    // Cuts the square into a circle like the game's portraits, with a soft one-pixel edge, inset
+    // pixels in from the square's sides.
+    public static void RoundOff(byte[] bgra, int size, double inset = 0)
     {
-        var r = size / 2.0;
+        var c = size / 2.0;
+        var r = c - inset;
         for (var y = 0; y < size; y++)
             for (var x = 0; x < size; x++)
             {
-                var d = Math.Sqrt(Math.Pow(x + 0.5 - r, 2) + Math.Pow(y + 0.5 - r, 2));
+                var d = Math.Sqrt(Math.Pow(x + 0.5 - c, 2) + Math.Pow(y + 0.5 - c, 2));
                 var cover = Math.Clamp(r - d, 0, 1);
                 var i = (y * size + x) * 4 + 3;
                 bgra[i] = (byte)Math.Round(bgra[i] * cover);
             }
     }
 
+    public static bool OpaqueCorners(byte[] bgra, int size) =>
+        new[] { 0, size - 1, size * (size - 1), size * size - 1 }.All(i => bgra[i * 4 + 3] == 255);
+
     public static byte[] Blank { get; } = Tga(new byte[Size * Size * 4], Size);
 
-    // A picture as the addon's round TGA: the middle square, scaled. Frozen pictures (ImageCache's)
-    // can be read on any thread.
+    // A picture as the addon's TGA: the middle square, scaled, and cut round like the game's
+    // portraits. A see-through picture (the character alone, CharacterArt.IsSeeThrough) is shown
+    // whole instead, like in the app: trimmed to the character (the top of it, a square as wide as it
+    // is), with slightly rounded corners, and marked (IsWhole) so the addon draws it without its ring.
+    // Frozen pictures (ImageCache's) can be read on any thread.
     public static byte[] FromPicture(BitmapSource picture)
     {
         BitmapSource src = picture;
-        var side = Math.Min(src.PixelWidth, src.PixelHeight);
-        if (src.PixelWidth != src.PixelHeight)
-            src = new CroppedBitmap(src, new Int32Rect((src.PixelWidth - side) / 2, (src.PixelHeight - side) / 2, side, side));
-        if (side != Size)
-            src = new TransformedBitmap(src, new ScaleTransform((double)Size / side, (double)Size / side));
         if (src.Format != PixelFormats.Bgra32) src = new FormatConvertedBitmap(src, PixelFormats.Bgra32, null, 0);
+        int w = src.PixelWidth, h = src.PixelHeight;
+        var all = new byte[w * h * 4];
+        src.CopyPixels(all, w * 4, 0);
+        var whole = CharacterArt.IsSeeThrough(all, w, h);
+        Int32Rect square;
+        if (whole)
+        {
+            var t = CharacterArt.Framed; // as framed in game, like the app shows it
+            int side = Math.Max(1, (int)Math.Round(t.Width * Math.Min(w, h)));
+            square = new Int32Rect(Math.Clamp((int)Math.Round(t.X * w), 0, w - side), Math.Clamp((int)Math.Round(t.Y * h), 0, h - side), side, side);
+        }
+        else
+        {
+            var side = Math.Min(w, h);
+            square = new Int32Rect((w - side) / 2, (h - side) / 2, side, side);
+        }
+        BitmapSource cut = new CroppedBitmap(src, square);
+        if (square.Width != Size) cut = new TransformedBitmap(cut, new ScaleTransform((double)Size / square.Width, (double)Size / square.Height));
         var pixels = new byte[Size * Size * 4];
-        src.CopyPixels(new Int32Rect(0, 0, Size, Size), pixels, Size * 4, 0);
-        RoundOff(pixels, Size);
-        return Tga(pixels, Size);
+        cut.CopyPixels(new Int32Rect(0, 0, Size, Size), pixels, Size * 4, 0);
+        if (whole) RoundCorners(pixels, Size, Size / 16.0); else RoundOff(pixels, Size);
+        var tga = Tga(pixels, Size);
+        if (whole) Whole.AddOrUpdate(tga, true);
+        return tga;
+    }
+
+    // The addon's pictures that are see-through, shown whole (by the TGA bytes Converted keeps).
+    static readonly System.Runtime.CompilerServices.ConditionalWeakTable<byte[], object> Whole = new();
+    public static bool IsWhole(byte[] tga) => Whole.TryGetValue(tga, out _);
+
+    // Cuts the square's corners round, radius pixels, with a soft one-pixel edge.
+    public static void RoundCorners(byte[] bgra, int size, double radius)
+    {
+        for (var y = 0; y < size; y++)
+            for (var x = 0; x < size; x++)
+            {
+                double cx = Math.Clamp(x + 0.5, radius, size - radius), cy = Math.Clamp(y + 0.5, radius, size - radius);
+                var d = Math.Sqrt(Math.Pow(x + 0.5 - cx, 2) + Math.Pow(y + 0.5 - cy, 2));
+                var cover = Math.Clamp(radius - d + 0.5, 0, 1);
+                var i = (y * size + x) * 4 + 3;
+                bgra[i] = (byte)Math.Round(bgra[i] * cover);
+            }
     }
 
     // Converted pictures by source (a file or an address), with the file's write time, so a sync that
     // changes nothing reads and converts nothing. One per source: a portrait file rewritten at every
     // check-in replaces its old conversion instead of adding one (16 KB each) for the whole session.
     static readonly ConcurrentDictionary<string, (long Stamp, byte[] Tga)> Converted = new();
+    // Bumped by Sync now, so addresses are converted again (their pictures may be new).
+    static long ArmoryStamp;
+    public static void RefreshArmory() => Interlocked.Increment(ref ArmoryStamp);
     internal static int ConvertedCount => Converted.Count;
 
     // The source's version: a file's write time (null when it's gone), 0 for an address. One disk
     // stat, where converting reads and decodes the file.
     public static long? StampOf(string source)
     {
-        if (source.StartsWith("http", StringComparison.OrdinalIgnoreCase)) return 0;
+        if (source.StartsWith("http", StringComparison.OrdinalIgnoreCase)) return ArmoryStamp;
         var file = new FileInfo(source);
         return file.Exists ? file.LastWriteTimeUtc.Ticks : null;
     }
@@ -176,7 +224,7 @@ static partial class AddonPortraits
             if (!exists || known is null || !ReferenceEquals(known, bytes) && !known.AsSpan().SequenceEqual(bytes)) Files.WriteAtomic(path, bytes);
             run.Slots[s] = bytes;
         }
-        var index = IndexLua(slots);
+        var index = IndexLua(slots, pictures.Where(p => IsWhole(p.Tga)).Select(p => p.Guid).ToHashSet(StringComparer.Ordinal));
         if (oldIndex != index) Files.WriteAtomic(indexPath, index);
         run.IndexWrittenAt = File.GetLastWriteTimeUtc(indexPath);
         run.Input = input;

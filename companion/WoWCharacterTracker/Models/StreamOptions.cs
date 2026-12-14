@@ -17,6 +17,14 @@ class StreamOptions
     public bool ShowBattlegrounds { get; set; } = true; // battleground record, won and lost (once there is one)
     public bool ShowHighlights { get; set; } = true;
 
+    // What the card's right column shows once the character is at max level, where level times are
+    // old news: "leveling" (the level times, as below max), "journey" (the road there: how long it
+    // took, fastest and slowest level), "adventures" (dungeons, bosses, epics... counted in the range)
+    // or "none" (the stats get the card). Below max it's always the level times.
+    public string MaxLevelPanel { get; set; } = "adventures";
+    public static readonly string[] MaxLevelPanels = ["leveling", "journey", "adventures", "none"];
+    public string MaxLevelMode => MaxLevelPanels.Contains(MaxLevelPanel) ? MaxLevelPanel : "adventures";
+
     // Which lines the stats column shows (the Stats chips): item level, played, played at this level,
     // gold, talents (numbers only, 31/20/0), zone, and on Retail the keystone and ratings.
     public List<string> CardFields { get; set; } = [.. AllCardFields];
@@ -90,7 +98,7 @@ class StreamOptions
     // The first moment that counts (unix seconds, 0 = all time).
     public long From(DateTimeOffset now) => RangeMode switch
     {
-        "today" => new DateTimeOffset(now.LocalDateTime.Date, now.Offset).ToUnixTimeSeconds(),
+        "today" => new DateTimeOffset(now.LocalDateTime.Date).ToUnixTimeSeconds(),
         "now" => Since,
         _ => 0,
     };

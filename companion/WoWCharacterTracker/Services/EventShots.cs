@@ -4,7 +4,8 @@ using System.Runtime.InteropServices;
 namespace WoWCharacterTracker.Services;
 
 // Keeps every event screenshot the addon takes, sorted by character:
-// Screenshots\WoW Character Tracker\<character>\<date time> <what happened>.jpg. The picture is
+// Screenshots\WoW Character Tracker\<character>\<date time> <what happened>.jpg (Forever: the
+// character folder has the surname too, "Aldric Stonehand"). The picture is
 // moved there from the game's Screenshots folder (so cleaning up the kept folder frees the space).
 // Events that share one picture (a boss and its loot) each get a name for it: a hard link where the
 // drive allows it (no extra space), else a copy. Sharing, Advanced: Keep event screenshots, and
@@ -45,7 +46,8 @@ static class EventShots
         if (keptById.TryGetValue(e.Id, out var kept) && File.Exists(kept)) return kept;
         foreach (var dir in games.Keys)
             foreach (var type in PictureTypes)
-                if (PathFor(dir, e, type) is var path && File.Exists(path)) return path;
+                foreach (var path in Paths(dir, e, type))
+                    if (File.Exists(path)) return path;
         return null;
     }
 
@@ -54,13 +56,48 @@ static class EventShots
     public static string Dir(string flavorDir) => Path.Combine(GameDir(flavorDir), FolderName);
 
     // Where an event's picture is kept: "Aldric\2026-12-03 21.07.05 Aldric killed Ragnaros.jpg".
-    public static string PathFor(string flavorDir, Entry e, string picture)
+    // Forever: "Aldric Stonehand\2026-12-03 ...", the character's full name.
+    public static string PathFor(string flavorDir, Entry e, string picture) =>
+        Path.Combine(Dir(flavorDir), Folder(e), FileName(e, picture));
+
+    static string FileName(Entry e, string picture)
     {
         var at = DateTimeOffset.FromUnixTimeSeconds(e.At).LocalDateTime;
         var what = Safe(Tracker.Describe(e), 120);
-        var name = $"{at:yyyy-MM-dd HH.mm.ss}" + (what.Length > 0 ? " " + what : "") + Path.GetExtension(picture).ToLowerInvariant();
-        var who = Safe(e.Char, 40);
-        return Path.Combine(Dir(flavorDir), who.Length > 0 ? who : "Unknown", name);
+        return $"{at:yyyy-MM-dd HH.mm.ss}" + (what.Length > 0 ? " " + what : "") + Path.GetExtension(picture).ToLowerInvariant();
+    }
+
+    // The character's folder: the full name (Forever surnames), else the name.
+    static string Folder(Entry e) => FolderOf(Format.Name(e.Char, e.Surname, "full"));
+    static string FolderOf(string name) => Safe(name, 40) is { Length: > 0 } who ? who : "Unknown";
+
+    // Older versions gave a Forever character's folder only the first name ("Aldric").
+    static string? OldFolder(Entry e) => e.Surname.Length > 0 ? FolderOf(e.Char) : null;
+
+    // Where an event's picture may be: its folder, then the first-name folder it had before.
+    static IEnumerable<string> Paths(string flavorDir, Entry e, string picture)
+    {
+        yield return PathFor(flavorDir, e, picture);
+        if (OldFolder(e) is { } old) yield return Path.Combine(Dir(flavorDir), old, FileName(e, picture));
+    }
+
+    // A Forever character's first-name folder from before becomes its full-name folder, once: the
+    // first time a picture is kept for it and the full-name folder isn't there yet.
+    static void RenameOldFolder(string flavorDir, Entry e)
+    {
+        if (OldFolder(e) is not { } old) return;
+        var from = Path.Combine(Dir(flavorDir), old);
+        var to = Path.Combine(Dir(flavorDir), Folder(e));
+        if (!Directory.Exists(from) || Directory.Exists(to) || string.Equals(from, to, StringComparison.OrdinalIgnoreCase)) return;
+        try
+        {
+            Directory.Move(from, to);
+            found.Clear(); // pictures Find answered with moved
+        }
+        catch (Exception ex) when (ex is IOException or UnauthorizedAccessException)
+        {
+            Log.Warn($"Couldn't rename the screenshot folder {old} to {Folder(e)}: {ex.Message}");
+        }
     }
 
     // Keeps one picture for the events that share it: moved under the first one's name, linked (or
@@ -70,6 +107,7 @@ static class EventShots
     {
         var kept = new Dictionary<string, string>();
         if (events.Count == 0) return kept;
+        foreach (var e in events) RenameOldFolder(flavorDir, e);
         try
         {
             var first = Unique(PathFor(flavorDir, events[0], picture));

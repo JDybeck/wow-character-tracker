@@ -122,6 +122,50 @@ public class DungeonRunTests
         Assert.DoesNotContain(recorded, e => e.Get("kind").String == "loot");
     }
 
+    // A raid is a run too, even with Dungeon runs off: every boss in it, one summary post at the end
+    // under Boss kills (a boss killed before isn't posted on its own with First kill only). Its loot
+    // isn't held for the run, and the group is the raid's size, as no names are listed for a raid.
+    [Fact]
+    public void A_raid_gets_one_summary_with_every_boss()
+    {
+        var (script, ns, recorded) = Load("""
+            WoWCharacterTrackerSettings = { post = { run = false, boss = true, epic = true } }
+            where = 'Hyjal Summit'
+            function IsInInstance() if where then return true, 'raid' end return false, 'none' end
+            function IsInRaid() return true end
+            function GetNumGroupMembers() return 20 end
+            """);
+        script.Call(ns.Get("checkRun"));
+        script.DoString("now = 5600");
+        script.Call(ns.Get("recordBoss"), "Council of Thorns");
+        var loot = "You receive loot: |cnIQ4:|Hitem:5191::::::::|h[Cruel Barb]|h|r.";
+        script.Call(ns.Get("recordLoot"), loot);
+        script.Call(ns.Get("runLoot"), loot);
+        script.DoString("now = 7000");
+        script.Call(ns.Get("recordBoss"), "The Wild King");
+        script.DoString("where = nil now = 7200");
+        script.Call(ns.Get("checkRun"));
+
+        var run = RunOf(recorded);
+        Assert.True(run.Get("raid").Boolean);
+        Assert.True(run.Get("cleared").Boolean);
+        Assert.Equal("Council of Thorns^The Wild King", run.Get("bosses").String);
+        Assert.Equal(20, run.Get("groupSize").Number);
+        Assert.True(script.Call(ns.Get("wanted"), run).Boolean);
+
+        var bosses = recorded.Where(e => e.Get("kind").String == "boss").ToList();
+        Assert.Equal(2, bosses.Count);
+        Assert.True(bosses[0].Get("midBoss").Boolean);
+        var drop = Assert.Single(recorded, e => e.Get("kind").String == "loot");
+        Assert.True(drop.Get("run").IsNil()); // posts on its own
+        Assert.True(script.Call(ns.Get("wanted"), drop).Boolean);
+
+        var settings = new WoWCharacterTracker.Models.FlavorSettings { PostBosses = true, PostRuns = false };
+        var summary = new WoWCharacterTracker.Models.Entry { Kind = "run", Raid = true, Bosses = "Council of Thorns^The Wild King", Instance = "Hyjal Summit", GroupSize = 20 };
+        Assert.True(settings.Wants(summary));
+        Assert.False(new WoWCharacterTracker.Models.FlavorSettings { PostBosses = false, PostRuns = true }.Wants(summary));
+    }
+
     [Fact]
     public void A_corpse_run_is_still_the_same_run()
     {

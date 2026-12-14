@@ -133,6 +133,17 @@ class FlavorSettings
         HasWeekly = true;
     }
 
+    // Forever asked about every boss before a dungeon's last one by default, 3 to 5 boxes a dungeon, and
+    // players skipped them. Configs from before stop asking about bosses once (ConfigStore.Load,
+    // HasQuietAsk); the Ask first box brings it back.
+    public bool HasQuietAsk { get; set; }
+
+    public void StopAskingAboutBosses()
+    {
+        AskKinds?.Remove("boss");
+        HasQuietAsk = true;
+    }
+
     // PvP deaths got their own screenshot box (they shared "died" before). Configs from before get the
     // "died" box's choices once (Config.Load, HasPvpDiedShot), so nothing changes until it's ticked.
     public bool HasPvpDiedShot { get; set; }
@@ -142,6 +153,15 @@ class FlavorSettings
         if (Screenshot.TryGetValue("died", out var shot)) Screenshot = new(Screenshot) { [EventKinds.PvpDied] = shot };
         if (PostScreenshot.TryGetValue("died", out var attach)) PostScreenshot = new(PostScreenshot) { [EventKinds.PvpDied] = attach };
         HasPvpDiedShot = true;
+    }
+
+    // A config made fresh (new install, or a game seen for the first time) already has today's defaults,
+    // so the one-time ConfigStore.Load migrations above must never run on it: they'd undo what the
+    // player picked in the first session (a ticked boss Ask, a PvP death box set apart from "died").
+    public FlavorSettings Migrated()
+    {
+        HasAchievements = HasReputations = HasWeekly = HasQuietAsk = HasPvpDiedShot = true;
+        return this;
     }
 
     // Duels, hardcore Mak'gora, battleground wins, and retail rating milestones (posted when a step is passed).
@@ -203,6 +223,17 @@ class FlavorSettings
     public Dictionary<string, bool> PostScreenshot { get; set; } = [];
     public bool HideChatInShots { get; set; } = true; // chat made see-through while a screenshot is taken
     public bool HideUiInShots { get; set; } // the whole interface hidden for the shot, like Alt+Z
+    // Games with in-game portraits: which picture of your character the app takes at login, an In game
+    // setting (the addon's ns.portraitStyle): "round" (the game's portrait), "clear" / "clearhd"
+    // (see-through: two 3D models on black and white at the screen's edge for one frame, 128 / 192 px) or "none" (the armory picture,
+    // nothing shown in game). No background ("clearhd") until another is picked: a config from before,
+    // with no pick (null, once "ask" for the addon's box at login, PortraitChoice.lua), or one the app
+    // doesn't know, gets it too.
+    public const string DefaultPortraitStyle = "clearhd";
+    string portraitStyle = DefaultPortraitStyle;
+    public string? PortraitStyle { get => portraitStyle; set => portraitStyle = PortraitStyleOrNull(value) ?? DefaultPortraitStyle; }
+    public static readonly string[] PortraitStyles = ["round", "clear", "clearhd", "none"];
+    public static string? PortraitStyleOrNull(string? style) => PortraitStyles.Contains(style) ? style : null;
     // Every event screenshot kept in Screenshots\WoW Character Tracker (EventShots), and the cleanup:
     // days to keep (0 = forever) and the most GB to keep (0 = no limit), oldest go first.
     public bool KeepShots { get; set; } = true;
@@ -265,6 +296,7 @@ class FlavorSettings
         (GridCorner, GridLabel) = (game.GridCorner is { } corner ? CornerOrDefault(corner) : GridCorner, game.GridLabel ?? GridLabel);
         Ignored = game.Ignored is { } ignored ? [.. ignored] : Ignored;
         DistanceUnit = game.DistanceUnit is { } unit ? DistanceUnitOrDefault(unit) : DistanceUnit;
+        PortraitStyle = PortraitStyleOrNull(game.PortraitStyle) ?? PortraitStyle; // "ask" is no pick
         if (game.Filters is { } f)
         {
             static int Level(int? typed, int now) => typed is int n ? Math.Clamp(n, 1, 100) : now;
@@ -431,6 +463,9 @@ class FlavorSettings
         "loot" => e.Quality == 4 ? PostEpic : e.Quality == 3 && PostRare && e.PassesRareRule(RareBoeOnly),
         "mount" => PostMounts,
         "boss" => PostBosses && SkipBossBecause(e) is null,
+        // A raid's summary (Runs.lua): one post at its end, with the bosses, so a boss killed before
+        // still shows when First kill only keeps its own post back.
+        "run" when e.Raid => PostBosses && e.BossList.Count > 0 && SkipBossBecause(e) is null,
         "run" => PostRuns && (e.Cleared || e.Drops.Length > 0) && SkipBossBecause(e) is null,
         "keyrun" => PostKeyRuns && e.KeyLevel >= KeyRunMinLevel && (e.Timed || !KeyRunTimedOnly),
         "death" => PostDeaths,

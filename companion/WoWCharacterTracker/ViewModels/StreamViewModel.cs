@@ -48,6 +48,7 @@ sealed class StreamViewModel : Observable
         });
         TodayCommand = new RelayCommand(_ => { Options.Range = "today"; OptionsChanged(); });
         AllTimeCommand = new RelayCommand(_ => { Options.Range = "all"; OptionsChanged(); });
+        MaxLevelPanelCommand = new RelayCommand(p => { if (p is string panel) { Options.MaxLevelPanel = panel; OptionsChanged(); } });
         PresetCommand = new RelayCommand(p =>
         {
             if (p is not ColorPreset preset) return;
@@ -190,7 +191,7 @@ sealed class StreamViewModel : Observable
     ];
     internal static readonly (string Kind, string Name, string Tip)[] ForeverKindNames =
     [
-        ("boss", "Boss kills", "Dungeon and raid end bosses killed"), ("makgora", "Mak'gora", "Mak'goras won and lost"), ("death", "Deaths", "Hardcore deaths"),
+        ("boss", "Boss kills", "Dungeon end bosses and every raid boss killed"), ("makgora", "Mak'gora", "Mak'goras won and lost"), ("death", "Deaths", "Hardcore deaths"),
         ("achievement", "Legacy achievements", "Legacy achievements earned (not the level or profession ones)"),
         ("weekly", "Weekly satchel", "What came out of the weekly In Demand satchel, and what it sells for"),
     ];
@@ -214,7 +215,7 @@ sealed class StreamViewModel : Observable
     internal static readonly (string Kind, string Name, string Tip)[] ForeverAlertNames =
     [
         ("dungeon", "Dungeon complete", "DUNGEON COMPLETE! when a dungeon's end boss dies"),
-        ("boss", "Boss kills", "VICTORY! when an end boss dies. With Dungeon complete on too, dungeons get that alert and this one is for raids."),
+        ("boss", "Boss kills", "VICTORY! when an end boss or a raid boss dies. With Dungeon complete on too, dungeons get that alert and this one is for raids."),
         ("makgora", "Mak'gora wins", "MAK'GORA! in blood red"), ("death", "Deaths", "R.I.P. when a hardcore character dies"),
         ("achievement", "Legacy achievements", "ACHIEVEMENT! when you earn a legacy achievement"),
         ("weekly", "Weekly satchel", "WEEKLY LOOT! when the weekly In Demand satchel is opened"),
@@ -262,6 +263,13 @@ sealed class StreamViewModel : Observable
     ];
 
     // What the overlay counts: three choices, the one in use highlighted.
+    // At max level, the card's right column: one of four, the one in use highlighted.
+    public ICommand MaxLevelPanelCommand { get; }
+    public bool MaxLeveling => Options.MaxLevelMode == "leveling";
+    public bool MaxJourney => Options.MaxLevelMode == "journey";
+    public bool MaxAdventures => Options.MaxLevelMode == "adventures";
+    public bool MaxNothing => Options.MaxLevelMode == "none";
+
     public bool RangeAll => Options.RangeMode == "all";
     public bool RangeToday => Options.RangeMode == "today";
     public bool RangeNow => Options.RangeMode == "now";
@@ -286,6 +294,10 @@ sealed class StreamViewModel : Observable
         Raise(nameof(RangeToday));
         Raise(nameof(RangeNow));
         Raise(nameof(NowText));
+        Raise(nameof(MaxLeveling));
+        Raise(nameof(MaxJourney));
+        Raise(nameof(MaxAdventures));
+        Raise(nameof(MaxNothing));
         Refresh();
     }
 
@@ -425,5 +437,5 @@ sealed class StreamViewModel : Observable
         GameColors.Class(r.ClassFile) is int color ? GameColors.Hex(color) : "#FFFFFF",
         r.Race, r.RealmText, r.Zone, r.Played > 0 ? Format.Played(r.Played) : "", r.ItemLevel > 0 ? r.ItemLevel.ToString("0") : "",
         r.LastSeen, r.Spec, r.Money >= 10000 ? Format.Gold(r.Money) : "", r.KeystoneText,
-        Format.Ratings(r.MplusScore, r.PvpRatings).Select(x => new StreamRating(x.Name, x.Rating)).ToList(), r.Talents, r.Played);
+        Format.Ratings(r.MplusScore, r.PvpRatings).Select(x => new StreamRating(x.Name, x.Rating)).ToList(), r.Talents, r.Played, r.AtMaxLevel);
 }

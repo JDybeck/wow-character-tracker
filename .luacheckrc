@@ -8,7 +8,7 @@ ignore = { "113", "211/ADDON", "212" }
 -- What the addon itself defines or changes globally: its saved variables, the slash command, the
 -- map pin mixin, and the files the app writes (Settings.lua, Portraits.lua).
 globals = {
-  "WoWCharacterTrackerDB", "WoWCharacterTrackerSettings", "WoWCharacterTrackerPortraits",
+  "WoWCharacterTrackerDB", "WoWCharacterTrackerSettings", "WoWCharacterTrackerPortraits", "WoWCharacterTrackerPortraitsWhole",
   "WoWCharacterTrackerFriendPinMixin", "SLASH_CHARACTERTRACKER1", "SLASH_CHARACTERTRACKER2",
   "SlashCmdList", "StaticPopupDialogs",
 }

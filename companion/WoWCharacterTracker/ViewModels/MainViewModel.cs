@@ -85,7 +85,14 @@ sealed class MainViewModel : Observable
             _ => Task.CompletedTask,
         });
         // A moment's kept screenshot, in Windows' picture viewer.
-        ShowShotCommand = new RelayCommand(p => { if (p is string path && File.Exists(path)) Browser.Open(path); });
+        // The button's answer is remembered (EventShots.Find, no disk probe per row), so a picture
+        // deleted in Explorer meanwhile says so instead of doing nothing.
+        ShowShotCommand = new RelayCommand(p =>
+        {
+            if (p is not string path) return;
+            if (File.Exists(path)) Browser.Open(path);
+            else Log.Warn($"That screenshot isn't there anymore: {path}");
+        });
         OpenTalentsCommand = new RelayCommand(OpenTalents);
         PostTalentsCommand = new RelayCommand(p =>
         {
@@ -96,6 +103,9 @@ sealed class MainViewModel : Observable
         ToggleCardOptionsCommand = new RelayCommand(_ => ShowCardOptions = !ShowCardOptions);
         AddTagCommand = new RelayCommand(p => AddTag((CharacterRow)p!));
         DeleteTagCommand = new RelayCommand(p => DeleteTag((string)p!));
+        AskDeleteTagCommand = new RelayCommand(p => AskDeleteTag((ToggleOption)p!));
+        ConfirmDeleteTagCommand = new RelayCommand(p => { if (((CharacterRow)p!).TagToDelete is { } tag) DeleteTag(tag); });
+        CancelDeleteTagCommand = new RelayCommand(p => ((CharacterRow)p!).TagToDelete = null);
         TestKindCommand = new RelayCommand(p => SendKindTestAsync((string)p!));
         OpenUrlCommand = new RelayCommand(p => Browser.Open(p as string));
         ShowUninstallCommand = new RelayCommand(_ =>
@@ -222,6 +232,9 @@ sealed class MainViewModel : Observable
     public ICommand ToggleCardOptionsCommand { get; }
     public ICommand AddTagCommand { get; }
     public ICommand DeleteTagCommand { get; }
+    public ICommand AskDeleteTagCommand { get; }
+    public ICommand ConfirmDeleteTagCommand { get; }
+    public ICommand CancelDeleteTagCommand { get; }
     public ICommand TestKindCommand { get; }
     public ICommand OpenUrlCommand { get; }
     public ICommand ShowUninstallCommand { get; }
@@ -264,6 +277,7 @@ sealed class MainViewModel : Observable
         foreach (var tab in FlavorTabs) _ = tab.StartAsync();
         StartRecapTimer();
         _ = Task.Run(ExtractedFiles.CleanUp); // what older versions unpacked into %TEMP%
+        _ = Task.Run(CharacterArt.RoundOffOldPortraits); // square in-game portraits from older versions
         if (Config.Webhooks.Count == 0)
             Log.Warn("No Discord webhook yet. Add one on Sharing so posts can go out.");
         await Task.WhenAll(FlavorTabs.Where(t => t.IsOn).Select(t => t.CheckDiscordAsync()));
@@ -377,6 +391,7 @@ sealed class MainViewModel : Observable
         if (SelectedFlavor?.Tracker is not { } tracker) return;
         IsSyncing = true;
         Log.Info($"[{SelectedFlavor.Name}] Syncing...");
+        RefreshArmoryPictures();
         var started = DateTime.Now;
         try { await tracker.SyncAsync(report: true); }
         finally
@@ -386,6 +401,16 @@ sealed class MainViewModel : Observable
             if (left > TimeSpan.Zero) await Task.Delay(left);
             IsSyncing = false;
         }
+    }
+
+    // Armory pictures are kept two days (ImageCache); Sync now gets them all again right away (the
+    // author's pick), the addon's copies included.
+    void RefreshArmoryPictures()
+    {
+        ImageCache.RefreshArmory();
+        CharacterArt.ForgetArmory();
+        AddonPortraits.RefreshArmory();
+        foreach (var tab in FlavorTabs) tab.RefreshPictures();
     }
 
     public void CheckDiscordAll()
@@ -570,7 +595,25 @@ sealed class MainViewModel : Observable
         Log.Info($"Tagged {c.Name} as \"{tag}\". Webhooks can be set to post only for tags, under the gear.");
     }
 
-    // "Delete this tag everywhere" in a tag chip's right-click menu (webhook options).
+    // The x on a character's tag chip: a tag no character or webhook uses goes at once; one in use
+    // asks first, under the tags, naming who has it.
+    void AskDeleteTag(ToggleOption chip)
+    {
+        var tag = chip.Name;
+        var rows = FlavorTabs.SelectMany(t => t.Characters.Concat(t.IgnoredCharacters)).DistinctBy(c => c.Guid).ToList();
+        var tagged = Config.CharacterTags.Where(kv => kv.Value.Contains(tag)).Select(kv => kv.Key).ToList();
+        var names = tagged.Select(g => rows.FirstOrDefault(c => c.Guid == g)?.Name).OfType<string>()
+            .Order(StringComparer.CurrentCultureIgnoreCase).ToList();
+        if (tagged.Count > names.Count) names.Add(tagged.Count - names.Count == 1 ? "a character not in your list" : $"{tagged.Count - names.Count} characters not in your list");
+        var hooks = Config.Webhooks.Where(w => w.Tags?.Contains(tag) == true).Select(w => w.Name.Length > 0 ? w.Name : "(no name)").ToList();
+        if (names.Count == 0 && hooks.Count == 0) { DeleteTag(tag); return; }
+        foreach (var c in rows) c.TagToDelete = null;
+        if (rows.FirstOrDefault(c => c.TagOptions.Contains(chip)) is not { } row) return;
+        row.DeleteTagQuestion = Format.DeleteTagQuestion(tag, names, hooks);
+        row.TagToDelete = tag;
+    }
+
+    // "Delete this tag everywhere": after the ask under a character's tags, or a webhook tag chip's right-click menu.
     void DeleteTag(string tag)
     {
         Config.DeleteTag(tag);

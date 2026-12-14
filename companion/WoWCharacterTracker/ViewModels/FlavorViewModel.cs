@@ -26,6 +26,8 @@ sealed class FlavorViewModel : Observable
     {
         this.main = main;
         Flavor = flavor;
+        CharacterPicture.SetArmoryOnly(flavor, Settings.PortraitStyle == "none");
+        CharacterPicture.SetUnpicked(flavor, FlavorSettings.PortraitStyleOrNull(Settings.PortraitStyle) is null);
         FolderStep = new SetupItem("Game folder")
         {
             Detail = "Looking for the game...",
@@ -283,6 +285,29 @@ sealed class FlavorViewModel : Observable
 
     public bool HideChatInShots { get => Settings.HideChatInShots; set { Settings.HideChatInShots = value; Changed(); } }
     public bool HideUiInShots { get => Settings.HideUiInShots; set { Settings.HideUiInShots = value; Changed(); } }
+    public bool HasInGamePortraits => Flavor.HasInGamePortraits;
+    // Which picture of your character the app takes at login (an In game setting, FlavorSettings.PortraitStyle).
+    public bool PortraitRound { get => Settings.PortraitStyle == "round"; set { if (value) SetPortraitStyle("round"); } }
+    public bool PortraitClear { get => Settings.PortraitStyle == "clear"; set { if (value) SetPortraitStyle("clear"); } }
+    public bool PortraitClearHd { get => Settings.PortraitStyle == "clearhd"; set { if (value) SetPortraitStyle("clearhd"); } }
+    public bool PortraitArmory { get => Settings.PortraitStyle == "none"; set { if (value) SetPortraitStyle("none"); } }
+    void SetPortraitStyle(string style)
+    {
+        if (Settings.PortraitStyle == style) return;
+        Settings.PortraitStyle = style;
+        PortraitStyleChanged();
+        InGameChanged(nameof(PortraitStyle));
+    }
+    public string? PortraitStyle => Settings.PortraitStyle;
+    // Pictures follow it: "none" shows the armory picture instead of the in-game one (CharacterPicture).
+    void PortraitStyleChanged()
+    {
+        CharacterPicture.SetArmoryOnly(Flavor, Settings.PortraitStyle == "none");
+        CharacterPicture.SetUnpicked(Flavor, FlavorSettings.PortraitStyleOrNull(Settings.PortraitStyle) is null);
+        Raise(nameof(PortraitRound)); Raise(nameof(PortraitClear)); Raise(nameof(PortraitClearHd)); Raise(nameof(PortraitArmory));
+        foreach (var r in allRows) if (!r.IsTest) _ = r.LoadPictureAsync(Flavor);
+        QueueAddonPortraits();
+    }
     public bool AdvancedCombatLog { get => Settings.AdvancedCombatLog == true; set { Settings.AdvancedCombatLog = value; Changed(); } }
     public bool KeepAllHistory { get => Settings.KeepAllHistory; set { Settings.KeepAllHistory = value; InGameChanged(); } }
 
@@ -298,6 +323,7 @@ sealed class FlavorViewModel : Observable
     // The In game settings as changed in the addon's options page, when that's the newest change.
     void TakeInGameSettings(InGameSettings? game)
     {
+        var style = Settings.PortraitStyle;
         if (!SharingPresets.TakeInGame(Settings, Flavor, game, out var applied)) return;
         if (applied is not null) Log.Info($"[{Name}] Sharing set to {applied} in game.");
         main.SaveConfig();
@@ -310,6 +336,8 @@ sealed class FlavorViewModel : Observable
             nameof(DistanceAuto), nameof(DistanceMeters), nameof(DistanceYards),
             nameof(LevelSplit), nameof(LevelEveryBefore), nameof(LevelEveryAfter), nameof(LevelPreview), nameof(RareBoeOnly), nameof(FirstBossKillOnly) })
             Raise(name);
+        // Only a new style reloads every row's picture (armory checks, addon portraits queued).
+        if (Settings.PortraitStyle != style) PortraitStyleChanged();
         Log.Info($"[{Name}] Took the In game settings you changed in the game.");
     }
 
@@ -927,6 +955,7 @@ sealed class FlavorViewModel : Observable
         {
             main.SelectedFlavor = this;
             ReloadNeeded = false; // a fresh login or /reload has read the new Settings.lua
+            WriteAddonSettings(); // and if that was the wrong one (a write that failed), the next /reload gets ours
             pendingSelect = e.Guid;
             SelectCheckedIn();
         });
@@ -934,6 +963,8 @@ sealed class FlavorViewModel : Observable
         UpdateStatus();
         CommandManager.InvalidateRequerySuggested();
     }
+
+    bool retryForce = true; // false after a Locked check of an installed (or unread) addon (ShowAddon)
 
     // Install (or Retry) clicked in the setup checks: that adds something to the game folder, so
     // it's only done on a click. The copy runs on the pool like the start check.
@@ -943,7 +974,9 @@ sealed class FlavorViewModel : Observable
         var run = setupRun; // a folder picked meanwhile wins
         try
         {
-            var status = await Task.Run(() => AddonSetup.Check(path, force: true, main.Store.Flush));
+            var force = retryForce;
+            retryForce = true;
+            var status = await Task.Run(() => AddonSetup.Check(path, force, main.Store.Flush));
             if (run == setupRun && flavorDir == path && IsOn) ShowAddon(status);
         }
         catch (Exception ex) { Log.Error("Something went wrong: " + ex.Message); }
@@ -953,6 +986,8 @@ sealed class FlavorViewModel : Observable
     void ShowAddon(AddonSetupStatus s)
     {
         var (installed, bundled, path) = (s.Installed, s.Bundled, s.Folder!);
+        // Every other result (another folder too) lets the next click install as before.
+        retryForce = s.State != AddonState.Locked || (s.InstalledRead && installed is null);
         switch (s.State)
         {
             case AddonState.NotInstalled:
@@ -964,6 +999,13 @@ sealed class FlavorViewModel : Observable
                 AddonStep.Set(ok: false, "Windows blocked writing to the AddOns folder", action: "Retry");
                 Log.Error($"[{Name}] Couldn't write to {Wow.AddOnsDir(path)}. Right-click the app and pick Run as administrator once, then it works normally.");
                 return;
+
+            case AddonState.Locked:
+                // Retry runs the same check again: forced only for a first install (retryForce above),
+                // so a newer addon found there, or one not read yet, is never replaced by this app's older one.
+                AddonStep.Set(ok: false, "Couldn't update the addon files", action: "Retry");
+                Log.Error($"[{Name}] Couldn't update the addon in {Wow.AddOnsDir(path)}: {s.Error} A file may be in use (the game or a virus scanner): click Retry in the setup checks, or close the game and start the app again.");
+                break; // a copy that stopped halfway may have put the default Settings.lua back
 
             case AddonState.Newer:
                 LogMarkedInterface(s);
@@ -986,6 +1028,17 @@ sealed class FlavorViewModel : Observable
                 break;
         }
         WriteAddonSettings(); // installing puts the default Settings.lua back
+        // Right after a copy a virus scanner can hold the new files for a while, and a failed write
+        // left the game on the default Settings.lua (no app, no Picture tab) until the next change.
+        // A second try a few seconds later is a no-op when the first one landed (only if changed).
+        if (s.State is not (AddonState.Current or AddonState.Newer))
+        {
+            var folder = flavorDir;
+            _ = Task.Delay(TimeSpan.FromSeconds(5)).ContinueWith(_ => MainViewModel.OnUi(() =>
+            {
+                if (flavorDir == folder && IsOn) WriteAddonSettings();
+            }), TaskScheduler.Default);
+        }
     }
 
     void LogMarkedInterface(AddonSetupStatus s)
@@ -1089,6 +1142,14 @@ sealed class FlavorViewModel : Observable
 
     public void Refresh() => ShowData(lastData);
 
+    // After Sync now: every row looks its picture up again, and the addon's copies follow.
+    public void RefreshPictures()
+    {
+        foreach (var r in allRows) if (!r.IsTest) _ = r.LoadPictureAsync(Flavor);
+        Refresh();
+        QueueAddonPortraits();
+    }
+
     // The realm (Retail) or ruleset (Forever) chips over the character list.
     public ChipFilter Groups { get; }
     string GroupOf(CharacterRow r) => Flavor.HasRulesets ? r.Ruleset : r.RealmText;
@@ -1109,10 +1170,11 @@ sealed class FlavorViewModel : Observable
     ICommand? sortCommand;
 
     // Home: rebuilt with the character list, and when the game starts or stops (playing now or not).
-    // Every level time of your characters and the shown friends', so each chart bar can list the others.
+    // Every level time of your characters and the shown friends', so each chart bar can list the others
+    // (full names: Forever surnames too).
     static void AddLevelBoard(IReadOnlyList<CharacterRow> rows)
     {
-        var board = LevelRace.Board(rows.Select(r => (r.Guid, r.IsFriend ? $"{r.Name} ({r.FriendName})" : r.Name,
+        var board = LevelRace.Board(rows.Select(r => (r.Guid, r.IsFriend ? $"{r.FullName} ({r.FriendName})" : r.FullName,
             (IReadOnlyList<LevelStats.Level>)LevelStats.Timed(r.Events))));
         foreach (var r in rows) r.Leveling.AddOthers(r.Guid, board);
     }
@@ -1188,6 +1250,7 @@ sealed class FlavorViewModel : Observable
         {
             r.TagOptions = main.TagOptionsFor(r.Guid);
             r.SetNote(main.NoteFor(r.Guid), text => main.SaveNote(r.Guid, text));
+            r.SetArmoryChoice(main.Config.ArmorySd, null, _ => { }); // the armory picture before an in-game one: the Friends page's HD/SD switch
             r.SetPortraitChoice(main.Config.StandardPortraits.Contains(r.Guid), standard =>
             {
                 main.Config.SetStandardPortrait(r.Guid, standard);

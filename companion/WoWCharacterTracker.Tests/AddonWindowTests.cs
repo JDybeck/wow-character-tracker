@@ -104,7 +104,8 @@ public class AddonWindowTests
     {
         var c = new FriendsLuaTests.Client(Me, "{}", db, settings);
         c.Lua(Widgets);
-        foreach (var file in new[] { "Today.lua", "NoteBox.lua", "Ui.lua", "RecipeSkills.lua", "RecipeWindow.lua", "Shell.lua", "Calendar.lua", "Home.lua", "Window.lua", "Options.lua", "Commands.lua" })
+        c.Lua("ns.characterModel = function(parent) return CreateFrame('PlayerModel', nil, parent) end"); // LiveGrid.lua's
+        foreach (var file in new[] { "Today.lua", "NoteBox.lua", "Ui.lua", "PortraitChoice.lua", "RecipeSkills.lua", "RecipeWindow.lua", "Shell.lua", "Calendar.lua", "Home.lua", "Window.lua", "Options.lua", "Commands.lua" })
             c.Script.Call(c.Script.LoadString(File.ReadAllText(Path.Combine(AddonLuaTests.AddonDir, file)), codeFriendlyName: file), "WoWCharacterTracker", c.Ns);
         return c;
     }
@@ -237,7 +238,7 @@ public class AddonWindowTests
     }
 
     // Level-ups one after another are one row in Latest moments, each level with its time on hover; a
-    // break in the levels or another moment of the character's in between starts a new row.
+    // break in the levels or any other moment in between (another character's too) starts a new row.
     [Fact]
     public void Home_groups_level_ups_one_after_another()
     {
@@ -246,13 +247,14 @@ public class AddonWindowTests
               { kind = 'level', guid = 'Player-1-0000000A', char = 'Aria', level = 2, seconds = 300, at = 5 },
               { kind = 'boss', guid = 'Player-1-0000000A', char = 'Aria', level = 2, boss = 'Hogger', instance = 'Elwynn', at = 6 },
               { kind = 'level', guid = 'Player-1-0000000A', char = 'Aria', level = 4, seconds = 600, at = 10 },
-              { kind = 'level', guid = 'Player-1-0000000B', char = 'Bram', level = 9, at = 15 },
               { kind = 'level', guid = 'Player-1-0000000A', char = 'Aria', level = 5, seconds = 900, at = 20 },
-              { kind = 'level', guid = 'Player-1-0000000A', char = 'Aria', level = 6, at = 30 } } }
+              { kind = 'level', guid = 'Player-1-0000000A', char = 'Aria', level = 6, at = 30 },
+              { kind = 'level', guid = 'Player-1-0000000B', char = 'Bram', level = 9, at = 35 },
+              { kind = 'level', guid = 'Player-1-0000000A', char = 'Aria', level = 7, at = 40 } } }
             """);
         c.Lua("""
             function UnitName() return 'Aria' end
-            function UnitLevel() return 6 end
+            function UnitLevel() return 7 end
             function UnitClass() return 'Warrior', 'WARRIOR' end
             function date() return { year = 2026, month = 11, day = 9 } end
             ns.playedNow = function() return 100000 end
@@ -264,7 +266,8 @@ public class AddonWindowTests
 
         Assert.True(Bool(c, "shownText('Ding! Levels 4 to 6.') ~= nil"));
         Assert.True(Bool(c, "find('Ding! Level 5. 4 to 5 took 15m 0s.') == nil"));
-        Assert.True(Bool(c, "shownText('Ding! Level 9.') ~= nil")); // another character's in between doesn't break it
+        Assert.True(Bool(c, "shownText('Ding! Level 9.') ~= nil"));
+        Assert.True(Bool(c, "shownText('Ding! Level 7.') ~= nil")); // another character's in between breaks it
         Assert.True(Bool(c, "shownText('Ding! Level 2. 1 to 2 took 5m 0s.') ~= nil")); // the boss after it does
         c.Lua("r = shownText('Ding! Levels 4 to 6.').owner; r.scripts.OnEnter(r)");
         Assert.Equal("Aria: Ding! Levels 4 to 6.", c.Lua("return GameTooltip.text").String);
@@ -407,11 +410,11 @@ public class AddonWindowTests
             Assert.True(Bool(c, $"find('{tab}') ~= nil"), tab);
         Assert.True(Bool(c, "find('Note') == nil")); // the note box's options are a section of Settings
         Assert.True(Bool(c, "ns.windowShown()"));
-        Assert.True(Bool(c, "find('Posts and chat') == nil")); // not built until opened
+        Assert.True(Bool(c, "find('Discord and chat') == nil")); // not built until opened
 
         c.Call("openWindow", "chat");
         var built = Num(c, "#frames");
-        Assert.True(Bool(c, "find('Posts and chat') ~= nil"));
+        Assert.True(Bool(c, "find('Discord and chat') ~= nil"));
         Assert.True(Bool(c, "find('Guild chat') == nil")); // guild lines are off for now (Announce.lua GUILD_CHAT_ON)
         c.Call("openWindow", "chat");
         Assert.Equal(built, Num(c, "#frames"));
@@ -489,13 +492,13 @@ public class AddonWindowTests
     {
         var c = Load();
         c.Call("showShareDefaults"); // the Sharing tab's Friends view
-        Assert.False(Bool(c, "find('Map position').checked"));
-        c.Lua("click('Map position')");
+        Assert.False(Bool(c, "find('Show me on their world map').checked"));
+        c.Lua("click('Show me on their world map')");
         Assert.True(Bool(c, "WoWCharacterTrackerDB.share.defaults.map"));
-        Assert.False(Bool(c, "find('Show my map position to the other faction').checked"));
-        c.Lua("click('Show my map position to the other faction')");
+        Assert.False(Bool(c, "find('Also to friends on the other faction').checked"));
+        c.Lua("click('Also to friends on the other faction')");
         Assert.True(Bool(c, "WoWCharacterTrackerDB.share.defaults.otherFaction"));
-        Assert.True(Bool(c, "shownText('Map updates') ~= nil"));
+        Assert.True(Bool(c, "shownText('Updates') ~= nil"));
         c.Lua("local b = find('Every minute'); b.scripts.OnClick(b)");
         Assert.Equal(60, Num(c, "WoWCharacterTrackerDB.share.mapRate"));
         c.Lua("local b = find('Every 5 min'); b.scripts.OnClick(b)");
@@ -633,7 +636,7 @@ public class AddonWindowTests
         var c = Load(settings: AppSettings(s => (s.PostEpic, s.PostMounts) = (true, false)));
         c.Lua(CellLua);
         c.Call("openWindow", "sharing");
-        Assert.True(Bool(c, "shownText('Level-ups') ~= nil and shownText('End boss kills') ~= nil"));
+        Assert.True(Bool(c, "shownText('Level-ups') ~= nil and shownText('Boss kills') ~= nil"));
         Assert.True(Bool(c, "shownText('Mythic+ runs') == nil")); // Retail's
         Assert.True(Bool(c, "shownText('Guild') == nil")); // guild chat is off until it works
         Assert.Equal("custom", c.Lua("return ns.currentPreset()").String); // the edit isn't Normal
@@ -669,7 +672,7 @@ public class AddonWindowTests
         c.Lua("click('Quiet')");
         Assert.Equal("quiet", c.Lua("return ns.currentPreset()").String);
         Assert.Equal("quiet", c.Lua("return WoWCharacterTrackerDB.gameSettings.preset").String);
-        Assert.True(Bool(c, "not cell('End boss kills', 1).checked and cell('Level-ups', 1).checked"));
+        Assert.True(Bool(c, "not cell('Boss kills', 1).checked and cell('Level-ups', 1).checked"));
         Assert.Equal(10, Num(c, "ns.filters().before"));
 
         var s = Flavors.Forever.Defaults();
@@ -710,7 +713,7 @@ public class AddonWindowTests
 
         c.Lua("clickCell('New mounts', 3); clickCell('Level-ups', 3)");
         Assert.True(Bool(c, "ns.setting('announce').party == true")); // boss kills still ticked
-        c.Lua("clickCell('End boss kills', 3)");
+        c.Lua("clickCell('Boss kills', 3)");
         Assert.True(Bool(c, "ns.setting('announce').party == false"));
     }
 
@@ -720,12 +723,12 @@ public class AddonWindowTests
     {
         var c = Load();
         c.Call("openWindow", "sharing");
-        Assert.True(Bool(c, "shownText('Incognito') ~= nil and shownText('What you share with friends') == nil"));
+        Assert.True(Bool(c, "shownText('Incognito') ~= nil and shownText('Who can see you') == nil"));
         c.Call("showShareDefaults");
-        Assert.True(Bool(c, "shownText('Incognito') == nil and shownText('What you share with friends') ~= nil"));
+        Assert.True(Bool(c, "shownText('Incognito') == nil and shownText('Who can see you') ~= nil"));
         Assert.True(Bool(c, "find('Share with friends').checked ~= nil")); // drawn when shown
-        c.Lua("local b = find('Posts and chat'); b.scripts.OnClick(b)");
-        Assert.True(Bool(c, "shownText('Incognito') ~= nil and shownText('What you share with friends') == nil"));
+        c.Lua("local b = find('Discord and chat'); b.scripts.OnClick(b)");
+        Assert.True(Bool(c, "shownText('Incognito') ~= nil and shownText('Who can see you') == nil"));
     }
 
     // While Incognito is on, the header says until when on every tab, and a click on it ends it.
@@ -982,20 +985,76 @@ public class AddonWindowTests
         Assert.False(Bool(c, "win.shown"));
     }
 
+    // Settings in views: General, Picture (with the app, once it offers the picture choice) and Advanced.
     [Fact]
     public void The_settings_tab_shows_what_needs_the_app_only_with_the_app()
     {
         var c = Load();
         c.Call("openWindow", "settings");
-        foreach (var label in new[] { "Instant posting", "Show a small label next to the pattern" })
-            Assert.True(Bool(c, $"shownText('{label}') == nil"), label);
-        Assert.True(Bool(c, "shownText('Keep all history') ~= nil and shownText('Show the minimap button') ~= nil"));
-        Assert.True(Bool(c, "shownText('Character Tracker app') ~= nil"));
+        Assert.True(Bool(c, "shownText('Show the minimap button') ~= nil and shownText('Character Tracker app') ~= nil"));
+        Assert.True(Bool(c, "shownText('Instant posting') == nil and find('Picture') == nil")); // no Picture view
+        c.Lua("ns.showSettingsView('advanced')");
+        Assert.True(Bool(c, "shownText('Keep all history') ~= nil and shownText('Show the minimap button') == nil"));
+        Assert.True(Bool(c, "shownText('Show a small label next to the pattern') == nil"));
 
-        c = Load(settings: "{ post = {} }");
+        c = Load(settings: "{ post = {}, portraitStyle = 'clearhd' }");
+        // LiveGrid.lua's side, stubbed.
+        c.Lua("""
+            ns.portraitStyle = function() return 'clearhd' end
+            ns.portraitZoom = function() return 0.8 end
+            ns.PORTRAIT_ZOOM_MIN = 0.5
+            ns.setPortraitZoom = function() end
+            ns.portraitPose = function() return 0 end
+            ns.setPortraitPose = function() end
+            ns.posePortrait = function() end
+            ns.PORTRAIT_ANIMS = { { 0, 'Stand' }, { 67, 'Wave' } }
+            ns.portraitAnim = function() return 0 end
+            ns.setPortraitAnim = function() end
+            ns.setPortraitCrop = function() end
+            ns.setPortraitView = function() end
+            ns.portraitTilt = function() return 50 end
+            ns.setPortraitTilt = function() end
+            ns.tiltPortrait = function() end
+            ns.portraitMove = function() return 0, 0 end
+            ns.setPortraitMove = function() end
+            ns.movePortrait = function() end
+            ns.framePortrait = function() end
+            ns.portraitSheathed = function() return true end
+            ns.setPortraitSheathed = function() end
+            ns.portraitTurn = function() return 50 end
+            ns.setPortraitTurn = function() end
+            ns.turnPortrait = function() end
+            ns.PORTRAIT_EVERY = { { 0, 'Every login' }, { -1, 'Never' } }
+            ns.portraitEvery = function() return 0 end
+            ns.setPortraitEvery = function() end
+            ns.portraitEveryShared = function() return false end
+            ns.portraitHomeStandard = function() return false end
+            ns.setPortraitHomeStandard = function() end
+            ns.HOME_SAME = -1
+            ns.homeAnimChoice = function() return -1 end
+            ns.setHomeAnimChoice = function() end
+            """);
         c.Call("openWindow", "settings");
-        foreach (var label in new[] { "Instant posting", "Show a small label next to the pattern", "Pattern corner", "Character Tracker app" })
+        foreach (var label in new[] { "Instant posting", "Character Tracker app" })
             Assert.True(Bool(c, $"shownText('{label}') ~= nil"), label);
+        Assert.True(Bool(c, "find('Picture') ~= nil and onScreen(find('Picture'))")); // the view's switch button
+        c.Lua("ns.showSettingsView('advanced')");
+        foreach (var label in new[] { "Show a small label next to the pattern", "Pattern corner" })
+            Assert.True(Bool(c, $"shownText('{label}') ~= nil"), label);
+        c.Lua("ns.showSettingsView('picture')");
+        foreach (var label in new[] { "Style", "How close", "Animation", "Pose", "Turn", "New picture" })
+            Assert.True(Bool(c, $"shownText('{label}') ~= nil"), label);
+        // The Animation list uses the addon's arrow texture, never a text arrow.
+        Assert.True(Bool(c, "find('Stand') ~= nil"));
+        Assert.True(Bool(c, "(function() for _, f in ipairs(frames) do if type(f.text) == 'string' and (f.text:find(' v$') or f.text:find('%^$')) then return false end end return true end)()"));
+        foreach (var button in new[] { "Default", "Take a new picture now" })
+            Assert.True(Bool(c, $"find('{button}') ~= nil and onScreen(find('{button}'))"), button);
+        Assert.True(Bool(c, "shownText('Keep all history') == nil"));
+        // Round: no framing, just a new picture.
+        c.Lua("ns.portraitStyle = function() return 'round' end");
+        c.Lua("ns.showSettingsView('picture')");
+        Assert.True(Bool(c, "shownText('How close') == nil and shownText('New picture') == nil"));
+        Assert.True(Bool(c, "(function() for _, f in ipairs(frames) do if f.text == 'Take a new picture now' and onScreen(f) then return true end end return false end)()"));
     }
 
     // The Settings tab links to the app's page and the tip page, with the app and without it.
@@ -1358,7 +1417,7 @@ public class AddonWindowTests
         c.Lua("local b = findFriendsButton(); b.scripts.OnClick(b); calls = {}");
         c.Lua("clickFriend('Fayla', 'Unblock')");
         Assert.Equal("unblock Fay#6", Calls(c));
-        Assert.Equal("Ask,Share", c.Lua("return friendButtons('Fayla')").String);
+        Assert.Equal("Ask to swap,Share mine", c.Lua("return friendButtons('Fayla')").String);
     }
 
     // A click on a character unfolds its info under the row and its gear beside the window; the
@@ -1784,10 +1843,10 @@ public class AddonWindowTests
         Assert.Equal("Checking... (1 left)", c.Lua("return findFriendsButton().text").String);
         Assert.Equal("", c.Lua("return friendButtons('Annie')").String);
         Assert.True(Bool(c, "shownText('Ann#1  ·  Level 60  ·  Orgrimmar  ·  Checking...') ~= nil"));
-        Assert.Equal("Ask,Share", c.Lua("return friendButtons('Bobo')").String);
+        Assert.Equal("Ask to swap,Share mine", c.Lua("return friendButtons('Bobo')").String);
         Assert.True(Bool(c, "shownText('Bobby (Bob#2)  ·  Level 12') ~= nil")); // the label (nickname and BattleTag), then the level
-        Assert.Equal("Sharing,Ask for more", c.Lua("return friendButtons('Cidro')").String); // they share with you already
-        Assert.True(Bool(c, "shownText('You share, shares with you') ~= nil"));
+        Assert.Equal("Settings,Ask for more", c.Lua("return friendButtons('Cidro')").String); // they share with you already
+        Assert.True(Bool(c, "shownText('Sharing both ways') ~= nil"));
         Assert.Equal("Invite", c.Lua("return friendButtons('Danno')").String);
         Assert.Equal("Invited", c.Lua("return friendButtons('Evie')").String);
         Assert.Equal("Unblock", c.Lua("return friendButtons('Fayla')").String);
@@ -1822,12 +1881,12 @@ public class AddonWindowTests
         var c = FriendsTab();
         c.Lua(AskStubs.Replace("call(", "table.insert(calls, "));
         c.Lua("online[3].sharesWithYou = false; shared = {}; local b = findFriendsButton(); b.scripts.OnClick(b); calls = {}");
-        Assert.Equal("Sharing,Ask again", c.Lua("return friendButtons('Cidro')").String);
-        c.Lua("clickFriend('Bobo', 'Ask')");
+        Assert.Equal("Settings,Ask again", c.Lua("return friendButtons('Cidro')").String);
+        c.Lua("clickFriend('Bobo', 'Ask to swap')");
         Assert.True(Bool(c, "onScreen(askBox())"));
         c.Lua("pressAsk()");
         Assert.False(Bool(c, "onScreen(askBox())"));
-        c.Lua("clickFriend('Bobo', 'Share')");
+        c.Lua("clickFriend('Bobo', 'Share mine')");
         c.Lua("clickFriend('Cidro', 'Ask again')");
         c.Lua("pressAsk()");
         c.Lua("clickFriend('Danno', 'Invite')");
@@ -1837,42 +1896,42 @@ public class AddonWindowTests
     }
 
     // The ask box starts as a swap of what friends get from you; unticking changes either side, and
-    // Send them mine too off sends nothing along.
+    // Send mine along off sends nothing along.
     [Fact]
     public void The_ask_box_sends_what_you_share_and_what_you_ask_for()
     {
         var c = FriendsTab();
         c.Lua(AskStubs.Replace("call(", "table.insert(calls, "));
         c.Lua("local b = findFriendsButton(); b.scripts.OnClick(b)");
-        c.Lua("clickFriend('Bobo', 'Ask')");
-        Assert.True(Bool(c, "shownText('Ask Bob#2 to share their characters with you.') ~= nil"));
-        Assert.True(Bool(c, "shownText('You share') ~= nil and shownText('You ask for') ~= nil"));
+        c.Lua("clickFriend('Bobo', 'Ask to swap')");
+        Assert.True(Bool(c, "shownText(\"Ask Bob#2 to share their characters with you. They get a popup, and once they allow it you see each other's characters on the Friends tab.\") ~= nil"));
+        Assert.True(Bool(c, "shownText(\"They'll see\") ~= nil and shownText('You ask for') ~= nil"));
         c.Lua("pressAsk()");
         Assert.Equal("gear,talents,location,professions,reputations,highlights,leveling", c.Lua("return askedWith.give").String);
         Assert.Equal("gear,talents,location,professions,reputations,highlights,leveling", c.Lua("return askedWith.wants").String);
         Assert.True(Bool(c, "shownText('Asked Bob#2.') ~= nil"));
 
-        c.Lua("clickFriend('Bobo', 'Ask')");
+        c.Lua("clickFriend('Bobo', 'Ask to swap')");
         c.Lua("local b = askBox(); b.give.gear = false; b.ask.map = true");
         c.Lua("pressAsk()");
         Assert.Equal("talents,location,professions,reputations,highlights,leveling", c.Lua("return askedWith.give").String);
         Assert.EndsWith(",map", c.Lua("return askedWith.wants").String);
 
-        c.Lua("clickFriend('Bobo', 'Ask')");
-        c.Lua("click('Send them mine too')");
+        c.Lua("clickFriend('Bobo', 'Ask to swap')");
+        c.Lua("click('Send mine along (a swap)')");
         c.Lua("pressAsk()");
         Assert.Equal("nothing", c.Lua("return askedWith.give").String);
     }
 
-    // Map for the other faction is a row too: shared with them, asked of them, or both.
+    // Map: other faction too is a row too: shared with them, asked of them, or both.
     [Fact]
     public void The_ask_box_has_map_for_the_other_faction()
     {
         var c = FriendsTab();
         c.Lua(AskStubs.Replace("call(", "table.insert(calls, "));
         c.Lua("local b = findFriendsButton(); b.scripts.OnClick(b)");
-        c.Lua("clickFriend('Bobo', 'Ask')");
-        Assert.True(Bool(c, "shownText('Map for the other faction') ~= nil"));
+        c.Lua("clickFriend('Bobo', 'Ask to swap')");
+        Assert.True(Bool(c, "shownText('Map: other faction too') ~= nil"));
         c.Lua("local b = askBox(); b.ask.map = true; b.ask.otherFaction = true; b.give.otherFaction = true");
         c.Lua("pressAsk()");
         Assert.EndsWith(",map,otherFaction", c.Lua("return askedWith.wants").String);
@@ -1887,7 +1946,7 @@ public class AddonWindowTests
         Assert.True(Bool(c, $"shownText('{line}') ~= nil"));
         c.Lua($"clickIn('{line}', 'Allow')");
         c.Lua($"clickIn('{line}', 'Not now')");
-        c.Lua($"clickIn('{line}', 'Never')");
+        c.Lua($"clickIn('{line}', 'Block')");
         Assert.Equal("Zeb#2222 allow;Zeb#2222 notnow;Zeb#2222 never", Calls(c));
 
         c.Lua("requests = {}");
@@ -2190,32 +2249,37 @@ public class AddonWindowTests
         var c = FriendsTab();
         c.Lua(SharingStubs);
         c.Lua("local b = findFriendsButton(); b.scripts.OnClick(b)");
-        c.Lua("clickFriend('Cidro', 'Sharing')");
+        c.Lua("clickFriend('Cidro', 'Settings')");
         Assert.True(Bool(c, "onScreen(sharingPanel())"));
         Assert.True(Bool(c, "shownText('Cid#3') ~= nil"));
-        Assert.Equal("Gear: like all friends (on);Talents: like all friends (on);Location: like all friends (on);Professions: like all friends (on);Reputations: like all friends (on);Highlights: like all friends (on);Level times: like all friends (on);Gold: like all friends (off);Map position: like all friends (off);Map for the other faction: like all friends (off)",
+        Assert.Equal("Gear: like all friends (on);Talents: like all friends (on);Location: like all friends (on);Professions: like all friends (on);Reputations: like all friends (on);Highlights: like all friends (on);Level times: like all friends (on);Gold: like all friends (off);Map position: like all friends (off);Map: other faction too: like all friends (off)",
             c.Lua("return sharingButtons()").String);
-        Assert.True(Bool(c, "shownText('They get gear, talents, location, professions, reputations, highlights, level times.') ~= nil"));
+        Assert.True(Bool(c, "shownText('They see your shared characters: name, level, class, spec and item level, plus gear, talents, location, professions, reputations, highlights, level times.') ~= nil"));
 
         // Like all friends, on, off, like all friends again.
         c.Lua("clickSharing('Gold:')");
         Assert.True(Bool(c, "ns.shareSettings().contacts['Cid#3'].gold == true"));
         Assert.StartsWith("Gear: like all friends (on);Talents", c.Lua("return sharingButtons()").String);
-        Assert.Contains(";Gold: on;Map position", c.Lua("return sharingButtons()").String);
-        c.Lua("clickSharing('Gear:')"); c.Lua("clickSharing('Gear: on')");
+        Assert.Contains(";Gold: on, just for them;Map position", c.Lua("return sharingButtons()").String);
+        Assert.True(Bool(c, "onScreen(find('Reset to all friends'))"));
+        c.Lua("click('Reset to all friends')");
+        Assert.True(Bool(c, "ns.shareSettings().contacts['Cid#3'].gold == nil"));
+        Assert.True(Bool(c, "not onScreen(find('Reset to all friends'))"));
+        c.Lua("clickSharing('Gold:')");
+        c.Lua("clickSharing('Gear:')"); c.Lua("clickSharing('Gear: on, just')");
         Assert.True(Bool(c, "ns.shareSettings().contacts['Cid#3'].gear == false"));
-        Assert.True(Bool(c, "shownText('They get talents, location, professions, reputations, highlights, level times, gold.') ~= nil"));
-        c.Lua("clickSharing('Gear: off')");
+        Assert.True(Bool(c, "shownText('They see your shared characters: name, level, class, spec and item level, plus talents, location, professions, reputations, highlights, level times, gold.') ~= nil"));
+        c.Lua("clickSharing('Gear: off, just')");
         Assert.True(Bool(c, "ns.shareSettings().contacts['Cid#3'].gear == nil"));
 
-        c.Lua("click('Share your characters')");
+        c.Lua("click('Share with them')");
         Assert.False(Bool(c, "ns.shareSettings().contacts['Cid#3'].share"));
-        Assert.True(Bool(c, "shownText(\"They get nothing while you don't share with them.\") ~= nil"));
-        c.Lua("click('Keep what they share with you')");
+        Assert.True(Bool(c, "shownText(\"They see nothing. Tick Share with them to start.\") ~= nil"));
+        c.Lua("click('Show what they share')");
         Assert.False(Bool(c, "ns.shareSettings().contacts['Cid#3'].receive"));
 
         // The same button again closes it; a character's details take its place.
-        c.Lua("clickFriend('Cidro', 'Sharing')");
+        c.Lua("clickFriend('Cidro', 'Settings')");
         Assert.False(Bool(c, "onScreen(sharingPanel())"));
     }
 
@@ -2227,7 +2291,7 @@ public class AddonWindowTests
         var c = FriendsTab();
         c.Lua(SharingStubs);
         c.Lua("local b = findFriendsButton(); b.scripts.OnClick(b)");
-        c.Lua("clickFriend('Cidro', 'Sharing')");
+        c.Lua("clickFriend('Cidro', 'Settings')");
         Assert.True(Bool(c, "onScreen(sharingPanel())"));
         Assert.Equal(0, c.Lua("""
             local n = 0
@@ -2286,15 +2350,15 @@ public class AddonWindowTests
         var c = FriendsTab();
         c.Lua(SharingStubs);
         c.Lua("local b = findFriendsButton(); b.scripts.OnClick(b)");
-        c.Lua("clickFriend('Cidro', 'Sharing')");
+        c.Lua("clickFriend('Cidro', 'Settings')");
         Assert.True(Bool(c, "shownText('Nothing from them yet.') ~= nil"));
         c.Lua("""
             WoWCharacterTrackerDB.friends = { ['Cid#3'] = { chars = { ['Player-1-0000000C'] = { guid = 'Player-1-0000000C', char = 'Cidro', gear = '1~19019', money = 50 } } } }
             ns.friendsChanged()
-            clickFriend('Cidro', 'Sharing'); clickFriend('Cidro', 'Sharing') -- closed, opened again
+            clickFriend('Cidro', 'Settings'); clickFriend('Cidro', 'Settings') -- closed, opened again
             """);
         Assert.True(Bool(c, "shownText('They share with you: gear, gold.') ~= nil"));
-        c.Lua("WoWCharacterTrackerDB.share.contacts['Cid#3'].receive = false; clickFriend('Cidro', 'Sharing'); clickFriend('Cidro', 'Sharing')");
+        c.Lua("WoWCharacterTrackerDB.share.contacts['Cid#3'].receive = false; clickFriend('Cidro', 'Settings'); clickFriend('Cidro', 'Settings')");
         Assert.True(Bool(c, "shownText(\"You don't keep what they share, so it doesn't show here.\") ~= nil"));
     }
 
@@ -2307,7 +2371,7 @@ public class AddonWindowTests
             ns.offerFriendRequest({ tag = 'Zeb#2222', account = 9, wants = { 'map' }, more = true })
             """);
         Assert.True(Bool(c, "shownText('Zeb#2222 asks to also see your map position.') ~= nil"));
-        Assert.False(Bool(c, "(function() for _, f in ipairs(frames) do if f.text == 'Never' and onScreen(f) then return true end end return false end)()"));
+        Assert.False(Bool(c, "(function() for _, f in ipairs(frames) do if f.text == 'Block' and onScreen(f) then return true end end return false end)()"));
     }
 
     // A request from Zeb#2222 through the real Friends.lua, shown in the window's request box.
@@ -2335,14 +2399,14 @@ public class AddonWindowTests
         Assert.True(Bool(c, "onScreen(requestBox())"));
         Assert.Equal(0, Num(c, "#shown")); // not the Blizzard popup
         Assert.True(Bool(c, "shownText('Zeb#2222 wants to see your characters.') ~= nil"));
-        Assert.True(Bool(c, "shownText('Allow gives them 1 of your characters: name, level, class and item level, plus gear, talents, location, professions, reputations, highlights, level times.') ~= nil"));
+        Assert.True(Bool(c, "shownText('Allow gives them 1 of your characters: name, level, class, spec and item level, plus gear, talents, location, professions, reputations, highlights, level times.') ~= nil"));
         Assert.True(Bool(c, "shownText('Talents') == nil")); // folded
 
-        c.Lua("press('Choose what they get')");
+        c.Lua("press(\"Change what they'll see\")");
         c.Lua("press('Basics only')");
-        Assert.True(Bool(c, "shownText('Allow gives them 1 of your characters: name, level, class and item level.') ~= nil"));
+        Assert.True(Bool(c, "shownText('Allow gives them 1 of your characters: name, level, class, spec and item level.') ~= nil"));
         c.Lua("click('Talents')");
-        Assert.True(Bool(c, "shownText('Allow gives them 1 of your characters: name, level, class and item level, plus talents.') ~= nil"));
+        Assert.True(Bool(c, "shownText('Allow gives them 1 of your characters: name, level, class, spec and item level, plus talents.') ~= nil"));
 
         c.Lua("press('Allow')");
         Assert.False(Bool(c, "onScreen(requestBox())"));
@@ -2357,10 +2421,10 @@ public class AddonWindowTests
     public void Like_all_friends_goes_back_to_the_general_choice_and_esc_is_not_now()
     {
         var c = RequestBox();
-        c.Lua("press('Choose what they get'); press('Everything')");
+        c.Lua("press(\"Change what they'll see\"); press('Everything')");
         Assert.True(Bool(c, "find('Gold').checked"));
-        Assert.True(Bool(c, "find('Map for the other faction').checked"));
-        c.Lua("press('Like all friends')");
+        Assert.True(Bool(c, "find('Map: other faction too').checked"));
+        c.Lua("press('Same as all friends')");
         Assert.False(Bool(c, "find('Gold').checked"));
 
         c.Lua("requestBox():Hide(); requestBox().scripts.OnHide(requestBox())"); // Esc
@@ -2380,7 +2444,7 @@ public class AddonWindowTests
         var c = GearTab();
         c.Lua(SharingStubs);
         c.Call("friendsChanged");
-        c.Lua("clickFriend('Cidro', 'Sharing')");
+        c.Lua("clickFriend('Cidro', 'Settings')");
         Assert.True(Bool(c, "onScreen(sharingPanel())"));
         c.Lua("clickChar('Cidra')");
         Assert.True(Bool(c, "onScreen(sharingPanel())")); // unfolding a character leaves it
@@ -2417,7 +2481,7 @@ public class AddonWindowTests
         var c = FriendsTab();
         c.Lua("online, shared, requests = {}, {}, {}");
         c.Lua("local b = findFriendsButton(); b.scripts.OnClick(b)");
-        Assert.True(Bool(c, "shownText('No friends here yet. Battle.net friends online in this game show up here, and so does everyone you share with.') ~= nil"));
+        Assert.True(Bool(c, "shownText(\"No friends here yet. To start: click Find online friends, then Ask to swap on a friend who has the addon. They get a popup, and once they allow it you see each other's characters here.\") ~= nil"));
     }
 
     // The Friends tab's What you share opens the Sharing tab, where what all friends get is.
@@ -2425,10 +2489,10 @@ public class AddonWindowTests
     public void What_you_share_on_the_friends_tab_opens_the_sharing_tab()
     {
         var c = FriendsTab();
-        Assert.True(Bool(c, "shownText('What you share with friends') == nil"));
-        c.Lua("local b = find('What you share'); b.scripts.OnClick(b)");
+        Assert.True(Bool(c, "shownText('Who can see you') == nil"));
+        c.Lua("local b = find('Friend sharing'); b.scripts.OnClick(b)");
         Assert.Equal("sharing", c.Lua("return WoWCharacterTrackerDB.window.tab").String);
-        Assert.True(Bool(c, "shownText('What you share with friends') ~= nil"));
+        Assert.True(Bool(c, "shownText('Who can see you') ~= nil"));
     }
 
     // Without Friends.lua's new functions (an older Friends.lua), the tab still opens.

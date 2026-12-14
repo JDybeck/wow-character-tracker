@@ -75,7 +75,8 @@ static class Flavors
         LevelSplit = 30, LevelEveryBefore = 5, LevelEveryAfter = 1,
         PostRare = true, PostEpic = true, PostMounts = true, PostBosses = true, PostDeaths = true,
         ProfessionSteps = [.. FlavorSettings.ClassicProfessionSteps],
-        AskKinds = [.. FlavorSettings.AllAskKinds],
+        // Gear only: every boss before a dungeon's last one asked, 3 to 5 boxes a dungeon (HasQuietAsk).
+        AskKinds = ["rare", "epic"],
         Screenshot = new() { ["level"] = true, ["mount"] = true, ["boss"] = true, ["death"] = true },
         PostScreenshot = new() { ["level"] = true, ["mount"] = true, ["boss"] = true, ["death"] = true },
     })

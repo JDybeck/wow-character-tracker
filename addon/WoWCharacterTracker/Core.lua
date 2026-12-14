@@ -33,6 +33,7 @@ local EVENTS = {
   "PLAYER_REGEN_DISABLED",                                               -- the window's "Close in combat"
   "PLAYER_LEVEL_UP", "TIME_PLAYED_MSG",                                  -- level times
   "ENCOUNTER_END", "CHAT_MSG_LOOT", "PLAYER_DEAD",                       -- bosses, loot, deaths
+  "PLAYER_ALIVE", "PLAYER_UNGHOST",                                      -- alive again: the picture that waited (LiveGrid.lua)
   "MERCHANT_SHOW", "MERCHANT_CLOSED", "NEW_MOUNT_ADDED",                 -- mounts (bought or learned)
   "LEARNED_SPELL_IN_TAB", "LEARNED_SPELL_IN_SKILL_LINE",                -- class mounts (each client has one of these)
   "CHAT_MSG_SYSTEM", "DUEL_REQUESTED", "CHALLENGE_MODE_COMPLETED", "PVP_RATED_STATS_UPDATE", -- duels, Mak'gora, ratings

@@ -70,9 +70,9 @@ sealed class HomeViewModel(Flavor flavor, GameLookup lookup) : Observable
         Upcoming.Clear();
         var names = rows.GroupBy(r => r.Guid).ToDictionary(g => g.Key, g => g.First().FullName);
         var now = DateTimeOffset.Now;
-        foreach (var u in UpcomingEvents.Build(calendar ?? [], names, now)) Upcoming.Add(u);
+        foreach (var u in UpcomingEvents.Build(calendar ?? [], names, now, zone: TimeZoneInfo.Local)) Upcoming.Add(u);
         Holidays.Clear();
-        foreach (var holiday in UpcomingEvents.Holidays(calendar ?? [], names, now)) Holidays.Add(holiday);
+        foreach (var holiday in UpcomingEvents.Holidays(calendar ?? [], names, now, TimeZoneInfo.Local)) Holidays.Add(holiday);
         Raise(nameof(HasUpcoming));
         Raise(nameof(HasHolidays));
         Raise(nameof(NextEvent));

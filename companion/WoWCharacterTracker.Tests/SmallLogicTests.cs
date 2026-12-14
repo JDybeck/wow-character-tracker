@@ -264,6 +264,28 @@ public class RatingTests
         Assert.Equal(30, s.AskSeconds);
     }
 
+    // The picture style: No background ("clearhd") until another is picked (only where the app uses
+    // an in-game portrait; a config from before with no pick gets it too), a pick made in game is
+    // taken, and the game's "ask" (from an older addon, copied along with another change made in
+    // game) never undoes a pick.
+    [Fact]
+    public void The_portrait_style_is_no_background_until_picked_and_synced_both_ways()
+    {
+        var s = new FlavorSettings();
+        Assert.Contains("portraitStyle = \"clearhd\",", AddonInstaller.SettingsLua(s, flavor: Flavors.Forever));
+        Assert.Equal("clearhd", System.Text.Json.JsonSerializer.Deserialize<FlavorSettings>("{\"PortraitStyle\":null}")!.PortraitStyle);
+        Assert.Equal("round", System.Text.Json.JsonSerializer.Deserialize<FlavorSettings>("{\"PortraitStyle\":\"round\"}")!.PortraitStyle);
+        Assert.DoesNotContain("portraitStyle", AddonInstaller.SettingsLua(s, flavor: Flavors.Retail));
+
+        Assert.True(s.TakeInGame(GameChange(100) with { PortraitStyle = "clear" }));
+        Assert.Equal("clear", s.PortraitStyle);
+        Assert.Contains("portraitStyle = \"clear\",", AddonInstaller.SettingsLua(s, flavor: Flavors.Forever));
+        Assert.True(s.TakeInGame(GameChange(200) with { PortraitStyle = "ask" }));
+        Assert.Equal("clear", s.PortraitStyle);
+        Assert.True(s.TakeInGame(GameChange(300) with { PortraitStyle = "none" }));
+        Assert.Equal("none", s.PortraitStyle);
+    }
+
     // How long the in-game post box stays: 10 seconds unless changed, written to Settings.lua for the addon.
     [Fact]
     public void The_post_box_time_is_10_seconds_and_reaches_the_addon()
@@ -439,8 +461,18 @@ public class RatingTests
     [Fact]
     public void Asking_defaults_differ_per_game()
     {
-        Assert.Equal(FlavorSettings.AllAskKinds, Flavors.Forever.Defaults().AskKinds);
+        Assert.Equal(["rare", "epic"], Flavors.Forever.Defaults().AskKinds); // bosses asked 3 to 5 times a dungeon
         Assert.Empty(Flavors.Retail.Defaults().AskKinds!);
+    }
+
+    // Forever configs from before stop asking about bosses once; a boss box ticked after that stays.
+    [Fact]
+    public void Old_configs_stop_asking_about_bosses_once()
+    {
+        var s = new FlavorSettings { AskKinds = ["boss", "rare", "level"] };
+        s.StopAskingAboutBosses();
+        Assert.Equal(["rare", "level"], s.AskKinds);
+        Assert.True(s.HasQuietAsk);
     }
 
     [Fact]

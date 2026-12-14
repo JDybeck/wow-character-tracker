@@ -40,16 +40,39 @@ public sealed class ConfigStoreTests : IDisposable
 
     // --- the file itself ---
 
+    // A config made fresh already has today's defaults: what the player picks in the first session
+    // survives the next start (the one-time moves are for configs from before only).
+    [Fact]
+    public void A_fresh_configs_first_choices_survive_the_next_start()
+    {
+        var store = new ConfigStore(dir.FullName);
+        var config = store.Load();
+        var forever = config.For(Flavors.Forever);
+        forever.AskKinds = [.. forever.AskKinds!, "boss"];
+        forever.Screenshot = new(forever.Screenshot) { ["died"] = false, [EventKinds.PvpDied] = true };
+        store.Save(config);
+        store.Flush();
+
+        var next = new ConfigStore(dir.FullName);
+        var again = next.Load().For(Flavors.Forever);
+        next.Flush();
+        Assert.Contains("boss", again.AskKinds!);
+        Assert.True(again.Screenshot[EventKinds.PvpDied]);
+        Assert.False(again.Screenshot["died"]);
+    }
+
     [Fact]
     public void Todays_config_loads_unchanged()
     {
-        // 0.46.1's file gets the PvP death screenshot box once (HasPvpDiedShot); after that it's today's.
+        // 0.46.1's file gets the PvP death screenshot box once (HasPvpDiedShot) and stops asking about
+        // Forever's bosses once (HasQuietAsk); after that it's today's.
         File.WriteAllText(ConfigFile, Fixture);
         var first = new ConfigStore(dir.FullName);
         first.Load();
         first.Flush();
         var today = File.ReadAllText(ConfigFile);
         Assert.Contains("\"HasPvpDiedShot\": true", today);
+        Assert.Contains("\"HasQuietAsk\": true", today);
 
         var store = new ConfigStore(dir.FullName);
         var config = store.Load();
@@ -61,6 +84,7 @@ public sealed class ConfigStoreTests : IDisposable
         Assert.Equal(["a1"], config.For(Flavors.Retail).ActiveWebhookIds!);
         Assert.Equal(["Hardcore"], config.Webhooks[1].ForeverRulesets!);
         Assert.Equal(["death", "died"], config.Webhooks[0].Moments!);
+        Assert.Equal(["rare", "epic"], config.For(Flavors.Forever).AskKinds!); // was boss, rare, epic
         Assert.Equal("Character A's note: <b> \u00fcn\u00efc\u00f6d\u00e9 \u2713", config.NoteOf("Player-1-0000000A"));
     }
 

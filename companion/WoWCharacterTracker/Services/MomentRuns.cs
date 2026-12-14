@@ -1,8 +1,8 @@
 namespace WoWCharacterTracker.Services;
 
 // Friends' moments come in bursts: a battleground ten times in an evening. A run is one character
-// doing the same thing again with nothing else of theirs in between (other characters' moments may
-// come between), and the feed shows it once: "won 3, lost 2 in Darkspear Islands", at its latest
+// doing the same thing again with nothing else in between, theirs or anyone's (the feed's rows right
+// after one another), and the feed shows it once: "won 3, lost 2 in Darkspear Islands", at its latest
 // time. Battlegrounds, duels and Mak'gora count wins and losses together; anything else groups when
 // it says the same thing ("looted Felvine Seed 3 times"). Level-ups one after another (4, 5, 6) are
 // one row too: "reached levels 4 to 6". A max-level ding and deaths always stand on their own.
@@ -13,19 +13,19 @@ static class MomentRuns
     public static List<List<Entry>> Of(IEnumerable<Entry> newestFirst, bool levelsOnly = false)
     {
         var runs = new List<List<Entry>>();
-        var open = new Dictionary<string, (string? Key, List<Entry> Run)>();
+        (string? Key, List<Entry> Run)? last = null;
         foreach (var e in newestFirst)
         {
             var key = levelsOnly && e.Kind != "level" ? null : Key(e);
-            if (key is not null && open.TryGetValue(e.Guid, out var last) && last.Key == key
-                && (e.Kind != "level" || last.Run[^1].Level == e.Level + 1))
+            if (key is not null && last is { } open && open.Key == key && open.Run[0].Guid == e.Guid
+                && (e.Kind != "level" || open.Run[^1].Level == e.Level + 1))
             {
-                last.Run.Add(e);
+                open.Run.Add(e);
                 continue;
             }
             var run = new List<Entry> { e };
             runs.Add(run);
-            open[e.Guid] = (key, run);
+            last = (key, run);
         }
         return runs;
     }

@@ -56,6 +56,13 @@ record Entry
     public bool Fled { get; init; }              // duel: the loser ran away (the opponent, or this character when Lost)
     public bool Lost { get; init; }              // duel / makgora: this character lost
     public bool Pvp { get; init; }               // died: another player got the killing blow (or it was in a battleground or arena)
+    // snapshot / portrait from the live grid: the picture its shot carries (the addon's portraitStyle:
+    // "round", "clear", "clearhd", or "none"/"ask" for no picture); "" from an older addon, which always had one.
+    public string Picture { get; init; } = "";
+    public bool CarriesPicture => Picture is "" or "round" or "clear" or "clearhd";
+    // Whole body (the addon's Settings > Picture): the light box the picture is cut from, "x,y,s" in
+    // thousandths of the drawn square. Empty for a close-up.
+    public string Crop { get; init; } = "";
     public string OpponentInfo { get; init; } = ""; // duel / makgora: "level~CLASSFILE~Class~Race" (from 0.16.0)
 
     // "level 21 Human Warrior", or "" when the addon couldn't see the opponent.
@@ -110,6 +117,7 @@ record Entry
     public string Bosses { get; init; } = "";    // "Name^Name"
     public string Drops { get; init; } = "";     // "who~itemId~quality~name^...", who "" = this character
     public bool Cleared { get; init; }
+    public bool Raid { get; init; }              // run: a raid's summary (posted under Boss kills), not a dungeon run
     public IReadOnlyList<string> BossList => Bosses.Length == 0 ? [] : Bosses.Split('^');
     public IReadOnlyList<RunDrop> DropList => Drops.Length == 0 ? [] : [.. Drops.Split('^')
         .Select(d => d.Split('~'))
@@ -185,6 +193,8 @@ record Entry
             Fled = s("fled") is "true" or "1",
             Lost = s("lost") is "true" or "1",
             Pvp = s("pvp") is "true" or "1",
+            Picture = s("picture"),
+            Crop = s("crop"),
             OpponentInfo = s("opponentInfo"),
             Rating = (int)n("rating"),
             Step = (int)n("step"),
@@ -212,6 +222,7 @@ record Entry
             Bosses = s("bosses"),
             Drops = s("drops"),
             Cleared = s("cleared") is "true" or "1",
+            Raid = s("raid") is "true" or "1",
         };
     }
 

@@ -21,6 +21,7 @@ local FEED_MAX = 50   -- kept per list, the mouse wheel scrolls through them
 local FRIENDS_SHOWN = 6
 local FRIEND_ROW = 38
 local PORTRAIT = 68
+local PORTRAIT_WHOLE = 88 -- a see-through picture (ns.portraitWhole): bigger, no ring
 local CIRCLE = "Interface\\CharacterFrame\\TempPortraitAlphaMask"
 local GOLD = { 1, 0.82, 0, 1 }
 local TODAY_MAX = 12 -- room for every stat Today.lua has
@@ -257,7 +258,7 @@ local function fillColumn(col, list)
 end
 
 -- Friends' moments come in bursts (a battleground won ten times in an evening): a character's run of
--- the same line, with nothing else of theirs in between, is one item at its newest, with how many it
+-- the same line, with nothing else in between (theirs or anyone's), is one item at its newest, with how many it
 -- stands for (the app's MomentRuns). Level-ups one after another (6, 5, 4) are one item too, its
 -- levels in item.levels; a max-level ding and deaths are each their own. list: newest first.
 -- levelsOnly: only level-ups group (your own moments).
@@ -267,11 +268,11 @@ local function runKey(e, levelsOnly)
   return ns.momentLine(e)
 end
 local function runs(list, levelsOnly)
-  local out, open = {}, {}
+  local out, last = {}, nil
   for _, item in ipairs(list) do
     local e = item.e
     local key = runKey(e, levelsOnly)
-    local last = open[e.guid or ""]
+    if last and last.guid ~= (e.guid or "") then last = nil end
     local levels = last and last.item.levels or (last and { last.item.e })
     if key and last and last.key == key and (key ~= "level" or levels[#levels].level == e.level + 1) then
       last.item.count = last.item.count + 1
@@ -282,7 +283,7 @@ local function runs(list, levelsOnly)
     else
       item.count = 1
       out[#out + 1] = item
-      open[e.guid or ""] = { key = key, item = item }
+      last = { key = key, item = item, guid = e.guid or "" }
     end
   end
   return out
@@ -679,6 +680,8 @@ function ns.buildHomeTab(p)
   ring:SetTexture(CIRCLE)
   ring:SetSize(PORTRAIT + 6, PORTRAIT + 6)
   ring:SetPoint("TOPLEFT", card, "TOPLEFT", PAD, -30)
+  local heroSize = PORTRAIT -- PORTRAIT_WHOLE for a see-through picture (drawHeader)
+  local liveModel -- your character's live 3D model, until the app's see-through picture loads (drawHeader)
   local portrait = ui.portrait(card, PORTRAIT)
   portrait:SetPoint("CENTER", ring, "CENTER")
   local classColor = { 1, 1, 1, 1 } -- the level badge's edge, the class's color
@@ -692,7 +695,7 @@ function ns.buildHomeTab(p)
   levelText:SetPoint("CENTER", 0, 0)
 
   local name = bigText(card, "GameFontNormalHuge")
-  name:SetPoint("TOPLEFT", ring, "TOPRIGHT", 12, -8)
+  name:SetPoint("TOPLEFT", ring, "TOPRIGHT", 12, -8) -- drawHeader moves it for a see-through picture
   name:SetWordWrap(false)
   local sub = bigText(card, "GameFontHighlight")
   sub:SetPoint("TOPLEFT", name, "BOTTOMLEFT", 0, -4)
@@ -847,7 +850,7 @@ function ns.buildHomeTab(p)
     friendsCard:SetWidth(left)
     momentsCard:SetWidth(w - left - GAP)
     listWidth = w - left - GAP - 2 * PAD
-    headerWidth = inner - PORTRAIT - 18
+    headerWidth = inner - heroSize - (heroSize == PORTRAIT and 18 or 20)
     for _, fs in ipairs(headerTexts) do ui.fitText(fs, headerWidth, fs == name and 14 or 10) end
     xpBar:SetWidth(inner)
     -- XP on the left, the time to max on the right: each its own half, cut short before they meet.
@@ -885,7 +888,7 @@ function ns.buildHomeTab(p)
     momentsCard:ClearAllPoints()
     momentsCard:SetPoint("TOPLEFT", p, "TOPLEFT", 16 + left + GAP, -top)
 
-    local y = 30 + PORTRAIT + 6 + 10
+    local y = 30 + heroSize + 6 + 10
     xpBar:ClearAllPoints()
     xpText:ClearAllPoints()
     estimate:ClearAllPoints()
@@ -1023,7 +1026,11 @@ function ns.buildHomeTab(p)
   -- them changes and on every full draw (refresh, slow redraw), not on every 2 s redraw.
   local headerKey
   local function drawHeader(me)
-    local key = tostring(me.guid) .. "~" .. tostring(me.classFile) .. "~" .. tostring(me.level) .. "~" .. (me.name or "")
+    -- Your current character: always the live 3D model (the author's pick), whole like a No background
+    -- picture. It's your look right now, where a picture file only changes on /reload.
+    local live = UnitGUID and me.guid == UnitGUID("player") or false
+    local whole = ns.portraitWhole(me.guid) or live
+    local key = tostring(live) .. "~" .. tostring(me.guid) .. "~" .. tostring(me.classFile) .. "~" .. tostring(me.level) .. "~" .. (me.name or "") .. "~" .. tostring(whole)
       .. "~" .. (me.race or "") .. "~" .. (me.class or "") .. "~" .. (me.zone or "") -- a new width refits in the layout
     if key == headerKey then return end
     headerKey = key
@@ -1033,6 +1040,57 @@ function ns.buildHomeTab(p)
     classColor[1], classColor[2], classColor[3] = r, g, b
     ui.box(levelBadge, C.bar, classColor)
     ui.setPortrait(portrait, { guid = me.guid, classFile = me.classFile })
+    if live and not liveModel then
+      local model = ns.characterModel(portrait)
+      if model then
+        model:SetAllPoints()
+        -- Loaded only while it's on screen: closing the window unloads it, opening loads you again.
+        model:SetScript("OnHide", function(self) pcall(self.ClearModel, self) end)
+        -- Framed again once loaded: set before, the camera can miss it.
+        pcall(model.SetScript, model, "OnModelLoaded", function(self)
+          -- The picture's camera, learnt for this size (LiveGrid.lua learnCamera) unless the
+          -- standard close-up shows.
+          self.cameraTag = "home"
+          if not ns.portraitHomeStandard() and not ns.knowsCamera(self) then pcall(ns.learnCamera, self) end
+          pcall(ns.framePortrait, self, true, true)
+          -- Again a moment later: the game puts its own camera back after reading it.
+          C_Timer.After(0.1, function() if self:IsVisible() then pcall(ns.framePortrait, self, true, true) end end)
+        end)
+        -- Loaded a frame after it shows, once the window has its layout (loaded in OnShow itself,
+        -- it could come up thrown off or empty, like the Framing preview).
+        model:SetScript("OnShow", function(self)
+          C_Timer.After(0, function()
+            if not self:IsVisible() then return end
+            pcall(function()
+              self:SetUnit("player")
+              ns.framePortrait(self, true, true) -- framed like the picture, but alive
+            end)
+          end)
+        end)
+        liveModel = model
+      else
+        live, whole = false, ns.portraitWhole(me.guid)
+      end
+    end
+    if liveModel then
+      liveModel:SetShown(live)
+      if live then
+        pcall(function()
+          liveModel:ClearModel()
+          liveModel:SetUnit("player")
+          ns.framePortrait(liveModel, true, true)
+        end)
+      end
+    end
+    portrait.icon:SetShown(not live and portrait.icon:IsShown())
+    -- A see-through picture like the app's: bigger, no ring or disc, more room before the name.
+    heroSize = whole and PORTRAIT_WHOLE or PORTRAIT
+    ring:SetSize(heroSize + 6, heroSize + 6)
+    ring:SetAlpha(whole and 0 or 1)
+    portrait:SetSize(heroSize, heroSize)
+    tint:SetHeight(30 + heroSize + 6 + (whole and 4 or 0)) -- the class glow reaches below the picture
+    name:ClearAllPoints()
+    name:SetPoint("TOPLEFT", ring, "TOPRIGHT", whole and 14 or 12, whole and -16 or -8)
     levelText:SetText(me.level or "")
     name:SetText(me.name or "")
     name:SetTextColor(r, g, b)

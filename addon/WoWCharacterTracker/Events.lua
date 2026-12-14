@@ -3,7 +3,8 @@
 local ADDON, ns = ...
 
 -- Last boss of each dungeon and raid (English names, as ENCOUNTER_END reports them). Killing one
--- of these is posted as an end boss kill. The name on the right is only a fallback for the post:
+-- of these is posted as an end boss kill. In a raid every boss is recorded (recordBoss), these
+-- being the final one. The name on the right is only a fallback for the post:
 -- the game's own instance name (GetInstanceInfo) is used when there is one.
 --
 -- KEEP THIS UP TO DATE (check on every release PR, see .github/pull_request_template.md):
@@ -374,6 +375,13 @@ getGroup = function()
 end
 ns.getGroup = getGroup
 
+-- Inside a raid instance (not a dungeon, battleground or the open world).
+local function inRaid()
+  if not IsInInstance then return false end
+  local inside, kind = IsInInstance()
+  return inside and kind == "raid" or false
+end
+
 function ns.recordBoss(name)
   local now = time()
   if ns.recentBosses[name] and now - ns.recentBosses[name] < 600 then return end
@@ -383,10 +391,13 @@ function ns.recordBoss(name)
   local instance = END_BOSSES[name]
   -- With dungeon runs summed up (Runs.lua), the kill also goes into the run's post.
   local run = ns.runBossDown and ns.runBossDown(name, instance ~= nil)
+  -- In a raid every boss is a moment (each one is a step of the clear); the ones before the last
+  -- carry midBoss, so the post says "Down in" rather than "Final boss of".
+  local raidBoss = not instance and inRaid()
   -- END_BOSSES is Classic's list; on Retail it only matched old raids soloed for transmog. Retail
-  -- records finished Mythic+ runs instead (ns.recordKeyRun). Any other boss isn't a recorded moment
-  -- (first kills and the stream's dungeon alert count end bosses), but can be posted on request.
-  if ns.IS_RETAIL or not instance then
+  -- records finished Mythic+ runs instead (ns.recordKeyRun). Any other dungeon boss isn't a recorded
+  -- moment (first kills and the stream's dungeon alert count end bosses), but can be posted on request.
+  if ns.IS_RETAIL or not (instance or raidBoss) then
     if ns.offerAsk and not run then
       ns.offerAsk({ kind = "boss", boss = name, midBoss = true, instance = GetInstanceInfo and GetInstanceInfo() or nil,
         group = group, groupSize = groupSize, at = now, guid = UnitGUID("player") }) -- guid: for the ignore list
@@ -395,8 +406,8 @@ function ns.recordBoss(name)
   end
 
   ns.record("boss", { boss = name, instance = (GetInstanceInfo and GetInstanceInfo()) or instance,
-    group = group, groupSize = groupSize, run = run, at = now }, string.format("boss:%s:%d", name, now))
-  ns.say(string.format("End boss down: %s.", name))
+    midBoss = raidBoss or nil, group = group, groupSize = groupSize, run = run, at = now }, string.format("boss:%s:%d", name, now))
+  ns.say(string.format(raidBoss and "Raid boss down: %s." or "End boss down: %s.", name))
 end
 
 -- Mythic+ runs (Retail) --------------------------------------------------------
@@ -596,7 +607,7 @@ function ns.recordLoot(text, retried, waited)
   end
   if not quality then quality = qualityFromLink(link) end
   if not followed and (not quality or quality < 3) then return end -- rare (blue) and better only
-  if not followed and ns.isRareReagent(link, quality) then return end
+  if not followed and ns.isCraftingMat(link, quality) then return end
 
   local now = time()
   ns.record("loot", { item = name, itemId = itemId, quality = quality, boe = bindType == 2 or nil, mat = isNotGear(link) or nil,

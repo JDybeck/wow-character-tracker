@@ -128,7 +128,11 @@ sealed class Tracker : IDisposable
     void OnLiveEntry(Entry e, DateTime shotAt, byte[]? portrait)
     {
         // Forever's characters get their picture from the check-in shot (Retail has real renders).
-        if (portrait is not null && flavor.HasInGamePortraits) CharacterArt.SavePortrait(e.Guid, portrait);
+        // A see-through style whose models didn't load in time (or a fight started) sends the game's
+        // round portrait instead: that one doesn't replace a see-through picture already kept, which
+        // the author prefers (full size in Discord).
+        if (portrait is not null && flavor.HasInGamePortraits && !CharacterArt.KeepSeeThrough(e.Guid, e.Picture, portrait))
+            CharacterArt.SavePortrait(e.Guid, portrait);
 
         // Every live event carries the character's current state, so the list updates right away.
         presence[e.Guid] = e;

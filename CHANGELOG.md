@@ -2,6 +2,123 @@
 
 The app shows the notes for a new version when it finds an update, and the newest three under **What's new**. Each release takes its notes from its section here. A section has an optional intro, then `### New` for features and `### Fixes and tweaks` for the rest, leave out the one that's empty.
 
+## v0.50.2
+
+### Fixes and tweaks
+
+- **The addon sees the app again after an update.** When the app updated the addon, the settings it writes for the addon could fail to save, so in game the addon acted as if there was no app: no Picture tab in Settings, no screenshots for posts, until the app was restarted. The app now tries longer, tries again a few seconds later, and checks the file again each time you log in or /reload. If it happened to you, /reload once more.
+
+## v0.50.1
+
+Update the addon with the app (it does this by itself) and /reload in game.
+
+### New
+
+- **Every raid boss is a highlight.** In a raid each boss kill is now a moment, not only the last boss: it shows in Highlights, friends see it, the stream gets its VICTORY! alert, and it posts to Discord under **Boss kills** (with **First kill only** on, only the first time). Dungeons still count their end boss only.
+- **A raid summary.** When you leave a raid (or 15 minutes after its last boss), one post sums it up: how long it took, every boss killed, the raid's size and the loot. Bosses you've killed before aren't posted one by one with **First kill only** on, so this is where they show. It comes with **Boss kills**, and doesn't need **Dungeon runs**.
+
+### Fixes and tweaks
+
+- **Epic crafting materials aren't posted anymore.** A Nexus Crystal (or any other epic trade good or reagent) is no longer posted or counted as epic loot, just like blue materials. Followed items still post.
+
+## v0.50.0
+
+Update the addon with the app (it does this by itself) and /reload in game.
+
+### New
+
+- **Frame your own picture.** Settings > Picture in the addon has a preview of your character held still just like the picture, and the picture is what the preview shows. Drag to move your character, scroll or **How close** to zoom in where the mouse is, and right-drag to turn. Pick the **Animation** (Stand, Combat, Attack, Wave, Dance, Salute and more), the **Pose** (which moment of it), **Turn** (all the way round) and **Tilt** (the camera's angle). The picture holds your pose even if you're running when it's taken, and the app shows it just as the preview does. It's saved per character, **Default** puts it all back, and **Take a new picture now** sits right beside it. Home can show the same framing or the standard close-up (**Use standard for Home**), with its own animation.
+- **Settings has tabs**: **General**, **Picture** and **Advanced**, instead of one long page.
+- **A tip on framing your picture.** With a No background picture, a chat line now and then (at most every 2 hours of play) reminds you that you can move, zoom, turn and pose your character. Type `/wct frame` to go straight to Settings > Picture. The tips stop once you've changed the framing.
+
+### Fixes and tweaks
+
+- **Pictures are quicker and match the preview exactly.** A No background picture is now taken in about half a second and is on screen for only two frames. It's the same size and view as the Framing preview, and the app saves it faster.
+- **The Framing preview stays put.** It keeps your framing when you switch tabs, and **Default** brings it back in one click.
+- **Gnome pictures show the whole head again.** The camera sat so close on a gnome that a No background picture could show only a hat or a forehead. Gnomes now start a little further back. Type `/wct picture` for a new one.
+- **A broken picture no longer replaces a good one.** A picture that's only a flat strip of the character is dropped, and the one you had stays.
+- **Changing your hat or shoulders** now reminds you in chat that `/wct picture` takes a new picture, whatever the picture interval.
+- **Forever screenshot folders have the surname too.** Kept event screenshots now go in a folder with the character's full name (`Screenshots\WoW Character Tracker\Aldric Stonehand`). An old first-name folder is renamed the next time that character gets a screenshot.
+- **Tags can be deleted.** Each tag on a character's page has an **x** that deletes the tag. If characters or webhooks use it, you're asked first, with who has it. A tag that isn't on the character now shows a **+** instead of an x, so clicking it reads as adding it.
+- **The stream overlay works on the day the clocks change.** On the day summer time starts or ends, the overlay and its text files stopped updating for the rest of the day.
+
+## v0.49.0
+
+Update the addon with the app (it does this by itself) and /reload in game.
+
+### New
+
+- **Friend sharing is easier to follow**, in the addon and the app. It reads top to bottom: who can see you, what all friends see (with the map as its own group), a summary, then what each friend sees and **Just for them** choices with **Reset to all friends**. The same words are used in game and in the app.
+- **Start sharing with a friend** with **Ask to swap** on a friend who has the addon. An empty Friends tab says how to start, and the request popup's **Never** is now **Block**.
+- **Items moved into the Characters tab.** A **Characters / Items / Followed** switch sits on the Characters tab, and searching "bags" or "bank" still takes you to Items.
+- **Never take a new picture**: a new **Never** choice under New picture. When your look changes, a chat line reminds you that `/wct picture` takes a new one.
+- **Same for all characters**: one picture interval for every character, in the addon's Settings.
+
+### Fixes and tweaks
+
+- **No picture while dead or a ghost.** The game draws your spirit instead of your character, so the picture now waits until you're alive again.
+- **See-through HD is now called No background**, and See-through is **No background, small**. Your choice is kept.
+- **The picture models no longer flash on screen** before the picture is taken.
+- **A new picture shows in the app at once** instead of staying blank for a few seconds. The addon's Home card shows your current character as a live 3D model.
+- Round pictures are small and are taken at every login whatever the interval; the interval only holds back No background pictures.
+
+## v0.48.0
+
+Update the addon with the app (it does this by itself) and /reload in game.
+
+### New
+
+- **See-through pictures shown whole.** With See-through or See-through HD, your character is shown bigger and without the ring, in the app and in the addon window, with slightly rounded corners.
+- **New picture: every login, daily, weekly or monthly.** Per character, in the addon's Settings and in the picture box at first login. A character the app has no picture of still gets one.
+- **Take a new picture whenever you like** with `/wct picture` or the **Take a new picture now** button in the addon's Settings.
+- **Fold a friend's characters** on the Friends page by clicking the friend's header. The app remembers who's folded.
+- **Stream overlay at max level.** A new **At max level** choice picks what the card's right column shows once a character is capped: Adventures (dungeons, bosses, epics, mounts and more), Road to max, Level times or Nothing.
+
+### Fixes and tweaks
+
+- **The stream overlay starts again after you turn Allow from LAN off.** Windows kept the address it reserved for LAN, and that made the overlay refuse to start on `localhost`. It now starts anyway, and still only answers this PC.
+- **A kept see-through picture isn't replaced by a round one** when the models didn't load in time or a fight started. The see-through picture is tried again a little later.
+- **The first picture after starting the game no longer comes out empty**, and a picture right after the barbershop waits until your new look is drawn.
+- **Armory pictures are kept for 2 days** instead of being fetched at every start. **Sync now** fetches them again.
+- **Characters rows** no longer have the faction-colored bar on their edge.
+- **Settings no longer reset after the first restart** for a new game (a ticked boss Ask or the PvP-death screenshot choices).
+- **Calendar times after a clock change** are no longer an hour off.
+- **A failed login picture is tried again**, with the check-in or on its own.
+- **A weekly satchel without a valuable** no longer swallows its items' loot posts, and a lockbox opened right after it stays separate.
+- **A locked addon file** no longer leaves the app stuck on "Looking for the game...". It says it couldn't update the addon and offers Retry.
+- **Raid resets** from the in-game calendar are saved again.
+- Smaller fixes: pictures only reload when the picture style changes, a slower old picture never replaces a newer one, and "Show screenshot" says so when the file is gone.
+
+## v0.47.3
+
+Update the addon with the app (it does this by itself), then restart the game once (a /reload isn't enough this time: the addon has a new file).
+
+### New
+
+- **Pick your character's picture.** At your first login after the update, a box asks which picture the app should use: the game's **Round** portrait, **See-through** (just your character, no background), **See-through HD** (the same, sharper) or **Armory** (Blizzard's armory picture, nothing taken in game). Change it later under Sharing > Screenshots in the app, or on the addon's Settings tab.
+
+### Fixes and tweaks
+
+- **Much shorter flash.** The data pattern and the picture are on screen for the one frame the screenshot is taken, not until the game has saved the file.
+- **The picture comes right after the loading screen**, on its own, instead of with the check-in 15 seconds later.
+- **See-through pictures fit the circle**, centered with room above the head.
+- **Your own characters show their armory picture** when the game hasn't given the app one.
+
+## v0.47.2
+
+Update the addon with the app (it does this by itself) and /reload in game.
+
+### New
+
+- **"Stop asking" on the Post to Discord? box.** Next to Skip: it skips this one and stops asking about that kind of moment from now on (In game changes, the app's Sharing table follows). Chat says where to turn it back on.
+
+### Fixes and tweaks
+
+- **Fewer boxes on Forever.** Ask first is now only for gear (rare, epic) by default, so bosses before a dungeon's last one no longer ask. Existing Forever setups drop the boss box once; tick it again and it stays.
+- **Cleaner in-game portraits.** Your character's portrait from the login is round with see-through corners, so Discord posts no longer show bits of the game world around it, and it's saved without JPEG blur. Portraits saved before are rounded off when the app starts.
+- **Level chart tooltips** show full character names (first name and surname).
+- **Recent moments** only group a character's level-ups (and friends' repeated moments) when nothing else came in between, so one row no longer spans days of play.
+
 ## v0.47.1
 
 Update the addon with the app (it does this by itself) and /reload in game.

@@ -1,4 +1,8 @@
+using System.Windows;
 using System.Collections.Concurrent;
+using System.Windows.Media;
+using System.Windows.Media.Imaging;
+using WoWCharacterTracker.Services.LiveChannel;
 
 namespace WoWCharacterTracker.Services;
 
@@ -43,9 +47,132 @@ static class CharacterArt
         {
             Directory.CreateDirectory(Path.GetDirectoryName(path)!);
             Files.WriteAtomic(path, png);
+            ImageCache.Replace(path, png);
+            return;
         }
         catch (Exception ex) when (ex is IOException or UnauthorizedAccessException) { }
-        finally { ImageCache.Forget(path); }
+        ImageCache.Forget(path);
+    }
+
+    // True when a fallback round portrait came in for a see-through style ("clear", "clearhd") and the
+    // character's kept picture is already see-through: that one stays.
+    public static bool KeepSeeThrough(string guid, string style, byte[] png)
+    {
+        if (style is not ("clear" or "clearhd") || IsSeeThrough(png) != false) return false;
+        try { return LocalPortrait(guid) is { } path && IsSeeThrough(File.ReadAllBytes(path)) == true; }
+        catch (Exception ex) when (ex is IOException or UnauthorizedAccessException) { return false; }
+    }
+
+    // IsSeeThrough for a kept portrait file, remembered by its write time (the app's views ask on every
+    // refresh), with where the character is drawn in it (Trim) for one that is.
+    static readonly ConcurrentDictionary<string, (DateTime Stamp, bool SeeThrough, Rect Trim)> SeeThroughFiles = new();
+    public static bool IsSeeThroughFile(string path) => SeeThroughFile(path).SeeThrough;
+
+    public static (bool SeeThrough, Rect Trim) SeeThroughFile(string path)
+    {
+        try
+        {
+            var stamp = File.GetLastWriteTimeUtc(path);
+            if (SeeThroughFiles.TryGetValue(path, out var known) && known.Stamp == stamp) return (known.SeeThrough, known.Trim);
+            var png = File.ReadAllBytes(path);
+            var seeThrough = IsSeeThrough(png) == true;
+            var trim = seeThrough ? Framed : Whole;
+            SeeThroughFiles[path] = (stamp, seeThrough, trim);
+            return (seeThrough, trim);
+        }
+        catch (Exception ex) when (ex is IOException or UnauthorizedAccessException) { return (false, Whole); }
+    }
+
+    static readonly Rect Whole = new(0, 0, 1, 1);
+
+    // The square the player framed in game, inside the clear room GridDecoder leaves around it: a
+    // see-through picture is shown as that square, as the addon's preview shows it, not cut down
+    // to the character (a whole body came out as a thin strip at the spot's side).
+    internal static readonly Rect Framed = new(
+        GridDecoder.FrameRoom / 2 / (1 + GridDecoder.FrameRoom), GridDecoder.FrameRoom / 2 / (1 + GridDecoder.FrameRoom),
+        1 / (1 + GridDecoder.FrameRoom), 1 / (1 + GridDecoder.FrameRoom));
+
+    // A PNG's pixels as top-down BGRA.
+    static (byte[] Px, int W, int H) Pixels(byte[] png)
+    {
+        using var ms = new MemoryStream(png);
+        BitmapSource src = BitmapDecoder.Create(ms, BitmapCreateOptions.PreservePixelFormat, BitmapCacheOption.OnLoad).Frames[0];
+        if (src.Format != PixelFormats.Bgra32) src = new FormatConvertedBitmap(src, PixelFormats.Bgra32, null, 0);
+        int w = src.PixelWidth, h = src.PixelHeight;
+        var px = new byte[w * h * 4];
+        src.CopyPixels(px, w * 4, 0);
+        return (px, w, h);
+    }
+
+    // A see-through picture (the character alone) has see-through spots inside its circle; the game's
+    // round portrait is solid there (its corners only are cut off). And the app frames a see-through
+    // character with clear room above its head (GridDecoder.Frame), so its top band is nearly all clear:
+    // a round crop of the game world with a few stray clear specks in it isn't see-through, and so
+    // never blocks a new picture (KeepSeeThrough). Null when it can't be read.
+    internal static bool? IsSeeThrough(byte[] png)
+    {
+        try
+        {
+            var (px, w, h) = Pixels(png);
+            return IsSeeThrough(px, w, h);
+        }
+        catch (Exception ex) when (ex is NotSupportedException or ArgumentException or InvalidOperationException or FileFormatException or IOException) { return null; }
+    }
+
+    internal static bool IsSeeThrough(byte[] px, int w, int h)
+    {
+        double cx = w / 2.0, cy = h / 2.0, r = Math.Min(w, h) / 2.0 * 0.85;
+        var clear = 0;
+        for (var y = 0; y < h; y++)
+            for (var x = 0; x < w; x++)
+                if (Math.Pow(x + 0.5 - cx, 2) + Math.Pow(y + 0.5 - cy, 2) <= r * r && px[(y * w + x) * 4 + 3] < 128) clear++;
+        // 2% of the picture or less (a close-up has about 30%; a light box cut filled to its edges by the
+        // character still has about 4% from the clear room around it, GridDecoder.Cut). The specks of a
+        // round crop of the game world get past this, the top band below stops them.
+        if (clear <= w * h / 50) return false;
+        // And a character drawn in it: a picture with only a sliver of one (a model that didn't
+        // draw) isn't kept over a new one.
+        var solid = 0;
+        for (var i = 3; i < px.Length; i += 4) if (px[i] >= 128) solid++;
+        if (solid < w * h * 0.02) return false;
+        // The top band (6% of the rows, the middle half across): at least 90% clear.
+        int band = Math.Max(1, (int)(h * 0.06)), x0 = w / 4, x1 = w - w / 4, bandClear = 0;
+        for (var y = 0; y < band; y++)
+            for (var x = x0; x < x1; x++)
+                if (px[(y * w + x) * 4 + 3] < 128) bandClear++;
+        return bandClear * 10 >= band * (x1 - x0) * 9;
+    }
+
+    // Portraits from before the app rounded them off (0.47.1 and older) are square, with the game world
+    // in the corners, which shows wherever a picture isn't cut round (a Discord post's thumbnail).
+    // Rounds those off once, in place; a rounded one has see-through corners and is left alone.
+    public static void RoundOffOldPortraits()
+    {
+        var dir = Path.GetDirectoryName(PortraitPath("x"))!;
+        if (!Directory.Exists(dir)) return;
+        foreach (var path in Directory.EnumerateFiles(dir, "*.png"))
+        {
+            try
+            {
+                BitmapSource src;
+                using (var fs = File.OpenRead(path))
+                    src = BitmapDecoder.Create(fs, BitmapCreateOptions.PreservePixelFormat, BitmapCacheOption.OnLoad).Frames[0];
+                if (src.PixelWidth != src.PixelHeight || src.PixelWidth < 16) continue;
+                if (src.Format != PixelFormats.Bgra32) src = new FormatConvertedBitmap(src, PixelFormats.Bgra32, null, 0);
+                var size = src.PixelWidth;
+                var px = new byte[size * size * 4];
+                src.CopyPixels(px, size * 4, 0);
+                if (px[3] < 255) continue; // already round
+                AddonPortraits.RoundOff(px, size, inset: Math.Max(1, size / 40.0));
+                var png = new PngBitmapEncoder();
+                png.Frames.Add(BitmapFrame.Create(BitmapSource.Create(size, size, 96, 96, PixelFormats.Bgra32, null, px, size * 4)));
+                using var ms = new MemoryStream();
+                png.Save(ms);
+                Files.WriteAtomic(path, ms.ToArray());
+                ImageCache.Forget(path);
+            }
+            catch (Exception ex) when (ex is IOException or UnauthorizedAccessException or NotSupportedException or ArgumentException or InvalidOperationException or FileFormatException) { }
+        }
     }
 
     // A character the app forgets (Data page cleanup, stress test characters): its picture goes too.
@@ -56,9 +183,17 @@ static class CharacterArt
         ImageCache.Forget(path);
     }
 
+    // Sync now: whether each one is there is asked again too.
+    public static void ForgetArmory()
+    {
+        foreach (var url in UrlExists.Keys.Where(u => u.Contains("render.worldofwarcraft.com", StringComparison.OrdinalIgnoreCase)).ToList())
+            UrlExists.TryRemove(url, out _);
+    }
+
     internal static async Task<bool> ExistsAsync(string url)
     {
         if (UrlExists.TryGetValue(url, out var known)) return known;
+        if (ImageCache.HasFresh(url)) return UrlExists[url] = true; // an armory picture kept on disk (two days)
         try
         {
             using var req = new HttpRequestMessage(HttpMethod.Head, url);

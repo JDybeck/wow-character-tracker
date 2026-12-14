@@ -66,7 +66,7 @@
     </Setter>
   </Style>
 
-  <!-- Small on/off pill for a webhook's games and rulesets. -->
+  <!-- Small on/off pill for a webhook's games and rulesets, tags and card options: + when off (click to add), a check when on. -->
   <Style x:Key="OptionChip" TargetType="CheckBox">
     <Setter Property="Cursor" Value="Hand"/>
     <Setter Property="FocusVisualStyle" Value="{x:Null}"/>
@@ -76,7 +76,7 @@
           <Grid>
             <Border x:Name="Bd" CornerRadius="{StaticResource RadiusXL}" Padding="9,3" BorderThickness="1" BorderBrush="{DynamicResource Line2}" Background="Transparent">
               <StackPanel Orientation="Horizontal">
-                <TextBlock x:Name="Ico" Text="&#xE711;" FontFamily="Segoe Fluent Icons, Segoe MDL2 Assets" FontSize="9"
+                <TextBlock x:Name="Ico" Text="&#xE710;" FontFamily="Segoe Fluent Icons, Segoe MDL2 Assets" FontSize="9"
                            Foreground="{StaticResource Ghost}" VerticalAlignment="Center" Margin="0,0,6,0"/>
                 <ContentPresenter x:Name="Txt" TextElement.Foreground="{StaticResource Muted}" TextElement.FontSize="{StaticResource FontCaption}" VerticalAlignment="Center"/>
               </StackPanel>

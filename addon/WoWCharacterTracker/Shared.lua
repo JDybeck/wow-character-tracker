@@ -97,7 +97,7 @@ end
 -- inGameAt) wins over it.
 local IN_GAME = { announce = true, ask = true,
   gridCorner = true, gridLabel = true, keepAllHistory = true, askSeconds = true, ignored = true, preset = true, filters = true,
-  posts = true, screenshot = true, distanceUnit = true }
+  posts = true, screenshot = true, distanceUnit = true, portraitStyle = true }
 
 local function changedInGame()
   local changed = WoWCharacterTrackerDB and WoWCharacterTrackerDB.gameSettings
@@ -437,10 +437,11 @@ function ns.isQuestItem(item)
   return bindType == 4
 end
 
--- Rare (blue) crafting materials, Trade Goods (7) or Reagent (5): too common to be a moment, so
--- they're never recorded, unless followed.
-function ns.isRareReagent(item, quality)
-  if quality ~= 3 then return false end
+-- Rare (blue) and epic (purple) crafting materials, Trade Goods (7) or Reagent (5), such as a
+-- Nexus Crystal from disenchanting: too common to be a moment, so they're never recorded, unless
+-- followed. Legendary ones are recorded but never posted (LiveGrid.lua wanted).
+function ns.isCraftingMat(item, quality)
+  if quality ~= 3 and quality ~= 4 then return false end
   local classID = ns.itemClass(item)
   return classID == 7 or classID == 5
 end

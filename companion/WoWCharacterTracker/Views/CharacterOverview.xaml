@@ -96,12 +96,12 @@
           <TextBlock Style="{StaticResource FactValue}" Text="{Binding KeystoneText}" ToolTip="The Mythic Keystone in your bags, as of the last save or check-in"/>
         </StackPanel>
       </WrapPanel>
-      <!-- Forever: the in-game portrait from the login check-in (a friend's: the armory picture), or the standard one. -->
+      <!-- Forever: the in-game portrait from the login check-in (before one, or a friend's: the armory picture), or the standard one. -->
       <StackPanel Visibility="{Binding HasGamePortrait, Converter={StaticResource Visible}}">
         <TextBlock Style="{StaticResource FactLabel}" Text="PORTRAIT"/>
         <WrapPanel>
-          <CheckBox Style="{StaticResource OptionChip}" Content="In-game" IsChecked="{Binding UseGamePortrait}" Margin="0,0,6,0"
-                    ToolTip="The portrait your character has in game, captured when you log in" Visibility="{Binding IsOwn, Converter={StaticResource Visible}}"/>
+          <CheckBox Style="{StaticResource OptionChip}" Content="{Binding GamePortraitLabel}" IsChecked="{Binding UseGamePortrait}" Margin="0,0,6,0"
+                    ToolTip="{Binding GamePortraitTip}" Visibility="{Binding IsOwn, Converter={StaticResource Visible}}"/>
           <CheckBox Style="{StaticResource OptionChip}" Content="HD" IsChecked="{Binding UseArmoryHd}" Margin="0,0,6,0"
                     ToolTip="The armory picture with the new character models, for this character only. The HD/SD switch at the top sets it for all"
                     Visibility="{Binding IsFriend, Converter={StaticResource Visible}}"/>
@@ -140,8 +140,19 @@
         </ItemsControl.ItemsPanel>
         <ItemsControl.ItemTemplate>
           <DataTemplate DataType="{x:Type vm:ToggleOption}">
-            <CheckBox Style="{StaticResource OptionChip}" Content="{Binding Name}" IsChecked="{Binding IsOn}" Margin="0,0,6,6"
-                      ToolTip="Put this tag on the character, or take it off. Discord webhooks can filter on tags."/>
+            <!-- The chip puts the tag on this character or takes it off; the x at its end deletes the tag itself. -->
+            <Grid Margin="0,0,6,6">
+              <CheckBox Style="{StaticResource OptionChip}" IsChecked="{Binding IsOn}" AutomationProperties.Name="{Binding Name}"
+                        ToolTip="Put this tag on the character, or take it off. Discord webhooks can filter on tags.">
+                <TextBlock Text="{Binding Name}" Margin="0,0,16,0"/>
+              </CheckBox>
+              <Button Style="{StaticResource GhostButton}" Padding="4,2" Margin="0,0,4,0" HorizontalAlignment="Right" VerticalAlignment="Center"
+                      ToolTip="Delete this tag. If characters or webhooks use it, you're asked first." AutomationProperties.Name="Delete tag"
+                      Command="{Binding DataContext.AskDeleteTagCommand, RelativeSource={RelativeSource AncestorType=Window}}"
+                      CommandParameter="{Binding}">
+                <TextBlock Style="{StaticResource Icon}" Text="&#xE711;" FontSize="8"/>
+              </Button>
+            </Grid>
           </DataTemplate>
         </ItemsControl.ItemTemplate>
       </ItemsControl>
@@ -157,6 +168,26 @@
                    VerticalAlignment="Center" IsHitTestVisible="False"
                    Visibility="{Binding NewTag, Converter={StaticResource HiddenIfSet}}"/>
       </Grid>
+      <!-- Deleting a tag that's in use asks here first (like Remove from list), naming who has it. -->
+      <Border Margin="0,10,0,0" Padding="12,10" CornerRadius="{StaticResource RadiusM}" Background="{DynamicResource Hover}" BorderBrush="{StaticResource RedEdge}" BorderThickness="1"
+              Visibility="{Binding AsksDeleteTag, Converter={StaticResource Visible}}">
+        <StackPanel>
+          <TextBlock Text="{Binding DeleteTagQuestion}" FontSize="{StaticResource FontSmall}" Foreground="{StaticResource TextSoft}" TextWrapping="Wrap"/>
+          <StackPanel Orientation="Horizontal" Margin="0,10,0,0">
+            <Button Style="{StaticResource ButtonBase}" Padding="12,5" Background="{StaticResource RedFill}" BorderBrush="{StaticResource RedLine}" Margin="0,0,8,0"
+                    ToolTip="Delete the tag from all characters and webhooks"
+                    Command="{Binding DataContext.ConfirmDeleteTagCommand, RelativeSource={RelativeSource AncestorType=Window}}"
+                    CommandParameter="{Binding}">
+              <TextBlock Text="Yes, delete" FontSize="{StaticResource FontSmall}" Foreground="White"/>
+            </Button>
+            <Button Style="{StaticResource ButtonBase}" Padding="12,5" ToolTip="Keep the tag"
+                    Command="{Binding DataContext.CancelDeleteTagCommand, RelativeSource={RelativeSource AncestorType=Window}}"
+                    CommandParameter="{Binding}">
+              <TextBlock Text="Cancel" FontSize="{StaticResource FontSmall}"/>
+            </Button>
+          </StackPanel>
+        </StackPanel>
+      </Border>
       <WrapPanel Margin="0,16,0,0">
         <Button AutomationProperties.Name="Post to Discord" Style="{StaticResource ButtonBase}" Padding="12,6"
                 ToolTip="Send a card with this character's info to Discord"

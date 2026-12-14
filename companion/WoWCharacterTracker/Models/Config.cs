@@ -126,6 +126,8 @@ class Config
     public Dictionary<string, string> FriendNicknames { get; set; } = [];
     public Dictionary<string, long> FriendNicknamesAt { get; set; } = [];
     public HashSet<string> HiddenFriendCharacters { get; set; } = [];
+    // Friends whose characters are folded away under their header on the Friends page (BattleTags, only here).
+    public HashSet<string> FoldedFriends { get; set; } = [];
     // Each friend's main character (BattleTag -> GUID, only here): it leads their card and their list.
     public Dictionary<string, string> FriendMains { get; set; } = [];
 
@@ -192,7 +194,7 @@ class Config
     public FlavorSettings For(Flavor f)
     {
         if (!Flavors.TryGetValue(f.Key, out var s))
-            Flavors[f.Key] = s = f.Defaults();
+            Flavors[f.Key] = s = f.Defaults().Migrated();
         return s;
     }
 

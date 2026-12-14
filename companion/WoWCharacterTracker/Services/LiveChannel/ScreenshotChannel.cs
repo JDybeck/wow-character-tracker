@@ -217,7 +217,7 @@ sealed class ScreenshotChannel(string flavorDir, Func<string> corner, Func<bool>
                 var shotAt = File.GetCreationTime(file);
                 Forget(file);
                 foreach (var entry in Payload.ParseAll(payload!))
-                    EntryReceived?.Invoke(entry, shotAt, entry.Kind is "snapshot" or "portrait" ? GridDecoder.CropPortrait(frame!, cellSize, where) : null);
+                    EntryReceived?.Invoke(entry, shotAt, entry.Kind is "snapshot" or "portrait" && entry.CarriesPicture ? GridDecoder.CropPortrait(frame!, cellSize, where, entry.Crop) : null);
                 return true;
             case GridResult.Damaged when age < Settle:
                 return false; // maybe read half-written: once more in a moment
@@ -250,7 +250,8 @@ sealed class ScreenshotChannel(string flavorDir, Func<string> corner, Func<bool>
     static bool IsPicture(ReadOnlySpan<char> name) =>
         name.EndsWith(".jpg", StringComparison.OrdinalIgnoreCase)
         || name.EndsWith(".jpeg", StringComparison.OrdinalIgnoreCase)
-        || name.EndsWith(".png", StringComparison.OrdinalIgnoreCase);
+        || name.EndsWith(".png", StringComparison.OrdinalIgnoreCase)
+        || name.EndsWith(".tga", StringComparison.OrdinalIgnoreCase);
 
     static DateTime SafeWriteTime(string file)
     {
