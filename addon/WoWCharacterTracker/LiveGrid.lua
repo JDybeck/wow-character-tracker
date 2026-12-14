@@ -115,6 +115,12 @@ local function gridFrame()
   -- (drawGrid places it, and the label, on the inner side of the corner in use.)
   local portraitFrame = CreateFrame("Frame", nil, grid)
   portraitFrame:SetSize(PORTRAIT_SIZE, PORTRAIT_SIZE)
+  -- Black behind it: a portrait that didn't draw leaves a flat black spot, which the app takes as
+  -- no picture (GridDecoder.CropPortrait), instead of whatever UI or world was behind the spot
+  -- becoming the character's picture. The app cuts the corners off, so the black never shows.
+  local backing = portraitFrame:CreateTexture(nil, "BACKGROUND")
+  backing:SetColorTexture(0, 0, 0, 1)
+  backing:SetAllPoints()
   gridPortrait = portraitFrame:CreateTexture(nil, "ARTWORK")
   gridPortrait:SetAllPoints()
   portraitFrame:Hide()
@@ -126,9 +132,10 @@ local function showPortrait(on)
   if not gridPortrait then return end
   if on and SetPortraitTexture and pcall(SetPortraitTexture, gridPortrait, "player") then
     gridPortrait.frame:Show()
-  else
-    gridPortrait.frame:Hide()
+    return true
   end
+  gridPortrait.frame:Hide()
+  return false
 end
 
 local function pixelScale()
@@ -181,6 +188,9 @@ local STILL_WAIT = 15 -- at most, for the character to stop moving before the sh
 -- camera has settled by then, but a model is drawn where it was the frame before: shot in the frame
 -- the box came in, the character sat off to the side, cut off at the square's edge.
 local CLEAR_ON_SCREEN = 2
+-- The same for the round portrait: shown in the frame the box came in, the game hadn't drawn the
+-- portrait yet and the shot had what was behind the spot (seen: other addons' buttons as pictures).
+local ROUND_ON_SCREEN = 2
 
 -- Where the model's camera is (and what it looks at), as one string, to tell when it stops
 -- easing into place; nil where the game can't say.
@@ -706,7 +716,7 @@ ns.processShots = function()
     local style = item.portrait and ns.portraitStyle() or "none"
     local clear = CLEAR_SIZES[style] and loadClear(ns.clearSize())
     local round = style == "round" or (CLEAR_SIZES[style] and not clear)
-    showPortrait(round)
+    local roundShown = showPortrait(round)
     useGridShotSettings(clear or round)
     -- Everything is put up unseen first (alpha 0: the portrait texture, the see-through models,
     -- at most CLEAR_WAIT for those), then shown and captured in one frame, and hidden the next.
@@ -725,6 +735,17 @@ ns.processShots = function()
         onScreen = onScreen + 1
         onNextFrame(shoot)
         return
+      end
+      -- The round portrait: on screen (the grid too) a couple of frames before the shot, so the game
+      -- has drawn it by then. Set once only (set again, a portrait starts over blank).
+      if not clear and roundShown then
+        onScreen = onScreen or 0
+        if onScreen < ROUND_ON_SCREEN then
+          onScreen = onScreen + 1
+          grid:SetAlpha(1)
+          onNextFrame(shoot)
+          return
+        end
       end
       grid:SetAlpha(1)
       takeShot(item)
@@ -760,7 +781,7 @@ ns.processShots = function()
         item.fellBack = true -- the app keeps its see-through picture, so this one doesn't start the interval
         if ns.clearFellBack then ns.clearFellBack() end
         hideClear()
-        showPortrait(true)
+        roundShown = showPortrait(true)
         onNextFrame(shoot)
         return
       end
