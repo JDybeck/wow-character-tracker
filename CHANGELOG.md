@@ -2,6 +2,12 @@
 
 The app shows the notes for a new version when it finds an update, and the newest three under **What's new**. Each release takes its notes from its section here. A section has an optional intro, then `### New` for features and `### Fixes and tweaks` for the rest, leave out the one that's empty.
 
+## v0.50.3
+
+### Fixes and tweaks
+
+- **Farmed dungeon runs get a picture.** A run's post never takes a screenshot of its own, and with **First kill only** on, an end boss you've killed before (like farming Blackrock Spire) doesn't post by itself, so the run went out with no picture at all. The run's post now carries that boss kill's screenshot. A raid's summary does the same with its last boss that wasn't posted.
+
 ## v0.50.2
 
 ### Fixes and tweaks

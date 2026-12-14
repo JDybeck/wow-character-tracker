@@ -15,7 +15,7 @@ static class EventKinds
         new("loot", "Loot", Shot: true, Highlight: true),
         new("mount", "Mounts", Shot: true, Highlight: true),
         new("boss", "Boss kills", Shot: true, Highlight: true, NoRatings: true),
-        new("run", "Dungeon runs", NoRatings: true), // no screenshot: it's saved minutes after the moment
+        new("run", "Dungeon runs", NoRatings: true), // no screenshot of its own (saved minutes after the moment); it borrows a held-back boss's (Tracker.RunShot)
         new("keyrun", "Mythic+ runs", Shot: true, Highlight: true, RatingsOnly: true),
         new("death", "Deaths", Shot: true, Highlight: true, NoRatings: true),
         new("died", "Other deaths", Shot: true), // not hardcore: only recorded when posted, never a highlight
