@@ -9,7 +9,7 @@ Update the addon with the app (it does this by itself) and /reload in game.
 ### Fixes and tweaks
 
 - **No background picture no longer doubled.** Right after logging in, a picture could show your character in odd colors with a second copy behind it. Both halves of the picture now use the same camera.
-- **Picture tab icon shows.** The camera icon on the Picture tab now loads on every game version.
+- **Picture tab icon shows.** The camera icon on the Picture tab showed as an empty square on Forever; it shows now.
 
 ## v0.50.4
 
