@@ -15,7 +15,7 @@ local ICONS = {
   characters = "Interface\\Icons\\INV_Helmet_01",
   friends = "Interface\\Icons\\Spell_Holy_PrayerOfHealing02",
   sharing = "Interface\\Icons\\INV_Letter_15",
-  picture = "Interface\\Icons\\INV_Misc_SelfieCamera_01", -- the selfie camera (Wowhead icon 1109100)
+  picture = 1109100, -- the selfie camera (INV_Misc_SelfieCamera_01) by file ID: by its path it showed empty on Forever
   settings = "Interface\\Icons\\INV_Misc_Gear_01",
 }
 -- The tabs kept apart at the bottom of the bar, top to bottom.
