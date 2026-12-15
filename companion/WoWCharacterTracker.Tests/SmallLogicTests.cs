@@ -275,7 +275,7 @@ public class RatingTests
         Assert.Contains("portraitStyle = \"clearhd\",", AddonInstaller.SettingsLua(s, flavor: Flavors.Forever));
         Assert.Equal("clearhd", System.Text.Json.JsonSerializer.Deserialize<FlavorSettings>("{\"PortraitStyle\":null}")!.PortraitStyle);
         Assert.Equal("round", System.Text.Json.JsonSerializer.Deserialize<FlavorSettings>("{\"PortraitStyle\":\"round\"}")!.PortraitStyle);
-        Assert.DoesNotContain("portraitStyle", AddonInstaller.SettingsLua(s, flavor: Flavors.Retail));
+        Assert.Contains("portraitStyle = \"clearhd\",", AddonInstaller.SettingsLua(s, flavor: Flavors.Retail)); // Retail takes pictures in game too
 
         Assert.True(s.TakeInGame(GameChange(100) with { PortraitStyle = "clear" }));
         Assert.Equal("clear", s.PortraitStyle);

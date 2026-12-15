@@ -127,7 +127,7 @@ sealed class Tracker : IDisposable
 
     void OnLiveEntry(Entry e, DateTime shotAt, byte[]? portrait)
     {
-        // Forever's characters get their picture from the check-in shot (Retail has real renders).
+        // Your characters get their picture from the check-in shot (games with in-game portraits).
         // A see-through style whose models didn't load in time (or a fight started) sends the game's
         // round portrait instead: that one doesn't replace a see-through picture already kept, which
         // the author prefers (full size in Discord).
