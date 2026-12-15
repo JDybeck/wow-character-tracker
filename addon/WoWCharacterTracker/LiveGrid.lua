@@ -410,6 +410,19 @@ local function clearLoaded()
   return clearModels and clearModels[1].loaded and clearModels[2].loaded
 end
 
+-- Both models' camera set again from the same numbers, so the black and the white picture match.
+-- The model that read the game's camera (learnCamera, on its first load) gets the game's camera
+-- put back on it a moment later, as the preview does on show: in the shot that one alone then sat
+-- elsewhere, and the app's black/white sum came out as two characters in odd colors (2026-12-15,
+-- a fresh login with the Picture tab not yet opened). full: the framing whole (turn, tilt) but no
+-- new pose, once both are still; else only our camera, on every frame on screen before the shot.
+local function reframeClear(full)
+  for _, m in ipairs(clearModels or {}) do
+    if full then pcall(ns.framePortrait, m, true)
+    elseif m.ownCamera then pcall(ownCamera, m) end
+  end
+end
+
 -- Draws the bits. Black cells in a row are merged into one texture each, and textures are reused.
 local function drawGrid(bits)
   local f = gridFrame()
@@ -736,6 +749,7 @@ ns.processShots = function()
         onScreen = 0
       end
       if clear and onScreen < CLEAR_ON_SCREEN and not InCombatLockdown() then
+        reframeClear() -- the game moves its camera back on show; a frame drawn later shows ours
         onScreen = onScreen + 1
         onNextFrame(shoot)
         return
@@ -773,6 +787,7 @@ ns.processShots = function()
         -- come: set on every frame, the models drew nothing (seen: empty squares, shots in a row).
         if not item.reposed then
           item.reposed = true
+          reframeClear(true)
           for _, m in ipairs(clearModels) do pcall(ns.posePortrait, m) end
         end
         onNextFrame(ready)
