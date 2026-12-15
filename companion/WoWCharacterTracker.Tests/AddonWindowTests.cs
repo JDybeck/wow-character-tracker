@@ -453,7 +453,7 @@ public class AddonWindowTests
         Assert.True(Bool(c, "find('Sharing').bg.shown and not find('Home').bg.shown"));
         Assert.Contains("INV_Misc_Gear_01", c.Lua("return find('Settings').icon.texture").String);
         // Picture sits just above Settings at the bottom of the bar.
-        Assert.Contains("INV_Misc_Head_Human_01", c.Lua("return find('Picture').icon.texture").String);
+        Assert.Contains("INV_Misc_SelfieCamera_01", c.Lua("return find('Picture').icon.texture").String);
         Assert.True(Bool(c, "find('Picture').point[2] == find('Settings') and find('Picture').point[1] == 'BOTTOM'"));
         c.Lua("rail = find('Home').parent; rail.scripts.OnUpdate(rail, 2)");
         Assert.True(Bool(c, "shownText('2') ~= nil")); // the badge on Friends
