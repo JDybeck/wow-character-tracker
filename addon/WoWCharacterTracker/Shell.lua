@@ -15,8 +15,13 @@ local ICONS = {
   characters = "Interface\\Icons\\INV_Helmet_01",
   friends = "Interface\\Icons\\Spell_Holy_PrayerOfHealing02",
   sharing = "Interface\\Icons\\INV_Letter_15",
+  picture = "Interface\\Icons\\INV_Misc_SelfieCamera_01", -- the selfie camera (Wowhead icon 1109100)
   settings = "Interface\\Icons\\INV_Misc_Gear_01",
 }
+-- The tabs kept apart at the bottom of the bar, top to bottom.
+local BOTTOM_ORDER = { "picture", "settings" }
+local BOTTOM = {}
+for _, key in ipairs(BOTTOM_ORDER) do BOTTOM[key] = true end
 local QUIET = { 0.55, 0.55, 0.58, 1 } -- a tab's name while it's not open
 local BADGE = { 0.78, 0.16, 0.14, 1 }
 
@@ -179,13 +184,20 @@ function ns.buildRail(window, tabs, select, titleBar)
     local key = t.key
     labels[key] = t.label
     local b = newButton(rail, key, t.short or t.label, function() select(key) end)
-    if key == "settings" then
-      b:SetPoint("BOTTOM", rail, "BOTTOM", 0, 26) -- apart, at the bottom (above the resize grip's row)
-    else
+    if not BOTTOM[key] then
       b:SetPoint("TOP", last or logo, "BOTTOM", 0, last and -6 or -16)
       last = b
     end
     buttons[key] = b
+  end
+  -- Apart, at the bottom (above the resize grip's row): Settings, and Picture just above it.
+  local below
+  for i = #BOTTOM_ORDER, 1, -1 do
+    local b = buttons[BOTTOM_ORDER[i]]
+    if b then
+      if below then b:SetPoint("BOTTOM", below, "TOP", 0, 6) else b:SetPoint("BOTTOM", rail, "BOTTOM", 0, 26) end
+      below = b
+    end
   end
   local badge = buttons.friends and newBadge(buttons.friends)
   local waited, ticks = 1, 0

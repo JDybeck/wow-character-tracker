@@ -452,6 +452,9 @@ public class AddonWindowTests
         c.Call("openWindow", "sharing");
         Assert.True(Bool(c, "find('Sharing').bg.shown and not find('Home').bg.shown"));
         Assert.Contains("INV_Misc_Gear_01", c.Lua("return find('Settings').icon.texture").String);
+        // Picture sits just above Settings at the bottom of the bar.
+        Assert.Contains("INV_Misc_SelfieCamera_01", c.Lua("return find('Picture').icon.texture").String);
+        Assert.True(Bool(c, "find('Picture').point[2] == find('Settings') and find('Picture').point[1] == 'BOTTOM'"));
         c.Lua("rail = find('Home').parent; rail.scripts.OnUpdate(rail, 2)");
         Assert.True(Bool(c, "shownText('2') ~= nil")); // the badge on Friends
         c.Lua("find('Settings').scripts.OnClick(find('Settings'))");
@@ -985,21 +988,8 @@ public class AddonWindowTests
         Assert.False(Bool(c, "win.shown"));
     }
 
-    // Settings in views: General, Picture (with the app, once it offers the picture choice) and Advanced.
-    [Fact]
-    public void The_settings_tab_shows_what_needs_the_app_only_with_the_app()
-    {
-        var c = Load();
-        c.Call("openWindow", "settings");
-        Assert.True(Bool(c, "shownText('Show the minimap button') ~= nil and shownText('Character Tracker app') ~= nil"));
-        Assert.True(Bool(c, "shownText('Instant posting') == nil and find('Picture') == nil")); // no Picture view
-        c.Lua("ns.showSettingsView('advanced')");
-        Assert.True(Bool(c, "shownText('Keep all history') ~= nil and shownText('Show the minimap button') == nil"));
-        Assert.True(Bool(c, "shownText('Show a small label next to the pattern') == nil"));
-
-        c = Load(settings: "{ post = {}, portraitStyle = 'clearhd' }");
-        // LiveGrid.lua's side, stubbed.
-        c.Lua("""
+    // LiveGrid.lua's picture side, stubbed.
+    const string PictureStubs = """
             ns.portraitStyle = function() return 'clearhd' end
             ns.portraitZoom = function() return 0.8 end
             ns.PORTRAIT_ZOOM_MIN = 0.5
@@ -1033,15 +1023,41 @@ public class AddonWindowTests
             ns.HOME_SAME = -1
             ns.homeAnimChoice = function() return -1 end
             ns.setHomeAnimChoice = function() end
-            """);
+            """;
+
+    // Settings in views: General and Advanced. The picture has its own tab (below).
+    [Fact]
+    public void The_settings_tab_shows_what_needs_the_app_only_with_the_app()
+    {
+        var c = Load();
+        c.Call("openWindow", "settings");
+        Assert.True(Bool(c, "shownText('Show the minimap button') ~= nil and shownText('Character Tracker app') ~= nil"));
+        Assert.True(Bool(c, "shownText('Instant posting') == nil"));
+        c.Lua("ns.showSettingsView('advanced')");
+        Assert.True(Bool(c, "shownText('Keep all history') ~= nil and shownText('Show the minimap button') == nil"));
+        Assert.True(Bool(c, "shownText('Show a small label next to the pattern') == nil"));
+
+        c = Load(settings: "{ post = {}, portraitStyle = 'clearhd' }");
+
         c.Call("openWindow", "settings");
         foreach (var label in new[] { "Instant posting", "Character Tracker app" })
             Assert.True(Bool(c, $"shownText('{label}') ~= nil"), label);
-        Assert.True(Bool(c, "find('Picture') ~= nil and onScreen(find('Picture'))")); // the view's switch button
+        Assert.True(Bool(c, "shownText('How close') == nil")); // framing is on the Picture tab now
         c.Lua("ns.showSettingsView('advanced')");
         foreach (var label in new[] { "Show a small label next to the pattern", "Pattern corner" })
             Assert.True(Bool(c, $"shownText('{label}') ~= nil"), label);
-        c.Lua("ns.showSettingsView('picture')");
+    }
+
+    // The Picture tab, just above Settings in the bar: the style and framing with the app; /wct frame
+    // opens it.
+    [Fact]
+    public void The_picture_tab_frames_the_picture_with_the_app()
+    {
+        var c = Load(settings: "{ post = {}, portraitStyle = 'clearhd' }");
+        c.Lua(PictureStubs);
+        c.Lua("SlashCmdList.CHARACTERTRACKER('frame')");
+        Assert.Equal("picture", c.Lua("return WoWCharacterTrackerDB.window.tab").String);
+        Assert.True(Bool(c, "find('Picture').bg.shown and not find('Settings').bg.shown"));
         foreach (var label in new[] { "Style", "How close", "Animation", "Pose", "Turn", "New picture" })
             Assert.True(Bool(c, $"shownText('{label}') ~= nil"), label);
         // The Animation list uses the addon's arrow texture, never a text arrow.
@@ -1049,12 +1065,31 @@ public class AddonWindowTests
         Assert.True(Bool(c, "(function() for _, f in ipairs(frames) do if type(f.text) == 'string' and (f.text:find(' v$') or f.text:find('%^$')) then return false end end return true end)()"));
         foreach (var button in new[] { "Default", "Take a new picture now" })
             Assert.True(Bool(c, $"find('{button}') ~= nil and onScreen(find('{button}'))"), button);
-        Assert.True(Bool(c, "shownText('Keep all history') == nil"));
+        Assert.True(Bool(c, "shownText('Keep all history') == nil and shownText('What the app adds') == nil"));
         // Round: no framing, just a new picture.
         c.Lua("ns.portraitStyle = function() return 'round' end");
-        c.Lua("ns.showSettingsView('picture')");
+        c.Call("openWindow", "picture");
         Assert.True(Bool(c, "shownText('How close') == nil and shownText('New picture') == nil"));
         Assert.True(Bool(c, "(function() for _, f in ipairs(frames) do if f.text == 'Take a new picture now' and onScreen(f) then return true end end return false end)()"));
+    }
+
+    // Without the app the Picture tab stays in the bar and says what the app adds, with its link;
+    // an app from before the picture choice gets a word to update.
+    [Fact]
+    public void The_picture_tab_recommends_the_app_without_it()
+    {
+        var c = Load();
+        c.Lua("SlashCmdList.CHARACTERTRACKER('frame')");
+        Assert.Equal("picture", c.Lua("return WoWCharacterTrackerDB.window.tab").String);
+        foreach (var label in new[] { "Character picture", "What the app adds", "Discord posts", "Stream overlay" })
+            Assert.True(Bool(c, $"shownText('{label}') ~= nil"), label);
+        Assert.True(Bool(c, "shownText('How close') == nil"));
+        Assert.True(Bool(c, "(function() for _, f in ipairs(frames) do if f.kind == 'EditBox' and f.text == ns.APP_URL and onScreen(f) then return true end end end)()"));
+
+        c = Load(settings: "{ post = {} }"); // an older app: no portraitStyle written
+        c.Call("openWindow", "picture");
+        Assert.True(Bool(c, "shownText('What the app adds') == nil and shownText('How close') == nil"));
+        Assert.True(Bool(c, "(function() for _, f in ipairs(strings) do if type(f.text) == 'string' and f.text:find('Update it') and onScreen(f) then return true end end return false end)()"));
     }
 
     // The Settings tab links to the app's page and the tip page, with the app and without it.

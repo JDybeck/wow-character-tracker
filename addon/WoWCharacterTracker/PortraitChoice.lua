@@ -2,7 +2,7 @@
 -- setting portraitStyle, LiveGrid.lua ns.portraitStyle): the game's round portrait, see-through, or
 -- the armory's. It shows while the app says "ask" (it hasn't been picked since this choice came),
 -- with a live preview of the first two, out of combat, right after login. Picked
--- once, here or in the app or the addon's Settings tab, it never shows again. Closing it without a
+-- once, here or in the app or the addon's Picture tab, it never shows again. Closing it without a
 -- pick asks again at the next login.
 local ADDON, ns = ...
 local ui = ns.ui
@@ -28,7 +28,7 @@ local function pick(style)
 end
 
 -- The framing tip: a chat line now and then, while the style is No background, on moving, zooming,
--- turning and posing the picture in Settings > Picture (/wct frame). Not before 5 minutes into a
+-- turning and posing the picture on the Picture tab (/wct frame). Not before 5 minutes into a
 -- session, then at most once every 2 hours of play (saved, so a relog doesn't bring it back early),
 -- never in a fight or Incognito. Once the framing has been changed (LiveGrid.lua charSet) it stops
 -- for good. The lines take turns.
@@ -70,7 +70,7 @@ local function buildBox()
 
   local title = ui.text(box, "GameFontNormal", "Your character's picture in the app")
   title:SetPoint("TOPLEFT", 12, -10)
-  local line = ui.text(box, "GameFontHighlightSmall", "The app takes it from a screenshot at login. You can change it later in Settings.")
+  local line = ui.text(box, "GameFontHighlightSmall", "The app takes it from a screenshot at login. You can change it later on the Picture tab (/wct frame).")
   line:SetPoint("TOPLEFT", title, "BOTTOMLEFT", 0, -4)
   local close = ui.button(box, "x", 22, function() box:Hide() end)
   close:SetPoint("TOPRIGHT", -8, -8)
@@ -112,7 +112,7 @@ local function buildBox()
     box["card" .. i] = card
   end
   -- How often this character's picture is taken again at login (LiveGrid.lua ns.portraitEvery):
-  -- per character, changed later in the Settings tab.
+  -- per character, changed later on the Picture tab.
   local every = ui.text(box, "GameFontHighlight", "New picture")
   every:SetPoint("BOTTOMLEFT", box, "BOTTOMLEFT", 12, 16)
   local choice = ui.choice(box, ns.PORTRAIT_EVERY, ns.portraitEvery, ns.setPortraitEvery, 88)
@@ -156,7 +156,7 @@ function ns.askPortraitStyle()
   f:Show()
 end
 
--- Settings > Picture: the style; how close the camera is, the pose it holds and which way the
+-- The Picture tab (Window.lua): the style; how close the camera is, the pose it holds and which way the
 -- character faces (per character), beside a preview of what a No background picture takes, held
 -- still like the picture; how often a new one is taken, and one now. Returns the lowest control.
 local ZOOM_PREVIEW = (ns.PREVIEW_MODEL or 166) + 2 -- as tall as the three sliders and the buttons beside it; the model 1 in

@@ -352,7 +352,7 @@ local function hideClear()
 end
 
 -- Points a model frame showing "player" at your head and shoulders, like the game's portrait, at
--- this character's picture zoom (ns.portraitZoom, the How close slider in Settings > Picture).
+-- this character's picture zoom (ns.portraitZoom, the How close slider on the Picture tab).
 function ns.aimPortrait(m)
   m:SetPortraitZoom(ns.portraitZoom and ns.portraitZoom() or 1)
 end
@@ -1059,9 +1059,9 @@ end
 function ns.takePortraitNow()
   local style = ns.portraitStyle()
   if style == "none" then
-    ns.say("Your character picture comes from the armory. Pick another Character picture in Settings for one taken in game.")
+    ns.say("Your character picture comes from the armory. Pick another style on the Picture tab (/wct frame) for one taken in game.")
   elseif style == "ask" then
-    ns.say("Pick a Character picture style in Settings first.")
+    ns.say("Pick a picture style on the Picture tab first (/wct frame).")
   elseif InCombatLockdown() then
     ns.say("Not in combat. Try again once the fight is over.")
   elseif ns.isGhostly() then
@@ -1166,7 +1166,7 @@ end
 
 -- The picture is held still on one frame of the standing animation, so the two models match pixel
 -- for pixel: which one is the character's pose (0-100 across the first POSE_MS, the Pose slider in
--- Settings > Picture). 0, the animation's start, until it's moved.
+-- the Picture tab). 0, the animation's start, until it's moved.
 local POSE_MS = 3000
 function ns.portraitPose()
   return clamp(tonumber(charGet("portraitPose")) or 0, 0, 100)

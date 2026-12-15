@@ -2337,13 +2337,11 @@ end
 -- The Settings tab, in sections: General, Look, Note box, This character, Advanced and the app.
 -- Instant posting and the pattern only do something with the app.
 -- The Settings tab in views, a switch on top picking one (kept while the game runs), like Sharing:
--- General (the window, its look, the note box, this character, the app), Picture (the app's
--- picture of your character, where the app takes one) and Advanced.
+-- General (the window, its look, the note box, this character, the app) and Advanced. The
+-- character picture has its own tab (buildPicture).
 local function buildSettings(page)
   local withApp = ns.hasApp()
-  local views = { { "general", "General" } }
-  if withApp and ns.setting("portraitStyle") ~= nil and ns.buildPictureSettings then views[#views + 1] = { "picture", "Picture" } end
-  views[#views + 1] = { "advanced", "Advanced" }
+  local views = { { "general", "General" }, { "advanced", "Advanced" } }
   local panes, parts = {}, {}
   local function show(key)
     page.view = key
@@ -2357,13 +2355,6 @@ local function buildSettings(page)
     local holder = tabs.settings and tabs.settings.holder
     if holder and holder ~= page and holder.SetVerticalScroll then holder:SetVerticalScroll(0) end
     if C_Timer then C_Timer.After(0, function() ui.fitHeight(page) end) end
-  end
-  -- A view picked from outside the tab (ns.openPictureSettings), when this tab has it.
-  page.pickView = function(key)
-    if not panes[key] then return false end
-    pick(key)
-    ui.refresh(page) -- the switch shows it too
-    return true
   end
   local switch = ui.choice(page, views, function() return page.view end, pick, 96)
   switch:SetPoint("TOPLEFT", page, "TOPLEFT", 16, -14)
@@ -2454,9 +2445,6 @@ local function buildSettings(page)
   local tipLink = ui.copyBox(p, ns.TIP_URL, 380)
   tipLink:SetPoint("TOPLEFT", tipText, "BOTTOMLEFT", 0, -6)
 
-  -- Picture (PortraitChoice.lua)
-  if panes.picture then ns.buildPictureSettings(panes.picture) end
-
   -- Advanced
   p = panes.advanced
   local advancedTitle = ui.heading(p, "Advanced")
@@ -2479,6 +2467,46 @@ local function buildSettings(page)
   ui.onRefresh(page, function() show(page.view) end)
 end
 
+-- Picture -----------------------------------------------------------------------------------------
+-- What the app does, for the Picture tab without it: the picture is the app's, so the tab says
+-- what the app adds and where to get it instead of options that would do nothing.
+local APP_DOES = {
+  { "Your character's picture", "Taken in game and framed here: move, zoom, turn and pose your character. It shows in the app and on your Discord posts." },
+  { "Discord posts", "Level-ups, boss kills, epic loot, new mounts and more, the moment they happen, with an in-game screenshot if you like." },
+  { "Every character in one place", "Every character on every WoW account, with gear, bags and bank to search, and every profession side by side." },
+  { "Stream overlay", "Your character, records and big DING! alerts in OBS or Streamlabs." },
+  { "Keeps this addon up to date", "It updates the addon for you, and sets up everything with one click." },
+}
+
+local function buildAppPitch(p, needsUpdate)
+  local title = ui.heading(p, "Character picture")
+  local hint = ui.hint(p, needsUpdate
+    and "Your version of the Character Tracker app doesn't take character pictures yet. Update it (it checks for updates itself), then /reload, and frame your picture here."
+    or "Your character's picture is taken by the free Character Tracker app for Windows. Once it's running, you frame the picture here.", title)
+  if needsUpdate then return end
+  local listTitle = ui.heading(p, "What the app adds", hint, -(ui.SECTION_GAP - 4))
+  local last, gap = listTitle, -10
+  for _, item in ipairs(APP_DOES) do
+    local name = ui.text(p, "GameFontHighlight", item[1])
+    name:SetPoint("TOPLEFT", last, "BOTTOMLEFT", 0, gap)
+    last, gap = ui.hint(p, item[2], name), -12
+  end
+  local getText = ui.text(p, "GameFontHighlightSmall", "Get it here (click the link, then Ctrl+C), then /reload once it's running:")
+  getText:SetPoint("TOPLEFT", last, "BOTTOMLEFT", 0, -22)
+  ui.wrap(getText)
+  local link = ui.copyBox(p, ns.APP_URL, 380)
+  link:SetPoint("TOPLEFT", getText, "BOTTOMLEFT", 0, -8)
+end
+
+-- The Picture tab: the style, framing, pose and how often for the app's picture of your character
+-- (PortraitChoice.lua), above Settings in the bar. Without the app, what the app does instead; with
+-- an app from before the picture choice, a word to update it.
+local function buildPicture(page)
+  if not ns.hasApp() then return buildAppPitch(page, false) end
+  if ns.setting("portraitStyle") == nil or not ns.buildPictureSettings then return buildAppPitch(page, true) end
+  ns.buildPictureSettings(page)
+end
+
 -- The window ------------------------------------------------------------------------------------
 -- height: how tall the tab's content is; taller than the window gets a scroll frame. fit: the page
 -- then takes the height of what's on it once it's laid out (no scrolling into empty space).
@@ -2487,6 +2515,7 @@ local TABS = {
   { key = "characters", label = "Characters", height = 1000, build = buildCharacters }, -- grows with the list
   { key = "friends", label = "Friends", height = 1000, build = buildFriends }, -- grows with its lists
   { key = "sharing", label = "Sharing", height = 1600, build = buildSharingTab, fit = true }, -- a row per moment, then friends
+  { key = "picture", label = "Picture", height = 900, build = buildPicture, fit = true }, -- above Settings in the bar
   { key = "settings", label = "Settings", height = 1200, build = buildSettings, fit = true },
 }
 local BY_KEY = {}
@@ -2536,12 +2565,10 @@ selectTab = function(key)
   end
 end
 
--- Settings > Picture, where the No background picture is framed (/wct frame, the framing tip).
--- Without that view (no app yet, no style picked) the Settings tab's first one.
-function ns.openPictureSettings()
-  ns.openWindow("settings")
-  local page = tabs.settings and tabs.settings.page
-  return page and page.pickView and page.pickView("picture") or false
+-- The Picture tab, where the No background picture is framed (/wct frame, the framing tip). Without
+-- the app it says what the app does.
+function ns.openPictureTab()
+  ns.openWindow("picture")
 end
 
 -- The Friends tab's What you share: the Sharing tab's Friends view.
