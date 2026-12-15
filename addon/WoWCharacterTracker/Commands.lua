@@ -183,7 +183,7 @@ SlashCmdList["CHARACTERTRACKER"] = function(msg)
   elseif msg == "framing" then
     -- Debug: the Framing preview's position and camera twice a second for 5 s, to see what drifts.
     local m = ns.previewModel
-    if not (m and m:IsVisible()) then ns.say("Open Settings > Picture first.") return end
+    if not (m and m:IsVisible()) then ns.say("Open the Picture tab first (/wct frame).") return end
     for i = 0, 10 do
       C_Timer.After(i * 0.5, function()
         local ok, info = pcall(ns.modelInfo, m)
@@ -196,8 +196,8 @@ SlashCmdList["CHARACTERTRACKER"] = function(msg)
     WoWCharacterTrackerDB.pictureDebug = not WoWCharacterTrackerDB.pictureDebug or nil
     ns.say("Picture debug lines are now " .. (WoWCharacterTrackerDB.pictureDebug and "on." or "off."))
   elseif msg == "frame" then
-    -- Settings > Picture, to move, zoom, turn and pose the No background picture.
-    if not ns.openPictureSettings() then ns.say("Settings > Picture shows once the app is connected and a picture style is picked.") end
+    -- The Picture tab, to move, zoom, turn and pose the No background picture.
+    ns.openPictureTab()
   elseif msg == "picture" or msg == "portrait" then
     ns.takePortraitNow() -- a new character picture now, whatever its interval
   elseif msg == "options" or msg == "config" then
