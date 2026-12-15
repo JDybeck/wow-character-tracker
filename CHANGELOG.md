@@ -2,6 +2,12 @@
 
 The app shows the notes for a new version when it finds an update, and the newest three under **What's new**. Each release takes its notes from its section here. A section has an optional intro, then `### New` for features and `### Fixes and tweaks` for the rest, leave out the one that's empty.
 
+## v0.50.6
+
+### New
+
+- **Character pictures on Retail.** Retail now takes your character's picture in game too, like Forever: No background by default, framed on the addon's Picture tab. Pick another style under Sharing > Your picture; Armory shows the Raider.IO picture Retail had before. Restart the app once after updating, then /reload in game.
+
 ## v0.50.5
 
 Update the addon with the app (it does this by itself) and /reload in game.
