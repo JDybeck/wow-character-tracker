@@ -5,9 +5,10 @@ sealed record PictureSubject(string Guid, string Region, string Realm, string Na
 
 // The one rule for a character's picture, used everywhere it shows (the character list and details,
 // Discord posts, character cards), so they always agree:
-// - Forever: the in-game portrait from the character's last check-in, unless the user picked the
+// - Your own (Forever and Retail): the in-game portrait from the character's last check-in, unless the user picked the
 //   standard picture for it (Config.StandardPortraits). With the picture style "none" (Armory, no
-//   picture taken in game), or before there's one, its armory picture when the armory has one.
+//   picture taken in game), or before there's one, its armory picture when the armory has one
+//   (Forever), else the standard picture (on Retail the Raider.IO render, Blizzard's own render).
 // - A friend's character, where the game has Blizzard's armory: its armory picture (there are no
 //   check-ins of theirs here), unless the user picked the standard picture for it.
 // - Otherwise the standard picture: on Retail the character's render from Raider.IO (needs the

@@ -66,6 +66,7 @@ static class Flavors
     {
         LogoUrl = "https://warcraft.wiki.gg/images/thumb/Midnight_2024_logo.png/250px-Midnight_2024_logo.png",
         HasRenders = true, HasSpecs = true, HasRatings = true, MaxLevel = 90,
+        HasInGamePortraits = true, // the addon's picture works the same here; Armory falls back to the Raider.IO render
     };
 
     // Forever is what this is really made for. Live is _forever_; the beta folders are the fallback,
