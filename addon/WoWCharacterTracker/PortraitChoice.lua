@@ -408,10 +408,15 @@ function ns.buildPictureSettings(p)
     if model then aimed(model) end
   end)
   reset:SetPoint("TOPLEFT", tilt or turn, "BOTTOMLEFT", 0, -14)
+  -- Left of Default, under the preview: what to do when the preview stays empty.
+  local resetHint = ui.text(p, "GameFontDisableSmall", "Click Default if the character is not seen")
+  resetHint:SetJustifyH("RIGHT")
+  resetHint:SetPoint("RIGHT", reset, "LEFT", -10, 0)
+  resetHint:SetPoint("LEFT", spot, "LEFT")
   -- One now, whatever the interval (also /wct picture), to see the new framing in the app.
   local now = ui.button(p, "Take a new picture now", 170, function() ns.takePortraitNow() end)
   now:SetPoint("LEFT", reset, "RIGHT", 10, 0)
-  local framing = { zoomTitle, zoomHint, spot, slider, animLabel, anim, pose, turn, reset, now }
+  local framing = { zoomTitle, zoomHint, spot, slider, animLabel, anim, pose, turn, reset, resetHint, now }
   if weapons then framing[#framing + 1] = weapons end
   if tilt then framing[#framing + 1] = tilt end
 
