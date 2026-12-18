@@ -29,6 +29,16 @@ its numbers hold at another scale is unknown, so the Ultra HD models get their o
 learn their own camera at their own scale. If the framing then still differs from the preview, the
 fallback is to learn the camera on a "picture"-tagged model and only scale the frame.
 
+## Round 2 (2026-12-18, author: "looks good, can we go even higher?")
+
+Stacked squares capped Ultra HD at about 480 px on a 1080p screen. Now its two squares sit side by
+side (black left, white right; crop ",w"), so each can be as big as fits in 90% of the screen's
+height and, both together, 90% of its width: 858 px at 1080p, 1146 at 1440p, 1722 at 4K (16:9).
+While loading, the wide box waits below the screen with both models' top pixel row on it (an edge
+column would leave the inner model fully off screen, and an off-screen model's camera doesn't
+settle). That's the most one screenshot can give; beyond it would need two shots per picture or a
+bigger screen. Trade-off: the flash at the shot now covers most of the screen for a few frames.
+
 ## Steps
 
 1. **Ultra HD style, opt-in (this PR).**

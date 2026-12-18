@@ -1068,16 +1068,17 @@ public class AddonLuaTests
 
     // LiveGrid.lua with the app present, a clock (now), timers that run when `wait(seconds)` passes,
     // frames whose OnUpdate is the next frame (`frame()`), and Screenshot counting shots.
-    // Ultra HD (opt-in): No background's framing at twice its pixels and at least 512 px, as long as
-    // the two squares stacked fit in 90% of the screen's height, never smaller than No background.
-    // The check-in's crop says the size it was drawn at.
+    // Ultra HD (opt-in): No background's framing as big as fits, its two squares side by side within
+    // 90% of the screen's height and width, never smaller than No background. The check-in's crop
+    // says the size it was drawn at, and ",w" for side by side.
     [Theory]
     [InlineData(0, "clearhd", 233)]  // no screen size known: 1080 lines, the preview's 166 units at UI scale 1
-    [InlineData(1080, "uhd", 480)]   // 512 wanted, capped to fit
-    [InlineData(1440, "uhd", 622)]   // twice the preview's 311
+    [InlineData(0, "uhd", 858)]      // 16:9 at 1080: the width decides (2 x 858 + pads in 90% of 1920)
+    [InlineData(1080, "uhd", 858)]
+    [InlineData(1440, "uhd", 1146)]
     [InlineData(2160, "clearhd", 467)]
-    [InlineData(2160, "uhd", 934)]
-    [InlineData(600, "uhd", 264)]    // a small screen: what fits
+    [InlineData(2160, "uhd", 1722)]
+    [InlineData(600, "uhd", 473)]
     public void An_ultra_hd_picture_is_bigger_but_fits_the_screen(int height, string style, int size)
     {
         var (script, ns) = LiveScript();
@@ -1085,6 +1086,7 @@ public class AddonLuaTests
         Assert.Equal(size, (int)script.Call(ns.Get("pictureSize"), style).Number);
         Assert.True(script.Call(ns.Get("isClearStyle"), "uhd").Boolean);
         Assert.False(script.Call(ns.Get("isClearStyle"), "round").Boolean);
+        Assert.Equal(style == "uhd", script.Call(ns.Get("pictureWide"), style).Boolean);
     }
 
     static (Script Script, Table Ns) LiveScript()
@@ -1164,9 +1166,9 @@ public class AddonLuaTests
                 if k == 'Show' then return function(self) rawset(self, 'shown', true) end end
                 if k == 'Hide' then return function(self) rawset(self, 'shown', false) end end
                 if k == 'SetAlpha' then return function(self, a) rawset(self, 'alpha', a) end end
-                if k == 'SetPoint' then return function(self, _, _, _, x) rawset(self, 'x', x or 0) end end
+                if k == 'SetPoint' then return function(self, _, _, _, x, y) rawset(self, 'x', x or 0) rawset(self, 'y', y or 0) end end
                 if k == 'GetWidth' then return function() return 100 end end
-                if k == 'loaded' or k == 'OnModelLoaded' or k == 'x' or k == 'side' then return nil end
+                if k == 'loaded' or k == 'OnModelLoaded' or k == 'x' or k == 'y' or k == 'side' then return nil end
                 return function() return any() end
               end })
             end
@@ -1185,8 +1187,10 @@ public class AddonLuaTests
             script.DoString("frame() frame()");
             Assert.Equal(0, script.Globals.Get("shots").Number); // the models load, unseen
             Assert.Equal(2, script.DoString("return #models").Number);
-            // A model ignores alpha: the box is off the screen while they load.
-            Assert.True(Math.Abs(script.DoString("return clearBox.x").Number) > 100);
+            // A model ignores alpha: the box is off the screen while they load (past the side, or for
+            // Ultra HD's side by side squares, below the screen with their top row on it).
+            if (style == "uhd") Assert.Equal(5, script.DoString("return clearBox.y").Number);
+            else Assert.True(Math.Abs(script.DoString("return clearBox.x").Number) > 100);
             if (fightStarts) script.DoString("inCombat = true frame()");
             else script.DoString("for _, m in ipairs(models) do m.OnModelLoaded(m) end");
         }
