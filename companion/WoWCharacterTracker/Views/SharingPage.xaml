@@ -428,9 +428,7 @@
               <TextBlock Text="Your picture" Foreground="{StaticResource TextSoft}" FontSize="{StaticResource FontBody}" VerticalAlignment="Center" Width="96"
                          ToolTip="Shown in the app, in the addon and on your Discord posts"/>
               <RadioButton Style="{StaticResource DetailTab}" Content="No background" IsChecked="{Binding PortraitClearHd}" Margin="0,0,6,0" GroupName="PortraitStyle"
-                           ToolTip="Just your character with no background, sharp: drawn at 192 px (two show at the side of the screen for one frame at login, out of combat)"/>
-              <RadioButton Style="{StaticResource DetailTab}" Content="No background, small" IsChecked="{Binding PortraitClear}" Margin="0,0,6,0" GroupName="PortraitStyle"
-                           ToolTip="Just your character with no background, drawn at 128 px (two show at the side of the screen for one frame at login, out of combat)"/>
+                           ToolTip="Just your character with no background, as big as the Picture tab preview (two show at the side of the screen for one frame at login, out of combat)"/>
               <RadioButton Style="{StaticResource DetailTab}" Content="Ultra HD" IsChecked="{Binding PortraitUhd}" Margin="0,0,6,0" GroupName="PortraitStyle"
                            ToolTip="No background with twice the pixels, 480 px or more (two big ones show at the side of the screen for a moment at login, out of combat)"/>
               <RadioButton Style="{StaticResource DetailTab}" Content="Max HD" IsChecked="{Binding PortraitMaxHd}" Margin="0,0,6,0" GroupName="PortraitStyle"

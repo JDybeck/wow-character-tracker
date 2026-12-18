@@ -20,7 +20,6 @@ end
 -- the In game setting's (LiveGrid.lua ns.portraitStyle); names come from PortraitChoice.lua.
 local PICTURE_WORDS = {
   { "nobg", "clearhd", "No background, the standard" },
-  { "small", "clear", "No background, small" },
   { "ultra", "uhd", "Ultra HD: twice the pixels, a small flash at the side of the screen" },
   { "max", "maxhd", "Max HD: as big as your screen allows, a flash over most of the screen" },
   { "round", "round", "The game's round portrait" },

@@ -1090,7 +1090,7 @@ public class AddonWindowTests
             """);
         c.Lua("SlashCmdList.CHARACTERTRACKER('picture help')");
         var help = c.Lua("return table.concat(said, '|')").String;
-        foreach (var word in new[] { "nobg", "small", "ultra", "max", "round", "armory" })
+        foreach (var word in new[] { "nobg", "ultra", "max", "round", "armory" })
             Assert.Contains("  " + word + " - ", help, StringComparison.Ordinal);
         Assert.Contains("No background, the standard (now)", help, StringComparison.Ordinal);
 

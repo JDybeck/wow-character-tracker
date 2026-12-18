@@ -257,6 +257,8 @@ ns.isMoving = isMoving
 
 function ns.portraitStyle()
   local style = ns.setting("portraitStyle")
+  -- "No background, small" was the same picture as No background since 0.50.0, and is gone.
+  if style == "clear" then return "clearhd" end
   if CLEAR_SIZES[style] or style == "none" or style == "ask" then return style end
   return "round"
 end

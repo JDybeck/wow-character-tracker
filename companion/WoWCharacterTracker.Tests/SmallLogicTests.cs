@@ -277,11 +277,15 @@ public class RatingTests
         Assert.Equal("round", System.Text.Json.JsonSerializer.Deserialize<FlavorSettings>("{\"PortraitStyle\":\"round\"}")!.PortraitStyle);
         Assert.Contains("portraitStyle = \"clearhd\",", AddonInstaller.SettingsLua(s, flavor: Flavors.Retail)); // Retail takes pictures in game too
 
-        Assert.True(s.TakeInGame(GameChange(100) with { PortraitStyle = "clear" }));
-        Assert.Equal("clear", s.PortraitStyle);
-        Assert.Contains("portraitStyle = \"clear\",", AddonInstaller.SettingsLua(s, flavor: Flavors.Forever));
+        Assert.True(s.TakeInGame(GameChange(100) with { PortraitStyle = "uhd" }));
+        Assert.Equal("uhd", s.PortraitStyle);
+        Assert.Contains("portraitStyle = \"uhd\",", AddonInstaller.SettingsLua(s, flavor: Flavors.Forever));
         Assert.True(s.TakeInGame(GameChange(200) with { PortraitStyle = "ask" }));
-        Assert.Equal("clear", s.PortraitStyle);
+        Assert.Equal("uhd", s.PortraitStyle);
+        // No background, small is gone (the same picture since 0.50.0): it becomes No background.
+        Assert.True(s.TakeInGame(GameChange(250) with { PortraitStyle = "clear" }));
+        Assert.Equal("clearhd", s.PortraitStyle);
+        Assert.Equal("clearhd", System.Text.Json.JsonSerializer.Deserialize<FlavorSettings>("{\"PortraitStyle\":\"clear\"}")!.PortraitStyle);
         Assert.True(s.TakeInGame(GameChange(300) with { PortraitStyle = "none" }));
         Assert.Equal("none", s.PortraitStyle);
     }
