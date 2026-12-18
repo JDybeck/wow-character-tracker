@@ -45,8 +45,7 @@ local function pictureStyleCommand(word)
       if not ns.hasApp() then ns.say("Picture styles need the companion app.") return end
       if ns.portraitStyle() == w[2] then ns.say("Your picture style is already " .. w[3] .. ".") return end
       ns.editSettings(function(set) set.portraitStyle = w[2] end)
-      ns.say("Picture style: " .. w[3] .. ".")
-      if w[2] ~= "none" then ns.takePortraitNow() end
+      ns.say("Picture style: " .. w[3] .. "." .. (w[2] ~= "none" and " /wct picture takes one now." or ""))
       return
     end
   end

@@ -1075,7 +1075,7 @@ public class AddonWindowTests
     }
 
     // /wct picture help lists the styles with a short word each, and /wct picture <word> switches to
-    // one (and takes a picture in it), as the Picture tab's Style list does.
+    // one without taking a picture, as the Picture tab's Style list does.
     [Fact]
     public void Wct_picture_lists_and_switches_the_styles()
     {
@@ -1096,12 +1096,12 @@ public class AddonWindowTests
 
         c.Lua("said = {} SlashCmdList.CHARACTERTRACKER('picture max')");
         Assert.Equal("maxhd", c.Lua("return style").String);
-        Assert.Equal(1, c.Lua("return taken").Number);
+        Assert.Equal(0, c.Lua("return taken").Number); // just the style, no picture taken
         c.Lua("SlashCmdList.CHARACTERTRACKER('picture Ultra')");
         Assert.Equal("uhd", c.Lua("return style").String);
         c.Lua("SlashCmdList.CHARACTERTRACKER('picture armory')");
         Assert.Equal("none", c.Lua("return style").String);
-        Assert.Equal(2, c.Lua("return taken").Number); // the armory's isn't taken in game
+        Assert.Equal(0, c.Lua("return taken").Number);
         c.Lua("said = {} SlashCmdList.CHARACTERTRACKER('picture sepia')");
         Assert.StartsWith("Unknown picture style", c.Lua("return said[1]").String, StringComparison.Ordinal);
         Assert.Equal("none", c.Lua("return style").String);

@@ -203,8 +203,8 @@ function ns.buildPictureSettings(p)
   for _, style in ipairs(ns.HD_STYLES) do styles[#styles + 1] = { style[1], style[2] } end
   local styleLabel = ui.labeledChoice(p, hint, 0, -14, "Style", styles, ns.portraitStyle,
     function(key)
+      -- Just the style: the next picture is taken in it (Take a new picture now, or the next login).
       ns.editSettings(function(s) s.portraitStyle = key end)
-      if key ~= "none" then ns.sendPortrait() end
       ui.refresh(p) -- Framing shows for the No background styles only
     end, 130) -- room for "No background, small"
 
@@ -463,13 +463,19 @@ function ns.buildPictureSettings(p)
       ui.refresh(p)
     end)
   shared:SetPoint("TOPLEFT", everyLabel, "BOTTOMLEFT", -4, -10)
+  -- The interface out of the way for the split second the picture is taken (an In game setting,
+  -- LiveGrid.lua hideChat): on unless turned off, as a UI frame or another addon's 3D view landed on it.
+  local hideUi = ui.checkbox(p, "Hide the interface while your picture is taken", "For a split second, so none of the interface (or another addon's 3D view) lands on your picture.",
+    function() return ns.setting("pictureHideUI") ~= false end,
+    function(on) ns.editSettings(function(s) s.pictureHideUI = on end) end)
+  hideUi:SetPoint("TOPLEFT", shared, "BOTTOMLEFT", 0, -4)
   -- Home's live model: this framing (zoom and turn), or the standard close-up facing you.
   local homeStandard = ui.checkbox(p, "Use standard for Home", "Home shows your character close up and facing you, not with this framing.",
     ns.portraitHomeStandard, function(on)
       ns.setPortraitHomeStandard(on)
       ui.refresh(p) -- Home animation is for this framing only
     end)
-  homeStandard:SetPoint("TOPLEFT", shared, "BOTTOMLEFT", 0, -22)
+  homeStandard:SetPoint("TOPLEFT", hideUi, "BOTTOMLEFT", 0, -22)
   -- Not standard: which animation Home plays (the same list and drop-down as the picture's).
   local homeAnimItems = { { ns.HOME_SAME, "Same as picture" } }
   for _, a in ipairs(ns.PORTRAIT_ANIMS) do homeAnimItems[#homeAnimItems + 1] = a end
@@ -480,7 +486,7 @@ function ns.buildPictureSettings(p)
   -- Round: one now, under the style (the only thing it has).
   local roundNow = ui.button(p, "Take a new picture now", 170, function() ns.takePortraitNow() end)
   roundNow:SetPoint("TOPLEFT", styleLabel, "BOTTOMLEFT", 0, -16)
-  for _, w in ipairs({ everyLabel, everyRow, shared, homeStandard, homeAnimLabel, homeAnim }) do framing[#framing + 1] = w end
+  for _, w in ipairs({ everyLabel, everyRow, shared, hideUi, homeStandard, homeAnimLabel, homeAnim }) do framing[#framing + 1] = w end
 
   ui.onRefresh(p, function()
     local style = ns.portraitStyle()
