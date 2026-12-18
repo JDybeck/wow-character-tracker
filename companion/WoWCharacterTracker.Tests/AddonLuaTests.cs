@@ -1154,14 +1154,13 @@ public class AddonLuaTests
 
     // A data grid is on screen for the captured frame only: put up unseen (alpha 0) first, shown and
     // captured in one frame, and gone at the start of the next, before the game has written the file.
-    // See-through (portraitStyle "clear") waits, unseen, for its two models first; a fight starting
+    // See-through (portraitStyle "clearhd") waits, unseen, for its two models first; a fight starting
     // while they load gets the game's own portrait instead, which (like "round") is on screen a couple
     // of frames before the shot. "none" and "ask" take no picture.
     [Theory]
     [InlineData("round", false)]
-    [InlineData("clear", false)]
-    [InlineData("clear", true)]
     [InlineData("clearhd", false)]
+    [InlineData("clearhd", true)]
     [InlineData("uhd", false)]
     [InlineData("uhd", true)]
     [InlineData("maxhd", false)]
@@ -1170,7 +1169,7 @@ public class AddonLuaTests
     public void A_grid_shows_for_the_captured_frame_only(string style, bool fightStarts)
     {
         var (script, ns) = LiveScript();
-        var seeThrough = style is "clear" or "clearhd" or "uhd" or "maxhd";
+        var seeThrough = style is "clearhd" or "uhd" or "maxhd";
         script.DoString($$"""
             WoWCharacterTrackerSettings.portraitStyle = '{{style}}'
             models, portraitTex, frames, shotAlpha = {}, 0, {}, nil

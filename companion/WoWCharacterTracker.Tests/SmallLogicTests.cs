@@ -282,10 +282,6 @@ public class RatingTests
         Assert.Contains("portraitStyle = \"uhd\",", AddonInstaller.SettingsLua(s, flavor: Flavors.Forever));
         Assert.True(s.TakeInGame(GameChange(200) with { PortraitStyle = "ask" }));
         Assert.Equal("uhd", s.PortraitStyle);
-        // No background, small is gone (the same picture since 0.50.0): it becomes No background.
-        Assert.True(s.TakeInGame(GameChange(250) with { PortraitStyle = "clear" }));
-        Assert.Equal("clearhd", s.PortraitStyle);
-        Assert.Equal("clearhd", System.Text.Json.JsonSerializer.Deserialize<FlavorSettings>("{\"PortraitStyle\":\"clear\"}")!.PortraitStyle);
         Assert.True(s.TakeInGame(GameChange(300) with { PortraitStyle = "none" }));
         Assert.Equal("none", s.PortraitStyle);
     }

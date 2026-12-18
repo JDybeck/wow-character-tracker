@@ -112,7 +112,7 @@ local function buildBox()
     if style[1] == "round" then
       spot.tex = spot:CreateTexture(nil, "ARTWORK")
       spot.tex:SetAllPoints()
-    elseif style[1] == "clear" or style[1] == "clearhd" then
+    elseif style[1] == "clearhd" then
       local model = ns.characterModel(spot)
       if model then
         model:SetAllPoints()

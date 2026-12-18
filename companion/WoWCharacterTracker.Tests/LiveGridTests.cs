@@ -129,12 +129,12 @@ public class LiveGridTests(ITestOutputHelper output)
     // off, over a noisy world. It comes back as the character alone: solid where it's drawn,
     // see-through around it, half see-through at a soft edge, and none of the magenta in it.
     [Theory]
-    [InlineData("TOPLEFT", 0, true, 128)] // the addon takes this shot as a PNG
+    [InlineData("TOPLEFT", 0, true, 192)] // the addon takes this shot as a PNG
     [InlineData("TOPRIGHT", 5, true, 174, "0,0,1000,174")] // No background: the Framing preview's size, said with the crop
     [InlineData("TOPRIGHT", 5, true, 192)] // No background from an addon before 0.50.0
     [InlineData("TOPLEFT", 2, true, 200, "0,0,1000,200,w150")] // Max HD: side by side, black on the left, 150 px apart
     [InlineData("TOPRIGHT", 0, true, 200, "0,0,1000,200,w")] // ... only 4 px apart from 0.50.7
-    [InlineData("BOTTOMLEFT", -7, true, 128)]
+    [InlineData("BOTTOMLEFT", -7, true, 192)]
     [InlineData("BOTTOMRIGHT", 3, false, 192)] // a JPEG still finds it, if not as clean at the box's edges
     public void A_see_through_portrait_comes_out_without_its_background(string corner, int off, bool asPng, int face, string crop = "")
     {
@@ -207,7 +207,6 @@ public class LiveGridTests(ITestOutputHelper output)
     [Theory]
     [InlineData("", true)]
     [InlineData(";pc=round", true)]
-    [InlineData(";pc=clear", true)]
     [InlineData(";pc=clearhd", true)]
     [InlineData(";pc=uhd", true)]
     [InlineData(";pc=maxhd", true)]

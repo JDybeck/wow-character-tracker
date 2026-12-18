@@ -5,7 +5,7 @@ style next to No background, which stays the default.
 
 ## Where we are
 
-- The No background picture ("clearhd", and "clear", which is now the same size) is the
+- The No background picture ("clearhd") is the
   character drawn twice as a 3D model, on black and on white, at the screen's edge for a
   couple of frames, and the app lifts the character out (`GridDecoder.ClearPortrait`).
 - Its square is exactly the Framing preview's size: 166 UI units at the preview's effective scale
@@ -63,8 +63,7 @@ size learns its own camera (tag "hd<size>").
    post's image only when there is no event screenshot (ask the author).
 4. **Addon TGA.** The addon's slot TGA (64x64) stays; nothing to do unless the author wants a bigger
    in-addon picture.
-5. **Make it standard?** Only after the author has used it for a while: then fold "clear" into
-   "clearhd" and decide whether Ultra HD replaces it.
+5. **Make it standard?** Only after the author has used it for a while: decide whether Ultra HD replaces it.
 
 ## Open questions for the author
 

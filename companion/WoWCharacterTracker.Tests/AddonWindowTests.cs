@@ -991,7 +991,7 @@ public class AddonWindowTests
     // LiveGrid.lua's picture side, stubbed.
     const string PictureStubs = """
             ns.portraitStyle = function() return 'clearhd' end
-            ns.isClearStyle = function(style) return style == 'clear' or style == 'clearhd' or style == 'uhd' or style == 'maxhd' end
+            ns.isClearStyle = function(style) return style == 'clearhd' or style == 'uhd' or style == 'maxhd' end
             ns.portraitZoom = function() return 0.8 end
             ns.PORTRAIT_ZOOM_MIN = 0.5
             ns.setPortraitZoom = function() end

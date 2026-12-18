@@ -146,8 +146,8 @@ local function pixelScale()
 end
 
 -- The picture of the character the check-in shot carries, an In game setting (portraitStyle):
--- "round", the game's round portrait (gridPortrait); "clear" or "clearhd" (both now
--- as big as the Framing preview, ns.clearSize), see-through: the character drawn twice as a 3D model, on black above and on white below, inside a
+-- "round", the game's round portrait (gridPortrait); "clearhd" (No background, as big as the
+-- Framing preview, ns.clearSize), see-through: the character drawn twice as a 3D model, on black above and on white below, inside a
 -- magenta box, and the app works out the character alone from the two (GridDecoder, same numbers),
 -- the box halfway down the screen's edge on the grid's side, away from the middle of the screen,
 -- its models loaded unseen (alpha 0) and out of combat only; "none", no picture (the app shows the
@@ -156,7 +156,7 @@ end
 -- "round", as before.
 -- "uhd" (Ultra HD) and "maxhd" (Max HD), opt-in and being tested, are the same picture with its
 -- models scaled up (ns.pictureSize).
-local CLEAR_SIZES = { clear = true, clearhd = true, uhd = true, maxhd = true }
+local CLEAR_SIZES = { clearhd = true, uhd = true, maxhd = true }
 function ns.isClearStyle(style) return CLEAR_SIZES[style] == true end
 -- The Framing preview's model, in its own units (PortraitChoice.lua).
 ns.PREVIEW_MODEL = 166
@@ -257,8 +257,7 @@ ns.isMoving = isMoving
 
 function ns.portraitStyle()
   local style = ns.setting("portraitStyle")
-  -- "No background, small" was the same picture as No background since 0.50.0, and is gone.
-  if style == "clear" then return "clearhd" end
+  if style == "clear" then return "clearhd" end -- a removed style still saved in game
   if CLEAR_SIZES[style] or style == "none" or style == "ask" then return style end
   return "round"
 end
