@@ -189,7 +189,7 @@ end
 -- Ultra HD ("uhd"): stacked like No background, twice its pixels and at least UHD_PX, as long as the
 -- two squares fit in UHD_FIT of the screen's height: 480 px at 1080p, 622 at 1440p.
 -- Max HD ("maxhd"): the two squares side by side (ns.pictureWide), each as big as fits in UHD_FIT of
--- the screen's height and, both together, of its width: 858 px at 1080p, 1146 at 1440p (16:9). The
+-- the screen's height and, both together with the gap between them, of its width: 625 px at 1080p, 834 at 1440p (16:9). The
 -- most one screenshot can give, with a flash over most of the screen.
 -- Both at most UHD_MAX (what the app reads), and never smaller than No background.
 local UHD_PX, UHD_FIT, UHD_MAX = 512, 0.9, 2000
@@ -206,9 +206,14 @@ ns.uhdSize = function()
   local fit = math.floor((height * UHD_FIT - 3 * 4) / 2) -- 4 = CLEAR_PAD
   return math.max(base, math.min(math.max(UHD_PX, 2 * base), fit, UHD_MAX))
 end
+-- A model isn't cut off at its frame's sides: side by side, each one drew into the other's square
+-- (seen in game 2026-12-18, the shoulder ~40% of the square past its edge, holes in the picture).
+-- So the squares are WIDE_GAP of a square apart, the gap magenta like the rest of the box.
+local WIDE_GAP = 0.75
+function ns.wideGap(size) return math.floor(size * WIDE_GAP + 0.5) end
 ns.maxhdSize = function()
   local width, height = screenSize()
-  local fit = math.min(math.floor(height * UHD_FIT) - 2 * 4, math.floor((width * UHD_FIT - 3 * 4) / 2))
+  local fit = math.min(math.floor(height * UHD_FIT) - 2 * 4, math.floor((width * UHD_FIT - 2 * 4) / (2 + WIDE_GAP)))
   return math.max(ns.clearSize(), math.min(fit, UHD_MAX))
 end
 -- Side by side (black left, white right) instead of stacked.
@@ -373,10 +378,11 @@ end
 -- The box and the two pictures at size (CLEAR_SIZES): black above white, or side by side (wide,
 -- black on the left).
 local function layoutClear(size, wide)
-  if wide then clearBox:SetSize(2 * size + 3 * CLEAR_PAD, size + 2 * CLEAR_PAD)
+  local gap = wide and ns.wideGap(size) or CLEAR_PAD
+  if wide then clearBox:SetSize(2 * size + gap + 2 * CLEAR_PAD, size + 2 * CLEAR_PAD)
   else clearBox:SetSize(size + 2 * CLEAR_PAD, 2 * size + 3 * CLEAR_PAD) end
   for i = 1, 2 do
-    local step = CLEAR_PAD + (i - 1) * (size + CLEAR_PAD)
+    local step = CLEAR_PAD + (i - 1) * (size + gap)
     clearBacks[i]:ClearAllPoints()
     clearBacks[i]:SetPoint("TOPLEFT", wide and step or CLEAR_PAD, wide and -CLEAR_PAD or -step)
     clearBacks[i]:SetSize(size, size)
@@ -948,7 +954,8 @@ function ns.sendLive(e, now)
   -- Taken as it's drawn, as the preview shows it, not centered again by the app.
   -- and the box's size in pixels, the preview's (ns.clearSize)
   -- (",w" when its two squares are side by side, ns.pictureWide)
-  e.crop = CLEAR_SIZES[e.picture or ""] and ("0,0,1000," .. ns.pictureSize(e.picture) .. (ns.pictureWide(e.picture) and ",w" or "")) or nil
+  local size = CLEAR_SIZES[e.picture or ""] and ns.pictureSize(e.picture)
+  e.crop = size and ("0,0,1000," .. size .. (ns.pictureWide(e.picture) and (",w" .. ns.wideGap(size)) or "")) or nil
   local line = encode(e)
   if #batch > 0 and batchBytes + 1 + #line > BATCH_BYTES then queueBatch() end
   if #batch == 0 then batchStarted = time() end

@@ -1093,10 +1093,10 @@ public class AddonLuaTests
     [InlineData(2160, "clearhd", 467)]
     [InlineData(2160, "uhd", 934)]
     [InlineData(600, "uhd", 264)]    // a small screen: what fits
-    [InlineData(0, "maxhd", 858)]    // 16:9 at 1080: the width decides (2 x 858 + pads in 90% of 1920)
-    [InlineData(1440, "maxhd", 1146)]
-    [InlineData(2160, "maxhd", 1722)]
-    [InlineData(600, "maxhd", 473)]
+    [InlineData(0, "maxhd", 625)]    // 16:9 at 1080: the width decides (2 x 625 + the gap of 0.75 x 625 + pads in 90% of 1920)
+    [InlineData(1440, "maxhd", 834)]
+    [InlineData(2160, "maxhd", 1253)]
+    [InlineData(600, "maxhd", 345)]
     public void An_ultra_hd_picture_is_bigger_but_fits_the_screen(int height, string style, int size)
     {
         var (script, ns) = LiveScript();
