@@ -220,27 +220,19 @@ function ns.buildPictureSettings(p)
     model:SetPoint("TOPLEFT", 1, -1)
     model:SetPoint("BOTTOMRIGHT", -1, 1)
     ns.previewModel = model
-    -- Loaded the first time it shows (a moment after, once the window has its layout) and kept:
-    -- loaded again on every show, the character came in from the side and glided into place for
-    -- a second each tab switch. A hidden model isn't drawn, so keeping it costs nothing, and it
-    -- still has its framing when it shows again. A new look loads it again (needsLoad).
+    -- Loaded afresh every time it shows (a moment after, once the window has its layout), with
+    -- the saved framing, as the Default button loads it: kept loaded between shows, the preview
+    -- often stayed empty until Default was clicked (author, 2026-12-18). The model is hidden
+    -- until framed, so the character doesn't come in from the side and glide into place.
+    local function reveal()
+      if model.hiddenUntil then model.hiddenUntil = nil; pcall(model.SetAlpha, model, 1) end
+    end
     spot:SetScript("OnShow", function()
       ns.rememberPreviewScale(model) -- the picture's models take it (LiveGrid.lua)
       spot.cameraFor = 1.5 -- OnUpdate sets our camera again every frame for this long
-      if model.loaded and not model.needsLoad then
-        -- Our own camera set again (the same numbers, so nothing moves when it hadn't): shown
-        -- again, the game put its own camera back a moment after (the framing went back to the
-        -- default on a tab switch, tested 2026-12-13), so now, on the next frame and a bit later.
-        -- With the game's camera, framing again made it drift.
-        local function again()
-          if model.ownCamera == true and spot:IsVisible() then pcall(ns.framePortrait, model, true) end
-        end
-        again()
-        C_Timer.After(0, again)
-        C_Timer.After(0.1, again)
-        C_Timer.After(0.3, again)
-        return
-      end
+      model.hiddenUntil = true
+      pcall(model.SetAlpha, model, 0)
+      C_Timer.After(1.2, reveal) -- shown whatever happens, also if the game sends no load
       C_Timer.After(0.1, function()
         if not spot:IsVisible() then return end
         model.needsLoad = nil
@@ -264,7 +256,7 @@ function ns.buildPictureSettings(p)
         frame()
         C_Timer.After(0, frame)
         C_Timer.After(0.1, frame)
-        C_Timer.After(0.3, frame)
+        C_Timer.After(0.3, function() frame(); reveal() end)
       end)
     end)
     spot:SetScript("OnHide", function(self)
