@@ -34,7 +34,7 @@
         <Border Style="{StaticResource Section}">
           <StackPanel>
             <TextBlock Style="{StaticResource SectionTitle}" Text="Where it's kept"/>
-            <TextBlock Style="{StaticResource Hint}" TextWrapping="Wrap" Margin="0,0,0,10" Text="Open a folder to copy things out, like your character pictures. Change or delete files here only if you know what they are."/>
+            <TextBlock Style="{StaticResource Hint}" TextWrapping="Wrap" Margin="0,0,0,10" Text="Open a folder to copy things out, like your character pictures. Change or delete files here only if you know what they are. Uninstall can remove each of them."/>
             <ItemsControl ItemsSource="{Binding Folders}">
               <ItemsControl.ItemTemplate>
                 <DataTemplate DataType="{x:Type vm:DataFolderRow}">
@@ -42,7 +42,10 @@
                     <Button DockPanel.Dock="Right" Style="{StaticResource ButtonBase}" Padding="12,4" Margin="12,0,0,0" VerticalAlignment="Center"
                             Content="Open folder" Command="{Binding OpenCommand}" ToolTip="{Binding Path}" AutomationProperties.Name="{Binding Name, StringFormat=Open folder: {0}}"/>
                     <StackPanel>
-                      <TextBlock Text="{Binding Name}" FontWeight="SemiBold" FontSize="{StaticResource FontBody}" Foreground="{StaticResource Text}"/>
+                      <TextBlock FontSize="{StaticResource FontBody}">
+                        <Run Text="{Binding Name, Mode=OneWay}" FontWeight="SemiBold" Foreground="{StaticResource Text}"/>
+                        <Run Text="{Binding SizeText, Mode=OneWay}" Foreground="{StaticResource TextSoft}" FontSize="{StaticResource FontSmall}"/>
+                      </TextBlock>
                       <TextBlock Style="{StaticResource Hint}" TextWrapping="Wrap" Text="{Binding Detail}"/>
                     </StackPanel>
                   </DockPanel>

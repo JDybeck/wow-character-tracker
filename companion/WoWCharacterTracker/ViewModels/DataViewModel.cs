@@ -171,11 +171,14 @@ sealed class DataViewModel : Observable
         Counted();
     }
 
+    // The sizes are counted on the pool: kept screenshots can be thousands of files.
     void ListFolders()
     {
         Folders.Clear();
         foreach (var f in DataFolders.Find(Tab?.Name ?? "", Tab?.KnownFolder))
             Folders.Add(new DataFolderRow(f.Name, f.Detail, f.Path));
+        var rows = Folders.ToList();
+        Task.Run(() => { foreach (var r in rows) r.Bytes = Files.Size(r.Path); });
     }
 }
 
@@ -190,12 +193,16 @@ sealed class DataCharacter(string guid, string name, string detail, Action chang
     public bool IsOn { get => isOn; set { if (Set(ref isOn, value)) changed(); } }
 }
 
-// One place on disk on the Data page, opened in Explorer by its button.
-sealed class DataFolderRow(string name, string detail, string path)
+// One place on disk on the Data page, with its size once counted, opened in Explorer by its button.
+sealed class DataFolderRow(string name, string detail, string path) : Observable
 {
     public string Name { get; } = name;
     public string Detail { get; } = detail;
     public string Path { get; } = path;
+
+    long? bytes;
+    public long? Bytes { get => bytes; set { if (Set(ref bytes, value)) Raise(nameof(SizeText)); } }
+    public string SizeText => bytes switch { null => "", 0 => "Empty", var b => Format.Size(b.Value) };
     public ICommand OpenCommand { get; } = new RelayCommand(_ =>
     {
         if (Directory.Exists(path)) Browser.Open(path);

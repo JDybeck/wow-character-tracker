@@ -42,4 +42,30 @@ public class DataFoldersTests
         Assert.Contains(folders, f => f.Name == "App settings and history");
         Assert.DoesNotContain(folders, f => f.Name.StartsWith("Character data", StringComparison.Ordinal));
     }
+
+    // Uninstall lists the same folders on their own, so removing settings can keep the pictures.
+    [WindowsFact]
+    public void Uninstall_lists_the_pictures_apart_from_the_settings()
+    {
+        var game = Path.Combine(Path.GetTempPath(), "wct-uninstall-" + Guid.NewGuid().ToString("N"), "_forever_");
+        try
+        {
+            Directory.CreateDirectory(DataFolders.PicturesDir);
+            Directory.CreateDirectory(EventShots.Dir(game));
+
+            var parts = Uninstaller.Find([(Flavors.Forever, game)]);
+
+            var pictures = Assert.Single(parts, p => p.Title == "Character pictures");
+            Assert.Equal([DataFolders.PicturesDir], pictures.Paths);
+            Assert.Equal(Uninstaller.Kind.Data, pictures.Kind);
+            Assert.Single(parts, p => p.Title.StartsWith("Kept screenshots", StringComparison.Ordinal) && p.Paths.SequenceEqual([EventShots.Dir(game)]));
+            var settings = Assert.Single(parts, p => p.Title == "App settings and history");
+            Assert.DoesNotContain(DataFolders.PicturesDir, settings.Paths);
+            Assert.Equal(ConfigStore.Dir, settings.Paths[^1]); // the folder itself last, only if empty
+        }
+        finally
+        {
+            Directory.Delete(Path.GetDirectoryName(game)!, recursive: true);
+        }
+    }
 }
