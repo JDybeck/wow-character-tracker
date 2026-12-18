@@ -220,25 +220,21 @@ function ns.buildPictureSettings(p)
     model:SetPoint("TOPLEFT", 1, -1)
     model:SetPoint("BOTTOMRIGHT", -1, 1)
     ns.previewModel = model
-    -- Loaded afresh every time it shows (a moment after, once the window has its layout), with
-    -- the saved framing, as the Default button loads it: kept loaded between shows, the preview
-    -- often stayed empty until Default was clicked (author, 2026-12-18). The model is hidden
-    -- until loaded and framed (a frame or two), so it doesn't come in from the side.
-    local function reveal()
-      if model.hiddenUntil then model.hiddenUntil = nil; pcall(model.SetAlpha, model, 1) end
+    -- Loaded afresh every time it shows, with the saved framing, the way the Default button loads
+    -- it: kept loaded between shows, the preview often stayed empty until Default was clicked
+    -- (author, 2026-12-18). Right away as Default does, and twice more a moment later, as a second
+    -- Default click put right a first load that landed empty.
+    local function load()
+      if not spot:IsVisible() then return end
+      model.needsLoad = nil
+      aimed(model)
     end
     local function onShow()
       ns.rememberPreviewScale(model) -- the picture's models take it (LiveGrid.lua)
       spot.cameraFor = 1.5 -- OnUpdate sets our camera again every frame for this long
-      model.hiddenUntil = true
-      pcall(model.SetAlpha, model, 0)
-      C_Timer.After(0.5, reveal) -- shown whatever happens, also if the game sends no load
-      -- On the next frame, once the window has its layout: as soon as can be (author, 2026-12-18).
-      C_Timer.After(0, function()
-        if not spot:IsVisible() then return end
-        model.needsLoad = nil
-        aimed(model)
-      end)
+      load()
+      C_Timer.After(0.1, load)
+      C_Timer.After(0.5, load)
     end
     spot:SetScript("OnShow", onShow)
     -- Built on the tab's first open, the page is already showing: no OnShow comes, and the
@@ -254,7 +250,7 @@ function ns.buildPictureSettings(p)
       -- on the next frame and again after the reading, and a bit after that, as the game puts
       -- its own camera back a moment later.
       local function frame() if self:IsVisible() then pcall(ns.framePortrait, self) end end
-      C_Timer.After(0, function() frame(); reveal() end) -- shown framed on the first frame after the load
+      C_Timer.After(0, frame)
       C_Timer.After(0.3, function()
         if not self:IsVisible() then return end
         pcall(ns.learnCamera, self)
