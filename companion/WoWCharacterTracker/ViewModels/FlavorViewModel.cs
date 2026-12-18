@@ -285,6 +285,7 @@ sealed class FlavorViewModel : Observable
 
     public bool HideChatInShots { get => Settings.HideChatInShots; set { Settings.HideChatInShots = value; InGameChanged(); } }
     public bool HideUiInShots { get => Settings.HideUiInShots; set { Settings.HideUiInShots = value; InGameChanged(); } }
+    public bool PictureHidesUi { get => Settings.PictureHidesUi; set { Settings.PictureHidesUi = value; InGameChanged(); } }
     public bool HasInGamePortraits => Flavor.HasInGamePortraits;
     // Which picture of your character the app takes at login (an In game setting, FlavorSettings.PortraitStyle).
     public bool PortraitRound { get => Settings.PortraitStyle == "round"; set { if (value) SetPortraitStyle("round"); } }
@@ -336,7 +337,7 @@ sealed class FlavorViewModel : Observable
             nameof(KeepAllHistory), nameof(GridLabel),
             nameof(GridTopLeft), nameof(GridTopRight), nameof(GridBottomLeft), nameof(GridBottomRight),
             nameof(DistanceAuto), nameof(DistanceMeters), nameof(DistanceYards),
-            nameof(LevelSplit), nameof(LevelEveryBefore), nameof(LevelEveryAfter), nameof(LevelPreview), nameof(RareBoeOnly), nameof(FirstBossKillOnly), nameof(HideChatInShots), nameof(HideUiInShots) })
+            nameof(LevelSplit), nameof(LevelEveryBefore), nameof(LevelEveryAfter), nameof(LevelPreview), nameof(RareBoeOnly), nameof(FirstBossKillOnly), nameof(HideChatInShots), nameof(HideUiInShots), nameof(PictureHidesUi) })
             Raise(name);
         // Only a new style reloads every row's picture (armory checks, addon portraits queued).
         if (Settings.PortraitStyle != style) PortraitStyleChanged();

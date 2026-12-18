@@ -33,7 +33,7 @@ record InGameSettings(long At, bool? AnnounceGuild, bool? AnnounceParty, List<st
     string? GridCorner, bool? GridLabel, bool? KeepAllHistory, int? AskSeconds = null, List<string>? Ignored = null,
     string? Preset = null, GameFilters? Filters = null,
     IReadOnlyDictionary<string, bool>? Posts = null, IReadOnlyDictionary<string, bool>? Shots = null, string? DistanceUnit = null, string? PortraitStyle = null,
-    bool? HideChat = null, bool? HideUi = null);
+    bool? HideChat = null, bool? HideUi = null, bool? PictureHideUi = null);
 
 // The Sharing page's level steps and filters as changed in game (Settings.lua `filters`); null = not in the change.
 record GameFilters(int? Split, int? Before, int? After, bool? RareBoe, bool? FirstKill);

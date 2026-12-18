@@ -2467,10 +2467,14 @@ local function buildSettings(page)
       function() return ns.setting("hideChat") == true end,
       function(on) ns.editSettings(function(s) s.hideChat = on end) end)
     hideChatBox:SetPoint("TOPLEFT", gridLabel, "BOTTOMLEFT", 0, -4)
-    local hideUiBox = ui.checkbox(p, "Hide the whole interface in screenshots", "Like Alt+Z, for a split second: action bars, minimap, chat and frames. Your character picture too, so nothing else lands on it. Nameplates stay.",
+    local hideUiBox = ui.checkbox(p, "Hide the whole interface in screenshots", "Like Alt+Z, for a split second: action bars, minimap, chat and frames. Nameplates stay.",
       function() return ns.setting("hideUI") == true end,
       function(on) ns.editSettings(function(s) s.hideUI = on end) end)
     hideUiBox:SetPoint("TOPLEFT", hideChatBox, "BOTTOMLEFT", 0, -4)
+    local pictureUiBox = ui.checkbox(p, "Hide the interface while your picture is taken", "For the split second your character picture is taken, so none of the interface (or another addon's 3D view) lands on it.",
+      function() return ns.setting("pictureHideUI") ~= false end,
+      function(on) ns.editSettings(function(s) s.pictureHideUI = on end) end)
+    pictureUiBox:SetPoint("TOPLEFT", hideUiBox, "BOTTOMLEFT", 0, -4)
   end
 
   show("general")

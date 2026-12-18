@@ -440,6 +440,10 @@
               <RadioButton Style="{StaticResource DetailTab}" Content="Armory" IsChecked="{Binding PortraitArmory}" GroupName="PortraitStyle"
                            ToolTip="Blizzard's armory picture: nothing shows in game, but it can be days old and new characters may have none"/>
             </StackPanel>
+            <CheckBox IsChecked="{Binding PictureHidesUi}" Margin="96,6,0,0" Visibility="{Binding HasInGamePortraits, Converter={StaticResource Visible}}"
+                      ToolTip="For the split second your picture is taken, the interface is hidden so none of it (or another addon's 3D view) lands on the picture">
+              <TextBlock Style="{StaticResource OptionTitle}" Text="Hide the interface while your picture is taken"/>
+            </CheckBox>
             <CheckBox IsChecked="{Binding KeepShots}" Margin="0,10,0,0" ToolTip="Each event screenshot is moved to Screenshots\WoW Character Tracker, a folder per character, named by date and what happened. Off: they stay in the game's Screenshots folder, and pictures of moments that weren't posted are deleted.">
               <TextBlock Style="{StaticResource OptionTitle}" Text="Keep every event screenshot, a folder per character"/>
             </CheckBox>

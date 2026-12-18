@@ -201,6 +201,7 @@ static partial class AddonInstaller
                   + $"  followed = {{ {string.Concat(s.AllFollowed.Select(i => $"[{i.Id}] = true, "))}}},\n"
                   + $"  hideChat = {B(s.HideChatInShots)},\n"
                   + $"  hideUI = {B(s.HideUiInShots)},\n"
+                  + $"  pictureHideUI = {B(s.PictureHidesUi)},\n"
                   // Where the app uses an in-game portrait: which one (No background until another is picked).
                   + (flavor is { HasInGamePortraits: true } ? $"  portraitStyle = \"{FlavorSettings.PortraitStyleOrNull(s.PortraitStyle) ?? FlavorSettings.DefaultPortraitStyle}\",\n" : "")
                   // The app reads TGA screenshots (Tga.cs): the addon takes pictures as TGA, much quicker for the game to write.

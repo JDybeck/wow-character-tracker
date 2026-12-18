@@ -616,10 +616,12 @@ local CHAT_EXTRAS = { "GeneralDockManager", "ChatFrameMenuButton", "ChatFrameCha
   "ChatAlertFrame", "FriendsMicroButton" }
 local hiddenChat
 
--- uiOnly: just the whole interface, when that setting is on (the character picture's shot).
-local function hideChat(uiOnly)
+-- forPicture: the character picture's shot, which hides the whole interface unless that's turned
+-- off (pictureHideUI, on by default: a UI frame or another addon's 3D view landed on the picture).
+local function hideChat(forPicture)
   local hideUI, hideChatOn = ns.setting("hideUI") == true, ns.setting("hideChat") == true
-  if not (hideUI or (hideChatOn and not uiOnly)) or hiddenChat then return end
+  if forPicture then hideUI, hideChatOn = ns.setting("pictureHideUI") ~= false, false end
+  if not (hideUI or hideChatOn) or hiddenChat then return end
   hiddenChat = {}
   local function fade(f)
     if f and f.GetAlpha and f.SetAlpha then
@@ -627,7 +629,7 @@ local function hideChat(uiOnly)
       f:SetAlpha(0)
     end
   end
-  if uiOnly then fade(UIParent) return end
+  if forPicture then fade(UIParent) return end
   for i = 1, (NUM_CHAT_WINDOWS or 10) do
     fade(_G["ChatFrame" .. i]); fade(_G["ChatFrame" .. i .. "Tab"]); fade(_G["ChatFrame" .. i .. "EditBox"])
     fade(_G["ChatFrame" .. i .. "ButtonFrame"])
@@ -809,7 +811,7 @@ ns.processShots = function()
     local function shoot()
       if clear and not onScreen then
         showClear()
-        hideChat(true) -- "Hide the whole interface": nothing of it over the picture's squares
+        hideChat(true) -- the interface, so nothing of it lands on the picture's squares
         onScreen = 0
       end
       if clear and onScreen < CLEAR_ON_SCREEN and not InCombatLockdown() then

@@ -223,6 +223,7 @@ class FlavorSettings
     public Dictionary<string, bool> PostScreenshot { get; set; } = [];
     public bool HideChatInShots { get; set; } = true; // chat made see-through while a screenshot is taken
     public bool HideUiInShots { get; set; } // the whole interface hidden for the shot, like Alt+Z
+    public bool PictureHidesUi { get; set; } = true; // the same for the character picture's shot, on unless turned off
     // Games with in-game portraits: which picture of your character the app takes at login, an In game
     // setting (the addon's ns.portraitStyle): "round" (the game's portrait), "clear" / "clearhd"
     // (see-through: two 3D models on black and white at the screen's edge for one frame, 128 / 192 px) or "none" (the armory picture,
@@ -301,6 +302,7 @@ class FlavorSettings
         DistanceUnit = game.DistanceUnit is { } unit ? DistanceUnitOrDefault(unit) : DistanceUnit;
         PortraitStyle = PortraitStyleOrNull(game.PortraitStyle) ?? PortraitStyle; // "ask" is no pick
         (HideChatInShots, HideUiInShots) = (game.HideChat ?? HideChatInShots, game.HideUi ?? HideUiInShots);
+        PictureHidesUi = game.PictureHideUi ?? PictureHidesUi;
         if (game.Filters is { } f)
         {
             static int Level(int? typed, int now) => typed is int n ? Math.Clamp(n, 1, 100) : now;

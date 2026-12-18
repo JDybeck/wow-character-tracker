@@ -393,6 +393,11 @@ public class RatingTests
         Assert.True(s.HideUiInShots);
         Assert.True(s.TakeInGame(SavedVariables.ReadInGame(new MoonSharp.Interpreter.Script().DoString("return { at = 1200, gridLabel = false }"))));
         Assert.True(s.HideUiInShots); // not in the change: stays
+        // The character picture hides the interface unless that's turned off.
+        Assert.True(new FlavorSettings().PictureHidesUi);
+        Assert.True(s.TakeInGame(SavedVariables.ReadInGame(new MoonSharp.Interpreter.Script().DoString("return { at = 1300, pictureHideUI = false }"))));
+        Assert.False(s.PictureHidesUi);
+        Assert.Contains("pictureHideUI = false,", AddonInstaller.SettingsLua(s, flavor: Flavors.Forever));
     }
 
     // Map distances: auto unless picked, taken from the game (a bad value is auto), written for the addon.
