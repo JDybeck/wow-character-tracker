@@ -1,3 +1,5 @@
+using WoWCharacterTracker.Services.Streaming;
+
 namespace WoWCharacterTracker.Services;
 
 // Everything the app and the addon have put on this PC, so it can be removed again from the Uninstall
@@ -40,11 +42,32 @@ static class Uninstaller
                 parts.Add(new Part(Kind.Data, $"Your character data in {flavor.Name}",
                     "What the addon saved for each WoW account: level history, gear, bags and bank, highlights. Keep it and a reinstall shows it all again.",
                     saved, saved.Sum(f => new FileInfo(f).Length), flavor, dir));
+            // The game doesn't write here, so a running game doesn't block it (no GameDir).
+            var shots = EventShots.Dir(dir);
+            if (Directory.Exists(shots))
+                parts.Add(new Part(Kind.Data, $"Kept screenshots in {flavor.Name}",
+                    "The event screenshots the app kept, a folder per character. Your other screenshots aren't touched.",
+                    [shots], Files.Size(shots), flavor));
         }
+        // The app's data folder, one part per folder the Data page lists (DataFolders) and the rest as
+        // settings, so the pictures can be kept or removed on their own.
         if (Directory.Exists(ConfigStore.Dir))
-            parts.Add(new Part(Kind.Settings, "App settings and caches",
-                "Your webhooks and settings, what has been posted, the Wowhead cache, icons, portraits and tab logos.",
-                [ConfigStore.Dir], Files.Size(ConfigStore.Dir)));
+        {
+            (Kind Kind, string Title, string Detail, string Path)[] own =
+            [
+                (Kind.Data, "Character pictures", "The picture of each character the addon took, one PNG each.", DataFolders.PicturesDir),
+                (Kind.Settings, "Stream text files", "The text files for OBS or Streamlabs.", StreamFiles.Dir),
+                (Kind.Settings, "Downloaded pictures", "Icons, armory pictures and tab logos the app keeps so it doesn't download them again.", ImageCache.KeptDir),
+            ];
+            foreach (var (kind, title, detail, path) in own.Where(o => Directory.Exists(o.Path)))
+                parts.Add(new Part(kind, title, detail, [path], Files.Size(path)));
+            var rest = Directory.EnumerateFileSystemEntries(ConfigStore.Dir)
+                .Where(p => !own.Any(o => string.Equals(Path.GetFullPath(o.Path).TrimEnd('\\', '/'), Path.GetFullPath(p).TrimEnd('\\', '/'), StringComparison.OrdinalIgnoreCase)))
+                .ToList();
+            parts.Add(new Part(Kind.Settings, "App settings and history",
+                "Your webhooks and settings, what has been posted, day stats and the Wowhead and Raider.IO caches.",
+                [.. rest, ConfigStore.Dir], rest.Sum(Files.Size)));
+        }
         return parts;
     }
 
@@ -67,7 +90,10 @@ static class Uninstaller
                 {
                     foreach (var path in part.Paths)
                     {
-                        if (Directory.Exists(path)) Directory.Delete(path, recursive: true);
+                        // The app's data folder itself goes only once it's empty: picture folders kept
+                        // on the page stay in it.
+                        if (path == ConfigStore.Dir) { if (Directory.Exists(path) && !Directory.EnumerateFileSystemEntries(path).Any()) Directory.Delete(path); }
+                        else if (Directory.Exists(path)) Directory.Delete(path, recursive: true);
                         else if (File.Exists(path)) File.Delete(path);
                     }
                 }
