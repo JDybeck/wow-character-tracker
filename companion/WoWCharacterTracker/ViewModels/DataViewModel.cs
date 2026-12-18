@@ -4,9 +4,10 @@ using System.Windows.Input;
 
 namespace WoWCharacterTracker.ViewModels;
 
-// The Data page (Settings, Manage data...), for the selected game: remove characters completely, old
-// history, what friends shared, and the app's caches. Each removal asks first, right on the page.
-// The saved file is the game's, so the addon finishes the job the next time it loads (DataCleanup).
+// The Data page (Settings, Manage data...), for the selected game: open the folders where data is kept,
+// remove characters completely, old history, what friends shared, and the app's caches. Each removal
+// asks first, right on the page. The saved file is the game's, so the addon finishes the job the next
+// time it loads (DataCleanup).
 sealed class DataViewModel : Observable
 {
     readonly MainViewModel main;
@@ -52,6 +53,9 @@ sealed class DataViewModel : Observable
     string confirming = "";
     public string Confirming { get => confirming; set => Set(ref confirming, value); }
 
+    // Where the data is on disk, each with an Open folder button (DataFolders), pictures first.
+    public ObservableCollection<DataFolderRow> Folders { get; } = [];
+
     public ObservableCollection<DataCharacter> Characters { get; } = [];
     public bool HasPickedCharacters => Characters.Any(c => c.IsOn);
     public string CharactersText => Characters.Count(c => c.IsOn) is var n and > 0
@@ -79,6 +83,7 @@ sealed class DataViewModel : Observable
         Confirming = "";
         Characters.Clear();
         HistoryKinds.Clear();
+        ListFolders();
         if (Tab is { } tab)
         {
             foreach (var c in tab.ShownData.Characters.GroupBy(c => c.Guid).Select(g => g.MaxBy(c => c.LastSeen)!)
@@ -162,7 +167,15 @@ sealed class DataViewModel : Observable
     {
         AppCaches.Clear();
         Log.Success("Cleared the app's caches.");
+        ListFolders(); // the downloaded pictures folder is gone now
         Counted();
+    }
+
+    void ListFolders()
+    {
+        Folders.Clear();
+        foreach (var f in DataFolders.Find(Tab?.Name ?? "", Tab?.KnownFolder))
+            Folders.Add(new DataFolderRow(f.Name, f.Detail, f.Path));
     }
 }
 
@@ -175,4 +188,16 @@ sealed class DataCharacter(string guid, string name, string detail, Action chang
 
     bool isOn;
     public bool IsOn { get => isOn; set { if (Set(ref isOn, value)) changed(); } }
+}
+
+// One place on disk on the Data page, opened in Explorer by its button.
+sealed class DataFolderRow(string name, string detail, string path)
+{
+    public string Name { get; } = name;
+    public string Detail { get; } = detail;
+    public string Path { get; } = path;
+    public ICommand OpenCommand { get; } = new RelayCommand(_ =>
+    {
+        if (Directory.Exists(path)) Browser.Open(path);
+    });
 }

@@ -2,6 +2,12 @@
 
 The app shows the notes for a new version when it finds an update, and the newest three under **What's new**. Each release takes its notes from its section here. A section has an optional intro, then `### New` for features and `### Fixes and tweaks` for the rest, leave out the one that's empty.
 
+## v0.50.7
+
+### New
+
+- **Open the folders where your data is.** Settings > Manage data now lists every place the app and the addon keep things, each with an **Open folder** button: your character pictures first (one PNG per character, handy if you want them for something else), then kept screenshots, the addon's saved data, the addon itself, the app's settings, the stream text files and downloaded pictures.
+
 ## v0.50.6
 
 ### New
