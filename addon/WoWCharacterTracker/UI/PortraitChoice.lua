@@ -223,7 +223,7 @@ function ns.buildPictureSettings(p)
     -- Loaded afresh every time it shows (a moment after, once the window has its layout), with
     -- the saved framing, as the Default button loads it: kept loaded between shows, the preview
     -- often stayed empty until Default was clicked (author, 2026-12-18). The model is hidden
-    -- until framed, so the character doesn't come in from the side and glide into place.
+    -- until loaded and framed (a frame or two), so it doesn't come in from the side.
     local function reveal()
       if model.hiddenUntil then model.hiddenUntil = nil; pcall(model.SetAlpha, model, 1) end
     end
@@ -232,8 +232,9 @@ function ns.buildPictureSettings(p)
       spot.cameraFor = 1.5 -- OnUpdate sets our camera again every frame for this long
       model.hiddenUntil = true
       pcall(model.SetAlpha, model, 0)
-      C_Timer.After(1.2, reveal) -- shown whatever happens, also if the game sends no load
-      C_Timer.After(0.1, function()
+      C_Timer.After(0.5, reveal) -- shown whatever happens, also if the game sends no load
+      -- On the next frame, once the window has its layout: as soon as can be (author, 2026-12-18).
+      C_Timer.After(0, function()
         if not spot:IsVisible() then return end
         model.needsLoad = nil
         aimed(model)
@@ -249,14 +250,14 @@ function ns.buildPictureSettings(p)
       -- on the next frame and again after the reading, and a bit after that, as the game puts
       -- its own camera back a moment later.
       local function frame() if self:IsVisible() then pcall(ns.framePortrait, self) end end
-      C_Timer.After(0, frame)
+      C_Timer.After(0, function() frame(); reveal() end) -- shown framed on the first frame after the load
       C_Timer.After(0.3, function()
         if not self:IsVisible() then return end
         pcall(ns.learnCamera, self)
         frame()
         C_Timer.After(0, frame)
         C_Timer.After(0.1, frame)
-        C_Timer.After(0.3, function() frame(); reveal() end)
+        C_Timer.After(0.3, frame)
       end)
     end)
     spot:SetScript("OnHide", function(self)
