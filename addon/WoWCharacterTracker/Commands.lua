@@ -16,6 +16,43 @@ local function showHistory()
   if shown == 0 then ns.say("No level times recorded yet for this character.") end
 end
 
+-- /wct picture <style>: the picture style, as on the Picture tab, by a short word. The keys are
+-- the In game setting's (LiveGrid.lua ns.portraitStyle); names come from PortraitChoice.lua.
+local PICTURE_WORDS = {
+  { "nobg", "clearhd", "No background, the standard" },
+  { "small", "clear", "No background, small" },
+  { "ultra", "uhd", "Ultra HD (test): twice the pixels, a small flash at the side of the screen" },
+  { "max", "maxhd", "Max HD (test): as big as your screen allows, a flash over most of the screen" },
+  { "round", "round", "The game's round portrait" },
+  { "armory", "none", "Blizzard's armory picture, nothing taken in game" },
+}
+local PICTURE_ALIASES = { standard = "nobg", clear = "nobg", ["no background"] = "nobg", uhd = "ultra", maxhd = "max", none = "armory" }
+
+local function pictureHelp()
+  ns.say("/wct picture takes a new picture of this character now. /wct frame moves, zooms and poses it.")
+  ns.say("/wct picture <style> switches the picture style:")
+  local current = ns.portraitStyle()
+  for _, w in ipairs(PICTURE_WORDS) do
+    ns.say("  " .. w[1] .. " - " .. w[3] .. (w[2] == current and " (now)" or ""))
+  end
+  ns.say("/wct picture debug says in chat how long a picture took (for testing).")
+end
+
+local function pictureStyleCommand(word)
+  word = PICTURE_ALIASES[word] or word
+  for _, w in ipairs(PICTURE_WORDS) do
+    if w[1] == word then
+      if not ns.hasApp() then ns.say("Picture styles need the companion app.") return end
+      if ns.portraitStyle() == w[2] then ns.say("Your picture style is already " .. w[3] .. ".") return end
+      ns.editSettings(function(set) set.portraitStyle = w[2] end)
+      ns.say("Picture style: " .. w[3] .. ".")
+      if w[2] ~= "none" then ns.takePortraitNow() end
+      return
+    end
+  end
+  ns.say("Unknown picture style. /wct picture help lists them.")
+end
+
 local function sendTest()
   if not ns.hasApp() then
     ns.say("The app isn't set up for this game. Discord posts need the free Character Tracker app: " .. ns.APP_URL .. " /wct has what works without it.")
@@ -200,6 +237,10 @@ SlashCmdList["CHARACTERTRACKER"] = function(msg)
     ns.openPictureTab()
   elseif msg == "picture" or msg == "portrait" then
     ns.takePortraitNow() -- a new character picture now, whatever its interval
+  elseif msg == "picture help" then
+    pictureHelp()
+  elseif msg:match("^picture%s") then
+    pictureStyleCommand(strtrim(msg:sub(9)))
   elseif msg == "options" or msg == "config" then
     ns.openWindow() -- every option is in the window, which also opens in combat
   elseif msg == "note" then
@@ -219,7 +260,7 @@ SlashCmdList["CHARACTERTRACKER"] = function(msg)
     ns.say("/wct recipes <name> finds who knows a recipe, among your characters and what friends share.")
     ns.say("/wct professions lists every profession and who has it, yours and friends'.")
     ns.say("/wct rep lists this character's reputations.")
-    ns.say("/wct picture takes a new picture of this character for the app. /wct frame moves, zooms and poses it.")
+    ns.say("/wct picture takes a new picture of this character for the app. /wct frame moves, zooms and poses it. /wct picture help for styles.")
     ns.say("/wct test checks that instant posting reaches the companion app.")
     ns.say("/wct incognito 1h stops posting and chat lines for an hour (30m, 2h, 4h; off ends it). Nothing from it is posted later.")
   else

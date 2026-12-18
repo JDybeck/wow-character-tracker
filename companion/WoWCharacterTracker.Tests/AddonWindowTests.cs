@@ -1074,6 +1074,39 @@ public class AddonWindowTests
         Assert.True(Bool(c, "(function() for _, f in ipairs(frames) do if f.text == 'Take a new picture now' and onScreen(f) then return true end end return false end)()"));
     }
 
+    // /wct picture help lists the styles with a short word each, and /wct picture <word> switches to
+    // one (and takes a picture in it), as the Picture tab's Style list does.
+    [Fact]
+    public void Wct_picture_lists_and_switches_the_styles()
+    {
+        var c = Load(settings: "{ post = {}, portraitStyle = 'clearhd' }");
+        c.Lua(PictureStubs);
+        c.Lua("""
+            said, style, taken = {}, 'clearhd', 0
+            ns.say = function(line) table.insert(said, line) end
+            ns.portraitStyle = function() return style end
+            ns.editSettings = function(edit) local s = {} edit(s) style = s.portraitStyle end
+            ns.takePortraitNow = function() taken = taken + 1 end
+            """);
+        c.Lua("SlashCmdList.CHARACTERTRACKER('picture help')");
+        var help = c.Lua("return table.concat(said, '|')").String;
+        foreach (var word in new[] { "nobg", "small", "ultra", "max", "round", "armory" })
+            Assert.Contains("  " + word + " - ", help, StringComparison.Ordinal);
+        Assert.Contains("No background, the standard (now)", help, StringComparison.Ordinal);
+
+        c.Lua("said = {} SlashCmdList.CHARACTERTRACKER('picture max')");
+        Assert.Equal("maxhd", c.Lua("return style").String);
+        Assert.Equal(1, c.Lua("return taken").Number);
+        c.Lua("SlashCmdList.CHARACTERTRACKER('picture Ultra')");
+        Assert.Equal("uhd", c.Lua("return style").String);
+        c.Lua("SlashCmdList.CHARACTERTRACKER('picture armory')");
+        Assert.Equal("none", c.Lua("return style").String);
+        Assert.Equal(2, c.Lua("return taken").Number); // the armory's isn't taken in game
+        c.Lua("said = {} SlashCmdList.CHARACTERTRACKER('picture sepia')");
+        Assert.StartsWith("Unknown picture style", c.Lua("return said[1]").String, StringComparison.Ordinal);
+        Assert.Equal("none", c.Lua("return style").String);
+    }
+
     // Without the app the Picture tab stays in the bar and says what the app adds, with its link;
     // an app from before the picture choice gets a word to update.
     [Fact]
