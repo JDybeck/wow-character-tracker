@@ -39,6 +39,10 @@ column would leave the inner model fully off screen, and an off-screen model's c
 settle). That's the most one screenshot can give; beyond it would need two shots per picture or a
 bigger screen. Trade-off: the flash at the shot now covers most of the screen for a few frames.
 
+Author then asked for both (2026-12-18): **Ultra HD** ("uhd") is round 1 again (stacked, twice the
+preview's pixels, small flash) and **Max HD** ("maxhd") is the side-by-side, screen-sized one. Each
+size learns its own camera (tag "hd<size>").
+
 ## Steps
 
 1. **Ultra HD style, opt-in (this PR).**

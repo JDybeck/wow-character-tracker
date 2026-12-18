@@ -132,7 +132,7 @@ public class LiveGridTests(ITestOutputHelper output)
     [InlineData("TOPLEFT", 0, true, 128)] // the addon takes this shot as a PNG
     [InlineData("TOPRIGHT", 5, true, 174, "0,0,1000,174")] // No background: the Framing preview's size, said with the crop
     [InlineData("TOPRIGHT", 5, true, 192)] // No background from an addon before 0.50.0
-    [InlineData("TOPLEFT", 2, true, 200, "0,0,1000,200,w")] // Ultra HD: side by side, black on the left
+    [InlineData("TOPLEFT", 2, true, 200, "0,0,1000,200,w")] // Max HD: side by side, black on the left
     [InlineData("BOTTOMLEFT", -7, true, 128)]
     [InlineData("BOTTOMRIGHT", 3, false, 192)] // a JPEG still finds it, if not as clean at the box's edges
     public void A_see_through_portrait_comes_out_without_its_background(string corner, int off, bool asPng, int face, string crop = "")
@@ -207,6 +207,7 @@ public class LiveGridTests(ITestOutputHelper output)
     [InlineData(";pc=clear", true)]
     [InlineData(";pc=clearhd", true)]
     [InlineData(";pc=uhd", true)]
+    [InlineData(";pc=maxhd", true)]
     [InlineData(";pc=ask", false)]
     [InlineData(";pc=none", false)]
     public void A_check_in_says_whether_its_shot_has_a_picture(string picture, bool carries)
@@ -260,7 +261,7 @@ public class LiveGridTests(ITestOutputHelper output)
         Assert.Equal((0.0, 0.0, 1.0), GridDecoder.ParseCrop("0,0,1000,174")); // and the box's size
         Assert.Equal(174, GridDecoder.BoxSize("0,0,1000,174"));
         Assert.Null(GridDecoder.BoxSize("0,0,1000"));
-        Assert.Equal(1146, GridDecoder.BoxSize("0,0,1000,1146,w")); // Ultra HD, side by side
+        Assert.Equal(1146, GridDecoder.BoxSize("0,0,1000,1146,w")); // Max HD, side by side
         Assert.True(GridDecoder.IsWide("0,0,1000,1146,w"));
         Assert.False(GridDecoder.IsWide("0,0,1000,174"));
         Assert.Equal((0.0, 0.0, 1.0), GridDecoder.ParseCrop("0,0,1000,1146,w"));

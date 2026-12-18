@@ -1068,25 +1068,28 @@ public class AddonLuaTests
 
     // LiveGrid.lua with the app present, a clock (now), timers that run when `wait(seconds)` passes,
     // frames whose OnUpdate is the next frame (`frame()`), and Screenshot counting shots.
-    // Ultra HD (opt-in): No background's framing as big as fits, its two squares side by side within
-    // 90% of the screen's height and width, never smaller than No background. The check-in's crop
-    // says the size it was drawn at, and ",w" for side by side.
+    // Ultra HD and Max HD (opt-in): No background's framing at more pixels, never smaller than it.
+    // Ultra HD: twice its pixels, at least 512, its two squares stacked within 90% of the screen's
+    // height. Max HD: as big as fits, side by side within 90% of the screen's height and width.
     [Theory]
     [InlineData(0, "clearhd", 233)]  // no screen size known: 1080 lines, the preview's 166 units at UI scale 1
-    [InlineData(0, "uhd", 858)]      // 16:9 at 1080: the width decides (2 x 858 + pads in 90% of 1920)
-    [InlineData(1080, "uhd", 858)]
-    [InlineData(1440, "uhd", 1146)]
+    [InlineData(1080, "uhd", 480)]   // 512 wanted, capped to fit
+    [InlineData(1440, "uhd", 622)]   // twice the preview's 311
     [InlineData(2160, "clearhd", 467)]
-    [InlineData(2160, "uhd", 1722)]
-    [InlineData(600, "uhd", 473)]
+    [InlineData(2160, "uhd", 934)]
+    [InlineData(600, "uhd", 264)]    // a small screen: what fits
+    [InlineData(0, "maxhd", 858)]    // 16:9 at 1080: the width decides (2 x 858 + pads in 90% of 1920)
+    [InlineData(1440, "maxhd", 1146)]
+    [InlineData(2160, "maxhd", 1722)]
+    [InlineData(600, "maxhd", 473)]
     public void An_ultra_hd_picture_is_bigger_but_fits_the_screen(int height, string style, int size)
     {
         var (script, ns) = LiveScript();
         if (height > 0) script.DoString($"function GetPhysicalScreenSize() return {height * 16 / 9}, {height} end");
         Assert.Equal(size, (int)script.Call(ns.Get("pictureSize"), style).Number);
-        Assert.True(script.Call(ns.Get("isClearStyle"), "uhd").Boolean);
+        Assert.True(script.Call(ns.Get("isClearStyle"), style).Boolean);
         Assert.False(script.Call(ns.Get("isClearStyle"), "round").Boolean);
-        Assert.Equal(style == "uhd", script.Call(ns.Get("pictureWide"), style).Boolean);
+        Assert.Equal(style == "maxhd", script.Call(ns.Get("pictureWide"), style).Boolean);
     }
 
     static (Script Script, Table Ns) LiveScript()
@@ -1146,12 +1149,13 @@ public class AddonLuaTests
     [InlineData("clearhd", false)]
     [InlineData("uhd", false)]
     [InlineData("uhd", true)]
+    [InlineData("maxhd", false)]
     [InlineData("none", false)]
     [InlineData("ask", false)]
     public void A_grid_shows_for_the_captured_frame_only(string style, bool fightStarts)
     {
         var (script, ns) = LiveScript();
-        var seeThrough = style is "clear" or "clearhd" or "uhd";
+        var seeThrough = style is "clear" or "clearhd" or "uhd" or "maxhd";
         script.DoString($$"""
             WoWCharacterTrackerSettings.portraitStyle = '{{style}}'
             models, portraitTex, frames, shotAlpha = {}, 0, {}, nil
@@ -1188,8 +1192,8 @@ public class AddonLuaTests
             Assert.Equal(0, script.Globals.Get("shots").Number); // the models load, unseen
             Assert.Equal(2, script.DoString("return #models").Number);
             // A model ignores alpha: the box is off the screen while they load (past the side, or for
-            // Ultra HD's side by side squares, below the screen with their top row on it).
-            if (style == "uhd") Assert.Equal(5, script.DoString("return clearBox.y").Number);
+            // Max HD's side by side squares, below the screen with their top row on it).
+            if (style == "maxhd") Assert.Equal(5, script.DoString("return clearBox.y").Number);
             else Assert.True(Math.Abs(script.DoString("return clearBox.x").Number) > 100);
             if (fightStarts) script.DoString("inCombat = true frame()");
             else script.DoString("for _, m in ipairs(models) do m.OnModelLoaded(m) end");

@@ -154,8 +154,9 @@ end
 -- armory's); "ask" until the player picks one in the box at login (PortraitChoice.lua), and no
 -- picture meanwhile. Without the setting (an older app, a game without in-game portraits) it's
 -- "round", as before.
--- "uhd" (Ultra HD, opt-in, being tested) is the same picture with its models scaled up (ns.pictureSize).
-local CLEAR_SIZES = { clear = true, clearhd = true, uhd = true }
+-- "uhd" (Ultra HD) and "maxhd" (Max HD), opt-in and being tested, are the same picture with its
+-- models scaled up (ns.pictureSize).
+local CLEAR_SIZES = { clear = true, clearhd = true, uhd = true, maxhd = true }
 function ns.isClearStyle(style) return CLEAR_SIZES[style] == true end
 -- The Framing preview's model, in its own units (PortraitChoice.lua).
 ns.PREVIEW_MODEL = 166
@@ -183,12 +184,15 @@ function ns.clearSize()
   return math.floor(ns.PREVIEW_MODEL * previewScale() / pixelScale() + 0.5)
 end
 
--- Ultra HD: the same framing at more pixels. The models keep the preview's size in their own units
--- (so the same view), only their scale goes up. Its two squares sit side by side (the box is wide,
--- ns.pictureWide), not stacked, so each can be nearly as tall as the screen: as big as fits in
--- UHD_FIT of the screen's height and, both together, of its width, at most UHD_MAX (what the app
--- reads), and never smaller than No background. 858 px at 1080p, 1146 at 1440p (16:9).
-local UHD_FIT, UHD_MAX = 0.9, 2000
+-- Ultra HD and Max HD (opt-in, being tested): the same framing at more pixels. The models keep the
+-- preview's size in their own units (so the same view), only their scale goes up.
+-- Ultra HD ("uhd"): stacked like No background, twice its pixels and at least UHD_PX, as long as the
+-- two squares fit in UHD_FIT of the screen's height: 480 px at 1080p, 622 at 1440p.
+-- Max HD ("maxhd"): the two squares side by side (ns.pictureWide), each as big as fits in UHD_FIT of
+-- the screen's height and, both together, of its width: 858 px at 1080p, 1146 at 1440p (16:9). The
+-- most one screenshot can give, with a flash over most of the screen.
+-- Both at most UHD_MAX (what the app reads), and never smaller than No background.
+local UHD_PX, UHD_FIT, UHD_MAX = 512, 0.9, 2000
 local function screenSize()
   local width, height = 0, 0
   if type(GetPhysicalScreenSize) == "function" then width, height = GetPhysicalScreenSize() end
@@ -197,16 +201,23 @@ local function screenSize()
   return width, height
 end
 ns.uhdSize = function()
+  local _, height = screenSize()
+  local base = ns.clearSize()
+  local fit = math.floor((height * UHD_FIT - 3 * 4) / 2) -- 4 = CLEAR_PAD
+  return math.max(base, math.min(math.max(UHD_PX, 2 * base), fit, UHD_MAX))
+end
+ns.maxhdSize = function()
   local width, height = screenSize()
-  local fit = math.min(math.floor(height * UHD_FIT) - 2 * 4, math.floor((width * UHD_FIT - 3 * 4) / 2)) -- 4 = CLEAR_PAD
+  local fit = math.min(math.floor(height * UHD_FIT) - 2 * 4, math.floor((width * UHD_FIT - 3 * 4) / 2))
   return math.max(ns.clearSize(), math.min(fit, UHD_MAX))
 end
 -- Side by side (black left, white right) instead of stacked.
-function ns.pictureWide(style) return style == "uhd" end
+function ns.pictureWide(style) return style == "maxhd" end
 
 -- The picture's square in screen pixels for a style (No background: the preview's).
 function ns.pictureSize(style)
   if style == "uhd" then return ns.uhdSize() end
+  if style == "maxhd" then return ns.maxhdSize() end
   return ns.clearSize()
 end
 
@@ -374,9 +385,10 @@ local function layoutClear(size, wide)
       m:ClearAllPoints()
       -- At this scale the model is the preview's size in its own units (PREVIEW_MODEL), so the same
       -- view, drawn over size pixels (the preview's own scale for No background). Scaled up (Ultra HD), it
-      -- reads its own camera (tag "uhd"): whether the camera's numbers hold at another scale isn't known.
+      -- reads its own camera per size (tag "hd<size>"): whether the camera's numbers hold at another
+      -- scale isn't known.
       if m.SetScale then m:SetScale(previewScale() / pixelScale() * size / ns.clearSize()) end
-      m.cameraTag = size > ns.clearSize() and "uhd" or nil
+      m.cameraTag = size > ns.clearSize() and ("hd" .. size) or nil
       m:SetAllPoints(clearBacks[i])
     end
   end

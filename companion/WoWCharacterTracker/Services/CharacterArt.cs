@@ -54,7 +54,7 @@ static class CharacterArt
         ImageCache.Forget(path);
     }
 
-    // True when a fallback round portrait came in for a see-through style ("clear", "clearhd", "uhd") and the
+    // True when a fallback round portrait came in for a see-through style ("clear", "clearhd", "uhd", "maxhd") and the
     // character's kept picture is already see-through: that one stays.
     public static bool KeepSeeThrough(string guid, string style, byte[] png)
     {

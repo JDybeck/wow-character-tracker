@@ -291,6 +291,7 @@ sealed class FlavorViewModel : Observable
     public bool PortraitClear { get => Settings.PortraitStyle == "clear"; set { if (value) SetPortraitStyle("clear"); } }
     public bool PortraitClearHd { get => Settings.PortraitStyle == "clearhd"; set { if (value) SetPortraitStyle("clearhd"); } }
     public bool PortraitUhd { get => Settings.PortraitStyle == "uhd"; set { if (value) SetPortraitStyle("uhd"); } }
+    public bool PortraitMaxHd { get => Settings.PortraitStyle == "maxhd"; set { if (value) SetPortraitStyle("maxhd"); } }
     public bool PortraitArmory { get => Settings.PortraitStyle == "none"; set { if (value) SetPortraitStyle("none"); } }
     void SetPortraitStyle(string style)
     {
@@ -305,7 +306,7 @@ sealed class FlavorViewModel : Observable
     {
         CharacterPicture.SetArmoryOnly(Flavor, Settings.PortraitStyle == "none");
         CharacterPicture.SetUnpicked(Flavor, FlavorSettings.PortraitStyleOrNull(Settings.PortraitStyle) is null);
-        Raise(nameof(PortraitRound)); Raise(nameof(PortraitClear)); Raise(nameof(PortraitClearHd)); Raise(nameof(PortraitUhd)); Raise(nameof(PortraitArmory));
+        Raise(nameof(PortraitRound)); Raise(nameof(PortraitClear)); Raise(nameof(PortraitClearHd)); Raise(nameof(PortraitUhd)); Raise(nameof(PortraitMaxHd)); Raise(nameof(PortraitArmory));
         foreach (var r in allRows) if (!r.IsTest) _ = r.LoadPictureAsync(Flavor);
         QueueAddonPortraits();
     }

@@ -16,8 +16,12 @@ ns.PORTRAIT_STYLES = {
   { "none", "Armory", "Blizzard's armory picture. Nothing shows in game, but it can be days old and new characters may have none." },
 }
 
--- Ultra HD (opt-in, being tested): No background drawn bigger (LiveGrid.lua ns.pictureSize).
-ns.UHD_STYLE = { "uhd", "Ultra HD (test)", "Just your character, no background, twice as many pixels. Two big ones show at the side of the screen for a moment at login." }
+-- Ultra HD and Max HD (opt-in, being tested): No background drawn bigger (LiveGrid.lua ns.pictureSize).
+-- Max HD: as big as the screen allows, with a flash over most of the screen.
+ns.HD_STYLES = {
+  { "uhd", "Ultra HD (test)" },
+  { "maxhd", "Max HD (test)" },
+}
 
 local box
 
@@ -178,7 +182,7 @@ function ns.buildPictureSettings(p)
   local styles = {}
   for i, style in ipairs(ns.PORTRAIT_STYLES) do styles[i] = { style[1], style[2] } end
   -- Ultra HD is being tested: picked here or in the app, not offered in the login box.
-  styles[#styles + 1] = { ns.UHD_STYLE[1], ns.UHD_STYLE[2] }
+  for _, style in ipairs(ns.HD_STYLES) do styles[#styles + 1] = { style[1], style[2] } end
   local styleLabel = ui.labeledChoice(p, hint, 0, -14, "Style", styles, ns.portraitStyle,
     function(key)
       ns.editSettings(function(s) s.portraitStyle = key end)
