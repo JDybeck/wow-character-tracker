@@ -2461,6 +2461,16 @@ local function buildSettings(page)
       function() return isOn("gridLabel") end,
       function(on) ns.editSettings(function(s) s.gridLabel = on end) end)
     gridLabel:SetPoint("TOPLEFT", cornerLabel, "BOTTOMLEFT", -6, -10)
+    -- Screenshots (event shots and the character picture): the chat, or the whole interface, out
+    -- of the way for the moment of the shot. In game settings, like the app's Sharing page.
+    local hideChatBox = ui.checkbox(p, "Hide chat in screenshots", "The chat windows are see-through for the moment a screenshot is taken.",
+      function() return ns.setting("hideChat") == true end,
+      function(on) ns.editSettings(function(s) s.hideChat = on end) end)
+    hideChatBox:SetPoint("TOPLEFT", gridLabel, "BOTTOMLEFT", 0, -4)
+    local hideUiBox = ui.checkbox(p, "Hide the whole interface in screenshots", "Like Alt+Z, for a split second: action bars, minimap, chat and frames. Nameplates stay.",
+      function() return ns.setting("hideUI") == true end,
+      function(on) ns.editSettings(function(s) s.hideUI = on end) end)
+    hideUiBox:SetPoint("TOPLEFT", hideChatBox, "BOTTOMLEFT", 0, -4)
   end
 
   show("general")

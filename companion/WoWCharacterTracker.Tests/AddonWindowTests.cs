@@ -991,7 +991,7 @@ public class AddonWindowTests
     // LiveGrid.lua's picture side, stubbed.
     const string PictureStubs = """
             ns.portraitStyle = function() return 'clearhd' end
-            ns.isClearStyle = function(style) return style == 'clear' or style == 'clearhd' or style == 'uhd' or style == 'maxhd' end
+            ns.isClearStyle = function(style) return style == 'clearhd' or style == 'uhd' or style == 'maxhd' end
             ns.portraitZoom = function() return 0.8 end
             ns.PORTRAIT_ZOOM_MIN = 0.5
             ns.setPortraitZoom = function() end
@@ -1075,7 +1075,7 @@ public class AddonWindowTests
     }
 
     // /wct picture help lists the styles with a short word each, and /wct picture <word> switches to
-    // one (and takes a picture in it), as the Picture tab's Style list does.
+    // one without taking a picture, as the Picture tab's Style list does.
     [Fact]
     public void Wct_picture_lists_and_switches_the_styles()
     {
@@ -1090,18 +1090,18 @@ public class AddonWindowTests
             """);
         c.Lua("SlashCmdList.CHARACTERTRACKER('picture help')");
         var help = c.Lua("return table.concat(said, '|')").String;
-        foreach (var word in new[] { "nobg", "small", "ultra", "max", "round", "armory" })
+        foreach (var word in new[] { "nobg", "ultra", "max", "round", "armory" })
             Assert.Contains("  " + word + " - ", help, StringComparison.Ordinal);
         Assert.Contains("No background, the standard (now)", help, StringComparison.Ordinal);
 
         c.Lua("said = {} SlashCmdList.CHARACTERTRACKER('picture max')");
         Assert.Equal("maxhd", c.Lua("return style").String);
-        Assert.Equal(1, c.Lua("return taken").Number);
+        Assert.Equal(0, c.Lua("return taken").Number); // just the style, no picture taken
         c.Lua("SlashCmdList.CHARACTERTRACKER('picture Ultra')");
         Assert.Equal("uhd", c.Lua("return style").String);
         c.Lua("SlashCmdList.CHARACTERTRACKER('picture armory')");
         Assert.Equal("none", c.Lua("return style").String);
-        Assert.Equal(2, c.Lua("return taken").Number); // the armory's isn't taken in game
+        Assert.Equal(0, c.Lua("return taken").Number);
         c.Lua("said = {} SlashCmdList.CHARACTERTRACKER('picture sepia')");
         Assert.StartsWith("Unknown picture style", c.Lua("return said[1]").String, StringComparison.Ordinal);
         Assert.Equal("none", c.Lua("return style").String);

@@ -428,18 +428,20 @@
               <TextBlock Text="Your picture" Foreground="{StaticResource TextSoft}" FontSize="{StaticResource FontBody}" VerticalAlignment="Center" Width="96"
                          ToolTip="Shown in the app, in the addon and on your Discord posts"/>
               <RadioButton Style="{StaticResource DetailTab}" Content="No background" IsChecked="{Binding PortraitClearHd}" Margin="0,0,6,0" GroupName="PortraitStyle"
-                           ToolTip="Just your character with no background, sharp: drawn at 192 px (two show at the side of the screen for one frame at login, out of combat)"/>
-              <RadioButton Style="{StaticResource DetailTab}" Content="No background, small" IsChecked="{Binding PortraitClear}" Margin="0,0,6,0" GroupName="PortraitStyle"
-                           ToolTip="Just your character with no background, drawn at 128 px (two show at the side of the screen for one frame at login, out of combat)"/>
+                           ToolTip="Just your character with no background, as big as the Picture tab preview (two show at the side of the screen for one frame at login, out of combat)"/>
               <RadioButton Style="{StaticResource DetailTab}" Content="Ultra HD" IsChecked="{Binding PortraitUhd}" Margin="0,0,6,0" GroupName="PortraitStyle"
                            ToolTip="No background with twice the pixels, 480 px or more (two big ones show at the side of the screen for a moment at login, out of combat)"/>
               <RadioButton Style="{StaticResource DetailTab}" Content="Max HD" IsChecked="{Binding PortraitMaxHd}" Margin="0,0,6,0" GroupName="PortraitStyle"
-                           ToolTip="No background as big as your screen allows, about 860 px at 1080p (two show side by side over most of the screen for a moment at login, out of combat)"/>
+                           ToolTip="No background as big as your screen allows, about 625 px at 1080p and 830 at 1440p (two show side by side, apart, over most of the screen for a moment at login, out of combat)"/>
               <RadioButton Style="{StaticResource DetailTab}" Content="Round" IsChecked="{Binding PortraitRound}" Margin="0,0,6,0" GroupName="PortraitStyle"
                            ToolTip="The game's round portrait, from a screenshot at login (a small one shows at the top of the screen for one frame)"/>
               <RadioButton Style="{StaticResource DetailTab}" Content="Armory" IsChecked="{Binding PortraitArmory}" GroupName="PortraitStyle"
                            ToolTip="Blizzard's armory picture: nothing shows in game, but it can be days old and new characters may have none"/>
             </StackPanel>
+            <CheckBox IsChecked="{Binding PictureHidesUi}" Margin="96,6,0,0" Visibility="{Binding HasInGamePortraits, Converter={StaticResource Visible}}"
+                      ToolTip="For the split second your picture is taken, the interface is hidden so none of it (or another addon's 3D view) lands on the picture">
+              <TextBlock Style="{StaticResource OptionTitle}" Text="Hide the interface while your picture is taken"/>
+            </CheckBox>
             <CheckBox IsChecked="{Binding KeepShots}" Margin="0,10,0,0" ToolTip="Each event screenshot is moved to Screenshots\WoW Character Tracker, a folder per character, named by date and what happened. Off: they stay in the game's Screenshots folder, and pictures of moments that weren't posted are deleted.">
               <TextBlock Style="{StaticResource OptionTitle}" Text="Keep every event screenshot, a folder per character"/>
             </CheckBox>

@@ -1093,10 +1093,10 @@ public class AddonLuaTests
     [InlineData(2160, "clearhd", 467)]
     [InlineData(2160, "uhd", 934)]
     [InlineData(600, "uhd", 264)]    // a small screen: what fits
-    [InlineData(0, "maxhd", 858)]    // 16:9 at 1080: the width decides (2 x 858 + pads in 90% of 1920)
-    [InlineData(1440, "maxhd", 1146)]
-    [InlineData(2160, "maxhd", 1722)]
-    [InlineData(600, "maxhd", 473)]
+    [InlineData(0, "maxhd", 625)]    // 16:9 at 1080: the width decides (2 x 625 + the gap of 0.75 x 625 + pads in 90% of 1920)
+    [InlineData(1440, "maxhd", 834)]
+    [InlineData(2160, "maxhd", 1253)]
+    [InlineData(600, "maxhd", 345)]
     public void An_ultra_hd_picture_is_bigger_but_fits_the_screen(int height, string style, int size)
     {
         var (script, ns) = LiveScript();
@@ -1154,14 +1154,13 @@ public class AddonLuaTests
 
     // A data grid is on screen for the captured frame only: put up unseen (alpha 0) first, shown and
     // captured in one frame, and gone at the start of the next, before the game has written the file.
-    // See-through (portraitStyle "clear") waits, unseen, for its two models first; a fight starting
+    // See-through (portraitStyle "clearhd") waits, unseen, for its two models first; a fight starting
     // while they load gets the game's own portrait instead, which (like "round") is on screen a couple
     // of frames before the shot. "none" and "ask" take no picture.
     [Theory]
     [InlineData("round", false)]
-    [InlineData("clear", false)]
-    [InlineData("clear", true)]
     [InlineData("clearhd", false)]
+    [InlineData("clearhd", true)]
     [InlineData("uhd", false)]
     [InlineData("uhd", true)]
     [InlineData("maxhd", false)]
@@ -1170,7 +1169,7 @@ public class AddonLuaTests
     public void A_grid_shows_for_the_captured_frame_only(string style, bool fightStarts)
     {
         var (script, ns) = LiveScript();
-        var seeThrough = style is "clear" or "clearhd" or "uhd" or "maxhd";
+        var seeThrough = style is "clearhd" or "uhd" or "maxhd";
         script.DoString($$"""
             WoWCharacterTrackerSettings.portraitStyle = '{{style}}'
             models, portraitTex, frames, shotAlpha = {}, 0, {}, nil

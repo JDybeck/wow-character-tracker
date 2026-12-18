@@ -129,18 +129,21 @@ public class LiveGridTests(ITestOutputHelper output)
     // off, over a noisy world. It comes back as the character alone: solid where it's drawn,
     // see-through around it, half see-through at a soft edge, and none of the magenta in it.
     [Theory]
-    [InlineData("TOPLEFT", 0, true, 128)] // the addon takes this shot as a PNG
+    [InlineData("TOPLEFT", 0, true, 192)] // the addon takes this shot as a PNG
     [InlineData("TOPRIGHT", 5, true, 174, "0,0,1000,174")] // No background: the Framing preview's size, said with the crop
     [InlineData("TOPRIGHT", 5, true, 192)] // No background from an addon before 0.50.0
-    [InlineData("TOPLEFT", 2, true, 200, "0,0,1000,200,w")] // Max HD: side by side, black on the left
-    [InlineData("BOTTOMLEFT", -7, true, 128)]
+    [InlineData("TOPLEFT", 2, true, 200, "0,0,1000,200,w150")] // Max HD: side by side, black on the left, 150 px apart
+    [InlineData("TOPRIGHT", 0, true, 200, "0,0,1000,200,w")] // ... only 4 px apart from 0.50.7
+    [InlineData("BOTTOMLEFT", -7, true, 192)]
     [InlineData("BOTTOMRIGHT", 3, false, 192)] // a JPEG still finds it, if not as clean at the box's edges
     public void A_see_through_portrait_comes_out_without_its_background(string corner, int off, bool asPng, int face, string crop = "")
     {
         const int width = 1920, height = 1080, pad = 4;
-        var wide = crop.EndsWith(",w", StringComparison.Ordinal);
+        var gap = GridDecoder.WideGap(crop);
+        var wide = gap is not null;
+        var between = gap ?? pad;
         int boxW = face + 2 * pad, boxH = 2 * face + 3 * pad;
-        if (wide) (boxW, boxH) = (boxH, boxW);
+        if (wide) (boxW, boxH) = (2 * face + between + 2 * pad, face + 2 * pad);
         var bx = corner.Contains("RIGHT") ? width - boxW : 0;
         var by = (height - boxH) / 2 + off;
         // The "character": a green disc of radius 30 in the middle, its outer 3 px half see-through.
@@ -153,10 +156,10 @@ public class LiveGridTests(ITestOutputHelper output)
                     // Across (u) and along (v) the two squares: stacked, they follow each other down.
                     int u = wide ? y : x, v = wide ? x : y;
                     var inU = u >= pad && u < pad + face;
-                    var square = !inU ? -1 : v >= pad && v < pad + face ? 0 : v >= 2 * pad + face && v < 2 * pad + 2 * face ? 1 : -1;
+                    var square = !inU ? -1 : v >= pad && v < pad + face ? 0 : v >= pad + between + face && v < pad + between + 2 * face ? 1 : -1;
                     if (square < 0) { (px[i], px[i + 1], px[i + 2]) = ((byte)255, (byte)0, (byte)255); continue; }
                     var shade = square * 255;
-                    double fu = u - pad - face / 2.0 + 0.5, fv = v - pad - square * (face + pad) - face / 2.0 + 0.5;
+                    double fu = u - pad - face / 2.0 + 0.5, fv = v - pad - square * (face + between) - face / 2.0 + 0.5;
                     double fx = wide ? fv : fu, fy = wide ? fu : fv;
                     var d = Math.Sqrt(fx * fx + fy * fy);
                     var a = d <= 27 ? 1.0 : d <= 30 ? 0.5 : 0;
@@ -204,7 +207,6 @@ public class LiveGridTests(ITestOutputHelper output)
     [Theory]
     [InlineData("", true)]
     [InlineData(";pc=round", true)]
-    [InlineData(";pc=clear", true)]
     [InlineData(";pc=clearhd", true)]
     [InlineData(";pc=uhd", true)]
     [InlineData(";pc=maxhd", true)]
@@ -262,9 +264,10 @@ public class LiveGridTests(ITestOutputHelper output)
         Assert.Equal(174, GridDecoder.BoxSize("0,0,1000,174"));
         Assert.Null(GridDecoder.BoxSize("0,0,1000"));
         Assert.Equal(1146, GridDecoder.BoxSize("0,0,1000,1146,w")); // Max HD, side by side
-        Assert.True(GridDecoder.IsWide("0,0,1000,1146,w"));
-        Assert.False(GridDecoder.IsWide("0,0,1000,174"));
-        Assert.Equal((0.0, 0.0, 1.0), GridDecoder.ParseCrop("0,0,1000,1146,w"));
+        Assert.Equal(860, GridDecoder.WideGap("0,0,1000,1146,w860")); // the gap between them
+        Assert.Equal(4, GridDecoder.WideGap("0,0,1000,1146,w")); // 0.50.7: the box's padding
+        Assert.Null(GridDecoder.WideGap("0,0,1000,174"));
+        Assert.Equal((0.0, 0.0, 1.0), GridDecoder.ParseCrop("0,0,1000,1146,w860"));
         const int size = 100;
         var px = new byte[size * size * 4];
         px[(10 * size + 25) * 4 + 3] = 255; // the box's top left pixel

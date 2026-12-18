@@ -283,12 +283,12 @@ sealed class FlavorViewModel : Observable
         return steps.Count > 0 ? steps : fallback;
     }
 
-    public bool HideChatInShots { get => Settings.HideChatInShots; set { Settings.HideChatInShots = value; Changed(); } }
-    public bool HideUiInShots { get => Settings.HideUiInShots; set { Settings.HideUiInShots = value; Changed(); } }
+    public bool HideChatInShots { get => Settings.HideChatInShots; set { Settings.HideChatInShots = value; InGameChanged(); } }
+    public bool HideUiInShots { get => Settings.HideUiInShots; set { Settings.HideUiInShots = value; InGameChanged(); } }
+    public bool PictureHidesUi { get => Settings.PictureHidesUi; set { Settings.PictureHidesUi = value; InGameChanged(); } }
     public bool HasInGamePortraits => Flavor.HasInGamePortraits;
     // Which picture of your character the app takes at login (an In game setting, FlavorSettings.PortraitStyle).
     public bool PortraitRound { get => Settings.PortraitStyle == "round"; set { if (value) SetPortraitStyle("round"); } }
-    public bool PortraitClear { get => Settings.PortraitStyle == "clear"; set { if (value) SetPortraitStyle("clear"); } }
     public bool PortraitClearHd { get => Settings.PortraitStyle == "clearhd"; set { if (value) SetPortraitStyle("clearhd"); } }
     public bool PortraitUhd { get => Settings.PortraitStyle == "uhd"; set { if (value) SetPortraitStyle("uhd"); } }
     public bool PortraitMaxHd { get => Settings.PortraitStyle == "maxhd"; set { if (value) SetPortraitStyle("maxhd"); } }
@@ -306,7 +306,7 @@ sealed class FlavorViewModel : Observable
     {
         CharacterPicture.SetArmoryOnly(Flavor, Settings.PortraitStyle == "none");
         CharacterPicture.SetUnpicked(Flavor, FlavorSettings.PortraitStyleOrNull(Settings.PortraitStyle) is null);
-        Raise(nameof(PortraitRound)); Raise(nameof(PortraitClear)); Raise(nameof(PortraitClearHd)); Raise(nameof(PortraitUhd)); Raise(nameof(PortraitMaxHd)); Raise(nameof(PortraitArmory));
+        Raise(nameof(PortraitRound)); Raise(nameof(PortraitClearHd)); Raise(nameof(PortraitUhd)); Raise(nameof(PortraitMaxHd)); Raise(nameof(PortraitArmory));
         foreach (var r in allRows) if (!r.IsTest) _ = r.LoadPictureAsync(Flavor);
         QueueAddonPortraits();
     }
@@ -336,7 +336,7 @@ sealed class FlavorViewModel : Observable
             nameof(KeepAllHistory), nameof(GridLabel),
             nameof(GridTopLeft), nameof(GridTopRight), nameof(GridBottomLeft), nameof(GridBottomRight),
             nameof(DistanceAuto), nameof(DistanceMeters), nameof(DistanceYards),
-            nameof(LevelSplit), nameof(LevelEveryBefore), nameof(LevelEveryAfter), nameof(LevelPreview), nameof(RareBoeOnly), nameof(FirstBossKillOnly) })
+            nameof(LevelSplit), nameof(LevelEveryBefore), nameof(LevelEveryAfter), nameof(LevelPreview), nameof(RareBoeOnly), nameof(FirstBossKillOnly), nameof(HideChatInShots), nameof(HideUiInShots), nameof(PictureHidesUi) })
             Raise(name);
         // Only a new style reloads every row's picture (armory checks, addon portraits queued).
         if (Settings.PortraitStyle != style) PortraitStyleChanged();

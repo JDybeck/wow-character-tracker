@@ -20,7 +20,6 @@ end
 -- the In game setting's (LiveGrid.lua ns.portraitStyle); names come from PortraitChoice.lua.
 local PICTURE_WORDS = {
   { "nobg", "clearhd", "No background, the standard" },
-  { "small", "clear", "No background, small" },
   { "ultra", "uhd", "Ultra HD: twice the pixels, a small flash at the side of the screen" },
   { "max", "maxhd", "Max HD: as big as your screen allows, a flash over most of the screen" },
   { "round", "round", "The game's round portrait" },
@@ -45,8 +44,7 @@ local function pictureStyleCommand(word)
       if not ns.hasApp() then ns.say("Picture styles need the companion app.") return end
       if ns.portraitStyle() == w[2] then ns.say("Your picture style is already " .. w[3] .. ".") return end
       ns.editSettings(function(set) set.portraitStyle = w[2] end)
-      ns.say("Picture style: " .. w[3] .. ".")
-      if w[2] ~= "none" then ns.takePortraitNow() end
+      ns.say("Picture style: " .. w[3] .. "." .. (w[2] ~= "none" and " /wct picture takes one now." or ""))
       return
     end
   end

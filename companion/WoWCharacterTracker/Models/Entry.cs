@@ -57,7 +57,7 @@ record Entry
     public bool Lost { get; init; }              // duel / makgora: this character lost
     public bool Pvp { get; init; }               // died: another player got the killing blow (or it was in a battleground or arena)
     // snapshot / portrait from the live grid: the picture its shot carries (the addon's portraitStyle:
-    // "round", "clear", "clearhd", or "none"/"ask" for no picture); "" from an older addon, which always had one.
+    // "round", "clearhd", "uhd", "maxhd", or "none"/"ask" for no picture); "" from an older addon, which always had one.
     public string Picture { get; init; } = "";
     public bool CarriesPicture => Picture is "" or "round" || FlavorSettings.IsSeeThroughStyle(Picture);
     // Whole body (the addon's Settings > Picture): the light box the picture is cut from, "x,y,s" in

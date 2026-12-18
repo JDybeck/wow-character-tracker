@@ -146,8 +146,8 @@ local function pixelScale()
 end
 
 -- The picture of the character the check-in shot carries, an In game setting (portraitStyle):
--- "round", the game's round portrait (gridPortrait); "clear" or "clearhd" (both now
--- as big as the Framing preview, ns.clearSize), see-through: the character drawn twice as a 3D model, on black above and on white below, inside a
+-- "round", the game's round portrait (gridPortrait); "clearhd" (No background, as big as the
+-- Framing preview, ns.clearSize), see-through: the character drawn twice as a 3D model, on black above and on white below, inside a
 -- magenta box, and the app works out the character alone from the two (GridDecoder, same numbers),
 -- the box halfway down the screen's edge on the grid's side, away from the middle of the screen,
 -- its models loaded unseen (alpha 0) and out of combat only; "none", no picture (the app shows the
@@ -156,7 +156,7 @@ end
 -- "round", as before.
 -- "uhd" (Ultra HD) and "maxhd" (Max HD), opt-in and being tested, are the same picture with its
 -- models scaled up (ns.pictureSize).
-local CLEAR_SIZES = { clear = true, clearhd = true, uhd = true, maxhd = true }
+local CLEAR_SIZES = { clearhd = true, uhd = true, maxhd = true }
 function ns.isClearStyle(style) return CLEAR_SIZES[style] == true end
 -- The Framing preview's model, in its own units (PortraitChoice.lua).
 ns.PREVIEW_MODEL = 166
@@ -189,7 +189,7 @@ end
 -- Ultra HD ("uhd"): stacked like No background, twice its pixels and at least UHD_PX, as long as the
 -- two squares fit in UHD_FIT of the screen's height: 480 px at 1080p, 622 at 1440p.
 -- Max HD ("maxhd"): the two squares side by side (ns.pictureWide), each as big as fits in UHD_FIT of
--- the screen's height and, both together, of its width: 858 px at 1080p, 1146 at 1440p (16:9). The
+-- the screen's height and, both together with the gap between them, of its width: 625 px at 1080p, 834 at 1440p (16:9). The
 -- most one screenshot can give, with a flash over most of the screen.
 -- Both at most UHD_MAX (what the app reads), and never smaller than No background.
 local UHD_PX, UHD_FIT, UHD_MAX = 512, 0.9, 2000
@@ -206,9 +206,14 @@ ns.uhdSize = function()
   local fit = math.floor((height * UHD_FIT - 3 * 4) / 2) -- 4 = CLEAR_PAD
   return math.max(base, math.min(math.max(UHD_PX, 2 * base), fit, UHD_MAX))
 end
+-- A model isn't cut off at its frame's sides: side by side, each one drew into the other's square
+-- (seen in game 2026-12-18, the shoulder ~40% of the square past its edge, holes in the picture).
+-- So the squares are WIDE_GAP of a square apart, the gap magenta like the rest of the box.
+local WIDE_GAP = 0.75
+function ns.wideGap(size) return math.floor(size * WIDE_GAP + 0.5) end
 ns.maxhdSize = function()
   local width, height = screenSize()
-  local fit = math.min(math.floor(height * UHD_FIT) - 2 * 4, math.floor((width * UHD_FIT - 3 * 4) / 2))
+  local fit = math.min(math.floor(height * UHD_FIT) - 2 * 4, math.floor((width * UHD_FIT - 2 * 4) / (2 + WIDE_GAP)))
   return math.max(ns.clearSize(), math.min(fit, UHD_MAX))
 end
 -- Side by side (black left, white right) instead of stacked.
@@ -252,6 +257,7 @@ ns.isMoving = isMoving
 
 function ns.portraitStyle()
   local style = ns.setting("portraitStyle")
+  if style == "clear" then return "clearhd" end -- a removed style still saved in game
   if CLEAR_SIZES[style] or style == "none" or style == "ask" then return style end
   return "round"
 end
@@ -373,10 +379,11 @@ end
 -- The box and the two pictures at size (CLEAR_SIZES): black above white, or side by side (wide,
 -- black on the left).
 local function layoutClear(size, wide)
-  if wide then clearBox:SetSize(2 * size + 3 * CLEAR_PAD, size + 2 * CLEAR_PAD)
+  local gap = wide and ns.wideGap(size) or CLEAR_PAD
+  if wide then clearBox:SetSize(2 * size + gap + 2 * CLEAR_PAD, size + 2 * CLEAR_PAD)
   else clearBox:SetSize(size + 2 * CLEAR_PAD, 2 * size + 3 * CLEAR_PAD) end
   for i = 1, 2 do
-    local step = CLEAR_PAD + (i - 1) * (size + CLEAR_PAD)
+    local step = CLEAR_PAD + (i - 1) * (size + gap)
     clearBacks[i]:ClearAllPoints()
     clearBacks[i]:SetPoint("TOPLEFT", wide and step or CLEAR_PAD, wide and -CLEAR_PAD or -step)
     clearBacks[i]:SetSize(size, size)
@@ -610,9 +617,12 @@ local CHAT_EXTRAS = { "GeneralDockManager", "ChatFrameMenuButton", "ChatFrameCha
   "ChatAlertFrame", "FriendsMicroButton" }
 local hiddenChat
 
-local function hideChat()
-  local s = WoWCharacterTrackerSettings
-  if not (s and (s.hideChat or s.hideUI)) or hiddenChat then return end
+-- forPicture: the character picture's shot, which hides the whole interface unless that's turned
+-- off (pictureHideUI, on by default: a UI frame or another addon's 3D view landed on the picture).
+local function hideChat(forPicture)
+  local hideUI, hideChatOn = ns.setting("hideUI") == true, ns.setting("hideChat") == true
+  if forPicture then hideUI, hideChatOn = ns.setting("pictureHideUI") ~= false, false end
+  if not (hideUI or hideChatOn) or hiddenChat then return end
   hiddenChat = {}
   local function fade(f)
     if f and f.GetAlpha and f.SetAlpha then
@@ -620,6 +630,7 @@ local function hideChat()
       f:SetAlpha(0)
     end
   end
+  if forPicture then fade(UIParent) return end
   for i = 1, (NUM_CHAT_WINDOWS or 10) do
     fade(_G["ChatFrame" .. i]); fade(_G["ChatFrame" .. i .. "Tab"]); fade(_G["ChatFrame" .. i .. "EditBox"])
     fade(_G["ChatFrame" .. i .. "ButtonFrame"])
@@ -627,7 +638,7 @@ local function hideChat()
   for _, name in ipairs(CHAT_EXTRAS) do fade(_G[name]) end
   -- The whole interface, like Alt+Z: everything Blizzard draws hangs off UIParent. Alpha only, so
   -- this is fine in combat too (nameplates belong to the world and stay).
-  if s.hideUI then fade(UIParent) end
+  if hideUI then fade(UIParent) end
 end
 
 local function showChat()
@@ -683,6 +694,7 @@ function ns.shotDone(ok)
   local item = shotItem
   if item and item.bits then
     hideGrid()
+    showChat() -- the interface, if it was hidden for the character picture
     -- A fight can start between the shot and the game's answer: no CVar changes in combat, so
     -- the player's settings come back once it's over (processShots on PLAYER_REGEN_ENABLED).
     if not InCombatLockdown() then restoreShotSettings() end
@@ -800,6 +812,7 @@ ns.processShots = function()
     local function shoot()
       if clear and not onScreen then
         showClear()
+        hideChat(true) -- the interface, so nothing of it lands on the picture's squares
         onScreen = 0
       end
       if clear and onScreen < CLEAR_ON_SCREEN and not InCombatLockdown() then
@@ -948,7 +961,8 @@ function ns.sendLive(e, now)
   -- Taken as it's drawn, as the preview shows it, not centered again by the app.
   -- and the box's size in pixels, the preview's (ns.clearSize)
   -- (",w" when its two squares are side by side, ns.pictureWide)
-  e.crop = CLEAR_SIZES[e.picture or ""] and ("0,0,1000," .. ns.pictureSize(e.picture) .. (ns.pictureWide(e.picture) and ",w" or "")) or nil
+  local size = CLEAR_SIZES[e.picture or ""] and ns.pictureSize(e.picture)
+  e.crop = size and ("0,0,1000," .. size .. (ns.pictureWide(e.picture) and (",w" .. ns.wideGap(size)) or "")) or nil
   local line = encode(e)
   if #batch > 0 and batchBytes + 1 + #line > BATCH_BYTES then queueBatch() end
   if #batch == 0 then batchStarted = time() end

@@ -277,11 +277,11 @@ public class RatingTests
         Assert.Equal("round", System.Text.Json.JsonSerializer.Deserialize<FlavorSettings>("{\"PortraitStyle\":\"round\"}")!.PortraitStyle);
         Assert.Contains("portraitStyle = \"clearhd\",", AddonInstaller.SettingsLua(s, flavor: Flavors.Retail)); // Retail takes pictures in game too
 
-        Assert.True(s.TakeInGame(GameChange(100) with { PortraitStyle = "clear" }));
-        Assert.Equal("clear", s.PortraitStyle);
-        Assert.Contains("portraitStyle = \"clear\",", AddonInstaller.SettingsLua(s, flavor: Flavors.Forever));
+        Assert.True(s.TakeInGame(GameChange(100) with { PortraitStyle = "uhd" }));
+        Assert.Equal("uhd", s.PortraitStyle);
+        Assert.Contains("portraitStyle = \"uhd\",", AddonInstaller.SettingsLua(s, flavor: Flavors.Forever));
         Assert.True(s.TakeInGame(GameChange(200) with { PortraitStyle = "ask" }));
-        Assert.Equal("clear", s.PortraitStyle);
+        Assert.Equal("uhd", s.PortraitStyle);
         Assert.True(s.TakeInGame(GameChange(300) with { PortraitStyle = "none" }));
         Assert.Equal("none", s.PortraitStyle);
     }
@@ -378,6 +378,26 @@ public class RatingTests
                 File.ReadAllText(Path.Combine(dir, "Interface", "AddOns", "WoWCharacterTracker", "Settings.lua")));
         }
         finally { Directory.Delete(dir, recursive: true); }
+    }
+
+    // Hide chat / the whole interface in screenshots: set in the addon's Settings > Advanced too, and
+    // taken from the game like the other In game settings; a change without them leaves the app's.
+    [Fact]
+    public void Hiding_the_interface_in_screenshots_comes_from_the_game_too()
+    {
+        var s = new FlavorSettings { InGameAt = 1000 };
+        Assert.True(s.HideChatInShots);
+        Assert.False(s.HideUiInShots);
+        Assert.True(s.TakeInGame(SavedVariables.ReadInGame(new MoonSharp.Interpreter.Script().DoString("return { at = 1100, hideChat = false, hideUI = true }"))));
+        Assert.False(s.HideChatInShots);
+        Assert.True(s.HideUiInShots);
+        Assert.True(s.TakeInGame(SavedVariables.ReadInGame(new MoonSharp.Interpreter.Script().DoString("return { at = 1200, gridLabel = false }"))));
+        Assert.True(s.HideUiInShots); // not in the change: stays
+        // The character picture hides the interface unless that's turned off.
+        Assert.True(new FlavorSettings().PictureHidesUi);
+        Assert.True(s.TakeInGame(SavedVariables.ReadInGame(new MoonSharp.Interpreter.Script().DoString("return { at = 1300, pictureHideUI = false }"))));
+        Assert.False(s.PictureHidesUi);
+        Assert.Contains("pictureHideUI = false,", AddonInstaller.SettingsLua(s, flavor: Flavors.Forever));
     }
 
     // Map distances: auto unless picked, taken from the game (a bad value is auto), written for the addon.

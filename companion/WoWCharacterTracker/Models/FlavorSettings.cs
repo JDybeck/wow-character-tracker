@@ -223,9 +223,10 @@ class FlavorSettings
     public Dictionary<string, bool> PostScreenshot { get; set; } = [];
     public bool HideChatInShots { get; set; } = true; // chat made see-through while a screenshot is taken
     public bool HideUiInShots { get; set; } // the whole interface hidden for the shot, like Alt+Z
+    public bool PictureHidesUi { get; set; } = true; // the same for the character picture's shot, on unless turned off
     // Games with in-game portraits: which picture of your character the app takes at login, an In game
-    // setting (the addon's ns.portraitStyle): "round" (the game's portrait), "clear" / "clearhd"
-    // (see-through: two 3D models on black and white at the screen's edge for one frame, 128 / 192 px) or "none" (the armory picture,
+    // setting (the addon's ns.portraitStyle): "round" (the game's portrait), "clearhd"
+    // (No background, see-through: two 3D models on black and white at the screen's edge for a moment), "uhd" / "maxhd" or "none" (the armory picture,
     // nothing shown in game). No background ("clearhd") until another is picked: a config from before,
     // with no pick (null, once "ask" for the addon's box at login, PortraitChoice.lua), or one the app
     // doesn't know, gets it too.
@@ -234,9 +235,10 @@ class FlavorSettings
     public string? PortraitStyle { get => portraitStyle; set => portraitStyle = PortraitStyleOrNull(value) ?? DefaultPortraitStyle; }
     // "uhd" (Ultra HD) and "maxhd" (Max HD), opt-in while they're tested: No background with its models
     // scaled up, twice the pixels (stacked) or as big as the screen allows (side by side).
-    public static readonly string[] PortraitStyles = ["round", "clear", "clearhd", "uhd", "maxhd", "none"];
-    public static bool IsSeeThroughStyle(string? style) => style is "clear" or "clearhd" or "uhd" or "maxhd";
-    public static string? PortraitStyleOrNull(string? style) => PortraitStyles.Contains(style) ? style : null;
+    public static readonly string[] PortraitStyles = ["round", "clearhd", "uhd", "maxhd", "none"];
+    public static bool IsSeeThroughStyle(string? style) => style is "clearhd" or "uhd" or "maxhd";
+    // "clear", a removed style, may still be saved in a config or an addon change.
+    public static string? PortraitStyleOrNull(string? style) => style == "clear" ? "clearhd" : PortraitStyles.Contains(style) ? style : null;
     // Every event screenshot kept in Screenshots\WoW Character Tracker (EventShots), and the cleanup:
     // days to keep (0 = forever) and the most GB to keep (0 = no limit), oldest go first.
     public bool KeepShots { get; set; } = true;
@@ -300,6 +302,8 @@ class FlavorSettings
         Ignored = game.Ignored is { } ignored ? [.. ignored] : Ignored;
         DistanceUnit = game.DistanceUnit is { } unit ? DistanceUnitOrDefault(unit) : DistanceUnit;
         PortraitStyle = PortraitStyleOrNull(game.PortraitStyle) ?? PortraitStyle; // "ask" is no pick
+        (HideChatInShots, HideUiInShots) = (game.HideChat ?? HideChatInShots, game.HideUi ?? HideUiInShots);
+        PictureHidesUi = game.PictureHideUi ?? PictureHidesUi;
         if (game.Filters is { } f)
         {
             static int Level(int? typed, int now) => typed is int n ? Math.Clamp(n, 1, 100) : now;
