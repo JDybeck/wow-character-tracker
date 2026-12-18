@@ -232,7 +232,9 @@ class FlavorSettings
     public const string DefaultPortraitStyle = "clearhd";
     string portraitStyle = DefaultPortraitStyle;
     public string? PortraitStyle { get => portraitStyle; set => portraitStyle = PortraitStyleOrNull(value) ?? DefaultPortraitStyle; }
-    public static readonly string[] PortraitStyles = ["round", "clear", "clearhd", "none"];
+    // "uhd" (Ultra HD, opt-in while it's tested): No background with its models scaled up, twice the pixels.
+    public static readonly string[] PortraitStyles = ["round", "clear", "clearhd", "uhd", "none"];
+    public static bool IsSeeThroughStyle(string? style) => style is "clear" or "clearhd" or "uhd";
     public static string? PortraitStyleOrNull(string? style) => PortraitStyles.Contains(style) ? style : null;
     // Every event screenshot kept in Screenshots\WoW Character Tracker (EventShots), and the cleanup:
     // days to keep (0 = forever) and the most GB to keep (0 = no limit), oldest go first.

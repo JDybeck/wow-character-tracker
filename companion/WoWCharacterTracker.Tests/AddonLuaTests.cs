@@ -1068,6 +1068,25 @@ public class AddonLuaTests
 
     // LiveGrid.lua with the app present, a clock (now), timers that run when `wait(seconds)` passes,
     // frames whose OnUpdate is the next frame (`frame()`), and Screenshot counting shots.
+    // Ultra HD (opt-in): No background's framing at twice its pixels and at least 512 px, as long as
+    // the two squares stacked fit in 90% of the screen's height, never smaller than No background.
+    // The check-in's crop says the size it was drawn at.
+    [Theory]
+    [InlineData(0, "clearhd", 233)]  // no screen size known: 1080 lines, the preview's 166 units at UI scale 1
+    [InlineData(1080, "uhd", 480)]   // 512 wanted, capped to fit
+    [InlineData(1440, "uhd", 622)]   // twice the preview's 311
+    [InlineData(2160, "clearhd", 467)]
+    [InlineData(2160, "uhd", 934)]
+    [InlineData(600, "uhd", 264)]    // a small screen: what fits
+    public void An_ultra_hd_picture_is_bigger_but_fits_the_screen(int height, string style, int size)
+    {
+        var (script, ns) = LiveScript();
+        if (height > 0) script.DoString($"function GetPhysicalScreenSize() return {height * 16 / 9}, {height} end");
+        Assert.Equal(size, (int)script.Call(ns.Get("pictureSize"), style).Number);
+        Assert.True(script.Call(ns.Get("isClearStyle"), "uhd").Boolean);
+        Assert.False(script.Call(ns.Get("isClearStyle"), "round").Boolean);
+    }
+
     static (Script Script, Table Ns) LiveScript()
     {
         var script = new Script();
@@ -1123,11 +1142,14 @@ public class AddonLuaTests
     [InlineData("clear", false)]
     [InlineData("clear", true)]
     [InlineData("clearhd", false)]
+    [InlineData("uhd", false)]
+    [InlineData("uhd", true)]
     [InlineData("none", false)]
     [InlineData("ask", false)]
     public void A_grid_shows_for_the_captured_frame_only(string style, bool fightStarts)
     {
         var (script, ns) = LiveScript();
+        var seeThrough = style is "clear" or "clearhd" or "uhd";
         script.DoString($$"""
             WoWCharacterTrackerSettings.portraitStyle = '{{style}}'
             models, portraitTex, frames, shotAlpha = {}, 0, {}, nil
@@ -1158,7 +1180,7 @@ public class AddonLuaTests
         script.DoString("wait(3.5)");
         bool GridShown() => script.DoString("return frames[1].shown and frames[1].alpha == 1").Boolean;
         Assert.False(GridShown()); // put up unseen
-        if (style.StartsWith("clear", StringComparison.Ordinal))
+        if (seeThrough)
         {
             script.DoString("frame() frame()");
             Assert.Equal(0, script.Globals.Get("shots").Number); // the models load, unseen
@@ -1180,12 +1202,12 @@ public class AddonLuaTests
         Assert.True(GridShown());
         script.DoString("frame()");
         Assert.False(GridShown()); // gone the next frame, the game hasn't even answered yet
-        var round = style == "round" || (style.StartsWith("clear", StringComparison.Ordinal) && fightStarts);
+        var round = style == "round" || (seeThrough && fightStarts);
         // The round portrait is on screen a couple of frames first, or the game hasn't drawn it yet
         // and the shot has whatever was behind it; a grid with no picture still goes in one frame.
         if (round) Assert.True(seenBefore >= 2, $"round portrait on screen {seenBefore} frames before the shot");
-        else if (!style.StartsWith("clear", StringComparison.Ordinal)) Assert.Equal(0, seenBefore);
-        if (style.StartsWith("clear", StringComparison.Ordinal) && !fightStarts)
+        else if (!seeThrough) Assert.Equal(0, seenBefore);
+        if (seeThrough && !fightStarts)
             Assert.Equal(0, script.Globals.Get("shotClearX").Number); // at its spot in the captured frame
         Assert.Equal(round ? 1 : 0, script.Globals.Get("portraitTex").Number);
     }
@@ -1195,6 +1217,7 @@ public class AddonLuaTests
     // picked yet, or Armory, nothing is sent.
     [Theory]
     [InlineData("clearhd", true)]
+    [InlineData("uhd", true)]
     [InlineData("round", true)]
     [InlineData("ask", false)]
     [InlineData("none", false)]

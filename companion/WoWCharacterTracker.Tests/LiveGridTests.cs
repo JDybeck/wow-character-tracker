@@ -200,6 +200,7 @@ public class LiveGridTests(ITestOutputHelper output)
     [InlineData(";pc=round", true)]
     [InlineData(";pc=clear", true)]
     [InlineData(";pc=clearhd", true)]
+    [InlineData(";pc=uhd", true)]
     [InlineData(";pc=ask", false)]
     [InlineData(";pc=none", false)]
     public void A_check_in_says_whether_its_shot_has_a_picture(string picture, bool carries)

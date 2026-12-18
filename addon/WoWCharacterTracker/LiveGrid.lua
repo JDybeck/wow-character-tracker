@@ -154,7 +154,9 @@ end
 -- armory's); "ask" until the player picks one in the box at login (PortraitChoice.lua), and no
 -- picture meanwhile. Without the setting (an older app, a game without in-game portraits) it's
 -- "round", as before.
-local CLEAR_SIZES = { clear = true, clearhd = true }
+-- "uhd" (Ultra HD, opt-in, being tested) is the same picture with its models scaled up (ns.pictureSize).
+local CLEAR_SIZES = { clear = true, clearhd = true, uhd = true }
+function ns.isClearStyle(style) return CLEAR_SIZES[style] == true end
 -- The Framing preview's model, in its own units (PortraitChoice.lua).
 ns.PREVIEW_MODEL = 166
 
@@ -179,6 +181,28 @@ end
 -- The picture's square in screen pixels (the app is told it with the crop).
 function ns.clearSize()
   return math.floor(ns.PREVIEW_MODEL * previewScale() / pixelScale() + 0.5)
+end
+
+-- Ultra HD: the same framing at more pixels. The models keep the preview's size in their own units
+-- (so the same view), only their scale goes up: twice the preview's pixels and at least UHD_PX, but
+-- the two squares stacked must fit in UHD_FIT of the screen's height (and the app reads at most
+-- UHD_MAX), and never smaller than No background.
+local UHD_PX, UHD_FIT, UHD_MAX = 512, 0.9, 1000
+local function screenHeight()
+  local _, height = 0, 0
+  if type(GetPhysicalScreenSize) == "function" then _, height = GetPhysicalScreenSize() end
+  return (height and height > 0) and height or 1080
+end
+ns.uhdSize = function()
+  local fit = math.floor((screenHeight() * UHD_FIT - 3 * 4) / 2) -- 4 = CLEAR_PAD
+  local base = ns.clearSize()
+  return math.max(base, math.min(math.max(UHD_PX, 2 * base), fit, UHD_MAX))
+end
+
+-- The picture's square in screen pixels for a style (No background: the preview's).
+function ns.pictureSize(style)
+  if style == "uhd" then return ns.uhdSize() end
+  return ns.clearSize()
 end
 
 local CLEAR_PAD, CLEAR_WAIT = 4, 4 -- unseen while loading, so a slow load right after the loading screen can take its time
@@ -341,7 +365,11 @@ local function layoutClear(size)
     local m = clearModels[i]
     if m then
       m:ClearAllPoints()
-      if m.SetScale then m:SetScale(previewScale() / pixelScale()) end
+      -- At this scale the model is the preview's size in its own units (PREVIEW_MODEL), so the same
+      -- view, drawn over size pixels (the preview's own scale for No background). Scaled up (Ultra HD), it
+      -- reads its own camera (tag "uhd"): whether the camera's numbers hold at another scale isn't known.
+      if m.SetScale then m:SetScale(previewScale() / pixelScale() * size / ns.clearSize()) end
+      m.cameraTag = size > ns.clearSize() and "uhd" or nil
       m:SetAllPoints(clearBacks[i])
     end
   end
@@ -731,7 +759,7 @@ ns.processShots = function()
     ns.doing("data grid screenshot")
     drawGrid(item.bits)
     local style = item.portrait and ns.portraitStyle() or "none"
-    local clear = CLEAR_SIZES[style] and loadClear(ns.clearSize())
+    local clear = CLEAR_SIZES[style] and loadClear(ns.pictureSize(style))
     local round = style == "round" or (CLEAR_SIZES[style] and not clear)
     local roundShown = showPortrait(round)
     useGridShotSettings(clear or round)
@@ -893,7 +921,7 @@ function ns.sendLive(e, now)
   elseif e.kind == "snapshot" then e.picture = "none" end
   -- Taken as it's drawn, as the preview shows it, not centered again by the app.
   -- and the box's size in pixels, the preview's (ns.clearSize)
-  e.crop = CLEAR_SIZES[e.picture or ""] and ("0,0,1000," .. ns.clearSize()) or nil
+  e.crop = CLEAR_SIZES[e.picture or ""] and ("0,0,1000," .. ns.pictureSize(e.picture)) or nil
   local line = encode(e)
   if #batch > 0 and batchBytes + 1 + #line > BATCH_BYTES then queueBatch() end
   if #batch == 0 then batchStarted = time() end

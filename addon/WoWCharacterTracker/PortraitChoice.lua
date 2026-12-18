@@ -16,6 +16,9 @@ ns.PORTRAIT_STYLES = {
   { "none", "Armory", "Blizzard's armory picture. Nothing shows in game, but it can be days old and new characters may have none." },
 }
 
+-- Ultra HD (opt-in, being tested): No background drawn bigger (LiveGrid.lua ns.pictureSize).
+ns.UHD_STYLE = { "uhd", "Ultra HD (test)", "Just your character, no background, twice as many pixels. Two big ones show at the side of the screen for a moment at login." }
+
 local box
 
 -- Picked: saved like any In game setting, and a picture taken now when one is wanted (the
@@ -24,7 +27,7 @@ local function pick(style)
   ns.editSettings(function(s) s.portraitStyle = style end)
   if box then box:Hide() end
   if style ~= "none" and ns.sendPortrait then ns.sendPortrait() end
-  if style == "clear" or style == "clearhd" then ns.framingTip(true) end -- the box doesn't show the framing
+  if ns.isClearStyle(style) then ns.framingTip(true) end -- the box doesn't show the framing
 end
 
 -- The framing tip: a chat line now and then, while the style is No background, on moving, zooming,
@@ -43,7 +46,7 @@ function ns.framingTip(now)
   local db = WoWCharacterTrackerDB
   if type(db) ~= "table" or db.framingTipDone or not ns.hasApp() then return end
   local style = ns.portraitStyle()
-  if style ~= "clear" and style ~= "clearhd" then return end
+  if not ns.isClearStyle(style) then return end
   if ns.incognitoActive and ns.incognitoActive() then return end
   if not now and ((InCombatLockdown and InCombatLockdown()) or time() - (tonumber(db.framingTipAt) or 0) < TIP_EVERY) then return end
   local n = (tonumber(db.framingTipNext) or 0) % #TIPS + 1
@@ -174,6 +177,8 @@ function ns.buildPictureSettings(p)
   local hint = ui.hint(p, "The app takes it from a screenshot when you log in. It shows in the app and on your Discord posts.", title)
   local styles = {}
   for i, style in ipairs(ns.PORTRAIT_STYLES) do styles[i] = { style[1], style[2] } end
+  -- Ultra HD is being tested: picked here or in the app, not offered in the login box.
+  styles[#styles + 1] = { ns.UHD_STYLE[1], ns.UHD_STYLE[2] }
   local styleLabel = ui.labeledChoice(p, hint, 0, -14, "Style", styles, ns.portraitStyle,
     function(key)
       ns.editSettings(function(s) s.portraitStyle = key end)
@@ -450,7 +455,7 @@ function ns.buildPictureSettings(p)
 
   ui.onRefresh(p, function()
     local style = ns.portraitStyle()
-    local clear = style == "clear" or style == "clearhd"
+    local clear = ns.isClearStyle(style)
     for _, w in ipairs(framing) do w:SetShown(clear) end
     homeAnimLabel:SetShown(clear and not ns.portraitHomeStandard())
     homeAnim:SetShown(clear and not ns.portraitHomeStandard())

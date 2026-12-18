@@ -59,7 +59,7 @@ record Entry
     // snapshot / portrait from the live grid: the picture its shot carries (the addon's portraitStyle:
     // "round", "clear", "clearhd", or "none"/"ask" for no picture); "" from an older addon, which always had one.
     public string Picture { get; init; } = "";
-    public bool CarriesPicture => Picture is "" or "round" or "clear" or "clearhd";
+    public bool CarriesPicture => Picture is "" or "round" || FlavorSettings.IsSeeThroughStyle(Picture);
     // Whole body (the addon's Settings > Picture): the light box the picture is cut from, "x,y,s" in
     // thousandths of the drawn square. Empty for a close-up.
     public string Crop { get; init; } = "";
