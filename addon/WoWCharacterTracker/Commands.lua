@@ -21,8 +21,8 @@ end
 local PICTURE_WORDS = {
   { "nobg", "clearhd", "No background, the standard" },
   { "small", "clear", "No background, small" },
-  { "ultra", "uhd", "Ultra HD (test): twice the pixels, a small flash at the side of the screen" },
-  { "max", "maxhd", "Max HD (test): as big as your screen allows, a flash over most of the screen" },
+  { "ultra", "uhd", "Ultra HD: twice the pixels, a small flash at the side of the screen" },
+  { "max", "maxhd", "Max HD: as big as your screen allows, a flash over most of the screen" },
   { "round", "round", "The game's round portrait" },
   { "armory", "none", "Blizzard's armory picture, nothing taken in game" },
 }

@@ -1107,6 +1107,25 @@ public class AddonWindowTests
         Assert.Equal("none", c.Lua("return style").String);
     }
 
+    // Once, a chat line that the sharper styles are there; not to someone already on one, and not
+    // again after it was said.
+    [Fact]
+    public void A_chat_line_tells_once_about_the_sharper_picture_styles()
+    {
+        var c = Load(settings: "{ post = {}, portraitStyle = 'clearhd' }");
+        c.Lua("""
+            said = {}
+            ns.say = function(line) table.insert(said, line) end
+            ns.portraitStyle = function() return 'uhd' end
+            ns.hdNotice()
+            """);
+        Assert.Equal(0, c.Lua("return #said").Number); // already on Ultra HD
+        c.Lua("ns.portraitStyle = function() return 'clearhd' end ns.hdNotice() ns.hdNotice()");
+        Assert.Equal(1, c.Lua("return #said").Number);
+        Assert.Contains("/wct picture help", c.Lua("return said[1]").String, StringComparison.Ordinal);
+        Assert.True(Bool(c, "WoWCharacterTrackerDB.hdNoticeDone == true"));
+    }
+
     // Without the app the Picture tab stays in the bar and says what the app adds, with its link;
     // an app from before the picture choice gets a word to update.
     [Fact]

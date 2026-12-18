@@ -16,11 +16,11 @@ ns.PORTRAIT_STYLES = {
   { "none", "Armory", "Blizzard's armory picture. Nothing shows in game, but it can be days old and new characters may have none." },
 }
 
--- Ultra HD and Max HD (opt-in, being tested): No background drawn bigger (LiveGrid.lua ns.pictureSize).
--- Max HD: as big as the screen allows, with a flash over most of the screen.
+-- Ultra HD and Max HD (opt-in, not the standard): No background drawn bigger (LiveGrid.lua
+-- ns.pictureSize). Max HD: as big as the screen allows, with a flash over most of the screen.
 ns.HD_STYLES = {
-  { "uhd", "Ultra HD (test)" },
-  { "maxhd", "Max HD (test)" },
+  { "uhd", "Ultra HD" },
+  { "maxhd", "Max HD" },
 }
 
 local box
@@ -56,6 +56,24 @@ function ns.framingTip(now)
   local n = (tonumber(db.framingTipNext) or 0) % #TIPS + 1
   db.framingTipAt, db.framingTipNext = time(), n
   ns.say(TIPS[n])
+end
+
+-- Once (saved), a chat line that sharper picture styles are there: a little after login, out of a
+-- fight and Incognito, with the app and an in-game picture style other than those two.
+local HD_NOTICE_AFTER = 20
+function ns.hdNotice()
+  local db = WoWCharacterTrackerDB
+  if type(db) ~= "table" or db.hdNoticeDone or not ns.hasApp() then return end
+  local style = ns.portraitStyle()
+  if style == "uhd" or style == "maxhd" or style == "ask" or ns.setting("portraitStyle") == nil then return end
+  if ns.incognitoActive and ns.incognitoActive() then return end
+  if InCombatLockdown and InCombatLockdown() then C_Timer.After(60, ns.hdNotice) return end
+  db.hdNoticeDone = true
+  ns.say("New: sharper character pictures. Try Ultra HD or Max HD on the Picture tab (/wct frame), or type /wct picture help.")
+end
+
+function ns.startHdNotice()
+  if C_Timer and C_Timer.After then C_Timer.After(HD_NOTICE_AFTER, ns.hdNotice) end
 end
 
 function ns.startFramingTips()
