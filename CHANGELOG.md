@@ -4,10 +4,19 @@ The app shows the notes for a new version when it finds an update, and the newes
 
 ## v0.50.7
 
+Update the addon with the app (it does this by itself), then **fully restart WoW once**. The addon's files moved into folders this time, and the game only sees that after a restart, a /reload isn't enough.
+
 ### New
 
+- **Ultra HD and Max HD pictures.** Two sharper character picture styles, picked on the addon's Picture tab or under Sharing > Your picture. Ultra HD is No background at twice the size, Max HD as big as your screen allows (up to about 1700 px at 4K). No background stays the default. A bigger picture means a slightly bigger flash when it's taken.
+- **`/wct picture` commands.** `/wct picture help` lists the styles, and `/wct picture ultra` (or `nobg`, `small`, `max`, `round`, `armory`) switches to one and takes a new picture. A chat line points you to them once.
 - **Open the folders where your data is.** Settings > Manage data now lists every place the app and the addon keep things, each with an **Open folder** button: your character pictures first (one PNG per character, handy if you want them for something else), then kept screenshots, the addon's saved data, the addon itself, the app's settings, the stream text files and downloaded pictures. Each shows how much it holds.
 - **Uninstall lists each of them.** Kept screenshots, character pictures, stream text files and downloaded pictures are now their own rows on the Uninstall page, so you can remove the app's settings and keep your pictures, or the other way round. "Keep my data" keeps the pictures and screenshots.
+
+### Fixes and tweaks
+
+- **Default hint on the Picture tab.** A small hint next to the **Default** button says to click it if your character isn't seen in the preview.
+- **Addon files sorted into folders.** Nothing changes in game, it's just tidier. The app removes the old loose files the next time it starts with the game closed.
 
 ## v0.50.6
 
