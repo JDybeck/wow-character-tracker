@@ -54,11 +54,11 @@ static class CharacterArt
         ImageCache.Forget(path);
     }
 
-    // True when a fallback round portrait came in for a see-through style ("clear", "clearhd") and the
+    // True when a fallback round portrait came in for a see-through style ("clear", "clearhd", "uhd", "maxhd") and the
     // character's kept picture is already see-through: that one stays.
     public static bool KeepSeeThrough(string guid, string style, byte[] png)
     {
-        if (style is not ("clear" or "clearhd") || IsSeeThrough(png) != false) return false;
+        if (!FlavorSettings.IsSeeThroughStyle(style) || IsSeeThrough(png) != false) return false;
         try { return LocalPortrait(guid) is { } path && IsSeeThrough(File.ReadAllBytes(path)) == true; }
         catch (Exception ex) when (ex is IOException or UnauthorizedAccessException) { return false; }
     }

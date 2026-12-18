@@ -192,18 +192,21 @@ static class GridDecoder
     {
         // Biggest first: a smaller size's search strip sees only part of a bigger box, while a bigger
         // size's shape check never takes a smaller box.
+        var wide = IsWide(crop);
         foreach (var clearSize in BoxSize(crop) is { } said ? [said] : ClearSizes)
-            if (FindClearBox(frame, scale, corner, clearSize) is { } box) return LiftBox(frame, box, clearSize, crop);
+            if (FindClearBox(frame, scale, corner, clearSize, wide) is { } box) return LiftBox(frame, box, clearSize, crop, wide);
         return null;
     }
 
-    static byte[]? LiftBox(BitmapSource frame, System.Windows.Int32Rect box, int clearSize, string crop = "")
+    static byte[]? LiftBox(BitmapSource frame, System.Windows.Int32Rect box, int clearSize, string crop = "", bool wide = false)
     {
-        var s = box.Width / (double)(clearSize + 2 * ClearPad);
+        var s = box.Width / (double)(wide ? 2 * clearSize + 3 * ClearPad : clearSize + 2 * ClearPad);
         int size = (int)Math.Round(clearSize * s), pad = (int)Math.Round(ClearPad * s), second = (int)Math.Round((2 * ClearPad + clearSize) * s);
-        if (size < 16 || box.Y + second + size > frame.PixelHeight || box.X + pad + size > frame.PixelWidth) return null;
+        // Black above white, or side by side (wide, black on the left: Ultra HD).
+        var white = wide ? new System.Windows.Int32Rect(box.X + second, box.Y + pad, size, size) : new System.Windows.Int32Rect(box.X + pad, box.Y + second, size, size);
+        if (size < 16 || white.Y + size > frame.PixelHeight || white.X + size > frame.PixelWidth) return null;
         var onBlack = Pixels(frame, new System.Windows.Int32Rect(box.X + pad, box.Y + pad, size, size));
-        var onWhite = Pixels(frame, new System.Windows.Int32Rect(box.X + pad, box.Y + second, size, size));
+        var onWhite = Pixels(frame, white);
         var px = Lift(onBlack, onWhite);
         // The model didn't draw, or only a sliver of it did (seen after the barbershop): no picture, so
         // the one kept stays. A drawn character covers a good part of its square.
@@ -241,8 +244,15 @@ static class GridDecoder
     internal static int? BoxSize(string crop)
     {
         var parts = crop.Split(',');
-        return parts.Length == 4 && int.TryParse(parts[3], System.Globalization.NumberStyles.Integer, System.Globalization.CultureInfo.InvariantCulture, out var n)
-            && n is >= 32 and <= 1024 ? n : null;
+        return parts.Length is 4 or 5 && int.TryParse(parts[3], System.Globalization.NumberStyles.Integer, System.Globalization.CultureInfo.InvariantCulture, out var n)
+            && n is >= 32 and <= 2048 ? n : null;
+    }
+
+    // A fifth part "w": the two squares side by side instead of stacked (Ultra HD).
+    internal static bool IsWide(string crop)
+    {
+        var parts = crop.Split(',');
+        return parts.Length == 5 && parts[4] == "w";
     }
 
     // The square to cut out of the picture (the check-in's crop): x, y and side as shares of it, or
@@ -250,7 +260,7 @@ static class GridDecoder
     internal static (double X, double Y, double S)? ParseCrop(string crop)
     {
         var parts = crop.Split(',');
-        if (parts.Length is not (3 or 4)) return null;
+        if (parts.Length is not (3 or 4 or 5)) return null;
         var v = new double[3];
         for (var i = 0; i < 3; i++)
             if (!int.TryParse(parts[i], System.Globalization.NumberStyles.Integer, System.Globalization.CultureInfo.InvariantCulture, out var t)) return null;
@@ -340,9 +350,10 @@ static class GridDecoder
     // edge around its middle. Its top and bottom are long runs across, its sides and middle long
     // runs down; the world has the odd magenta-ish pixel, never that many in a row. Null when it
     // isn't there or isn't the shape it should be.
-    static System.Windows.Int32Rect? FindClearBox(BitmapSource frame, double scale, string corner, int clearSize)
+    static System.Windows.Int32Rect? FindClearBox(BitmapSource frame, double scale, string corner, int clearSize, bool wide = false)
     {
         double expectedW = (clearSize + 2 * ClearPad) * scale, expectedH = (2 * clearSize + 3 * ClearPad) * scale;
+        if (wide) (expectedW, expectedH) = (expectedH, expectedW);
         // The box sits at the screen's edge, or in from it (a zoomed-in picture's models reach past
         // their squares, and the addon keeps them on the screen): searched across 45% of the width.
         int margin = (int)Math.Round(24 * scale), h = (int)Math.Round(expectedH) + 2 * margin;

@@ -132,12 +132,15 @@ public class LiveGridTests(ITestOutputHelper output)
     [InlineData("TOPLEFT", 0, true, 128)] // the addon takes this shot as a PNG
     [InlineData("TOPRIGHT", 5, true, 174, "0,0,1000,174")] // No background: the Framing preview's size, said with the crop
     [InlineData("TOPRIGHT", 5, true, 192)] // No background from an addon before 0.50.0
+    [InlineData("TOPLEFT", 2, true, 200, "0,0,1000,200,w")] // Max HD: side by side, black on the left
     [InlineData("BOTTOMLEFT", -7, true, 128)]
     [InlineData("BOTTOMRIGHT", 3, false, 192)] // a JPEG still finds it, if not as clean at the box's edges
     public void A_see_through_portrait_comes_out_without_its_background(string corner, int off, bool asPng, int face, string crop = "")
     {
         const int width = 1920, height = 1080, pad = 4;
+        var wide = crop.EndsWith(",w", StringComparison.Ordinal);
         int boxW = face + 2 * pad, boxH = 2 * face + 3 * pad;
+        if (wide) (boxW, boxH) = (boxH, boxW);
         var bx = corner.Contains("RIGHT") ? width - boxW : 0;
         var by = (height - boxH) / 2 + off;
         // The "character": a green disc of radius 30 in the middle, its outer 3 px half see-through.
@@ -147,11 +150,14 @@ public class LiveGridTests(ITestOutputHelper output)
                 for (var x = 0; x < boxW; x++)
                 {
                     var i = ((by + y) * w + bx + x) * 4;
-                    var inX = x >= pad && x < pad + face;
-                    var square = !inX ? -1 : y >= pad && y < pad + face ? 0 : y >= 2 * pad + face && y < 2 * pad + 2 * face ? 1 : -1;
+                    // Across (u) and along (v) the two squares: stacked, they follow each other down.
+                    int u = wide ? y : x, v = wide ? x : y;
+                    var inU = u >= pad && u < pad + face;
+                    var square = !inU ? -1 : v >= pad && v < pad + face ? 0 : v >= 2 * pad + face && v < 2 * pad + 2 * face ? 1 : -1;
                     if (square < 0) { (px[i], px[i + 1], px[i + 2]) = ((byte)255, (byte)0, (byte)255); continue; }
                     var shade = square * 255;
-                    double fx = x - pad - face / 2.0 + 0.5, fy = y - pad - square * (face + pad) - face / 2.0 + 0.5;
+                    double fu = u - pad - face / 2.0 + 0.5, fv = v - pad - square * (face + pad) - face / 2.0 + 0.5;
+                    double fx = wide ? fv : fu, fy = wide ? fu : fv;
                     var d = Math.Sqrt(fx * fx + fy * fy);
                     var a = d <= 27 ? 1.0 : d <= 30 ? 0.5 : 0;
                     (byte B, byte G, byte R) fg = (40, 200, 60);
@@ -200,6 +206,8 @@ public class LiveGridTests(ITestOutputHelper output)
     [InlineData(";pc=round", true)]
     [InlineData(";pc=clear", true)]
     [InlineData(";pc=clearhd", true)]
+    [InlineData(";pc=uhd", true)]
+    [InlineData(";pc=maxhd", true)]
     [InlineData(";pc=ask", false)]
     [InlineData(";pc=none", false)]
     public void A_check_in_says_whether_its_shot_has_a_picture(string picture, bool carries)
@@ -253,6 +261,10 @@ public class LiveGridTests(ITestOutputHelper output)
         Assert.Equal((0.0, 0.0, 1.0), GridDecoder.ParseCrop("0,0,1000,174")); // and the box's size
         Assert.Equal(174, GridDecoder.BoxSize("0,0,1000,174"));
         Assert.Null(GridDecoder.BoxSize("0,0,1000"));
+        Assert.Equal(1146, GridDecoder.BoxSize("0,0,1000,1146,w")); // Max HD, side by side
+        Assert.True(GridDecoder.IsWide("0,0,1000,1146,w"));
+        Assert.False(GridDecoder.IsWide("0,0,1000,174"));
+        Assert.Equal((0.0, 0.0, 1.0), GridDecoder.ParseCrop("0,0,1000,1146,w"));
         const int size = 100;
         var px = new byte[size * size * 4];
         px[(10 * size + 25) * 4 + 3] = 255; // the box's top left pixel

@@ -1083,6 +1083,30 @@ public class AddonLuaTests
 
     // LiveGrid.lua with the app present, a clock (now), timers that run when `wait(seconds)` passes,
     // frames whose OnUpdate is the next frame (`frame()`), and Screenshot counting shots.
+    // Ultra HD and Max HD (opt-in): No background's framing at more pixels, never smaller than it.
+    // Ultra HD: twice its pixels, at least 512, its two squares stacked within 90% of the screen's
+    // height. Max HD: as big as fits, side by side within 90% of the screen's height and width.
+    [Theory]
+    [InlineData(0, "clearhd", 233)]  // no screen size known: 1080 lines, the preview's 166 units at UI scale 1
+    [InlineData(1080, "uhd", 480)]   // 512 wanted, capped to fit
+    [InlineData(1440, "uhd", 622)]   // twice the preview's 311
+    [InlineData(2160, "clearhd", 467)]
+    [InlineData(2160, "uhd", 934)]
+    [InlineData(600, "uhd", 264)]    // a small screen: what fits
+    [InlineData(0, "maxhd", 858)]    // 16:9 at 1080: the width decides (2 x 858 + pads in 90% of 1920)
+    [InlineData(1440, "maxhd", 1146)]
+    [InlineData(2160, "maxhd", 1722)]
+    [InlineData(600, "maxhd", 473)]
+    public void An_ultra_hd_picture_is_bigger_but_fits_the_screen(int height, string style, int size)
+    {
+        var (script, ns) = LiveScript();
+        if (height > 0) script.DoString($"function GetPhysicalScreenSize() return {height * 16 / 9}, {height} end");
+        Assert.Equal(size, (int)script.Call(ns.Get("pictureSize"), style).Number);
+        Assert.True(script.Call(ns.Get("isClearStyle"), style).Boolean);
+        Assert.False(script.Call(ns.Get("isClearStyle"), "round").Boolean);
+        Assert.Equal(style == "maxhd", script.Call(ns.Get("pictureWide"), style).Boolean);
+    }
+
     static (Script Script, Table Ns) LiveScript()
     {
         var script = new Script();
@@ -1138,11 +1162,15 @@ public class AddonLuaTests
     [InlineData("clear", false)]
     [InlineData("clear", true)]
     [InlineData("clearhd", false)]
+    [InlineData("uhd", false)]
+    [InlineData("uhd", true)]
+    [InlineData("maxhd", false)]
     [InlineData("none", false)]
     [InlineData("ask", false)]
     public void A_grid_shows_for_the_captured_frame_only(string style, bool fightStarts)
     {
         var (script, ns) = LiveScript();
+        var seeThrough = style is "clear" or "clearhd" or "uhd" or "maxhd";
         script.DoString($$"""
             WoWCharacterTrackerSettings.portraitStyle = '{{style}}'
             models, portraitTex, frames, shotAlpha = {}, 0, {}, nil
@@ -1157,9 +1185,9 @@ public class AddonLuaTests
                 if k == 'Show' then return function(self) rawset(self, 'shown', true) end end
                 if k == 'Hide' then return function(self) rawset(self, 'shown', false) end end
                 if k == 'SetAlpha' then return function(self, a) rawset(self, 'alpha', a) end end
-                if k == 'SetPoint' then return function(self, _, _, _, x) rawset(self, 'x', x or 0) end end
+                if k == 'SetPoint' then return function(self, _, _, _, x, y) rawset(self, 'x', x or 0) rawset(self, 'y', y or 0) end end
                 if k == 'GetWidth' then return function() return 100 end end
-                if k == 'loaded' or k == 'OnModelLoaded' or k == 'x' or k == 'side' then return nil end
+                if k == 'loaded' or k == 'OnModelLoaded' or k == 'x' or k == 'y' or k == 'side' then return nil end
                 return function() return any() end
               end })
             end
@@ -1173,13 +1201,15 @@ public class AddonLuaTests
         script.DoString("wait(3.5)");
         bool GridShown() => script.DoString("return frames[1].shown and frames[1].alpha == 1").Boolean;
         Assert.False(GridShown()); // put up unseen
-        if (style.StartsWith("clear", StringComparison.Ordinal))
+        if (seeThrough)
         {
             script.DoString("frame() frame()");
             Assert.Equal(0, script.Globals.Get("shots").Number); // the models load, unseen
             Assert.Equal(2, script.DoString("return #models").Number);
-            // A model ignores alpha: the box is off the screen while they load.
-            Assert.True(Math.Abs(script.DoString("return clearBox.x").Number) > 100);
+            // A model ignores alpha: the box is off the screen while they load (past the side, or for
+            // Max HD's side by side squares, below the screen with their top row on it).
+            if (style == "maxhd") Assert.Equal(5, script.DoString("return clearBox.y").Number);
+            else Assert.True(Math.Abs(script.DoString("return clearBox.x").Number) > 100);
             if (fightStarts) script.DoString("inCombat = true frame()");
             else script.DoString("for _, m in ipairs(models) do m.OnModelLoaded(m) end");
         }
@@ -1195,12 +1225,12 @@ public class AddonLuaTests
         Assert.True(GridShown());
         script.DoString("frame()");
         Assert.False(GridShown()); // gone the next frame, the game hasn't even answered yet
-        var round = style == "round" || (style.StartsWith("clear", StringComparison.Ordinal) && fightStarts);
+        var round = style == "round" || (seeThrough && fightStarts);
         // The round portrait is on screen a couple of frames first, or the game hasn't drawn it yet
         // and the shot has whatever was behind it; a grid with no picture still goes in one frame.
         if (round) Assert.True(seenBefore >= 2, $"round portrait on screen {seenBefore} frames before the shot");
-        else if (!style.StartsWith("clear", StringComparison.Ordinal)) Assert.Equal(0, seenBefore);
-        if (style.StartsWith("clear", StringComparison.Ordinal) && !fightStarts)
+        else if (!seeThrough) Assert.Equal(0, seenBefore);
+        if (seeThrough && !fightStarts)
             Assert.Equal(0, script.Globals.Get("shotClearX").Number); // at its spot in the captured frame
         Assert.Equal(round ? 1 : 0, script.Globals.Get("portraitTex").Number);
     }
@@ -1210,6 +1240,7 @@ public class AddonLuaTests
     // picked yet, or Armory, nothing is sent.
     [Theory]
     [InlineData("clearhd", true)]
+    [InlineData("uhd", true)]
     [InlineData("round", true)]
     [InlineData("ask", false)]
     [InlineData("none", false)]
