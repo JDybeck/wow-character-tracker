@@ -431,6 +431,10 @@
                            ToolTip="Just your character with no background, sharp: drawn at 192 px (two show at the side of the screen for one frame at login, out of combat)"/>
               <RadioButton Style="{StaticResource DetailTab}" Content="No background, small" IsChecked="{Binding PortraitClear}" Margin="0,0,6,0" GroupName="PortraitStyle"
                            ToolTip="Just your character with no background, drawn at 128 px (two show at the side of the screen for one frame at login, out of combat)"/>
+              <RadioButton Style="{StaticResource DetailTab}" Content="Ultra HD" IsChecked="{Binding PortraitUhd}" Margin="0,0,6,0" GroupName="PortraitStyle"
+                           ToolTip="No background with twice the pixels, 480 px or more (two big ones show at the side of the screen for a moment at login, out of combat)"/>
+              <RadioButton Style="{StaticResource DetailTab}" Content="Max HD" IsChecked="{Binding PortraitMaxHd}" Margin="0,0,6,0" GroupName="PortraitStyle"
+                           ToolTip="No background as big as your screen allows, about 860 px at 1080p (two show side by side over most of the screen for a moment at login, out of combat)"/>
               <RadioButton Style="{StaticResource DetailTab}" Content="Round" IsChecked="{Binding PortraitRound}" Margin="0,0,6,0" GroupName="PortraitStyle"
                            ToolTip="The game's round portrait, from a screenshot at login (a small one shows at the top of the screen for one frame)"/>
               <RadioButton Style="{StaticResource DetailTab}" Content="Armory" IsChecked="{Binding PortraitArmory}" GroupName="PortraitStyle"
