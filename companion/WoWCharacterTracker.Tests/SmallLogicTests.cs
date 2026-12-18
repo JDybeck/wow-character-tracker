@@ -380,6 +380,21 @@ public class RatingTests
         finally { Directory.Delete(dir, recursive: true); }
     }
 
+    // Hide chat / the whole interface in screenshots: set in the addon's Settings > Advanced too, and
+    // taken from the game like the other In game settings; a change without them leaves the app's.
+    [Fact]
+    public void Hiding_the_interface_in_screenshots_comes_from_the_game_too()
+    {
+        var s = new FlavorSettings { InGameAt = 1000 };
+        Assert.True(s.HideChatInShots);
+        Assert.False(s.HideUiInShots);
+        Assert.True(s.TakeInGame(SavedVariables.ReadInGame(new MoonSharp.Interpreter.Script().DoString("return { at = 1100, hideChat = false, hideUI = true }"))));
+        Assert.False(s.HideChatInShots);
+        Assert.True(s.HideUiInShots);
+        Assert.True(s.TakeInGame(SavedVariables.ReadInGame(new MoonSharp.Interpreter.Script().DoString("return { at = 1200, gridLabel = false }"))));
+        Assert.True(s.HideUiInShots); // not in the change: stays
+    }
+
     // Map distances: auto unless picked, taken from the game (a bad value is auto), written for the addon.
     [Fact]
     public void The_distance_unit_goes_both_ways()

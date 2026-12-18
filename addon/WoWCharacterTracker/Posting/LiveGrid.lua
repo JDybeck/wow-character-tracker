@@ -616,9 +616,10 @@ local CHAT_EXTRAS = { "GeneralDockManager", "ChatFrameMenuButton", "ChatFrameCha
   "ChatAlertFrame", "FriendsMicroButton" }
 local hiddenChat
 
-local function hideChat()
-  local s = WoWCharacterTrackerSettings
-  if not (s and (s.hideChat or s.hideUI)) or hiddenChat then return end
+-- uiOnly: just the whole interface, when that setting is on (the character picture's shot).
+local function hideChat(uiOnly)
+  local hideUI, hideChatOn = ns.setting("hideUI") == true, ns.setting("hideChat") == true
+  if not (hideUI or (hideChatOn and not uiOnly)) or hiddenChat then return end
   hiddenChat = {}
   local function fade(f)
     if f and f.GetAlpha and f.SetAlpha then
@@ -626,6 +627,7 @@ local function hideChat()
       f:SetAlpha(0)
     end
   end
+  if uiOnly then fade(UIParent) return end
   for i = 1, (NUM_CHAT_WINDOWS or 10) do
     fade(_G["ChatFrame" .. i]); fade(_G["ChatFrame" .. i .. "Tab"]); fade(_G["ChatFrame" .. i .. "EditBox"])
     fade(_G["ChatFrame" .. i .. "ButtonFrame"])
@@ -633,7 +635,7 @@ local function hideChat()
   for _, name in ipairs(CHAT_EXTRAS) do fade(_G[name]) end
   -- The whole interface, like Alt+Z: everything Blizzard draws hangs off UIParent. Alpha only, so
   -- this is fine in combat too (nameplates belong to the world and stay).
-  if s.hideUI then fade(UIParent) end
+  if hideUI then fade(UIParent) end
 end
 
 local function showChat()
@@ -689,6 +691,7 @@ function ns.shotDone(ok)
   local item = shotItem
   if item and item.bits then
     hideGrid()
+    showChat() -- the interface, if it was hidden for the character picture
     -- A fight can start between the shot and the game's answer: no CVar changes in combat, so
     -- the player's settings come back once it's over (processShots on PLAYER_REGEN_ENABLED).
     if not InCombatLockdown() then restoreShotSettings() end
@@ -806,6 +809,7 @@ ns.processShots = function()
     local function shoot()
       if clear and not onScreen then
         showClear()
+        hideChat(true) -- "Hide the whole interface": nothing of it over the picture's squares
         onScreen = 0
       end
       if clear and onScreen < CLEAR_ON_SCREEN and not InCombatLockdown() then

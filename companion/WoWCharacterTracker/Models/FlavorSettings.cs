@@ -300,6 +300,7 @@ class FlavorSettings
         Ignored = game.Ignored is { } ignored ? [.. ignored] : Ignored;
         DistanceUnit = game.DistanceUnit is { } unit ? DistanceUnitOrDefault(unit) : DistanceUnit;
         PortraitStyle = PortraitStyleOrNull(game.PortraitStyle) ?? PortraitStyle; // "ask" is no pick
+        (HideChatInShots, HideUiInShots) = (game.HideChat ?? HideChatInShots, game.HideUi ?? HideUiInShots);
         if (game.Filters is { } f)
         {
             static int Level(int? typed, int now) => typed is int n ? Math.Clamp(n, 1, 100) : now;
