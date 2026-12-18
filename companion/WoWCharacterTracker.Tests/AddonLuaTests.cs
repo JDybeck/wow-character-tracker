@@ -16,12 +16,27 @@ public class AddonLuaTests
         }
     }
 
-    public static TheoryData<string> LuaFiles() => [.. Directory.GetFiles(AddonDir, "*.lua").Select(f => Path.GetFileName(f)!)];
+    // Every Lua file of the addon, in any of its folders, by file name (names are unique across folders).
+    internal static IEnumerable<string> AllLuaFiles() => Directory.GetFiles(AddonDir, "*.lua", SearchOption.AllDirectories);
+
+    // An addon file by its name alone, wherever it sits (Core\Shared.lua is "Shared.lua"), so tests
+    // don't change when a file moves to another folder.
+    internal static string AddonFile(string name) =>
+        Directory.GetFiles(AddonDir, name, SearchOption.AllDirectories).Single();
+
+    // The files the .toc loads, in order, as written there (Core\Shared.lua: folders with a backslash).
+    internal static List<string> TocEntries() =>
+        [.. File.ReadAllLines(AddonFile("WoWCharacterTracker.toc")).Select(l => l.Trim()).Where(l => l.Length > 0 && !l.StartsWith('#'))];
+
+    // The same, by file name alone (Shared.lua), for checks on the load order.
+    internal static List<string> TocFileNames() => [.. TocEntries().Select(e => e[(e.LastIndexOf('\\') + 1)..])];
+
+    public static TheoryData<string> LuaFiles() => [.. AllLuaFiles().Select(f => Path.GetFileName(f)!)];
 
     [Theory]
     [MemberData(nameof(LuaFiles))]
     public void Addon_file_compiles(string file) =>
-        new Script().LoadString(File.ReadAllText(Path.Combine(AddonDir, file)), codeFriendlyName: file);
+        new Script().LoadString(File.ReadAllText(AddonFile(file)), codeFriendlyName: file);
 
     // A clock and C_Timer for Announce.lua: runTimers() runs what's due, moving the clock as it goes.
     internal const string FakeTimers = """
@@ -54,7 +69,7 @@ public class AddonLuaTests
         script.DoString("WoWCharacterTrackerSettings = { announce = { guild = true, kinds = { level = true } } }");
         var ns = new Table(script);
         foreach (var file in new[] { "Shared.lua", "Announce.lua" })
-            script.Call(script.LoadString(File.ReadAllText(Path.Combine(AddonDir, file))), "WoWCharacterTracker", ns);
+            script.Call(script.LoadString(File.ReadAllText(AddonFile(file))), "WoWCharacterTracker", ns);
         ns["GUILD_CHAT_ON"] = true; // guild lines are off in the addon, their code is still tested
 
         for (var i = 1; i <= 10; i++) script.Call(ns.Get("announce"), script.DoString($"return {{ kind = 'level', level = {i} }}"));
@@ -85,7 +100,7 @@ public class AddonLuaTests
         script.DoString("WoWCharacterTrackerSettings = { announce = { guild = true, kinds = { level = true } } }");
         var ns = new Table(script);
         foreach (var file in new[] { "Shared.lua", "Announce.lua" })
-            script.Call(script.LoadString(File.ReadAllText(Path.Combine(AddonDir, file))), "WoWCharacterTracker", ns);
+            script.Call(script.LoadString(File.ReadAllText(AddonFile(file))), "WoWCharacterTracker", ns);
         ns["GUILD_CHAT_ON"] = true; // guild lines are off in the addon, their code is still tested
         script.Call(ns.Get("announce"), script.DoString("return { kind = 'level', level = 5 }"));
         script.DoString("runTimers(1100)");
@@ -105,7 +120,7 @@ public class AddonLuaTests
         script.DoString("WoWCharacterTrackerSettings = { announce = { guild = true, kinds = { level = true } } }");
         var ns = new Table(script);
         foreach (var file in new[] { "Shared.lua", "Announce.lua" })
-            script.Call(script.LoadString(File.ReadAllText(Path.Combine(AddonDir, file))), "WoWCharacterTracker", ns);
+            script.Call(script.LoadString(File.ReadAllText(AddonFile(file))), "WoWCharacterTracker", ns);
         ns["GUILD_CHAT_ON"] = true; // guild lines are off in the addon, their code is still tested
         script.Call(ns.Get("announce"), script.DoString("return { kind = 'level', level = 5 }"));
         script.DoString("runTimers(1100)");
@@ -143,7 +158,7 @@ public class AddonLuaTests
         script.DoString("WoWCharacterTrackerSettings = " + settings);
         var ns = new Table(script);
         foreach (var file in new[] { "Shared.lua", "Announce.lua" })
-            script.Call(script.LoadString(File.ReadAllText(Path.Combine(AddonDir, file))), "WoWCharacterTracker", ns);
+            script.Call(script.LoadString(File.ReadAllText(AddonFile(file))), "WoWCharacterTracker", ns);
         ns["GUILD_CHAT_ON"] = true; // guild lines are off in the addon, their code is still tested
         script.Call(ns.Get("announce"), script.DoString("return " + eventLua));
         script.DoString("runTimers(1100)");
@@ -157,7 +172,7 @@ public class AddonLuaTests
     {
         var script = new Script();
         var ns = new Table(script);
-        script.Call(script.LoadString(File.ReadAllText(Path.Combine(AddonDir, "Shared.lua"))), "WoWCharacterTracker", ns);
+        script.Call(script.LoadString(File.ReadAllText(AddonFile("Shared.lua"))), "WoWCharacterTracker", ns);
         script.DoString("function time() return 1000 end");
         var recorded = new List<Table>();
         ns["characterInfo"] = (Func<Table>)(() => script.DoString("return { guid = 'Player-1', level = 5, maxLevel = 60, talentExport = 'BYQA' }").Table);
@@ -200,7 +215,7 @@ public class AddonLuaTests
         script.Globals["IsInGuild"] = (Func<bool>)(() => true);
         var ns = new Table(script);
         foreach (var file in new[] { "Shared.lua", "Announce.lua" })
-            script.Call(script.LoadString(File.ReadAllText(Path.Combine(AddonDir, file))), "WoWCharacterTracker", ns);
+            script.Call(script.LoadString(File.ReadAllText(AddonFile(file))), "WoWCharacterTracker", ns);
         ns["GUILD_CHAT_ON"] = true; // guild lines are off in the addon, their code is still tested
         script.Call(ns.Get("announce"), script.DoString("return { kind = 'level', level = 5 }"));
         script.DoString("runTimers(1100)");
@@ -224,7 +239,7 @@ public class AddonLuaTests
             """);
         var ns = new Table(script);
         foreach (var file in new[] { "Shared.lua", "Announce.lua" })
-            script.Call(script.LoadString(File.ReadAllText(Path.Combine(AddonDir, file))), "WoWCharacterTracker", ns);
+            script.Call(script.LoadString(File.ReadAllText(AddonFile(file))), "WoWCharacterTracker", ns);
         ns["GUILD_CHAT_ON"] = true; // guild lines are off in the addon, their code is still tested
         script.Call(ns.Get("announce"), script.DoString("return { kind = 'loot', item = 'X', itemId = 5, quality = 4 }"));
         script.DoString("runTimers(1100)");
@@ -308,7 +323,7 @@ public class AddonLuaTests
         ns["IS_RETAIL"] = true;
         ns["recentBosses"] = new Table(script);
         foreach (var file in new[] { "Shared.lua", "Events.lua", "PvP.lua" })
-            script.Call(script.LoadString(File.ReadAllText(Path.Combine(AddonDir, file))), "WoWCharacterTracker", ns);
+            script.Call(script.LoadString(File.ReadAllText(AddonFile(file))), "WoWCharacterTracker", ns);
 
         script.Call(ns.Get("recordKeyRun"));
         script.Call(ns.Get("recordBoss"), "Ragnaros"); // an old raid soloed on Retail: not a moment there
@@ -349,7 +364,7 @@ public class AddonLuaTests
         });
         ns["IS_RETAIL"] = true;
         foreach (var file in new[] { "Shared.lua", "Events.lua", "PvP.lua" })
-            script.Call(script.LoadString(File.ReadAllText(Path.Combine(AddonDir, file))), "WoWCharacterTracker", ns);
+            script.Call(script.LoadString(File.ReadAllText(AddonFile(file))), "WoWCharacterTracker", ns);
         return (script, ns, recorded);
     }
 
@@ -433,7 +448,7 @@ public class AddonLuaTests
         var recorded = new List<Table>();
         ns["say"] = (Action<string>)(_ => { });
         foreach (var file in new[] { "Shared.lua", "Character.lua", "Events.lua" })
-            script.Call(script.LoadString(File.ReadAllText(Path.Combine(AddonDir, file))), "WoWCharacterTracker", ns);
+            script.Call(script.LoadString(File.ReadAllText(AddonFile(file))), "WoWCharacterTracker", ns);
         ns["characterInfo"] = (Func<Table>)(() => script.DoString("return { guid = 'Player-1', level = 30 }").Table);
         ns["addEvent"] = (Action<Table>)recorded.Add;
         return (script, ns, recorded);
@@ -554,7 +569,7 @@ public class AddonLuaTests
     {
         var script = new Script();
         var ns = new Table(script);
-        script.Call(script.LoadString(File.ReadAllText(Path.Combine(AddonDir, "Shared.lua"))), "WoWCharacterTracker", ns);
+        script.Call(script.LoadString(File.ReadAllText(AddonFile("Shared.lua"))), "WoWCharacterTracker", ns);
         var step = script.Call(ns.Get("stepPassed"), from, to, script.DoString("return { 75, 150, 200, 300 }"));
         Assert.Equal(expected, step.IsNil() ? 0 : (int)step.Number);
     }
@@ -591,7 +606,7 @@ public class AddonLuaTests
         var recorded = new List<Table>();
         ns["say"] = (Action<string>)(_ => { });
         foreach (var file in new[] { "Shared.lua", "Events.lua" })
-            script.Call(script.LoadString(File.ReadAllText(Path.Combine(AddonDir, file))), "WoWCharacterTracker", ns);
+            script.Call(script.LoadString(File.ReadAllText(AddonFile(file))), "WoWCharacterTracker", ns);
         ns["characterInfo"] = (Func<Table>)(() => script.DoString("return { guid = 'Player-1', level = 50 }").Table);
         ns["addEvent"] = (Action<Table>)recorded.Add;
 
@@ -626,7 +641,7 @@ public class AddonLuaTests
         var recorded = new List<Table>();
         ns["say"] = (Action<string>)(line => said?.Add(line));
         foreach (var file in new[] { "Shared.lua", "Announce.lua", "Ask.lua" })
-            script.Call(script.LoadString(File.ReadAllText(Path.Combine(AddonDir, file))), "WoWCharacterTracker", ns);
+            script.Call(script.LoadString(File.ReadAllText(AddonFile(file))), "WoWCharacterTracker", ns);
         ns["GUILD_CHAT_ON"] = true; // guild lines are off in the addon, their code is still tested
         ns["characterInfo"] = (Func<Table>)(() => script.DoString("return { guid = 'Player-1', level = 50 }").Table);
         ns["addEvent"] = (Action<Table>)recorded.Add;
@@ -742,7 +757,7 @@ public class AddonLuaTests
         var recorded = new List<Table>();
         ns["say"] = (Action<string>)(_ => { });
         foreach (var file in new[] { "Shared.lua", "Announce.lua", "Ask.lua" })
-            script.Call(script.LoadString(File.ReadAllText(Path.Combine(AddonDir, file))), "WoWCharacterTracker", ns);
+            script.Call(script.LoadString(File.ReadAllText(AddonFile(file))), "WoWCharacterTracker", ns);
         ns["GUILD_CHAT_ON"] = true; // guild lines are off in the addon, their code is still tested
         ns["addEvent"] = (Action<Table>)recorded.Add;
         script.Call(ns.Get("offerAsk"), script.DoString("return " + ABoss));
@@ -810,7 +825,7 @@ public class AddonLuaTests
         script.DoString("runTimers(clock + 3)");
         Assert.Equal(["PARTY: Ding! Level 23."], sent);
         Assert.False(script.DoString("return box ~= nil and box.shown == true").Boolean);
-        Assert.Contains("ns.GUILD_CHAT_ON = false", File.ReadAllText(Path.Combine(AddonDir, "Announce.lua")), StringComparison.Ordinal);
+        Assert.Contains("ns.GUILD_CHAT_ON = false", File.ReadAllText(AddonFile("Announce.lua")), StringComparison.Ordinal);
     }
 
     // Forever blocks guild chat sent from a timer: with GUILD_CHAT_NEEDS_CLICK the guild line waits in
@@ -857,7 +872,7 @@ public class AddonLuaTests
     {
         var (script, ns, sent, _) = GuildBox("{}", "{ kind = 'mount', mount = 'X', at = 6000 }"); // no line of its own
         script.DoString("SlashCmdList = {}; function strtrim(s) return (s:gsub('^%s+', ''):gsub('%s+$', '')) end");
-        script.Call(script.LoadString(File.ReadAllText(Path.Combine(AddonDir, "Commands.lua"))), "WoWCharacterTracker", ns);
+        script.Call(script.LoadString(File.ReadAllText(AddonFile("Commands.lua"))), "WoWCharacterTracker", ns);
 
         script.DoString("SlashCmdList.CHARACTERTRACKER('guildtest')");
         Assert.Empty(sent);
@@ -905,7 +920,7 @@ public class AddonLuaTests
         var recorded = new List<Table>();
         ns["say"] = (Action<string>)(_ => { });
         foreach (var file in new[] { "Shared.lua", "Announce.lua", "Ask.lua" })
-            script.Call(script.LoadString(File.ReadAllText(Path.Combine(AddonDir, file))), "WoWCharacterTracker", ns);
+            script.Call(script.LoadString(File.ReadAllText(AddonFile(file))), "WoWCharacterTracker", ns);
         ns["GUILD_CHAT_ON"] = guildOn;
         ns["GUILD_CHAT_NEEDS_CLICK"] = true;
         ns["characterInfo"] = (Func<Table>)(() => script.DoString("return { guid = 'Player-1', level = 50 }").Table);
@@ -934,7 +949,7 @@ public class AddonLuaTests
             """);
         var ns = new Table(script);
         foreach (var file in new[] { "Shared.lua", "Events.lua" })
-            script.Call(script.LoadString(File.ReadAllText(Path.Combine(AddonDir, file))), "WoWCharacterTracker", ns);
+            script.Call(script.LoadString(File.ReadAllText(AddonFile(file))), "WoWCharacterTracker", ns);
         var said = new List<string>();
         var changed = true;
         ns["itemsChanged"] = (Func<bool>)(() => changed);
@@ -985,7 +1000,7 @@ public class AddonLuaTests
         var script = new Script();
         script.DoString("function time() return 5000 end\nWoWCharacterTrackerDB = {}\nWoWCharacterTrackerSettings = " + settings);
         var ns = new Table(script);
-        script.Call(script.LoadString(File.ReadAllText(Path.Combine(AddonDir, "Shared.lua"))), "WoWCharacterTracker", ns);
+        script.Call(script.LoadString(File.ReadAllText(AddonFile("Shared.lua"))), "WoWCharacterTracker", ns);
         return (script, ns);
     }
 
@@ -1029,10 +1044,10 @@ public class AddonLuaTests
     {
         var script = new Script();
         script.DoString("WoWCharacterTrackerDB = { events = {} }\nfunction Screenshot() shots = (shots or 0) + 1 end\nCreateFrame = function() return {} end");
-        script.DoString(File.ReadAllText(Path.Combine(AddonDir, "Settings.lua")));
+        script.DoString(File.ReadAllText(AddonFile("Settings.lua")));
         var ns = new Table(script);
         foreach (var file in new[] { "Shared.lua", "LiveGrid.lua" })
-            script.Call(script.LoadString(File.ReadAllText(Path.Combine(AddonDir, file))), "WoWCharacterTracker", ns);
+            script.Call(script.LoadString(File.ReadAllText(AddonFile(file))), "WoWCharacterTracker", ns);
 
         Assert.False(script.Call(ns.Get("hasApp")).Boolean);
         script.Call(ns.Get("sendLive"), script.DoString("return { kind = 'level', id = 'x' }"));
@@ -1057,7 +1072,7 @@ public class AddonLuaTests
             """);
         var ns = new Table(script);
         foreach (var file in new[] { "Shared.lua", "LiveGrid.lua" })
-            script.Call(script.LoadString(File.ReadAllText(Path.Combine(AddonDir, file))), "WoWCharacterTracker", ns);
+            script.Call(script.LoadString(File.ReadAllText(AddonFile(file))), "WoWCharacterTracker", ns);
 
         script.Call(ns.Get("stopShots"));
         script.Call(ns.Get("sendLive"), script.DoString("return { kind = 'level', id = 'x', level = 12 }"));
@@ -1130,7 +1145,7 @@ public class AddonLuaTests
         var ns = new Table(script);
         ns["doing"] = (Action<string>)(_ => { });
         foreach (var file in new[] { "Shared.lua", "LiveGrid.lua" })
-            script.Call(script.LoadString(File.ReadAllText(Path.Combine(AddonDir, file))), "WoWCharacterTracker", ns);
+            script.Call(script.LoadString(File.ReadAllText(AddonFile(file))), "WoWCharacterTracker", ns);
         return (script, ns);
     }
 
@@ -1834,7 +1849,7 @@ public class AddonLuaTests
         var recorded = new List<Table>();
         ns["say"] = (Action<string>)(_ => { });
         foreach (var file in new[] { "Shared.lua", "Events.lua" })
-            script.Call(script.LoadString(File.ReadAllText(Path.Combine(AddonDir, file))), "WoWCharacterTracker", ns);
+            script.Call(script.LoadString(File.ReadAllText(AddonFile(file))), "WoWCharacterTracker", ns);
         ns["characterInfo"] = (Func<Table>)(() => script.DoString("return { guid = 'Player-1', level = 50 }").Table);
         ns["addEvent"] = (Action<Table>)recorded.Add;
         return (script, ns, recorded);
@@ -1965,7 +1980,7 @@ public class AddonLuaTests
         var recorded = new List<Table>();
         ns["say"] = (Action<string>)(_ => { });
         foreach (var file in new[] { "Shared.lua", "Events.lua" })
-            script.Call(script.LoadString(File.ReadAllText(Path.Combine(AddonDir, file))), "WoWCharacterTracker", ns);
+            script.Call(script.LoadString(File.ReadAllText(AddonFile(file))), "WoWCharacterTracker", ns);
         ns["characterInfo"] = (Func<Table>)(() => script.DoString("return { guid = 'Player-1', level = 50 }").Table);
         ns["addEvent"] = (Action<Table>)recorded.Add;
 
@@ -1996,7 +2011,7 @@ public class AddonLuaTests
         var recorded = new List<Table>();
         ns["say"] = (Action<string>)(_ => { });
         foreach (var file in new[] { "Shared.lua", "Events.lua" })
-            script.Call(script.LoadString(File.ReadAllText(Path.Combine(AddonDir, file))), "WoWCharacterTracker", ns);
+            script.Call(script.LoadString(File.ReadAllText(AddonFile(file))), "WoWCharacterTracker", ns);
         ns["characterInfo"] = (Func<Table>)(() => script.DoString("return { guid = 'Player-1', level = 50 }").Table);
         ns["addEvent"] = (Action<Table>)recorded.Add;
 
@@ -2023,7 +2038,7 @@ public class AddonLuaTests
         ns["say"] = (Action<string>)(_ => { });
         ns["recentBosses"] = new Table(script);
         foreach (var file in new[] { "Shared.lua", "Character.lua", "Events.lua" })
-            script.Call(script.LoadString(File.ReadAllText(Path.Combine(AddonDir, file))), "WoWCharacterTracker", ns);
+            script.Call(script.LoadString(File.ReadAllText(AddonFile(file))), "WoWCharacterTracker", ns);
         ns["characterInfo"] = (Func<Table>)(() => script.DoString("return { guid = 'Player-1', level = 20 }").Table);
         ns["addEvent"] = (Action<Table>)events.Add;
 
@@ -2054,7 +2069,7 @@ public class AddonLuaTests
         ns["say"] = (Action<string>)(_ => { });
         ns["recentBosses"] = new Table(script);
         foreach (var file in new[] { "Shared.lua", "Character.lua", "Events.lua" })
-            script.Call(script.LoadString(File.ReadAllText(Path.Combine(AddonDir, file))), "WoWCharacterTracker", ns);
+            script.Call(script.LoadString(File.ReadAllText(AddonFile(file))), "WoWCharacterTracker", ns);
         ns["addEvent"] = (Action<Table>)events.Add;
 
         script.Call(ns.Get("recordBoss"), "Edwin VanCleef");
@@ -2083,7 +2098,7 @@ public class AddonLuaTests
         ns["say"] = (Action<string>)said.Add;
         ns["recentBosses"] = new Table(script);
         foreach (var file in new[] { "Shared.lua", "Character.lua", "Events.lua" })
-            script.Call(script.LoadString(File.ReadAllText(Path.Combine(AddonDir, file))), "WoWCharacterTracker", ns);
+            script.Call(script.LoadString(File.ReadAllText(AddonFile(file))), "WoWCharacterTracker", ns);
         ns["addEvent"] = (Action<Table>)events.Add;
         ns["offerAsk"] = (Action<Table>)(_ => { });
 
@@ -2152,7 +2167,7 @@ public class AddonLuaTests
             var ns = new Table(script);
             ns["say"] = (Action<string>)(_ => { });
             foreach (var file in new[] { "Shared.lua", "NoteBox.lua" })
-                script.Call(script.LoadString(File.ReadAllText(Path.Combine(AddonDir, file))), "WoWCharacterTracker", ns);
+                script.Call(script.LoadString(File.ReadAllText(AddonFile(file))), "WoWCharacterTracker", ns);
 
             script.Call(ns.Get("toggleNoteBox"));
             // Buttons hidden until the mouse is over the box, or always shown with the option off.
@@ -2224,7 +2239,7 @@ public class AddonLuaTests
             var ns = new Table(script);
             ns["say"] = (Action<string>)(_ => { });
             foreach (var file in new[] { "Shared.lua", "Leveling.lua", "FriendData.lua", "Comms.lua", "Friends.lua", "NoteBox.lua", "Ui.lua", "Shell.lua", "Window.lua", "Options.lua" })
-                script.Call(script.LoadString(File.ReadAllText(Path.Combine(AddonDir, file))), "WoWCharacterTracker", ns);
+                script.Call(script.LoadString(File.ReadAllText(AddonFile(file))), "WoWCharacterTracker", ns);
 
             Assert.Equal("WoW Character Tracker", script.DoString("return registered").String);
             script.DoString("frames[1].scripts.OnShow(frames[1])");
@@ -2256,7 +2271,7 @@ public class AddonLuaTests
             var script = new Script();
             script.DoString(File.ReadAllText(Path.Combine(dir, "Interface", "AddOns", "WoWCharacterTracker", "Settings.lua")));
             var ns = new Table(script);
-            script.Call(script.LoadString(File.ReadAllText(Path.Combine(AddonDir, "Shared.lua"))), "WoWCharacterTracker", ns);
+            script.Call(script.LoadString(File.ReadAllText(AddonFile("Shared.lua"))), "WoWCharacterTracker", ns);
             Assert.Equal(keepAll, script.Call(ns.Get("setting"), "keepAllHistory").CastToBool());
         }
         finally { Directory.Delete(dir, recursive: true); }
@@ -2292,7 +2307,7 @@ public class AddonLuaTests
             """);
         var ns = new Table(script);
         foreach (var file in new[] { "Shared.lua", "Character.lua", "Inventory.lua" })
-            script.Call(script.LoadString(File.ReadAllText(Path.Combine(AddonDir, file))), "WoWCharacterTracker", ns);
+            script.Call(script.LoadString(File.ReadAllText(AddonFile(file))), "WoWCharacterTracker", ns);
         var result = script.Call(ns.Get("scanGearEffects")).Tuple;
         Assert.Equal("Baleful Grave-Knight's Battlegear~2~5~0~Heart Strike deals 10% more damage.\n"
             + "Baleful Grave-Knight's Battlegear~2~5~4~Your Bone Shield lasts longer.", result[0].String);
@@ -2313,7 +2328,7 @@ public class AddonLuaTests
             """);
         var ns = new Table(script);
         foreach (var file in new[] { "Shared.lua", "Character.lua" })
-            script.Call(script.LoadString(File.ReadAllText(Path.Combine(AddonDir, file))), "WoWCharacterTracker", ns);
+            script.Call(script.LoadString(File.ReadAllText(AddonFile(file))), "WoWCharacterTracker", ns);
         script.Globals["ns"] = ns;
         var reads = script.DoString("""
             local reads = 0
@@ -2337,7 +2352,7 @@ public class AddonLuaTests
     {
         var script = new Script();
         var ns = new Table(script);
-        script.Call(script.LoadString(File.ReadAllText(Path.Combine(AddonDir, "Shared.lua"))), "WoWCharacterTracker", ns);
+        script.Call(script.LoadString(File.ReadAllText(AddonFile("Shared.lua"))), "WoWCharacterTracker", ns);
         script.Globals["trim"] = ns.Get("trimEvents");
         var result = script.DoString("""
             local events = {}
@@ -2389,7 +2404,7 @@ public class AddonLuaTests
         var ns = new Table(script);
         ns["doing"] = (Action<string>)(_ => { });
         foreach (var file in new[] { "Shared.lua", "Character.lua", "Today.lua" })
-            script.Call(script.LoadString(File.ReadAllText(Path.Combine(AddonDir, file))), "WoWCharacterTracker", ns);
+            script.Call(script.LoadString(File.ReadAllText(AddonFile(file))), "WoWCharacterTracker", ns);
         ns["playedNow"] = (Func<double>)(() => 5000);
         ns["characterInfo"] = (Func<Table>)(() => script.DoString($"return {{ guid = 'Player-1', level = {level}, xp = {xp}, xpMax = {xpMax} }}").Table);
 
@@ -2411,7 +2426,7 @@ public class AddonLuaTests
             C_Timer = { After = function(_, fn) timers[#timers + 1] = fn end }
             """);
         var ns = new Table(script);
-        script.Call(script.LoadString(File.ReadAllText(Path.Combine(AddonDir, "Shared.lua"))), "WoWCharacterTracker", ns);
+        script.Call(script.LoadString(File.ReadAllText(AddonFile("Shared.lua"))), "WoWCharacterTracker", ns);
         script.Globals["soon"] = script.Call(ns.Get("debounce"), 3, script.DoString("return function() runs = runs + 1 end"));
         script.DoString("for _ = 1, 19 do soon() end"); // a whole equipment set
         Assert.Equal(1, script.DoString("return #timers").Number);
@@ -2440,7 +2455,7 @@ public class AddonLuaTests
         var ns = new Table(script);
         ns["doing"] = (Action<string>)(_ => { });
         foreach (var file in new[] { "Shared.lua", "Character.lua", "Inventory.lua" })
-            script.Call(script.LoadString(File.ReadAllText(Path.Combine(AddonDir, file))), "WoWCharacterTracker", ns);
+            script.Call(script.LoadString(File.ReadAllText(AddonFile(file))), "WoWCharacterTracker", ns);
         double Reads() => script.Globals.Get("reads").Number;
 
         script.Call(ns.Get("scanInventory"));
@@ -2487,7 +2502,7 @@ public class AddonLuaTests
             """);
         var ns = new Table(script);
         foreach (var file in new[] { "Shared.lua", "Inventory.lua" })
-            script.Call(script.LoadString(File.ReadAllText(Path.Combine(AddonDir, file))), "WoWCharacterTracker", ns);
+            script.Call(script.LoadString(File.ReadAllText(AddonFile(file))), "WoWCharacterTracker", ns);
         Assert.Equal("134400~1~1:1001:equipped,4:0:ignored~ret\n"
             + "132624~0~1:2001:bags,5:2005:bank,16:2016:bank,17:2017:missing,18:0:empty~prot line",
             script.Call(ns.Get("scanEquipSets")).String);
@@ -2518,7 +2533,7 @@ public class AddonLuaTests
             WoWCharacterTrackerDB = { events = {}, start = {}, startLevel = {}, logoutPlayed = {}, chars = {} }
             """ + "\n" + setup);
         var characterInfo = ns.Get("characterInfo");
-        script.Call(script.LoadString(File.ReadAllText(Path.Combine(AddonDir, "Character.lua"))), "WoWCharacterTracker", ns); // ns.playedNow
+        script.Call(script.LoadString(File.ReadAllText(AddonFile("Character.lua"))), "WoWCharacterTracker", ns); // ns.playedNow
         ns["characterInfo"] = characterInfo;
         ns["doing"] = (Action<string>)(_ => { });
         ns["saveSnapshot"] = (Action)(() => { });
@@ -2654,7 +2669,7 @@ public class AddonLuaTests
     {
         var script = new Script();
         var ns = new Table(script);
-        script.Call(script.LoadString(File.ReadAllText(Path.Combine(AddonDir, "Shared.lua"))), "WoWCharacterTracker", ns);
+        script.Call(script.LoadString(File.ReadAllText(AddonFile("Shared.lua"))), "WoWCharacterTracker", ns);
         script.Globals["ns"] = ns;
         script.Globals["FMT"] = fmt;
         script.Globals["TEXT"] = text;
@@ -2675,7 +2690,7 @@ public class AddonLuaTests
         var script = new Script();
         script.DoString("WoWCharacterTrackerDB = { events = { { id = 'a' } } }");
         var ns = new Table(script);
-        script.Call(script.LoadString(File.ReadAllText(Path.Combine(AddonDir, "Shared.lua"))), "WoWCharacterTracker", ns);
+        script.Call(script.LoadString(File.ReadAllText(AddonFile("Shared.lua"))), "WoWCharacterTracker", ns);
         bool Has(string id) => script.Call(ns.Get("hasEvent"), id).Boolean;
 
         Assert.True(Has("a"));
@@ -2700,8 +2715,8 @@ public class AddonLuaTests
             function GetSpecializationRole() return "DAMAGER" end
             """);
         var ns = new Table(script);
-        script.Call(script.LoadString(File.ReadAllText(Path.Combine(AddonDir, "Shared.lua"))), "WoWCharacterTracker", ns);
-        script.Call(script.LoadString(File.ReadAllText(Path.Combine(AddonDir, "Character.lua"))), "WoWCharacterTracker", ns);
+        script.Call(script.LoadString(File.ReadAllText(AddonFile("Shared.lua"))), "WoWCharacterTracker", ns);
+        script.Call(script.LoadString(File.ReadAllText(AddonFile("Character.lua"))), "WoWCharacterTracker", ns);
 
         Assert.False(ns.Get("IS_RETAIL").Boolean);
         Assert.True(script.Call(ns.Get("specName")).IsNil());
@@ -2735,8 +2750,8 @@ public class AddonLuaTests
             }
             """);
         var ns = new Table(script);
-        script.Call(script.LoadString(File.ReadAllText(Path.Combine(AddonDir, "Shared.lua"))), "WoWCharacterTracker", ns);
-        script.Call(script.LoadString(File.ReadAllText(Path.Combine(AddonDir, "Character.lua"))), "WoWCharacterTracker", ns);
+        script.Call(script.LoadString(File.ReadAllText(AddonFile("Shared.lua"))), "WoWCharacterTracker", ns);
+        script.Call(script.LoadString(File.ReadAllText(AddonFile("Character.lua"))), "WoWCharacterTracker", ns);
         script.Globals["ns"] = ns;
 
         var result = script.DoString("local t, spec = ns.getTalents(true) return t .. '|' .. spec").String;
@@ -2768,8 +2783,8 @@ public class AddonLuaTests
             }
             """);
         var ns = new Table(script);
-        script.Call(script.LoadString(File.ReadAllText(Path.Combine(AddonDir, "Shared.lua"))), "WoWCharacterTracker", ns);
-        script.Call(script.LoadString(File.ReadAllText(Path.Combine(AddonDir, "Character.lua"))), "WoWCharacterTracker", ns);
+        script.Call(script.LoadString(File.ReadAllText(AddonFile("Shared.lua"))), "WoWCharacterTracker", ns);
+        script.Call(script.LoadString(File.ReadAllText(AddonFile("Character.lua"))), "WoWCharacterTracker", ns);
         script.Globals["ns"] = ns;
 
         var first = script.DoString("""
@@ -2796,8 +2811,8 @@ public class AddonLuaTests
             C_SpecializationInfo = { GetActiveSpecGroup = function() return 1 end }
             """);
         var ns = new Table(script);
-        script.Call(script.LoadString(File.ReadAllText(Path.Combine(AddonDir, "Shared.lua"))), "WoWCharacterTracker", ns);
-        script.Call(script.LoadString(File.ReadAllText(Path.Combine(AddonDir, "Character.lua"))), "WoWCharacterTracker", ns);
+        script.Call(script.LoadString(File.ReadAllText(AddonFile("Shared.lua"))), "WoWCharacterTracker", ns);
+        script.Call(script.LoadString(File.ReadAllText(AddonFile("Character.lua"))), "WoWCharacterTracker", ns);
 
         Assert.True(script.Call(ns.Get("dualSpec"), DynValue.Nil).IsNil());
     }
@@ -2829,7 +2844,7 @@ public class AddonLuaTests
         var ns = new Table(script);
         ns["doing"] = (Action<string>)(_ => { });
         foreach (var file in new[] { "Shared.lua", "Character.lua", "Today.lua" })
-            script.Call(script.LoadString(File.ReadAllText(Path.Combine(AddonDir, file))), "WoWCharacterTracker", ns);
+            script.Call(script.LoadString(File.ReadAllText(AddonFile(file))), "WoWCharacterTracker", ns);
         ns["playedNow"] = (Func<double>)(() => 5000);
         ns["characterInfo"] = (Func<Table>)(() => script.DoString("return { guid = 'Player-1', level = 11, money = 0 }").Table);
 
@@ -2863,7 +2878,7 @@ public class AddonLuaTests
             """);
         var ns = new Table(script);
         foreach (var file in new[] { "Shared.lua", "Today.lua" })
-            script.Call(script.LoadString(File.ReadAllText(Path.Combine(AddonDir, file))), "WoWCharacterTracker", ns);
+            script.Call(script.LoadString(File.ReadAllText(AddonFile(file))), "WoWCharacterTracker", ns);
         double Today(string key) => script.DoString($"local d = WoWCharacterTrackerDB.today['Player-1'] return d and d.{key} or 0").Number;
         void Cast(int id) => script.Call(ns.Get("onSpellcast"), "player", "cast", id);
         void Loot() => script.Call(ns.Get("onLootOpened"));

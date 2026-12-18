@@ -14,7 +14,7 @@ public partial class LuaLimitsTests
     public static TheoryData<string> AddonFiles()
     {
         var data = new TheoryData<string>();
-        foreach (var f in Directory.GetFiles(AddonLuaTests.AddonDir, "*.lua").Order(StringComparer.Ordinal)) data.Add(Path.GetFileName(f));
+        foreach (var f in AddonLuaTests.AllLuaFiles().Order(StringComparer.Ordinal)) data.Add(Path.GetFileName(f));
         return data;
     }
 
@@ -22,7 +22,7 @@ public partial class LuaLimitsTests
     [MemberData(nameof(AddonFiles))]
     public void Every_function_stays_inside_lua_5_1s_limits(string file)
     {
-        var problems = Check(File.ReadAllText(Path.Combine(AddonLuaTests.AddonDir, file)));
+        var problems = Check(File.ReadAllText(AddonLuaTests.AddonFile(file)));
         Assert.True(problems.Count == 0, $"{file}: {string.Join("; ", problems)}");
     }
 

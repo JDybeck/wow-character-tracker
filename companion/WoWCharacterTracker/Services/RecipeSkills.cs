@@ -12,7 +12,7 @@ static partial class RecipeSkills
 {
     static readonly Lazy<IReadOnlyDictionary<int, (string Profession, int Skill)>> Bundled = new(() =>
     {
-        using var s = Assembly.GetExecutingAssembly().GetManifestResourceStream("Addon/RecipeSkills.lua");
+        using var s = Assembly.GetExecutingAssembly().GetManifestResourceStream("Addon/Data/RecipeSkills.lua");
         if (s is null) return new Dictionary<int, (string, int)>();
         using var r = new StreamReader(s);
         return Parse(r.ReadToEnd());

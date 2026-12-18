@@ -7,7 +7,6 @@ namespace WoWCharacterTracker.Tests;
 // reader (Reputations.cs) and what the milestone looks like in chat, on Discord and in highlights.
 public class ReputationTests
 {
-    static string AddonDir => AddonLuaTests.AddonDir;
 
     // Shared.lua and Reputation.lua with the game's faction list stubbed; the recorded events come back.
     // setup: the faction API (legacy GetFactionInfo or Retail's C_Reputation), as Lua.
@@ -25,7 +24,7 @@ public class ReputationTests
         var ns = new Table(script);
         var recorded = new List<Table>();
         foreach (var file in new[] { "Shared.lua", "Reputation.lua" })
-            script.Call(script.LoadString(File.ReadAllText(Path.Combine(AddonDir, file))), "WoWCharacterTracker", ns);
+            script.Call(script.LoadString(File.ReadAllText(AddonLuaTests.AddonFile(file))), "WoWCharacterTracker", ns);
         ns["characterInfo"] = (Func<Table>)(() => script.DoString("return { guid = guid, level = 30 }").Table);
         ns["addEvent"] = (Action<Table>)(e =>
         {
@@ -197,7 +196,7 @@ public class ReputationTests
         Assert.Equal(["Council of Dornogal", "Stormwind", "Argent Dawn", "Brann"], Reputations.Sorted(Reputations.Parse(Saved)).Select(r => r.Name));
 
         var (script, ns, _) = RepScript("");
-        script.Call(script.LoadString(File.ReadAllText(Path.Combine(AddonDir, "ReputationWindow.lua"))), "WoWCharacterTracker", ns);
+        script.Call(script.LoadString(File.ReadAllText(AddonLuaTests.AddonFile("ReputationWindow.lua"))), "WoWCharacterTracker", ns);
         var sorted = script.Call(ns.Get("sortedReputations"), script.Call(ns.Get("parseReputations"), Saved)).Table;
         Assert.Equal(["Council of Dornogal", "Stormwind", "Argent Dawn", "Brann"], sorted.Values.Select(v => v.Table.Get("name").String));
         Assert.Equal(4, (int)script.Call(ns.Get("reputationCount"), script.DoString($"return {{ reputations = [[{Saved}]] }}")).Number);
@@ -235,7 +234,7 @@ public class ReputationTests
         var script = new Script();
         var ns = new Table(script);
         foreach (var file in new[] { "Shared.lua", "Announce.lua" })
-            script.Call(script.LoadString(File.ReadAllText(Path.Combine(AddonDir, file))), "WoWCharacterTracker", ns);
+            script.Call(script.LoadString(File.ReadAllText(AddonLuaTests.AddonFile(file))), "WoWCharacterTracker", ns);
         Assert.Equal(line, script.Call(ns.Get("momentLine"), script.DoString("return " + eventLua)).String);
     }
 

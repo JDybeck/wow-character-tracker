@@ -10,12 +10,8 @@ namespace WoWCharacterTracker.Tests;
 // Rules that live in one place in the app, and the ones the addon has to keep the same in Lua.
 public class SharedRulesTests
 {
-    internal static string AddonFile(string name)
-    {
-        var dir = new DirectoryInfo(AppContext.BaseDirectory);
-        while (dir is not null && !Directory.Exists(Path.Combine(dir.FullName, "addon", "WoWCharacterTracker"))) dir = dir.Parent;
-        return File.ReadAllText(Path.Combine(dir!.FullName, "addon", "WoWCharacterTracker", name));
-    }
+    // An addon file's text by its name alone, in whichever folder it sits.
+    internal static string AddonFile(string name) => File.ReadAllText(AddonLuaTests.AddonFile(name));
 
     // The live channel's one-letter keys: the addon's SHORT and the app's Payload.ShortKeys.
     [Fact]

@@ -43,7 +43,7 @@ public class DungeonRunTests
         ns["say"] = (Action<string>)(_ => { });
         ns["recentBosses"] = new Table(script);
         foreach (var file in new[] { "Shared.lua", "LiveGrid.lua", "Events.lua", "Runs.lua" })
-            script.Call(script.LoadString(File.ReadAllText(Path.Combine(AddonLuaTests.AddonDir, file))), "WoWCharacterTracker", ns);
+            script.Call(script.LoadString(File.ReadAllText(AddonLuaTests.AddonFile(file))), "WoWCharacterTracker", ns);
         ns["characterInfo"] = (Func<Table>)(() => script.DoString("return { guid = 'Player-1', level = 20 }").Table);
         ns["addEvent"] = (Action<Table>)recorded.Add;
         return (script, ns, recorded);

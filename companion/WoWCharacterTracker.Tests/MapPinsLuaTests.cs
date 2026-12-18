@@ -41,7 +41,7 @@ public class MapPinsLuaTests
         var ns = new Table(script);
         script.Globals["ns"] = ns;
         foreach (var file in new[] { "Leveling.lua", "MapPins.lua" })
-            script.Call(script.LoadString(File.ReadAllText(Path.Combine(AddonLuaTests.AddonDir, file)), codeFriendlyName: file), "WoWCharacterTracker", ns);
+            script.Call(script.LoadString(File.ReadAllText(AddonLuaTests.AddonFile(file)), codeFriendlyName: file), "WoWCharacterTracker", ns);
         script.DoString("""
             opened = nil
             ns.setMapOpen = function(open) opened = open end
@@ -232,7 +232,7 @@ public class MapPinsLuaTests
     {
         var script = new Script();
         var ns = new Table(script);
-        script.Call(script.LoadString(File.ReadAllText(Path.Combine(AddonLuaTests.AddonDir, "Shared.lua"))), "WoWCharacterTracker", ns);
+        script.Call(script.LoadString(File.ReadAllText(AddonLuaTests.AddonFile("Shared.lua"))), "WoWCharacterTracker", ns);
         script.DoString("function time() return 100000 end");
         Assert.Equal(text, script.Call(ns.Get("ago"), 100000 - seconds).String);
     }

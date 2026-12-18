@@ -77,12 +77,15 @@ static class AddonSetup
                     case > 0:
                         return status with { State = AddonState.Newer, MarkedInterface = KeepInterfaceCurrent(folder, build.InterfaceVersion) };
                     case 0:
+                        // Files an update left behind while the game ran (Install keepOldFiles) go once it's closed.
+                        if (AddonInstaller.HasOldFiles(folder) && !Wow.IsRunning(folder)) AddonInstaller.RemoveOldFiles(folder);
                         return status with { State = AddonState.Current, MarkedInterface = KeepInterfaceCurrent(folder, build.InterfaceVersion) };
                     default:
                         flushWrites();
-                        AddonInstaller.Install(folder, build.InterfaceVersion);
+                        var running = Wow.IsRunning(folder);
+                        AddonInstaller.Install(folder, build.InterfaceVersion, keepOldFiles: running);
                         var state = installed is null ? AddonState.Installed : refresh ? AddonState.Refreshed : AddonState.Updated;
-                        return status with { State = state, GameRunning = Wow.IsRunning(folder) };
+                        return status with { State = state, GameRunning = running };
                 }
             }
             catch (UnauthorizedAccessException)

@@ -2,7 +2,7 @@
 ## Title: WoW Character Tracker
 ## Notes: Tells your group about your big moments, and with the free app posts them to Discord and tracks all your characters.
 ## Author: JDybeck
-## IconTexture: Interface\AddOns\WoWCharacterTracker\Icon
+## IconTexture: Interface\AddOns\WoWCharacterTracker\Media\Icon
 ## X-License: GPL-3.0
 ## X-Website: https://github.com/JDybeck/wow-character-tracker
 ## Version: 0.50.5
@@ -10,40 +10,40 @@
 
 Settings.lua
 Portraits.lua
-Shared.lua
-Leveling.lua
-FriendData.lua
-Cleanup.lua
-Core.lua
-Character.lua
-Recipes.lua
-Inventory.lua
-LiveGrid.lua
-Events.lua
-Today.lua
-Weekly.lua
-Calendar.lua
-Runs.lua
-PvP.lua
-Reputation.lua
-Announce.lua
-Ask.lua
-Comms.lua
-Friends.lua
-Layer.lua
-FriendMap.lua
-MapPins.lua
-MapPins.xml
-NoteBox.lua
-Ui.lua
-PortraitChoice.lua
-RecipeSkills.lua
-RecipeWindow.lua
-ReputationWindow.lua
-Shell.lua
-Home.lua
-Window.lua
-Options.lua
-Minimap.lua
-Commands.lua
+Core\Shared.lua
+Tracking\Leveling.lua
+Friends\FriendData.lua
+Core\Cleanup.lua
+Core\Core.lua
+Core\Character.lua
+Tracking\Recipes.lua
+Tracking\Inventory.lua
+Posting\LiveGrid.lua
+Tracking\Events.lua
+Tracking\Today.lua
+Tracking\Weekly.lua
+Tracking\Calendar.lua
+Tracking\Runs.lua
+Tracking\PvP.lua
+Tracking\Reputation.lua
+Posting\Announce.lua
+Posting\Ask.lua
+Friends\Comms.lua
+Friends\Friends.lua
+Tracking\Layer.lua
+Friends\FriendMap.lua
+Friends\MapPins.lua
+Friends\MapPins.xml
+UI\NoteBox.lua
+UI\Ui.lua
+UI\PortraitChoice.lua
+Data\RecipeSkills.lua
+UI\RecipeWindow.lua
+UI\ReputationWindow.lua
+UI\Shell.lua
+UI\Home.lua
+UI\Window.lua
+UI\Options.lua
+UI\Minimap.lua
+Core\Commands.lua
 WoWCharacterTracker.lua

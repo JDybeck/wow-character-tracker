@@ -43,34 +43,72 @@ static partial class AddonInstaller
 
     // Copies the bundled addon into the AddOns folder. The interface number is set to the
     // installed client's so the game doesn't flag the addon as out of date.
-    public static void Install(string flavorDir, int? interfaceVersion)
+    // keepOldFiles: the game is running. It only sees new files and a new .toc after a restart, so a
+    // /reload still loads the old .toc's files: those stay until the next check with the game closed
+    // (RemoveOldFiles).
+    public static void Install(string flavorDir, int? interfaceVersion, bool keepOldFiles = false)
     {
         var target = TargetDir(flavorDir);
         Directory.CreateDirectory(target);
 
-        var asm = Assembly.GetExecutingAssembly();
-        var bundled = asm.GetManifestResourceNames().Where(n => n.StartsWith(Prefix, StringComparison.Ordinal)).Select(n => n[Prefix.Length..]).ToList();
+        var bundled = BundledFiles();
         foreach (var fileName in bundled)
         {
+            var path = PathOf(target, fileName);
+            Directory.CreateDirectory(Path.GetDirectoryName(path)!);
             if (!IsText(fileName))
             {
-                Files.WriteAtomic(Path.Combine(target, fileName), ReadBundledBytes(fileName)); // pictures, as they are
+                Files.WriteAtomic(path, ReadBundledBytes(fileName)); // pictures, as they are
                 continue;
             }
             // The app's index of portraits (AddonPortraits) stays: the files it points to stay too.
-            if (fileName.Equals(AddonPortraits.IndexFile, StringComparison.OrdinalIgnoreCase) && File.Exists(Path.Combine(target, fileName))) continue;
+            if (fileName.Equals(AddonPortraits.IndexFile, StringComparison.OrdinalIgnoreCase) && File.Exists(path)) continue;
             var content = ReadBundled(fileName);
             if (fileName.EndsWith(".toc", StringComparison.Ordinal) && interfaceVersion is int v)
                 content = InterfaceLine().Replace(content, $"## Interface: {v}", 1);
-            Files.WriteAtomic(Path.Combine(target, fileName), content);
+            Files.WriteAtomic(path, content);
         }
 
-        // Lua files an older version had but this one doesn't (the game would ignore them anyway,
-        // since the .toc doesn't list them, but they'd only confuse).
-        foreach (var old in Directory.GetFiles(target, "*.lua"))
-            if (!bundled.Contains(Path.GetFileName(old), StringComparer.OrdinalIgnoreCase))
-                File.Delete(old);
+        if (!keepOldFiles) Remove(OldFiles(target, unknownLua: true));
     }
+
+    // Top-level copies of files that now sit in a folder (Window.lua for UI\Window.lua), left by an
+    // update while the game ran. The game ignores them once restarted, since the .toc doesn't list them,
+    // but they'd only confuse. Never the Portraits folder, Settings.lua or Portraits.lua (the app's own).
+    public static bool HasOldFiles(string flavorDir) => OldFiles(TargetDir(flavorDir), unknownLua: false).Any();
+
+    public static void RemoveOldFiles(string flavorDir) => Remove(OldFiles(TargetDir(flavorDir), unknownLua: false));
+
+    static void Remove(IEnumerable<string> files)
+    {
+        foreach (var old in files.ToList()) File.Delete(old);
+    }
+
+    // Files an older version had that this one doesn't: copies of bundled files in another place and,
+    // with unknownLua, Lua files at the top it no longer ships (an install's cleanup, as before folders).
+    static IEnumerable<string> OldFiles(string target, bool unknownLua)
+    {
+        if (!Directory.Exists(target)) yield break;
+        var bundled = BundledFiles();
+        var paths = bundled.ToHashSet(StringComparer.OrdinalIgnoreCase);
+        var names = bundled.Select(f => f[(f.LastIndexOf('/') + 1)..]).ToHashSet(StringComparer.OrdinalIgnoreCase);
+        foreach (var file in Directory.EnumerateFiles(target, "*", SearchOption.AllDirectories))
+        {
+            var rel = Path.GetRelativePath(target, file).Replace(Path.DirectorySeparatorChar, '/');
+            if (rel.StartsWith(PortraitsFolder, StringComparison.OrdinalIgnoreCase) || paths.Contains(rel)) continue;
+            var topLevel = !rel.Contains('/', StringComparison.Ordinal);
+            if (names.Contains(Path.GetFileName(file)) || (unknownLua && topLevel && rel.EndsWith(".lua", StringComparison.OrdinalIgnoreCase)))
+                yield return file;
+        }
+    }
+
+    const string PortraitsFolder = "Portraits/";
+
+    // The bundled addon's files by their path in the addon folder, with "/" (UI/Window.lua).
+    static List<string> BundledFiles() =>
+        [.. Assembly.GetExecutingAssembly().GetManifestResourceNames().Where(n => n.StartsWith(Prefix, StringComparison.Ordinal)).Select(n => n[Prefix.Length..])];
+
+    static string PathOf(string target, string fileName) => Path.Combine(target, fileName.Replace('/', Path.DirectorySeparatorChar));
 
     // Whether the installed addon is exactly this app's: every bundled file there with the same content
     // (the .toc's interface number, Settings.lua and Portraits.lua, which the app writes itself, aside). An app update
@@ -78,11 +116,10 @@ static partial class AddonInstaller
     public static bool MatchesBundled(string flavorDir)
     {
         var target = TargetDir(flavorDir);
-        var asm = Assembly.GetExecutingAssembly();
-        foreach (var fileName in asm.GetManifestResourceNames().Where(n => n.StartsWith(Prefix, StringComparison.Ordinal)).Select(n => n[Prefix.Length..]))
+        foreach (var fileName in BundledFiles())
         {
             if (fileName.Equals("Settings.lua", StringComparison.OrdinalIgnoreCase) || fileName.Equals(AddonPortraits.IndexFile, StringComparison.OrdinalIgnoreCase)) continue;
-            var path = Path.Combine(target, fileName);
+            var path = PathOf(target, fileName);
             if (!File.Exists(path)) return false;
             var isToc = fileName.EndsWith(".toc", StringComparison.Ordinal);
             if (!isToc)

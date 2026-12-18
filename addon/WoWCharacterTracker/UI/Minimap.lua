@@ -3,7 +3,7 @@
 -- whether it's hidden (Settings tab) are kept in WoWCharacterTrackerDB.minimap.
 local ADDON, ns = ...
 
-local ICON = "Interface\\AddOns\\WoWCharacterTracker\\Icon"
+local ICON = "Interface\\AddOns\\WoWCharacterTracker\\Media\\Icon"
 ns.ICON = ICON -- the window's title shows it too
 local BORDER = "Interface\\Minimap\\MiniMap-TrackingBorder" -- the game's own ring, as on its tracking button
 local HIGHLIGHT = "Interface\\Minimap\\UI-Minimap-ZoomButton-Highlight"
