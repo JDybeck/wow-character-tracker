@@ -227,7 +227,7 @@ function ns.buildPictureSettings(p)
     local function reveal()
       if model.hiddenUntil then model.hiddenUntil = nil; pcall(model.SetAlpha, model, 1) end
     end
-    spot:SetScript("OnShow", function()
+    local function onShow()
       ns.rememberPreviewScale(model) -- the picture's models take it (LiveGrid.lua)
       spot.cameraFor = 1.5 -- OnUpdate sets our camera again every frame for this long
       model.hiddenUntil = true
@@ -239,7 +239,11 @@ function ns.buildPictureSettings(p)
         model.needsLoad = nil
         aimed(model)
       end)
-    end)
+    end
+    spot:SetScript("OnShow", onShow)
+    -- Built on the tab's first open, the page is already showing: no OnShow comes, and the
+    -- preview stayed empty until Default (author, 2026-12-18). Loaded now instead.
+    if spot:IsVisible() then onShow() end
     -- The framing again once the model has loaded: set before, the camera can miss it.
     -- On the frame after and once more a moment later, as a second Default did: after a fresh
     -- load the first framing landed wrong (empty, off at the edge, too close) and the next one right.
