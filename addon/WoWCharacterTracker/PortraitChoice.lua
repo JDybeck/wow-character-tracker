@@ -411,8 +411,10 @@ function ns.buildPictureSettings(p)
   -- Left of Default, under the preview: what to do when the preview stays empty.
   local resetHint = ui.text(p, "GameFontDisableSmall", "Click Default if the character is not seen")
   resetHint:SetJustifyH("RIGHT")
+  -- One point and a width: a second point on the preview's LEFT (its middle) pulled the text up
+  -- behind the preview.
   resetHint:SetPoint("RIGHT", reset, "LEFT", -10, 0)
-  resetHint:SetPoint("LEFT", spot, "LEFT")
+  resetHint:SetWidth(ZOOM_PREVIEW + 10) -- the preview's width and the gap beside it
   -- One now, whatever the interval (also /wct picture), to see the new framing in the app.
   local now = ui.button(p, "Take a new picture now", 170, function() ns.takePortraitNow() end)
   now:SetPoint("LEFT", reset, "RIGHT", 10, 0)
