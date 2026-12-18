@@ -1,4 +1,4 @@
-# Makes addon/WoWCharacterTracker/RecipeSkills.lua: the skill each Forever recipe needs, by profession.
+# Makes addon/WoWCharacterTracker/Data/RecipeSkills.lua: the skill each Forever recipe needs, by profession.
 # The game doesn't say it for recipes already learned, so it comes from two places:
 # - The recipe's item (Plans, Pattern, Formula...) in Forever's own game data on wago.tools, hotfixes
 #   included: the skill the item asks for (ItemSparse RequiredSkillRank). This wins, because Wowhead
@@ -100,6 +100,6 @@ $lines.Add('    if skill then return skill, profession end')
 $lines.Add('  end')
 $lines.Add('  return nil')
 $lines.Add('end')
-$out = [IO.Path]::GetFullPath((Join-Path $PSScriptRoot "..\addon\WoWCharacterTracker\RecipeSkills.lua"))
+$out = [IO.Path]::GetFullPath((Join-Path $PSScriptRoot "..\addon\WoWCharacterTracker\Data\RecipeSkills.lua"))
 [IO.File]::WriteAllText($out, ($lines -join "`n") + "`n")
 Write-Host "$total recipes written to $out"

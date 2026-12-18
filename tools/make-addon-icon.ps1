@@ -1,4 +1,4 @@
-# Makes the addon's minimap icon, addon/WoWCharacterTracker/Icon.tga, from the app's logo
+# Makes the addon's minimap icon, addon/WoWCharacterTracker/Media/Icon.tga, from the app's logo
 # (companion/WoWCharacterTracker/Assets/logo.png): cropped to the drawing, made square, resized to
 # 64x64 and written as a 32-bit uncompressed TGA with alpha, which every WoW client loads. Run it
 # again when the logo changes:
@@ -8,7 +8,7 @@ Add-Type -AssemblyName System.Drawing
 
 $root = Split-Path $PSScriptRoot -Parent
 $source = Join-Path $root "companion\WoWCharacterTracker\Assets\logo.png"
-$target = Join-Path $root "addon\WoWCharacterTracker\Icon.tga"
+$target = Join-Path $root "addon\WoWCharacterTracker\Media\Icon.tga"
 $size = 64
 
 $logo = [System.Drawing.Bitmap]::new($source)

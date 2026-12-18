@@ -64,7 +64,7 @@ public class FriendsLuaTests
             Script.Globals["ns"] = Ns;
             Ns["say"] = (Action<string>)(s => Script.Globals.Get("said").Table.Append(DynValue.NewString(s)));
             foreach (var file in files ?? AllFiles)
-                Script.Call(Script.LoadString(File.ReadAllText(Path.Combine(AddonLuaTests.AddonDir, file)), codeFriendlyName: file), "WoWCharacterTracker", Ns);
+                Script.Call(Script.LoadString(File.ReadAllText(AddonLuaTests.AddonFile(file)), codeFriendlyName: file), "WoWCharacterTracker", Ns);
         }
 
         public DynValue Lua(string code) => Script.DoString(code);
@@ -1607,8 +1607,14 @@ public class FriendsLuaTests
     [Fact]
     public void The_toc_has_every_file_and_loads_the_friend_files_after_what_they_use()
     {
-        var lines = File.ReadAllLines(Path.Combine(AddonLuaTests.AddonDir, "WoWCharacterTracker.toc")).Where(l => l.EndsWith(".lua", StringComparison.Ordinal)).ToList();
-        Assert.Equal(Directory.GetFiles(AddonLuaTests.AddonDir, "*.lua").Select(f => Path.GetFileName(f)).Order(), lines.Order());
+        // Every Lua file is listed with its folder (as the game wants it, with a backslash), and every
+        // file listed is there.
+        var entries = AddonLuaTests.TocEntries();
+        Assert.Equal(AddonLuaTests.AllLuaFiles().Select(f => Path.GetRelativePath(AddonLuaTests.AddonDir, f).Replace('/', '\\')).Order(StringComparer.Ordinal),
+            entries.Where(e => e.EndsWith(".lua", StringComparison.Ordinal)).Order(StringComparer.Ordinal));
+        foreach (var entry in entries)
+            Assert.True(File.Exists(Path.Combine(AddonLuaTests.AddonDir, entry.Replace('\\', Path.DirectorySeparatorChar))), entry);
+        var lines = AddonLuaTests.TocFileNames();
         Assert.True(lines.IndexOf("Shared.lua") < lines.IndexOf("FriendData.lua"));
         Assert.True(lines.IndexOf("Leveling.lua") < lines.IndexOf("FriendData.lua")); // ns.levelPercent
         Assert.True(lines.IndexOf("FriendData.lua") < lines.IndexOf("Comms.lua"));
@@ -1625,7 +1631,7 @@ public class FriendsLuaTests
             got = nil
             ns.friendsCommand = function(args) got = args end
             """);
-        c.Script.Call(c.Script.LoadString(File.ReadAllText(Path.Combine(AddonLuaTests.AddonDir, "Commands.lua"))), "WoWCharacterTracker", c.Ns);
+        c.Script.Call(c.Script.LoadString(File.ReadAllText(AddonLuaTests.AddonFile("Commands.lua"))), "WoWCharacterTracker", c.Ns);
         c.Lua("SlashCmdList.CHARACTERTRACKER('Friends ask Zeb#2222')");
         Assert.Equal(" ask Zeb#2222", Str(c, "got"));
     }
@@ -1651,7 +1657,7 @@ public class FriendsLuaTests
             ns.layerStatus = function() return 'Layer not known yet.' end
             ns.lastCommsError = 'boom'
             """);
-        c.Script.Call(c.Script.LoadString(File.ReadAllText(Path.Combine(AddonLuaTests.AddonDir, "Commands.lua"))), "WoWCharacterTracker", c.Ns);
+        c.Script.Call(c.Script.LoadString(File.ReadAllText(AddonLuaTests.AddonFile("Commands.lua"))), "WoWCharacterTracker", c.Ns);
         c.Lua("SlashCmdList.CHARACTERTRACKER('debug')");
         Assert.True(c.Lua("for _, l in ipairs(WoWCharacterTrackerDB.debug) do if l:find('comms error: boom', 1, true) then return true end end return false").Boolean);
     }

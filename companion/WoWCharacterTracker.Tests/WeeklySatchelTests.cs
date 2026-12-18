@@ -46,7 +46,7 @@ public class WeeklySatchelTests
         var said = new List<string>();
         ns["say"] = (Action<string>)said.Add;
         foreach (var file in new[] { "Shared.lua", "Events.lua", "Weekly.lua" })
-            script.Call(script.LoadString(File.ReadAllText(Path.Combine(AddonLuaTests.AddonDir, file))), "WoWCharacterTracker", ns);
+            script.Call(script.LoadString(File.ReadAllText(AddonLuaTests.AddonFile(file))), "WoWCharacterTracker", ns);
         var recorded = new List<Table>();
         ns["characterInfo"] = (Func<Table>)(() => script.DoString("return { guid = 'Player-1', level = 60 }").Table);
         ns["addEvent"] = (Action<Table>)recorded.Add;
@@ -294,7 +294,7 @@ public class WeeklySatchelTests
         var script = new Script();
         var ns = new Table(script);
         foreach (var file in new[] { "Shared.lua", "Weekly.lua", "Announce.lua" })
-            script.Call(script.LoadString(File.ReadAllText(Path.Combine(AddonLuaTests.AddonDir, file))), "WoWCharacterTracker", ns);
+            script.Call(script.LoadString(File.ReadAllText(AddonLuaTests.AddonFile(file))), "WoWCharacterTracker", ns);
         var line = script.Call(ns.Get("momentLine"), script.DoString(
             "return { kind = 'weekly', item = 'Huge Quartz Gem', itemId = 272015, quality = 1, sell = 200000, bag = 'Undermine Satchel', extras = 'Arcane Crystal x2^Black Lotus' }")).String;
         Assert.StartsWith("Opened my weekly Undermine Satchel: ", line, StringComparison.Ordinal);

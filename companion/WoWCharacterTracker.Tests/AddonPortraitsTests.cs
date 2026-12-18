@@ -35,7 +35,7 @@ public class AddonPortraitsTests
         var lua = AddonPortraits.IndexLua(slots);
         Assert.Contains("WoWCharacterTrackerPortraits = {", lua);
         Assert.Equal(slots, AddonPortraits.ReadIndex(lua));
-        Assert.Empty(AddonPortraits.ReadIndex(File.ReadAllText(Path.Combine(AddonLuaTests.AddonDir, "Portraits.lua"))));
+        Assert.Empty(AddonPortraits.ReadIndex(File.ReadAllText(AddonLuaTests.AddonFile("Portraits.lua"))));
     }
 
     // A see-through picture goes to the addon whole, like in the app: trimmed to the character, with

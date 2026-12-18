@@ -44,7 +44,7 @@ public class CalendarTests
         script.DoString(FakeCalendar);
         var ns = new Table(script);
         foreach (var file in new[] { "Shared.lua", "Calendar.lua" })
-            script.Call(script.LoadString(File.ReadAllText(Path.Combine(AddonLuaTests.AddonDir, file))), "WoWCharacterTracker", ns);
+            script.Call(script.LoadString(File.ReadAllText(AddonLuaTests.AddonFile(file))), "WoWCharacterTracker", ns);
         script.Globals["events"] = script.Call(ns.Get("readCalendar"));
         return script.DoString("return { ['Player-1-A'] = { at = NOW, events = events } }").Table;
     }
@@ -164,7 +164,7 @@ public class CalendarTests
         script.DoString("function time(t) if t then return os.time(t) end return NOW end date = os.date");
         var ns = new Table(script);
         foreach (var file in new[] { "Shared.lua", "Calendar.lua" })
-            script.Call(script.LoadString(File.ReadAllText(Path.Combine(AddonLuaTests.AddonDir, file))), "WoWCharacterTracker", ns);
+            script.Call(script.LoadString(File.ReadAllText(AddonLuaTests.AddonFile(file))), "WoWCharacterTracker", ns);
         script.Globals["ns"] = ns;
         var rows = script.DoString($$"""
             local h = 3600
@@ -210,7 +210,7 @@ public class CalendarTests
             """);
         var ns = new Table(script);
         foreach (var file in new[] { "Shared.lua", "Calendar.lua" })
-            script.Call(script.LoadString(File.ReadAllText(Path.Combine(AddonLuaTests.AddonDir, file))), "WoWCharacterTracker", ns);
+            script.Call(script.LoadString(File.ReadAllText(AddonLuaTests.AddonFile(file))), "WoWCharacterTracker", ns);
         var events = script.Call(ns.Get("readCalendar")).Table;
         Assert.Equal(1, events.Length);
         Assert.Equal("Darkmoon Faire (Mulgore)", events.Get(1).Table.Get("title").String);
@@ -233,7 +233,7 @@ public class CalendarTests
             """);
         var ns = new Table(script);
         foreach (var file in new[] { "Shared.lua", "Calendar.lua" })
-            script.Call(script.LoadString(File.ReadAllText(Path.Combine(AddonLuaTests.AddonDir, file))), "WoWCharacterTracker", ns);
+            script.Call(script.LoadString(File.ReadAllText(AddonLuaTests.AddonFile(file))), "WoWCharacterTracker", ns);
         Assert.Equal(DataType.Nil, script.Call(ns.Get("readCalendar")).Type);
 
         // A month behind is how it stays when a new month starts mid-session: still read.
@@ -254,7 +254,7 @@ public class CalendarTests
             """);
         var ns = new Table(script);
         foreach (var file in new[] { "Shared.lua", "Calendar.lua" })
-            script.Call(script.LoadString(File.ReadAllText(Path.Combine(AddonLuaTests.AddonDir, file))), "WoWCharacterTracker", ns);
+            script.Call(script.LoadString(File.ReadAllText(AddonLuaTests.AddonFile(file))), "WoWCharacterTracker", ns);
 
         script.Call(ns.Get("saveCalendar")); // a logout before the calendar loaded
         Assert.Equal(DataType.Nil, script.DoString("return WoWCharacterTrackerDB.calendar").Type);

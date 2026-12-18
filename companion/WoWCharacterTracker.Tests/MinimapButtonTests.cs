@@ -46,7 +46,7 @@ public class MinimapButtonTests
         script.DoString($"WoWCharacterTrackerDB = {db}");
         var ns = new Table(script);
         script.Globals["ns"] = ns;
-        script.Call(script.LoadString(File.ReadAllText(Path.Combine(AddonLuaTests.AddonDir, "Minimap.lua"))), "WoWCharacterTracker", ns);
+        script.Call(script.LoadString(File.ReadAllText(AddonLuaTests.AddonFile("Minimap.lua"))), "WoWCharacterTracker", ns);
         return (script, ns);
     }
 
@@ -63,7 +63,7 @@ public class MinimapButtonTests
         Assert.Equal("CENTER", s.DoString("return b1.point[1]").String);
         Assert.Equal(0, Number(s, "b1.point[4]"), 3);
         Assert.True(Number(s, "b1.point[5]") > 70);
-        Assert.Contains(@"Interface\AddOns\WoWCharacterTracker\Icon", s.DoString("local t = {} for _, x in ipairs(b1.textures) do t[#t + 1] = tostring(x.texture) end return table.concat(t, ';')").String);
+        Assert.Contains(@"Interface\AddOns\WoWCharacterTracker\Media\Icon", s.DoString("local t = {} for _, x in ipairs(b1.textures) do t[#t + 1] = tostring(x.texture) end return table.concat(t, ';')").String);
     }
 
     [Fact]
@@ -142,7 +142,7 @@ public class MinimapButtonTests
     [Fact]
     public void The_icon_is_a_64_pixel_32_bit_uncompressed_tga()
     {
-        var bytes = File.ReadAllBytes(Path.Combine(AddonLuaTests.AddonDir, "Icon.tga"));
+        var bytes = File.ReadAllBytes(AddonLuaTests.AddonFile("Icon.tga"));
         Assert.Equal(18 + 64 * 64 * 4, bytes.Length);
         Assert.Equal(0, bytes[1]); // no color map
         Assert.Equal(2, bytes[2]); // uncompressed true color
@@ -157,9 +157,9 @@ public class MinimapButtonTests
     [Fact]
     public void The_toc_loads_the_minimap_button_and_login_makes_it()
     {
-        var lines = File.ReadAllLines(Path.Combine(AddonLuaTests.AddonDir, "WoWCharacterTracker.toc")).ToList();
+        var lines = AddonLuaTests.TocFileNames();
         Assert.Contains("Minimap.lua", lines);
         Assert.True(lines.IndexOf("Minimap.lua") < lines.IndexOf("WoWCharacterTracker.lua"));
-        Assert.Contains("ns.createMinimapButton()", File.ReadAllText(Path.Combine(AddonLuaTests.AddonDir, "WoWCharacterTracker.lua")));
+        Assert.Contains("ns.createMinimapButton()", File.ReadAllText(AddonLuaTests.AddonFile("WoWCharacterTracker.lua")));
     }
 }

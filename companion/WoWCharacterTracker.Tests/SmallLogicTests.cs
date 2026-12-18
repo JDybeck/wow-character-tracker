@@ -319,7 +319,7 @@ public class RatingTests
                 script.DoString(File.ReadAllText(settings));
                 var said = "";
                 var ns = new MoonSharp.Interpreter.Table(script) { ["say"] = (Action<string>)(s => said += s) };
-                script.Call(script.LoadString(File.ReadAllText(Path.Combine(AddonLuaTests.AddonDir, "Shared.lua"))), "WoWCharacterTracker", ns);
+                script.Call(script.LoadString(File.ReadAllText(AddonLuaTests.AddonFile("Shared.lua"))), "WoWCharacterTracker", ns);
                 script.Call(ns.Get("sayAppUpdate"), login);
                 return said;
             }

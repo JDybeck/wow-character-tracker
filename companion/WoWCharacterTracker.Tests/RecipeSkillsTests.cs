@@ -5,7 +5,7 @@ namespace WoWCharacterTracker.Tests;
 // The skill a recipe needs: the addon's RecipeSkills.lua, read by the addon and by the app.
 public class RecipeSkillsTests
 {
-    static string Lua => File.ReadAllText(Path.Combine(AddonLuaTests.AddonDir, "RecipeSkills.lua"));
+    static string Lua => File.ReadAllText(AddonLuaTests.AddonFile("RecipeSkills.lua"));
 
     [Fact]
     public void The_list_is_read_by_profession_and_bad_entries_are_skipped()

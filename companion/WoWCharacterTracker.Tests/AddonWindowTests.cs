@@ -106,7 +106,7 @@ public class AddonWindowTests
         c.Lua(Widgets);
         c.Lua("ns.characterModel = function(parent) return CreateFrame('PlayerModel', nil, parent) end"); // LiveGrid.lua's
         foreach (var file in new[] { "Today.lua", "NoteBox.lua", "Ui.lua", "PortraitChoice.lua", "RecipeSkills.lua", "RecipeWindow.lua", "Shell.lua", "Calendar.lua", "Home.lua", "Window.lua", "Options.lua", "Commands.lua" })
-            c.Script.Call(c.Script.LoadString(File.ReadAllText(Path.Combine(AddonLuaTests.AddonDir, file)), codeFriendlyName: file), "WoWCharacterTracker", c.Ns);
+            c.Script.Call(c.Script.LoadString(File.ReadAllText(AddonLuaTests.AddonFile(file)), codeFriendlyName: file), "WoWCharacterTracker", c.Ns);
         return c;
     }
 
@@ -137,7 +137,7 @@ public class AddonWindowTests
             ns.playedNow = function() return 100000 end -- Character.lua's
             ns.levelTimeNow = function() return 1200 end
             """);
-        c.Script.Call(c.Script.LoadString(File.ReadAllText(Path.Combine(AddonLuaTests.AddonDir, "Announce.lua"))), "WoWCharacterTracker", c.Ns); // the moment lines
+        c.Script.Call(c.Script.LoadString(File.ReadAllText(AddonLuaTests.AddonFile("Announce.lua"))), "WoWCharacterTracker", c.Ns); // the moment lines
         c.Lua("SlashCmdList.CHARACTERTRACKER('')");
         Assert.True(Bool(c, "shownText('PLAYING NOW') ~= nil"));
         Assert.True(Bool(c, "shownText('Zeb') ~= nil"));
@@ -224,7 +224,7 @@ public class AddonWindowTests
             ns.levelTimeNow = function() return 1200 end
             """);
         c.Lua(TooltipStub);
-        c.Script.Call(c.Script.LoadString(File.ReadAllText(Path.Combine(AddonLuaTests.AddonDir, "Announce.lua"))), "WoWCharacterTracker", c.Ns);
+        c.Script.Call(c.Script.LoadString(File.ReadAllText(AddonLuaTests.AddonFile("Announce.lua"))), "WoWCharacterTracker", c.Ns);
         c.Lua("SlashCmdList.CHARACTERTRACKER('')");
 
         // The item isn't in the stub's cache, so the line carries a link built from its id (Announce.lua itemLink).
@@ -261,7 +261,7 @@ public class AddonWindowTests
             ns.levelTimeNow = function() return 1200 end
             """);
         c.Lua(TooltipStub);
-        c.Script.Call(c.Script.LoadString(File.ReadAllText(Path.Combine(AddonLuaTests.AddonDir, "Announce.lua"))), "WoWCharacterTracker", c.Ns);
+        c.Script.Call(c.Script.LoadString(File.ReadAllText(AddonLuaTests.AddonFile("Announce.lua"))), "WoWCharacterTracker", c.Ns);
         c.Lua("SlashCmdList.CHARACTERTRACKER('')");
 
         Assert.True(Bool(c, "shownText('Ding! Levels 4 to 6.') ~= nil"));
@@ -314,7 +314,7 @@ public class AddonWindowTests
               { kind = 'ask', askedKind = 'boss', guid = 'Player-1-0000000A', char = 'Zeb', level = 45, boss = 'Ironaya', instance = 'Uldaman', at = 40 } } }
             """, settings: "{ post = { level = { on = true, split = 30, before = 5, after = 5 }, boss = false }, filters = { split = 30, before = 5, after = 5, firstKill = true } }");
         foreach (var file in new[] { "LiveGrid.lua", "Announce.lua" })
-            c.Script.Call(c.Script.LoadString(File.ReadAllText(Path.Combine(AddonLuaTests.AddonDir, file))), "WoWCharacterTracker", c.Ns);
+            c.Script.Call(c.Script.LoadString(File.ReadAllText(AddonLuaTests.AddonFile(file))), "WoWCharacterTracker", c.Ns);
         c.Lua("""
             function UnitName() return 'Zeb' end
             function UnitLevel() return 45 end
@@ -856,7 +856,7 @@ public class AddonWindowTests
             ns.levelTimeNow = function() return 1200 end
             ns.todayStats = function() return {} end
             """);
-        c.Script.Call(c.Script.LoadString(File.ReadAllText(Path.Combine(AddonLuaTests.AddonDir, "Announce.lua"))), "WoWCharacterTracker", c.Ns);
+        c.Script.Call(c.Script.LoadString(File.ReadAllText(AddonLuaTests.AddonFile("Announce.lua"))), "WoWCharacterTracker", c.Ns);
         c.Call("openWindow", "home");
         // The strip: the next event, when it is and the answer both characters gave.
         Assert.True(Bool(c, $"{strip} ~= nil"));
@@ -895,7 +895,7 @@ public class AddonWindowTests
             ns.playedNow = function() return 100000 end
             ns.levelTimeNow = function() return 1200 end
             """);
-        home.Script.Call(home.Script.LoadString(File.ReadAllText(Path.Combine(AddonLuaTests.AddonDir, "Announce.lua"))), "WoWCharacterTracker", home.Ns);
+        home.Script.Call(home.Script.LoadString(File.ReadAllText(AddonLuaTests.AddonFile("Announce.lua"))), "WoWCharacterTracker", home.Ns);
         home.Call("openWindow", "home");
         return home;
     }
@@ -1325,7 +1325,7 @@ public class AddonWindowTests
         Assert.True(c.Lua("return win.fadeTicker.shown").Boolean);
         // The reputations window wakes it too, on its very first open (it's built shown, so no OnShow).
         foreach (var file in new[] { "Reputation.lua", "ReputationWindow.lua" })
-            c.Script.Call(c.Script.LoadString(File.ReadAllText(Path.Combine(AddonLuaTests.AddonDir, file)), codeFriendlyName: file), "WoWCharacterTracker", c.Ns);
+            c.Script.Call(c.Script.LoadString(File.ReadAllText(AddonLuaTests.AddonFile(file)), codeFriendlyName: file), "WoWCharacterTracker", c.Ns);
         c.Lua("tick()");
         Assert.False(c.Lua("return win.fadeTicker.shown").Boolean);
         c.Lua("ns.openReputations({ char = 'Deadbeck' })");
@@ -1744,7 +1744,7 @@ public class AddonWindowTests
             ns.playedNow = function() return 1000 end
             ns.levelTimeNow = function() return nil end
             """);
-        c.Script.Call(c.Script.LoadString(File.ReadAllText(Path.Combine(AddonLuaTests.AddonDir, "Announce.lua"))), "WoWCharacterTracker", c.Ns);
+        c.Script.Call(c.Script.LoadString(File.ReadAllText(AddonLuaTests.AddonFile("Announce.lua"))), "WoWCharacterTracker", c.Ns);
         c.Call("openWindow", "home");
         Assert.True(Bool(c, "shownText(\"Friends' moments\") ~= nil"));
         Assert.True(Bool(c, "shownText('Killed Ragnaros in Molten Core!') ~= nil"));
@@ -1778,7 +1778,7 @@ public class AddonWindowTests
               { kind = 'duel', guid = 'Player-1-0000000A', level = 45, opponent = 'Bob', lost = true, at = 170 },
               { kind = 'boss', guid = 'Player-1-0000000C', level = 20, boss = 'Mutanus', instance = 'Wailing Caverns', at = 180 } } }
             """);
-        c.Script.Call(c.Script.LoadString(File.ReadAllText(Path.Combine(AddonLuaTests.AddonDir, "Announce.lua"))), "WoWCharacterTracker", c.Ns);
+        c.Script.Call(c.Script.LoadString(File.ReadAllText(AddonLuaTests.AddonFile("Announce.lua"))), "WoWCharacterTracker", c.Ns);
         c.Call("openWindow", "characters");
         c.Lua("local r = shownText('Zeb').owner; r.scripts.OnMouseUp(r)");
         c.Lua("local b = find('Highlights (2)'); b.scripts.OnClick(b)");
@@ -1820,7 +1820,7 @@ public class AddonWindowTests
     {
         var c = FriendsTab();
         c.Lua("shared[1].chars[1].highlights = 'boss~99000~60~Ragnaros~Molten Core~40\\nmount~98000~60~Swift Razzashi Raptor~19872~'");
-        c.Script.Call(c.Script.LoadString(File.ReadAllText(Path.Combine(AddonLuaTests.AddonDir, "Announce.lua"))), "WoWCharacterTracker", c.Ns);
+        c.Script.Call(c.Script.LoadString(File.ReadAllText(AddonLuaTests.AddonFile("Announce.lua"))), "WoWCharacterTracker", c.Ns);
         c.Lua("openFriend('Cidro')");
         c.Lua("local r = shownText('Cidrin Frostmane').owner; r.scripts.OnMouseUp(r)");
         c.Lua("local b = find('Highlights (2)'); b.scripts.OnClick(b)");
@@ -1843,7 +1843,7 @@ public class AddonWindowTests
             ns.playedNow = function() return 100 end
             ns.levelTimeNow = function() return 10 end
             """);
-        c.Script.Call(c.Script.LoadString(File.ReadAllText(Path.Combine(AddonLuaTests.AddonDir, "Announce.lua"))), "WoWCharacterTracker", c.Ns);
+        c.Script.Call(c.Script.LoadString(File.ReadAllText(AddonLuaTests.AddonFile("Announce.lua"))), "WoWCharacterTracker", c.Ns);
         c.Call("openWindow", "home");
         Assert.True(Bool(c, "shownText('1-6 of 8') ~= nil"));
         Assert.True(Bool(c, "shownText('Killed Boss 8 in Uldaman!') ~= nil and shownText('Killed Boss 2 in Uldaman!') == nil"));

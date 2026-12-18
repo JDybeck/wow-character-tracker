@@ -87,9 +87,10 @@
     </ItemGroup>
   </Target>
 
-  <!-- The addon ships inside the exe so the companion can install and update it. -->
+  <!-- The addon ships inside the exe so the companion can install and update it. Files in its folders
+       keep the folder in the name, with "/" (Addon/UI/Window.lua), as AddonInstaller expects. -->
   <ItemGroup>
-    <EmbeddedResource Include="..\..\addon\WoWCharacterTracker\*.*" LogicalName="Addon/%(Filename)%(Extension)" />
+    <EmbeddedResource Include="..\..\addon\WoWCharacterTracker\**\*.*" LogicalName="Addon/$([System.String]::Copy('%(RecursiveDir)').Replace('\', '/'))%(Filename)%(Extension)" />
   </ItemGroup>
 
 </Project>

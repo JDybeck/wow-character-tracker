@@ -26,7 +26,7 @@ public class TodayStatsTests
             """);
         var ns = new Table(script);
         foreach (var file in new[] { "Shared.lua", "Today.lua" })
-            script.Call(script.LoadString(File.ReadAllText(Path.Combine(AddonLuaTests.AddonDir, file))), "WoWCharacterTracker", ns);
+            script.Call(script.LoadString(File.ReadAllText(AddonLuaTests.AddonFile(file))), "WoWCharacterTracker", ns);
         script.Globals["ns"] = ns;
         return (script, ns);
     }

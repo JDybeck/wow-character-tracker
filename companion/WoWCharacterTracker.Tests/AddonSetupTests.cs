@@ -86,7 +86,7 @@ public sealed class AddonSetupTests : IDisposable
     public void The_same_version_with_changed_files_is_refreshed()
     {
         AddonInstaller.Install(Retail, 110205);
-        var recipes = Path.Combine(AddonInstaller.TargetDir(Retail), "Recipes.lua");
+        var recipes = Path.Combine(AddonInstaller.TargetDir(Retail), "Tracking", "Recipes.lua");
         File.AppendAllText(recipes, "-- an older build's copy\n");
 
         var s = AddonSetup.Start(Flavors.Retail, Retail, Flush);
@@ -118,7 +118,7 @@ public sealed class AddonSetupTests : IDisposable
     {
         AddonInstaller.Install(Retail, 100000);
         SetTocVersion(Retail, "999.0.0");
-        var recipes = Path.Combine(AddonInstaller.TargetDir(Retail), "Recipes.lua");
+        var recipes = Path.Combine(AddonInstaller.TargetDir(Retail), "Tracking", "Recipes.lua");
         File.AppendAllText(recipes, "-- a test build\n");
 
         var s = AddonSetup.Start(Flavors.Retail, Retail, Flush);
