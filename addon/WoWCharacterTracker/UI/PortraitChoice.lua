@@ -220,33 +220,26 @@ function ns.buildPictureSettings(p)
     model:SetPoint("TOPLEFT", 1, -1)
     model:SetPoint("BOTTOMRIGHT", -1, 1)
     ns.previewModel = model
-    -- Loaded the first time it shows (a moment after, once the window has its layout) and kept:
-    -- loaded again on every show, the character came in from the side and glided into place for
-    -- a second each tab switch. A hidden model isn't drawn, so keeping it costs nothing, and it
-    -- still has its framing when it shows again. A new look loads it again (needsLoad).
-    spot:SetScript("OnShow", function()
+    -- Loaded afresh every time it shows, with the saved framing, the way the Default button loads
+    -- it: kept loaded between shows, the preview often stayed empty until Default was clicked
+    -- (author, 2026-12-18). Right away as Default does, and twice more a moment later, as a second
+    -- Default click put right a first load that landed empty.
+    local function load()
+      if not spot:IsVisible() then return end
+      model.needsLoad = nil
+      aimed(model)
+    end
+    local function onShow()
       ns.rememberPreviewScale(model) -- the picture's models take it (LiveGrid.lua)
       spot.cameraFor = 1.5 -- OnUpdate sets our camera again every frame for this long
-      if model.loaded and not model.needsLoad then
-        -- Our own camera set again (the same numbers, so nothing moves when it hadn't): shown
-        -- again, the game put its own camera back a moment after (the framing went back to the
-        -- default on a tab switch, tested 2026-12-13), so now, on the next frame and a bit later.
-        -- With the game's camera, framing again made it drift.
-        local function again()
-          if model.ownCamera == true and spot:IsVisible() then pcall(ns.framePortrait, model, true) end
-        end
-        again()
-        C_Timer.After(0, again)
-        C_Timer.After(0.1, again)
-        C_Timer.After(0.3, again)
-        return
-      end
-      C_Timer.After(0.1, function()
-        if not spot:IsVisible() then return end
-        model.needsLoad = nil
-        aimed(model)
-      end)
-    end)
+      load()
+      C_Timer.After(0.1, load)
+      C_Timer.After(0.5, load)
+    end
+    spot:SetScript("OnShow", onShow)
+    -- Built on the tab's first open, the page is already showing: no OnShow comes, and the
+    -- preview stayed empty until Default (author, 2026-12-18). Loaded now instead.
+    if spot:IsVisible() then onShow() end
     -- The framing again once the model has loaded: set before, the camera can miss it.
     -- On the frame after and once more a moment later, as a second Default did: after a fresh
     -- load the first framing landed wrong (empty, off at the edge, too close) and the next one right.
