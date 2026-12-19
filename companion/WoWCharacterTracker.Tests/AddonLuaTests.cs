@@ -2248,10 +2248,10 @@ public class AddonLuaTests
             Assert.Contains("Sharing tab", script.DoString("return texts[#texts]").String);
             var before = (int)script.DoString("return #frames").Number;
             script.Call(ns.Get("openWindow"), "chat"); // now the Sharing tab
-            // Group chat is on in Settings.lua, and so are the two filters (Bind on Equip only, first kill
-            // only); then what friends get, at its defaults: sharing, this character, new characters and seven
+            // Group chat is on in Settings.lua, and so are the three filters (Bind on Equip only, first kill
+            // only, end boss in the run's post); then what friends get, at its defaults: sharing, this character, new characters and seven
             // categories (gear, talents, location, professions, reputations, highlights, level times).
-            Assert.Equal(3 + 10,script.DoString($"local n = 0; for i = {before + 1}, #frames do if frames[i].checked then n = n + 1 end end; return n").Number);
+            Assert.Equal(4 + 10, script.DoString($"local n = 0; for i = {before + 1}, #frames do if frames[i].checked then n = n + 1 end end; return n").Number);
         }
         finally { Directory.Delete(dir, recursive: true); }
     }

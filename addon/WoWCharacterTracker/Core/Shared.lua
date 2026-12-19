@@ -115,7 +115,8 @@ function ns.setting(key)
 end
 
 -- The app's Sharing page filters, an In game setting: level steps (post every `before` levels up to
--- `split`, then every `after`), rares Bind on Equip only, end bosses first kill only. An older app
+-- `split`, then every `after`), rares Bind on Equip only, end bosses first kill only, a dungeon's end
+-- boss going into the run's post (endBossInRun, nil from an older app: posted on its own). An older app
 -- only wrote them in its post rules.
 function ns.filters()
   local f = ns.setting("filters")
@@ -201,7 +202,9 @@ function ns.applyPreset(key)
     s.preset = key
     if type(p) ~= "table" then return end
     local copy = ns.copy
+    local endBossInRun = (s.filters or {}).endBossInRun -- not part of a preset: kept as it is
     s.posts, s.screenshot, s.filters, s.ask = copy(p.posts or {}), copy(p.screenshot or {}), copy(p.filters or {}), copy(p.ask or {})
+    s.filters.endBossInRun = endBossInRun
     s.announce.kinds, s.announce.partyKinds = copy(p.kinds or {}), copy(p.kinds or {})
   end)
 end

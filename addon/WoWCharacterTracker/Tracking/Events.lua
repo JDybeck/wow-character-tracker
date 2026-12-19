@@ -406,7 +406,7 @@ function ns.recordBoss(name)
   end
 
   ns.record("boss", { boss = name, instance = (GetInstanceInfo and GetInstanceInfo()) or instance,
-    midBoss = raidBoss or nil, group = group, groupSize = groupSize, run = run, at = now }, string.format("boss:%s:%d", name, now))
+    midBoss = raidBoss or nil, raid = inRaid() or nil, group = group, groupSize = groupSize, run = run, at = now }, string.format("boss:%s:%d", name, now))
   ns.say(string.format(raidBoss and "Raid boss down: %s." or "End boss down: %s.", name))
 end
 

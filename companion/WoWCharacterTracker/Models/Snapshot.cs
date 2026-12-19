@@ -36,7 +36,7 @@ record InGameSettings(long At, bool? AnnounceGuild, bool? AnnounceParty, List<st
     bool? HideChat = null, bool? HideUi = null, bool? PictureHideUi = null);
 
 // The Sharing page's level steps and filters as changed in game (Settings.lua `filters`); null = not in the change.
-record GameFilters(int? Split, int? Before, int? After, bool? RareBoe, bool? FirstKill);
+record GameFilters(int? Split, int? Before, int? After, bool? RareBoe, bool? FirstKill, bool? EndBossInRun = null);
 
 // One character's day (the addon's today[guid]), Day as "2026-11-09": item level and copper at the
 // day's start and now, and what was turned in and gathered.
