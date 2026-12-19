@@ -632,12 +632,17 @@ local hiddenChat
 -- parent, so they stay up. Hidden from when the models stand still (CLEAR_SETTLE before the shot)
 -- until the game says the file is written (ns.shotDone). An interface the player hid already is
 -- left alone.
-local uiHidden
+-- Hiding the interface closes the open windows (Esc-closable ones), ours too: the addon window comes
+-- back on the tab it was on once the picture is taken (author, 2026-12-19: Take a new picture now
+-- left the Picture tab closed).
+local uiHidden, reopenWindow
 local function hideInterface()
   if uiHidden or not UIParent or (UIParent.IsShown and not UIParent:IsShown()) then return uiHidden end
+  local wasOpen = ns.windowShown and ns.windowShown() or false
   local ok = type(SetUIVisibility) == "function" and pcall(SetUIVisibility, false)
   if not ok and not InCombatLockdown() and UIParent.Hide then ok = pcall(UIParent.Hide, UIParent) end
   uiHidden = ok and true or nil
+  if uiHidden then reopenWindow = wasOpen end
   return uiHidden
 end
 local function showInterface()
@@ -647,7 +652,12 @@ local function showInterface()
     if InCombatLockdown() then return end -- UIParent can't be shown in a fight: ns.processShots after it
     ok = UIParent.Show and pcall(UIParent.Show, UIParent)
   end
-  if ok then uiHidden = nil end
+  if not ok then return end
+  uiHidden = nil
+  if reopenWindow and ns.openWindow and not (ns.windowShown and ns.windowShown()) then
+    pcall(ns.openWindow) -- the tab it was on
+  end
+  reopenWindow = nil
 end
 
 -- forPicture: the character picture's shot, which hides the whole interface unless that's turned
