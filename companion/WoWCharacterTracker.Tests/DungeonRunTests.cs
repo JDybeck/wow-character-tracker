@@ -332,6 +332,19 @@ public class DungeonRunTests
         Assert.Equal(posted, SharedRulesTests.AddonWants(s, e));
     }
 
+    // A raid's last boss recorded by an addon before raid=true: no Raid flag, but a raid's group, so
+    // it still posts on its own.
+    [Fact]
+    public void An_older_raids_last_boss_still_posts_on_its_own()
+    {
+        var s = new FlavorSettings { PostRuns = true, PostBosses = true, FirstBossKillOnly = false, RunTakesEndBoss = true };
+        var e = new Entry { Kind = "boss", Level = 60, Run = 5000, GroupSize = 25 };
+        Assert.True(s.Wants(e));
+        Assert.True(SharedRulesTests.AddonWants(s, e));
+        Assert.False(s.Wants(e with { GroupSize = 5 }));
+        Assert.False(SharedRulesTests.AddonWants(s, e with { GroupSize = 5 }));
+    }
+
     // Without Dungeon runs posted, the end boss posts on its own whatever the switch says.
     [Fact]
     public void Without_run_posts_the_end_boss_posts_on_its_own()

@@ -994,7 +994,9 @@ local SHOT_DELAY = { level = 1.0, boss = 1.5, keyrun = 2.0, loot = 0.3, mount = 
 local function heldForRun(e, post)
   if e.run == nil or not post or post.run ~= true then return false end
   if e.kind == "loot" then return true end
-  return e.kind == "boss" and not e.midBoss and not e.raid and ns.filters().endBossInRun == true
+  -- More than a party: a raid's last boss from an addon before raid=true (it carries no midBoss).
+  return e.kind == "boss" and not e.midBoss and not e.raid and (tonumber(e.groupSize) or 0) <= 5
+    and ns.filters().endBossInRun == true
 end
 
 local function wanted(e)

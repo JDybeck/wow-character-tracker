@@ -462,9 +462,10 @@ class FlavorSettings
 
     // A dungeon run's loot, which goes into the run's one post instead. So does its end boss when
     // RunTakesEndBoss is on: the run's post comes minutes later (on leaving or after a quiet while)
-    // and carries the boss's screenshot (Tracker.RunShot). A raid's bosses still post on their own.
+    // and carries the boss's screenshot (Tracker.RunShot). A raid's bosses still post on their own,
+    // also a raid's last boss from an addon before 0.50.9 (no Raid flag, but more than a party).
     public bool HeldForRun(Entry e) => PostRuns && e.Run > 0
-        && (e.Kind == "loot" || (e.Kind == "boss" && RunTakesEndBoss && !e.MidBoss && !e.Raid));
+        && (e.Kind == "loot" || (e.Kind == "boss" && RunTakesEndBoss && !e.MidBoss && !e.Raid && e.GroupSize <= 5));
 
     public bool Wants(Entry e) => PostsAsFollowed(e) || e.Kind switch
     {
