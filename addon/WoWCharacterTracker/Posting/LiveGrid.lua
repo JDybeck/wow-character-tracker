@@ -649,7 +649,6 @@ local function showInterface()
   end
   if ok then uiHidden = nil end
 end
-ns.interfaceHidden = function() return uiHidden == true end
 
 -- forPicture: the character picture's shot, which hides the whole interface unless that's turned
 -- off (pictureHideUI, on by default: a UI frame or another addon's 3D view landed on the picture).
