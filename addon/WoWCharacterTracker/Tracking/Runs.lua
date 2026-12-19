@@ -1,6 +1,7 @@
 -- Dungeon runs: with the app's "Dungeon runs" on (Settings.lua post.run), a 5-player dungeon's boss
--- kills and loot go into one event, kind "run", and its loot doesn't post on its own (the end boss
--- still does, with its screenshot). A run starts on entering the dungeon. After its end boss it
+-- kills and loot go into one event, kind "run", and its loot doesn't post on its own. Nor does its
+-- end boss when the app's filters.endBossInRun is on (the default); the run's post carries its
+-- screenshot. A run starts on entering the dungeon. After its end boss it
 -- goes on while the party stays inside (bosses after the end boss, like Sunken Temple's Avatar of
 -- Hakkar, are often still killed), and ends on leaving, after a quiet while inside, or on logging
 -- out inside a few minutes after the last kill. Without the end boss it ends a while after leaving

@@ -2,6 +2,14 @@
 
 The app shows the notes for a new version when it finds an update, and the newest three under **What's new**. Each release takes its notes from its section here. A section has an optional intro, then `### New` for features and `### Fixes and tweaks` for the rest, leave out the one that's empty.
 
+## v0.50.9
+
+Update the addon with the app (it does this by itself), then /reload.
+
+### Fixes and tweaks
+
+- **The dungeon run's post takes the place of its end boss post.** With Dungeon runs posted, the end boss kill isn't posted on its own anymore: the run's post, a few minutes later, has it with the kill's screenshot. To get both posts again, turn off **End boss in the dungeon run's post** under Sharing (next to "End bosses: first kill only") or on the addon's Sharing tab. Raid bosses still post on their own.
+
 ## v0.50.8
 
 Sharper pictures, a cleaner Picture tab and easy access to your data. This release also includes everything from 0.50.7, which came out just before it, so it's all listed here.

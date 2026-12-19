@@ -80,8 +80,8 @@ public class DungeonRunTests
         Assert.Equal(2, run.Get("groupSize").Number);
         Assert.Equal("Player-1:run:5000", run.Get("id").String);
 
-        // The end boss and the loot belong to the run. The loot waits for its post, the end boss still
-        // posts on its own (with its screenshot, taken at the kill).
+        // The end boss and the loot belong to the run. The loot waits for its post; the end boss only
+        // when the app says so (filters.endBossInRun, which these older settings don't have).
         var boss = Assert.Single(recorded, e => e.Get("kind").String == "boss");
         var drop = Assert.Single(recorded, e => e.Get("kind").String == "loot");
         Assert.Equal(5000, boss.Get("run").Number);
@@ -89,6 +89,10 @@ public class DungeonRunTests
         Assert.True(script.Call(ns.Get("wanted"), boss).Boolean);
         Assert.False(script.Call(ns.Get("wanted"), drop).Boolean);
         Assert.True(script.Call(ns.Get("wanted"), run).Boolean);
+        Assert.True(boss.Get("raid").IsNil());
+
+        script.DoString("WoWCharacterTrackerSettings.filters = { endBossInRun = true }"); // the app's default
+        Assert.False(script.Call(ns.Get("wanted"), boss).Boolean);
     }
 
     // Quest items (class 12, or bound to a quest: bind type 4), like a boss's head for a weekly quest,
@@ -156,6 +160,7 @@ public class DungeonRunTests
         var bosses = recorded.Where(e => e.Get("kind").String == "boss").ToList();
         Assert.Equal(2, bosses.Count);
         Assert.True(bosses[0].Get("midBoss").Boolean);
+        Assert.True(bosses[1].Get("raid").Boolean); // the raid's end boss: not held for the summary
         var drop = Assert.Single(recorded, e => e.Get("kind").String == "loot");
         Assert.True(drop.Get("run").IsNil()); // posts on its own
         Assert.True(script.Call(ns.Get("wanted"), drop).Boolean);
@@ -306,20 +311,35 @@ public class DungeonRunTests
         Assert.Equal("TANK", Assert.Single(e.Members).Role);
     }
 
-    // With runs on, a run's loot waits for its post (legendaries and the end boss still post on their
-    // own); the addon's wanted() agrees.
+    // With runs on, a run's loot waits for its post (legendaries still post on their own), and so
+    // does its end boss unless "End boss in the dungeon run's post" is off. A raid's bosses post on
+    // their own. The addon's wanted() agrees.
     [Theory]
-    [InlineData("boss", 0, 5000, true)]
-    [InlineData("boss", 0, 0, true)]
-    [InlineData("loot", 4, 5000, false)]
-    [InlineData("loot", 4, 0, true)]
-    [InlineData("loot", 5, 5000, true)]
-    public void A_runs_loot_waits_for_its_post(string kind, int quality, long run, bool posted)
+    [InlineData("boss", 0, 5000, true, false, false, false)]
+    [InlineData("boss", 0, 5000, false, false, false, true)]
+    [InlineData("boss", 0, 0, true, false, false, true)]
+    [InlineData("boss", 0, 5000, true, true, false, true)]  // a raid's end boss
+    [InlineData("boss", 0, 5000, true, true, true, true)]   // a raid's boss before the last
+    [InlineData("loot", 4, 5000, true, false, false, false)]
+    [InlineData("loot", 4, 5000, false, false, false, false)]
+    [InlineData("loot", 4, 0, true, false, false, true)]
+    [InlineData("loot", 5, 5000, true, false, false, true)]
+    public void A_runs_loot_and_end_boss_wait_for_its_post(string kind, int quality, long run, bool endBossInRun, bool raid, bool midBoss, bool posted)
     {
-        var s = new FlavorSettings { PostRuns = true, PostBosses = true, PostEpic = true, FirstBossKillOnly = false };
-        var e = new Entry { Kind = kind, Level = 20, Quality = quality, Run = run };
+        var s = new FlavorSettings { PostRuns = true, PostBosses = true, PostEpic = true, FirstBossKillOnly = false, RunTakesEndBoss = endBossInRun };
+        var e = new Entry { Kind = kind, Level = 20, Quality = quality, Run = run, Raid = raid, MidBoss = midBoss };
         Assert.Equal(posted, s.Wants(e));
         Assert.Equal(posted, SharedRulesTests.AddonWants(s, e));
+    }
+
+    // Without Dungeon runs posted, the end boss posts on its own whatever the switch says.
+    [Fact]
+    public void Without_run_posts_the_end_boss_posts_on_its_own()
+    {
+        var s = new FlavorSettings { PostRuns = false, PostBosses = true, FirstBossKillOnly = false, RunTakesEndBoss = true };
+        var e = new Entry { Kind = "boss", Level = 20, Run = 5000 };
+        Assert.True(s.Wants(e));
+        Assert.True(SharedRulesTests.AddonWants(s, e));
     }
 
     [Theory]

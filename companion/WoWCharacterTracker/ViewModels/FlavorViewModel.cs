@@ -262,6 +262,7 @@ sealed class FlavorViewModel : Observable
     public bool PostBosses { get => Settings.PostBosses; set { Settings.PostBosses = value; InGameChanged(); } }
     public bool PostDeaths { get => Settings.PostDeaths; set { Settings.PostDeaths = value; InGameChanged(); } }
     public bool FirstBossKillOnly { get => Settings.FirstBossKillOnly; set { Settings.FirstBossKillOnly = value; InGameChanged(); } }
+    public bool RunTakesEndBoss { get => Settings.RunTakesEndBoss; set { Settings.RunTakesEndBoss = value; InGameChanged(); } }
     public bool PostMaxLevel { get => Settings.PostMaxLevel; set { Settings.PostMaxLevel = value; InGameChanged(); } }
     public bool PostDuels { get => Settings.PostDuels; set { Settings.PostDuels = value; InGameChanged(); } }
     public bool PostMakgora { get => Settings.PostMakgora; set { Settings.PostMakgora = value; InGameChanged(); } }
@@ -336,7 +337,7 @@ sealed class FlavorViewModel : Observable
             nameof(KeepAllHistory), nameof(GridLabel),
             nameof(GridTopLeft), nameof(GridTopRight), nameof(GridBottomLeft), nameof(GridBottomRight),
             nameof(DistanceAuto), nameof(DistanceMeters), nameof(DistanceYards),
-            nameof(LevelSplit), nameof(LevelEveryBefore), nameof(LevelEveryAfter), nameof(LevelPreview), nameof(RareBoeOnly), nameof(FirstBossKillOnly), nameof(HideChatInShots), nameof(HideUiInShots), nameof(PictureHidesUi) })
+            nameof(LevelSplit), nameof(LevelEveryBefore), nameof(LevelEveryAfter), nameof(LevelPreview), nameof(RareBoeOnly), nameof(FirstBossKillOnly), nameof(RunTakesEndBoss), nameof(HideChatInShots), nameof(HideUiInShots), nameof(PictureHidesUi) })
             Raise(name);
         // Only a new style reloads every row's picture (armory checks, addon portraits queued).
         if (Settings.PortraitStyle != style) PortraitStyleChanged();
