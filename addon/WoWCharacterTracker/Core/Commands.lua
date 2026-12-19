@@ -230,6 +230,22 @@ SlashCmdList["CHARACTERTRACKER"] = function(msg)
     -- took and where its model was. Off for everyone else.
     WoWCharacterTrackerDB.pictureDebug = not WoWCharacterTrackerDB.pictureDebug or nil
     ns.say("Picture debug lines are now " .. (WoWCharacterTrackerDB.pictureDebug and "on." or "off."))
+  elseif msg == "picture weapons" then
+    -- For testing: what the game offers for drawn weapons in the picture, and one toggle of the
+    -- character's own weapons (put back 3 s later), to see whether the toggle and the model follow.
+    local function state()
+      local ok, s = pcall(function() return GetSheathState and GetSheathState() end)
+      return ok and tostring(s) or "error"
+    end
+    local m = ns.previewModel or ns.modelKind
+    ns.say(string.format("Weapons: sheath state %s, ToggleSheath %s, model SetSheathed %s.", state(),
+      ToggleSheath and "yes" or "no", m and (m.SetSheathed and "yes" or "no") or "no model yet"))
+    if ToggleSheath and not InCombatLockdown() then
+      local ok, err = pcall(ToggleSheath)
+      ns.say("Toggled: " .. (ok and "ok" or tostring(err)))
+      C_Timer.After(1, function() ns.say("After 1 s: sheath state " .. state()) end)
+      C_Timer.After(3, function() pcall(ToggleSheath) ns.say("Put back: sheath state " .. state()) end)
+    end
   elseif msg == "frame" then
     -- The Picture tab, to move, zoom, turn and pose the No background picture.
     ns.openPictureTab()

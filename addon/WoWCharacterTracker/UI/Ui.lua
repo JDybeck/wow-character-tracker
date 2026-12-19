@@ -539,7 +539,7 @@ end
 
 -- A drop-down list: a button showing the picked item's label; a click opens the list under it, a
 -- pick (or a click on the button again) closes it. items, get and set as for ui.choice.
-local DROPDOWN_ROWS = 14
+local DROPDOWN_ROWS = 20
 function ui.dropdown(parent, items, get, set, width)
   local w = width or 140
   local b = ui.button(parent, "", w, nil)

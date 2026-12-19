@@ -1313,9 +1313,13 @@ end
 -- picked. A model without it (a shapeshift form) shows its Stand. The game's animation ids: fights
 -- and spells first, then emotes, then sitting and lying. Saved ids stay valid, so only add.
 ns.PORTRAIT_ANIMS = {
-  { 0, "Stand" }, { 26, "Combat" }, { 27, "Combat 2H" }, { 29, "Combat bow" }, { 48, "Combat gun" },
-  { 17, "Attack" }, { 18, "Attack 2H" }, { 57, "Strike" }, { 24, "Shield block" }, { 55, "Battle shout" },
-  { 51, "Spell ready" }, { 52, "Spell charge" }, { 53, "Cast" }, { 54, "Cast around" }, { 120, "Stealth" },
+  { 0, "Stand" }, { 26, "Combat" }, { 27, "Combat 2H" }, { 25, "Combat fists" }, { 29, "Combat bow" },
+  { 48, "Combat gun" }, { 108, "Combat throw" }, { 56, "Combat ability" }, { 9, "Wounded" }, { 17, "Attack" },
+  { 18, "Attack 2H" }, { 87, "Attack off-hand" }, { 16, "Punch" }, { 95, "Kick" }, { 57, "Strike" },
+  { 58, "Strike 2H" }, { 126, "Whirlwind" }, { 59, "Shield bash" }, { 24, "Shield block" }, { 21, "Parry" },
+  { 22, "Parry 2H" }, { 30, "Dodge" }, { 46, "Shoot bow" }, { 49, "Shoot gun" }, { 107, "Throw" },
+  { 55, "Battle shout" }, { 14, "Stunned" }, { 51, "Spell ready" }, { 52, "Spell charge" }, { 31, "Spell wind-up" },
+  { 53, "Cast" }, { 54, "Cast around" }, { 124, "Channel" }, { 125, "Channel around" }, { 120, "Stealth" },
   { 60, "Talk" }, { 64, "Talk !" }, { 65, "Talk ?" }, { 66, "Bow" }, { 67, "Wave" }, { 68, "Cheer" },
   { 80, "Applaud" }, { 69, "Dance" }, { 70, "Laugh" }, { 81, "Shout" }, { 74, "Roar" }, { 82, "Flex" },
   { 84, "Point" }, { 113, "Salute" }, { 73, "Rude" }, { 76, "Kiss" }, { 83, "Shy" }, { 77, "Cry" },
@@ -1418,7 +1422,8 @@ end
 
 -- Weapons out or away in the picture, per character: nil until picked, and then they follow the
 -- animation (out for the fighting ones).
-local WEAPONS_OUT = { [26] = true, [27] = true, [29] = true, [48] = true, [17] = true, [18] = true, [57] = true, [24] = true }
+local WEAPONS_OUT = {}
+for _, id in ipairs({ 26, 27, 29, 48, 108, 56, 9, 17, 18, 87, 57, 58, 126, 59, 24, 21, 22, 30, 46, 49, 107 }) do WEAPONS_OUT[id] = true end
 function ns.portraitSheathed()
   local v = charGet("portraitSheathe")
   if v == "out" then return false elseif v == "away" then return true end
@@ -1457,7 +1462,11 @@ function ns.matchLiveWeapons(m)
   if not ns.weaponsByLive(m) or InCombatLockdown() then return false end
   local now = liveSheathed()
   if now == nil or now == ns.portraitSheathed() then return false end
-  if not pcall(ToggleSheath) then return false end
+  local ok, err = pcall(ToggleSheath)
+  if type(WoWCharacterTrackerDB) == "table" and WoWCharacterTrackerDB.pictureDebug then
+    ns.say("Picture weapons: " .. (now and "drawing" or "putting away") .. (ok and "" or (" failed: " .. tostring(err))))
+  end
+  if not ok then return false end
   if weaponsWere == nil then weaponsWere = now end
   return true
 end
