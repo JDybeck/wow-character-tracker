@@ -1617,6 +1617,55 @@ public class AddonLuaTests
         Assert.False(ns.Get("portraitSheathed").Function.Call().Boolean);
     }
 
+    // Where the model can't sheathe (Forever's and Retail's PlayerModel), the character's own weapons
+    // are drawn for the picture and put back afterwards, never in a fight; the preview keeps them
+    // until it closes.
+    [Fact]
+    public void Weapons_are_drawn_on_the_character_where_the_model_cant()
+    {
+        var (script, ns) = LiveScript();
+        script.DoString("""
+            function UnitGUID() return 'Player-1-ABC' end
+            sheath, toggles = 1, 0
+            function GetSheathState() return sheath end
+            function ToggleSheath() toggles = toggles + 1 sheath = sheath == 1 and 2 or 1 end
+            m = {}
+            """);
+        var m = script.Globals.Get("m");
+        Assert.True(script.Call(ns.Get("weaponsByLive"), m).Boolean);
+        Assert.False(script.Call(ns.Get("matchLiveWeapons"), m).Boolean); // Stand: away, as they are
+        script.Call(ns.Get("setPortraitAnim"), 26); // Combat: out
+        Assert.True(script.Call(ns.Get("matchLiveWeapons"), m).Boolean);
+        Assert.Equal(2, script.Globals.Get("sheath").Number);
+        Assert.False(script.Call(ns.Get("matchLiveWeapons"), m).Boolean); // already out
+        script.DoString("previewShown = true");
+        ns["previewModel"] = script.DoString("return { IsVisible = function() return previewShown end }");
+        ns.Get("restoreLiveWeapons").Function.Call();
+        Assert.Equal(2, script.Globals.Get("sheath").Number);
+        script.DoString("previewShown = false");
+        ns.Get("restoreLiveWeapons").Function.Call();
+        Assert.Equal(1, script.Globals.Get("sheath").Number); // back as they were
+        Assert.Equal(2, script.Globals.Get("toggles").Number);
+        // In a fight: left alone.
+        script.DoString("inCombat = true");
+        Assert.False(script.Call(ns.Get("matchLiveWeapons"), m).Boolean);
+        // A model that sheathes on its own does it itself.
+        script.DoString("inCombat = false");
+        Assert.False(script.Call(ns.Get("weaponsByLive"), script.DoString("return { SetSheathed = function() end }")).Boolean);
+    }
+
+    // The Animation list: every id once, and the first ones kept (saved picks stay valid).
+    [Fact]
+    public void The_animation_list_keeps_its_ids()
+    {
+        var (script, ns) = LiveScript();
+        var ids = new List<double>();
+        foreach (var a in ns.Get("PORTRAIT_ANIMS").Table.Values) ids.Add(a.Table.Get(1).Number);
+        Assert.Equal(ids.Count, ids.Distinct().Count());
+        foreach (var id in new double[] { 0, 26, 17, 60, 66, 67, 68, 69, 70, 74, 75, 82, 84, 113 }) Assert.Contains(id, ids);
+        Assert.True(ids.Count >= 40);
+    }
+
     // "Same for all characters": one interval for every character, starting from this one's.
     [Fact]
     public void The_interval_can_be_the_same_for_all_characters()

@@ -215,6 +215,16 @@ function ns.buildPictureSettings(p)
   spot:SetPoint("TOPLEFT", zoomHint, "BOTTOMLEFT", 0, -14)
   ui.box(spot, C.card, C.border)
   local model = ns.characterModel(spot)
+  -- Weapons the picture wants, drawn or put away on the live character where the model can't do it
+  -- itself (LiveGrid.lua matchLiveWeapons), and the preview loaded again once that's done.
+  function spot.matchWeapons()
+    if not model then return end
+    if model.SetSheathed then
+      pcall(model.SetSheathed, model, ns.portraitSheathed())
+    elseif ns.matchLiveWeapons(model) then
+      C_Timer.After(ns.WEAPONS_WAIT, function() if spot:IsVisible() then aimed(model) end end)
+    end
+  end
   if model then
     model:SetPoint("TOPLEFT", 1, -1)
     model:SetPoint("BOTTOMRIGHT", -1, 1)
@@ -234,6 +244,7 @@ function ns.buildPictureSettings(p)
       load()
       C_Timer.After(0.1, load)
       C_Timer.After(0.5, load)
+      spot.matchWeapons()
     end
     spot:SetScript("OnShow", onShow)
     -- Built on the tab's first open, the page is already showing: no OnShow comes, and the
@@ -261,6 +272,7 @@ function ns.buildPictureSettings(p)
     end)
     spot:SetScript("OnHide", function(self)
       self.dragFrom, self.turnFrom = nil, nil
+      ns.restoreLiveWeapons() -- the character's own weapons back as they were
     end)
   else
     model = nil
@@ -359,19 +371,19 @@ function ns.buildPictureSettings(p)
   anim = ui.dropdown(p, ns.PORTRAIT_ANIMS, ns.portraitAnim, function(id)
     ns.setPortraitAnim(id)
     if model then
-      if model.SetSheathed then pcall(model.SetSheathed, model, ns.portraitSheathed()) end
+      spot.matchWeapons() -- they follow the animation until picked
       pcall(ns.posePortrait, model)
     end
     if weapons then weapons.draw() end -- weapons follow the animation until picked
   end, 110)
   anim:SetPoint("TOPLEFT", animLabel, "BOTTOMLEFT", 0, -6)
-  -- Weapons: out or away (where the game's model frames can do that).
-  if model and model.SetSheathed then
+  -- Weapons: out or away (by the model, or by the character's own weapons where it can't).
+  if model and (model.SetSheathed or ns.weaponsByLive(model)) then
     weapons = ui.choice(p, { { "away", "Sheathed" }, { "out", "Unsheathed" } },
       function() return ns.portraitSheathed() and "away" or "out" end,
       function(key)
         ns.setPortraitSheathed(key == "away")
-        pcall(model.SetSheathed, model, ns.portraitSheathed())
+        spot.matchWeapons()
         pcall(ns.posePortrait, model)
       end, 90)
     weapons:SetPoint("TOPLEFT", anim, "BOTTOMLEFT", 0, -10)
@@ -424,7 +436,10 @@ function ns.buildPictureSettings(p)
     ui.refresh(p) -- the sliders show the defaults
     -- Loaded again and framed afresh: framed without a reload, the camera stayed aimed where the
     -- model was moved to (the character off to the side).
-    if model then aimed(model) end
+    if model then
+      aimed(model)
+      spot.matchWeapons()
+    end
   end)
   reset:SetPoint("TOPLEFT", tilt or turn, "BOTTOMLEFT", 0, -14)
   -- Left of Default, under the preview: what to do when the preview stays empty.

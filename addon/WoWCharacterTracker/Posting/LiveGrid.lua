@@ -268,6 +268,7 @@ end
 -- 2026-12-12, don't switch back without a way to frame it the same.) nil if it can't be made.
 function ns.characterModel(parent)
   local ok, model = pcall(CreateFrame, "PlayerModel", nil, parent)
+  if ok and model and not ns.modelKind then ns.modelKind = model end -- what these models can do (ns.weaponsByLive)
   return ok and model or nil
 end
 
@@ -667,6 +668,9 @@ function ns.modelInfo(m)
   local my, mz = ns.portraitMove()
   s = s .. string.format(", saved move %.2f %.2f, zoom %.2f", my, mz, ns.portraitZoom and ns.portraitZoom() or 0)
   s = s .. ", camera " .. (cameraAt(m) or "-") .. (m.ownCamera == true and " (own)" or " (game's)")
+  local okSheath, sheath = pcall(function() return GetSheathState and GetSheathState() end)
+  s = s .. string.format(", weapons %s (want %s, by %s)", okSheath and tostring(sheath) or "-",
+    ns.portraitSheathed() and "away" or "out", m.SetSheathed and "model" or (ns.weaponsByLive(m) and "live" or "none"))
   if ns.previewModel and ns.previewModel ~= m and ns.previewModel:IsVisible() then
     s = s .. "; preview " .. ns.modelInfo(ns.previewModel)
   end
@@ -695,6 +699,7 @@ function ns.shotDone(ok)
   if item and item.bits then
     hideGrid()
     showChat() -- the interface, if it was hidden for the character picture
+    if item.portrait then ns.restoreLiveWeapons() end -- drawn or put away for it
     -- A fight can start between the shot and the game's answer: no CVar changes in combat, so
     -- the player's settings come back once it's over (processShots on PLAYER_REGEN_ENABLED).
     if not InCombatLockdown() then restoreShotSettings() end
@@ -774,6 +779,91 @@ local function nextShot()
   return nil
 end
 
+-- A data grid's screenshot, with the character's picture when it carries one: everything put up
+-- unseen, then shown and captured in one frame (processShots).
+local function gridShot(item)
+  ns.doing("data grid screenshot")
+  drawGrid(item.bits)
+  local style = item.portrait and ns.portraitStyle() or "none"
+  local clear = CLEAR_SIZES[style] and loadClear(ns.pictureSize(style), ns.pictureWide(style))
+  local round = style == "round" or (CLEAR_SIZES[style] and not clear)
+  local roundShown = showPortrait(round)
+  useGridShotSettings(clear or round)
+  -- Everything is put up unseen first (alpha 0: the portrait texture, the see-through models,
+  -- at most CLEAR_WAIT for those), then shown and captured in one frame, and hidden the next.
+  grid:SetAlpha(0)
+  grid:Show()
+  -- settled: time since both models said loaded. At the first login of a game session a model
+  -- can say so before it has drawn, and the shot then has an empty box: CLEAR_SETTLE more first.
+  local waited, settled, moved = 0, 0, 0
+  local onScreen
+  local function shoot()
+    if clear and not onScreen then
+      showClear()
+      hideChat(true) -- the interface, so nothing of it lands on the picture's squares
+      onScreen = 0
+    end
+    if clear and onScreen < CLEAR_ON_SCREEN and not InCombatLockdown() then
+      reframeClear() -- the game moves its camera back on show; a frame drawn later shows ours
+      onScreen = onScreen + 1
+      onNextFrame(shoot)
+      return
+    end
+    -- The round portrait: on screen (the grid too) a couple of frames before the shot, so the game
+    -- has drawn it by then. Set once only (set again, a portrait starts over blank).
+    if not clear and roundShown then
+      onScreen = onScreen or 0
+      if onScreen < ROUND_ON_SCREEN then
+        onScreen = onScreen + 1
+        grid:SetAlpha(1)
+        onNextFrame(shoot)
+        return
+      end
+    end
+    grid:SetAlpha(1)
+    takeShot(item)
+  end
+  local function ready(elapsed)
+    waited = waited + (elapsed or 0)
+    if clear and not clearLoaded() and waited < CLEAR_WAIT and not InCombatLockdown() then onNextFrame(ready) return end
+    if clear and not item.loadedAt and GetTime then item.loadedAt = GetTime() end
+    -- The game puts what the character is doing (running, jumping) on the model over the held
+    -- pose, so the shot waits until it stands still (STILL_WAIT at most), and settles again after.
+    if clear and clearLoaded() and isMoving() and moved < STILL_WAIT and not InCombatLockdown() then
+      moved = moved + (elapsed or 0)
+      settled, item.reposed = 0, nil
+      onNextFrame(ready)
+      return
+    end
+    if clear and clearLoaded() and settled < CLEAR_SETTLE and not InCombatLockdown() then
+      if settled == 0 and GetTime then item.stillAt = GetTime() end
+      settled = settled + (elapsed or 0)
+      -- The pose goes on again once the character stands still, with the settle time still to
+      -- come: set on every frame, the models drew nothing (seen: empty squares, shots in a row).
+      if not item.reposed then
+        item.reposed = true
+        reframeClear(true)
+        for _, m in ipairs(clearModels) do pcall(ns.posePortrait, m) end
+      end
+      onNextFrame(ready)
+      return
+    end
+    if clear and (not clearLoaded() or InCombatLockdown()) then
+      -- Not loaded in time, or a fight started: the game's portrait, drawn unseen once first,
+      -- and the see-through one tried again a little later (ns.clearFellBack).
+      clear = false
+      item.fellBack = true -- the app keeps its see-through picture, so this one doesn't start the interval
+      if ns.clearFellBack then ns.clearFellBack() end
+      hideClear()
+      roundShown = showPortrait(true)
+      onNextFrame(shoot)
+      return
+    end
+    shoot()
+  end
+  onNextFrame(ready)
+end
+
 ns.processShots = function()
   if shotBusy then return end
   if savedCVars and not InCombatLockdown() then restoreShotSettings() end -- left from a grid shot that ended in combat
@@ -791,89 +881,17 @@ ns.processShots = function()
   -- Never wait forever on a screenshot event that doesn't come (that counts as failed). A see-through
   -- portrait may wait CLEAR_WAIT for its models first; the round one doesn't wait.
   local clearWait = item.portrait and CLEAR_SIZES[ns.portraitStyle()] and (CLEAR_WAIT + CLEAR_SETTLE + STILL_WAIT + 1) or 0
-  C_Timer.After(5 + (item.delay or 0) + clearWait, function() if shotItem == item then ns.shotDone(false) end end)
+  -- Weapons drawn or put away for the picture first (ns.matchLiveWeapons), on models that can't do it.
+  local weaponsWait = 0
+  if item.bits and item.portrait and CLEAR_SIZES[ns.portraitStyle()] and not InCombatLockdown() then
+    if ns.matchLiveWeapons(ns.modelKind) then weaponsWait = ns.WEAPONS_WAIT end
+  end
+  C_Timer.After(5 + (item.delay or 0) + clearWait + weaponsWait, function() if shotItem == item then ns.shotDone(false) end end)
 
-  if item.bits then
-    ns.doing("data grid screenshot")
-    drawGrid(item.bits)
-    local style = item.portrait and ns.portraitStyle() or "none"
-    local clear = CLEAR_SIZES[style] and loadClear(ns.pictureSize(style), ns.pictureWide(style))
-    local round = style == "round" or (CLEAR_SIZES[style] and not clear)
-    local roundShown = showPortrait(round)
-    useGridShotSettings(clear or round)
-    -- Everything is put up unseen first (alpha 0: the portrait texture, the see-through models,
-    -- at most CLEAR_WAIT for those), then shown and captured in one frame, and hidden the next.
-    grid:SetAlpha(0)
-    grid:Show()
-    -- settled: time since both models said loaded. At the first login of a game session a model
-    -- can say so before it has drawn, and the shot then has an empty box: CLEAR_SETTLE more first.
-    local waited, settled, moved = 0, 0, 0
-    local onScreen
-    local function shoot()
-      if clear and not onScreen then
-        showClear()
-        hideChat(true) -- the interface, so nothing of it lands on the picture's squares
-        onScreen = 0
-      end
-      if clear and onScreen < CLEAR_ON_SCREEN and not InCombatLockdown() then
-        reframeClear() -- the game moves its camera back on show; a frame drawn later shows ours
-        onScreen = onScreen + 1
-        onNextFrame(shoot)
-        return
-      end
-      -- The round portrait: on screen (the grid too) a couple of frames before the shot, so the game
-      -- has drawn it by then. Set once only (set again, a portrait starts over blank).
-      if not clear and roundShown then
-        onScreen = onScreen or 0
-        if onScreen < ROUND_ON_SCREEN then
-          onScreen = onScreen + 1
-          grid:SetAlpha(1)
-          onNextFrame(shoot)
-          return
-        end
-      end
-      grid:SetAlpha(1)
-      takeShot(item)
-    end
-    local function ready(elapsed)
-      waited = waited + (elapsed or 0)
-      if clear and not clearLoaded() and waited < CLEAR_WAIT and not InCombatLockdown() then onNextFrame(ready) return end
-      if clear and not item.loadedAt and GetTime then item.loadedAt = GetTime() end
-      -- The game puts what the character is doing (running, jumping) on the model over the held
-      -- pose, so the shot waits until it stands still (STILL_WAIT at most), and settles again after.
-      if clear and clearLoaded() and isMoving() and moved < STILL_WAIT and not InCombatLockdown() then
-        moved = moved + (elapsed or 0)
-        settled, item.reposed = 0, nil
-        onNextFrame(ready)
-        return
-      end
-      if clear and clearLoaded() and settled < CLEAR_SETTLE and not InCombatLockdown() then
-        if settled == 0 and GetTime then item.stillAt = GetTime() end
-        settled = settled + (elapsed or 0)
-        -- The pose goes on again once the character stands still, with the settle time still to
-        -- come: set on every frame, the models drew nothing (seen: empty squares, shots in a row).
-        if not item.reposed then
-          item.reposed = true
-          reframeClear(true)
-          for _, m in ipairs(clearModels) do pcall(ns.posePortrait, m) end
-        end
-        onNextFrame(ready)
-        return
-      end
-      if clear and (not clearLoaded() or InCombatLockdown()) then
-        -- Not loaded in time, or a fight started: the game's portrait, drawn unseen once first,
-        -- and the see-through one tried again a little later (ns.clearFellBack).
-        clear = false
-        item.fellBack = true -- the app keeps its see-through picture, so this one doesn't start the interval
-        if ns.clearFellBack then ns.clearFellBack() end
-        hideClear()
-        roundShown = showPortrait(true)
-        onNextFrame(shoot)
-        return
-      end
-      shoot()
-    end
-    onNextFrame(ready)
+  if item.bits and weaponsWait > 0 then
+    C_Timer.After(weaponsWait, function() if shotItem == item then gridShot(item) end end)
+  elseif item.bits then
+    gridShot(item)
   else
     C_Timer.After(item.delay or 0.5, function()
       ns.doing("event screenshot")
@@ -1292,10 +1310,17 @@ function ns.tiltPortrait(m)
 end
 
 -- Which animation the pose is a moment of (the Animation list), per character: Stand until it's
--- picked. A model without it (a shapeshift form) shows its Stand.
+-- picked. A model without it (a shapeshift form) shows its Stand. The game's animation ids: fights
+-- and spells first, then emotes, then sitting and lying. Saved ids stay valid, so only add.
 ns.PORTRAIT_ANIMS = {
-  { 0, "Stand" }, { 26, "Combat" }, { 17, "Attack" }, { 60, "Talk" }, { 66, "Bow" }, { 67, "Wave" }, { 68, "Cheer" }, { 69, "Dance" },
-  { 70, "Laugh" }, { 74, "Roar" }, { 75, "Kneel" }, { 82, "Flex" }, { 84, "Point" }, { 113, "Salute" },
+  { 0, "Stand" }, { 26, "Combat" }, { 27, "Combat 2H" }, { 29, "Combat bow" }, { 48, "Combat gun" },
+  { 17, "Attack" }, { 18, "Attack 2H" }, { 57, "Strike" }, { 24, "Shield block" }, { 55, "Battle shout" },
+  { 51, "Spell ready" }, { 52, "Spell charge" }, { 53, "Cast" }, { 54, "Cast around" }, { 120, "Stealth" },
+  { 60, "Talk" }, { 64, "Talk !" }, { 65, "Talk ?" }, { 66, "Bow" }, { 67, "Wave" }, { 68, "Cheer" },
+  { 80, "Applaud" }, { 69, "Dance" }, { 70, "Laugh" }, { 81, "Shout" }, { 74, "Roar" }, { 82, "Flex" },
+  { 84, "Point" }, { 113, "Salute" }, { 73, "Rude" }, { 76, "Kiss" }, { 83, "Shy" }, { 77, "Cry" },
+  { 79, "Beg" }, { 78, "Chicken" }, { 61, "Eat" }, { 75, "Kneel" }, { 97, "Sit" }, { 103, "Chair" },
+  { 100, "Sleep" },
 }
 local ANIM_IDS = {}
 for _, a in ipairs(ns.PORTRAIT_ANIMS) do ANIM_IDS[a[1]] = true end
@@ -1392,8 +1417,8 @@ function ns.framePortrait(m, moving, closeUp)
 end
 
 -- Weapons out or away in the picture, per character: nil until picked, and then they follow the
--- animation (out for Combat and Attack).
-local WEAPONS_OUT = { [26] = true, [17] = true }
+-- animation (out for the fighting ones).
+local WEAPONS_OUT = { [26] = true, [27] = true, [29] = true, [48] = true, [17] = true, [18] = true, [57] = true, [24] = true }
 function ns.portraitSheathed()
   local v = charGet("portraitSheathe")
   if v == "out" then return false elseif v == "away" then return true end
@@ -1403,6 +1428,50 @@ end
 -- true: away, false: out, nil: follow the animation.
 function ns.setPortraitSheathed(away)
   if away == nil then charSet("portraitSheathe", nil) else charSet("portraitSheathe", away and "away" or "out") end
+end
+
+-- Weapons on models that can't sheathe or draw them on their own (Forever's and Retail's
+-- PlayerModel have no SetSheathed): the model shows the live character, so the character's own
+-- weapons are drawn or put away (as the game's Z key does) to match the picture, a moment before the
+-- model loads, and put back the way they were afterwards. Never in a fight.
+ns.WEAPONS_WAIT = 1.2 -- the draw or sheathe animation, before the model loads the new look
+local weaponsWere -- true/false: we changed the live weapons and they were sheathed/out before; nil: untouched
+
+local function liveSheathed()
+  if not GetSheathState then return nil end
+  local ok, state = pcall(GetSheathState)
+  if not ok or type(state) ~= "number" then return nil end
+  return state == 1
+end
+
+-- Whether weapons are drawn the live way here (no SetSheathed on the model, the game can toggle).
+-- m: one of our models, or nil when none is made yet (Forever's and Retail's have none).
+function ns.weaponsByLive(m)
+  if m and m.SetSheathed then return false end
+  return ToggleSheath ~= nil and GetSheathState ~= nil
+end
+
+-- Draws or puts away the live weapons to match the picture; true when it changed them (the model
+-- then needs WEAPONS_WAIT and a fresh load to show it).
+function ns.matchLiveWeapons(m)
+  if not ns.weaponsByLive(m) or InCombatLockdown() then return false end
+  local now = liveSheathed()
+  if now == nil or now == ns.portraitSheathed() then return false end
+  if not pcall(ToggleSheath) then return false end
+  if weaponsWere == nil then weaponsWere = now end
+  return true
+end
+
+-- The live weapons back the way they were before matchLiveWeapons, unless the Picture tab's
+-- preview still shows them (it puts them back when it closes). A fight drew or sheathed them
+-- its own way already: then they're left.
+function ns.restoreLiveWeapons()
+  if weaponsWere == nil then return end
+  if ns.previewModel and ns.previewModel:IsVisible() then return end
+  local was = weaponsWere
+  weaponsWere = nil
+  if InCombatLockdown() then return end
+  if liveSheathed() ~= was then pcall(ToggleSheath) end
 end
 
 -- Holds a model showing "player" still at this character's animation and pose.

@@ -539,14 +539,30 @@ end
 
 -- A drop-down list: a button showing the picked item's label; a click opens the list under it, a
 -- pick (or a click on the button again) closes it. items, get and set as for ui.choice.
+local DROPDOWN_ROWS = 14
 function ui.dropdown(parent, items, get, set, width)
   local w = width or 140
   local b = ui.button(parent, "", w, nil)
   b:SetHeight(24)
   local list = CreateFrame("Frame", nil, b)
   list:SetFrameStrata("DIALOG")
-  list:SetSize(w, #items * 22 + 4)
-  list:SetPoint("TOPLEFT", b, "BOTTOMLEFT", 0, -2)
+  -- A long list goes in columns of at most DROPDOWN_ROWS, so it stays on the screen.
+  local rows = math.min(#items, DROPDOWN_ROWS)
+  local cols = math.ceil(#items / rows)
+  rows = math.ceil(#items / cols) -- even columns
+  list:SetSize(cols * (w - 4) + 4, rows * 22 + 4)
+  -- Down from the button's left edge; a list of columns too wide for the page there opens to the
+  -- left instead, ending under the button's right edge.
+  local function place()
+    list:ClearAllPoints()
+    local left, right = b:GetLeft(), parent.GetRight and parent:GetRight()
+    if cols > 1 and left and right and left + list:GetWidth() > right then
+      list:SetPoint("TOPRIGHT", b, "BOTTOMRIGHT", 0, -2)
+    else
+      list:SetPoint("TOPLEFT", b, "BOTTOMLEFT", 0, -2)
+    end
+  end
+  place()
   ui.box(list, COLOR.window, COLOR.border)
   list:Hide()
   -- The label with the addon's fold arrow (ui.setToggle), up while the list is open.
@@ -563,9 +579,11 @@ function ui.dropdown(parent, items, get, set, width)
       set(item[1])
       draw()
     end)
-    row:SetPoint("TOPLEFT", list, "TOPLEFT", 2, -2 - (i - 1) * 22)
+    local col, r = math.floor((i - 1) / rows), (i - 1) % rows
+    row:SetPoint("TOPLEFT", list, "TOPLEFT", 2 + col * (w - 4), -2 - r * 22)
   end
   b:SetScript("OnClick", function()
+    if not list:IsShown() then place() end
     list:SetShown(not list:IsShown())
     draw()
   end)
