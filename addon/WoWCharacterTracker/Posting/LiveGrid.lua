@@ -887,7 +887,9 @@ ns.processShots = function()
       if clear and not item.loadedAt and GetTime then item.loadedAt = GetTime() end
       -- The game puts what the character is doing (running, jumping) on the model over the held
       -- pose, so the shot waits until it stands still (STILL_WAIT at most), and settles again after.
-      if clear and clearLoaded() and isMoving() and moved < STILL_WAIT and not InCombatLockdown() then
+      -- A DressUpModel holds its pose whatever the character does, so it doesn't wait.
+      if clear and clearLoaded() and not clearModels[1].dressUp and isMoving() and moved < STILL_WAIT
+        and not InCombatLockdown() then
         moved = moved + (elapsed or 0)
         settled, item.reposed, item.reposedRanged = 0, nil, nil
         onNextFrame(ready)
