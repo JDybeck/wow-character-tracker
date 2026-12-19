@@ -435,7 +435,7 @@ function ns.buildPictureSettings(p)
   resetHint:SetPoint("RIGHT", reset, "LEFT", -10, 0)
   resetHint:SetWidth(ZOOM_PREVIEW + 10) -- the preview's width and the gap beside it
   -- One now, whatever the interval (also /wct picture), to see the new framing in the app.
-  local now = ui.button(p, "Take a new picture now", 170, function() ns.takePortraitNow() end)
+  local now = ui.button(p, "Take a new picture now", 170, function() ns.takePortraitNow(true) end)
   now:SetPoint("LEFT", reset, "RIGHT", 10, 0)
   local framing = { zoomTitle, zoomHint, spot, slider, animLabel, anim, pose, turn, reset, resetHint, now }
   if weapons then framing[#framing + 1] = weapons end
@@ -476,7 +476,7 @@ function ns.buildPictureSettings(p)
   local homeAnim = ui.dropdown(p, homeAnimItems, ns.homeAnimChoice, function(id) ns.setHomeAnimChoice(id) end, 130)
   homeAnim:SetPoint("LEFT", homeAnimLabel, "RIGHT", 10, 0)
   -- Round: one now, under the style (the only thing it has).
-  local roundNow = ui.button(p, "Take a new picture now", 170, function() ns.takePortraitNow() end)
+  local roundNow = ui.button(p, "Take a new picture now", 170, function() ns.takePortraitNow(true) end)
   roundNow:SetPoint("TOPLEFT", styleLabel, "BOTTOMLEFT", 0, -16)
   for _, w in ipairs({ everyLabel, everyRow, shared, hideUi, homeStandard, homeAnimLabel, homeAnim }) do framing[#framing + 1] = w end
 

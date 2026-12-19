@@ -634,15 +634,16 @@ local hiddenChat
 -- parent, so they stay up. Hidden from when the models stand still (CLEAR_SETTLE before the shot)
 -- until the game says the file is written (ns.shotDone). An interface the player hid already is
 -- left alone.
--- Hiding the interface closes the open windows (Esc-closable ones), ours too: the addon's windows
--- and boxes that were open (the main window on its tab, a friend request, a "Post to Discord?" box)
--- come back once the picture is taken (author, 2026-12-19: Take a new picture now left the Picture
--- tab closed).
+-- Hiding the interface closes the open windows (Esc-closable ones), ours too. A friend request or a
+-- "Post to Discord?" box that was open comes back once the picture is taken, still waiting for its
+-- answer. The addon window only comes back, on the Picture tab, when the picture was taken from
+-- there (ns.takePortraitNow(true)); not for /wct picture or one taken at login (author, 2026-12-19).
 local uiHidden, reopen
+local ANSWER_BOXES = { "WoWCharacterTrackerRequestBox", "WoWCharacterTrackerAskBox" }
 local function ourOpenWindows()
   local open = {}
-  for _, name in ipairs(UISpecialFrames or {}) do
-    local f = type(name) == "string" and name:find("^WoWCharacterTracker") and _G[name]
+  for _, name in ipairs(ANSWER_BOXES) do
+    local f = _G[name]
     if f and f.IsShown and f:IsShown() then open[#open + 1] = f end
   end
   return open
@@ -666,9 +667,12 @@ local function showInterface()
   if not ok then return end
   uiHidden = nil
   for _, f in ipairs(reopen or {}) do
-    if not f:IsShown() then pcall(f.Show, f) end -- the main window keeps the tab it was on
+    if not f:IsShown() then pcall(f.Show, f) end
   end
   reopen = nil
+  if ns.pictureFromTab and ns.openPictureTab and not (ns.windowShown and ns.windowShown()) then
+    pcall(ns.openPictureTab)
+  end
 end
 
 -- forPicture: the character picture's shot, which hides the whole interface unless that's turned
@@ -753,6 +757,7 @@ function ns.shotDone(ok)
   if item and item.bits then
     hideGrid()
     showChat() -- the interface, if it was hidden for the character picture
+    if item and item.portrait then ns.pictureFromTab = nil end
     -- A fight can start between the shot and the game's answer: no CVar changes in combat, so
     -- the player's settings come back once it's over (processShots on PLAYER_REGEN_ENABLED).
     if not InCombatLockdown() then restoreShotSettings() end
@@ -1203,7 +1208,8 @@ end
 
 -- A new picture on request (/wct picture, the Settings button), whatever the interval, with a chat
 -- line saying whether it went or why not.
-function ns.takePortraitNow()
+-- fromTab: the Picture tab's button, which comes back once the picture is taken.
+function ns.takePortraitNow(fromTab)
   local style = ns.portraitStyle()
   if style == "none" then
     ns.say("Your character picture comes from the armory. Pick another style on the Picture tab (/wct frame) for one taken in game.")
@@ -1215,6 +1221,7 @@ function ns.takePortraitNow()
     ns.sendPortrait()
     ns.say("Not while dead: the picture is taken once you're alive again.")
   elseif ns.sendPortrait() then
+    ns.pictureFromTab = fromTab == true or nil
     -- How long it took and where the model was, in chat: only with /wct picture debug on (testing).
     ns.timeNextPicture = type(WoWCharacterTrackerDB) == "table" and WoWCharacterTrackerDB.pictureDebug == true or nil
     ns.say("Taking a new picture of this character. The app shows it in a moment.")
