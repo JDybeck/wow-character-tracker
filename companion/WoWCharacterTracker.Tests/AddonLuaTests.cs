@@ -1648,6 +1648,18 @@ public class AddonLuaTests
         Assert.True(script.DoString("return customs").Number >= 1);
     }
 
+    // The picture waits for the character to stand still, but not on a flight path, which only stops
+    // at the end.
+    [Fact]
+    public void A_flight_path_doesnt_hold_the_picture_back()
+    {
+        var (script, ns) = LiveScript();
+        script.DoString("speed, taxi = 7, false function GetUnitSpeed() return speed end function UnitOnTaxi() return taxi end");
+        Assert.True(ns.Get("isMoving").Function.Call().Boolean);
+        script.DoString("taxi = true");
+        Assert.False(ns.Get("isMoving").Function.Call().Boolean);
+    }
+
     // The Animation list: every id once, and the first ones kept (saved picks stay valid).
     [Fact]
     public void The_animation_list_keeps_its_ids()

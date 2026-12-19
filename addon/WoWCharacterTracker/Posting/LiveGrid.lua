@@ -250,7 +250,10 @@ local function cameraAt(m)
   return #parts > 0 and table.concat(parts, "|") or nil
 end
 
+-- Running, jumping or falling: the picture waits for it to stop (STILL_WAIT at most). Not on a flight
+-- path: that only stops at the end, and the picture waited the whole 15 s first (2026-12-19).
 local function isMoving()
+  if UnitOnTaxi and UnitOnTaxi("player") then return false end
   return (GetUnitSpeed and (GetUnitSpeed("player") or 0) > 0) or (IsFalling and IsFalling()) or false
 end
 ns.isMoving = isMoving
