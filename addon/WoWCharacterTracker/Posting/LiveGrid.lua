@@ -282,6 +282,7 @@ end
 -- numbers (same size and scale, LiveGrid's layoutClear), so they show what it shows; Home's model
 -- is bigger and reads its own (m.cameraTag). Per look (a shapeshift form has its own), this session.
 local cameraBases = {}
+local cameraFailed = {} -- looks whose camera couldn't be read: moved the game's way (movePortrait)
 local ZOOM_STEPS = 20
 local function lookKey(m)
   local ok, id = pcall(function() return m.GetModelFileID and m:GetModelFileID() end)
@@ -329,7 +330,8 @@ function ns.learnCamera(m)
   -- layout), and left at the sweep's last step the preview sat on its closest view (zoom 1),
   -- whatever How close said, while the picture was right (2026-12-13).
   m:SetPortraitZoom(ns.portraitZoom and ns.portraitZoom() or 1)
-  if ok then cameraBases[lookKey(m)] = steps end
+  -- Tried again on the next load; meanwhile the model moves the game's way.
+  if ok then cameraBases[lookKey(m)], cameraFailed[lookKey(m)] = steps, nil else cameraFailed[lookKey(m)] = true end
   return ok
 end
 
@@ -632,17 +634,26 @@ local hiddenChat
 -- parent, so they stay up. Hidden from when the models stand still (CLEAR_SETTLE before the shot)
 -- until the game says the file is written (ns.shotDone). An interface the player hid already is
 -- left alone.
--- Hiding the interface closes the open windows (Esc-closable ones), ours too: the addon window comes
--- back on the tab it was on once the picture is taken (author, 2026-12-19: Take a new picture now
--- left the Picture tab closed).
-local uiHidden, reopenWindow
+-- Hiding the interface closes the open windows (Esc-closable ones), ours too: the addon's windows
+-- and boxes that were open (the main window on its tab, a friend request, a "Post to Discord?" box)
+-- come back once the picture is taken (author, 2026-12-19: Take a new picture now left the Picture
+-- tab closed).
+local uiHidden, reopen
+local function ourOpenWindows()
+  local open = {}
+  for _, name in ipairs(UISpecialFrames or {}) do
+    local f = type(name) == "string" and name:find("^WoWCharacterTracker") and _G[name]
+    if f and f.IsShown and f:IsShown() then open[#open + 1] = f end
+  end
+  return open
+end
 local function hideInterface()
   if uiHidden or not UIParent or (UIParent.IsShown and not UIParent:IsShown()) then return uiHidden end
-  local wasOpen = ns.windowShown and ns.windowShown() or false
+  local open = ourOpenWindows()
   local ok = type(SetUIVisibility) == "function" and pcall(SetUIVisibility, false)
   if not ok and not InCombatLockdown() and UIParent.Hide then ok = pcall(UIParent.Hide, UIParent) end
   uiHidden = ok and true or nil
-  if uiHidden then reopenWindow = wasOpen end
+  if uiHidden then reopen = open end
   return uiHidden
 end
 local function showInterface()
@@ -654,10 +665,10 @@ local function showInterface()
   end
   if not ok then return end
   uiHidden = nil
-  if reopenWindow and ns.openWindow and not (ns.windowShown and ns.windowShown()) then
-    pcall(ns.openWindow) -- the tab it was on
+  for _, f in ipairs(reopen or {}) do
+    if not f:IsShown() then pcall(f.Show, f) end -- the main window keeps the tab it was on
   end
-  reopenWindow = nil
+  reopen = nil
 end
 
 -- forPicture: the character picture's shot, which hides the whole interface unless that's turned
@@ -1384,7 +1395,8 @@ function ns.movePortrait(m)
   -- Where our camera can be used but isn't read yet, the model stays in the middle until
   -- learnCamera has read it: the game's camera keeps some aim from a moved model, and a reading
   -- taken off one carried the move into every framing after it (picture off, 2026-12-19).
-  if canOwnCamera(m) and not cameraBases[lookKey(m)] then m:SetPosition(0, 0, 0) return end
+  local key = lookKey(m)
+  if canOwnCamera(m) and not cameraBases[key] and not cameraFailed[key] then m:SetPosition(0, 0, 0) return end
   local y, z = ns.portraitMove()
   m:SetPosition(0, y, z)
 end
