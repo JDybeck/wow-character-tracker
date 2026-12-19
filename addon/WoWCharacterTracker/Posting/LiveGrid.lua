@@ -330,8 +330,8 @@ function ns.learnCamera(m)
   -- layout), and left at the sweep's last step the preview sat on its closest view (zoom 1),
   -- whatever How close said, while the picture was right (2026-12-13).
   m:SetPortraitZoom(ns.portraitZoom and ns.portraitZoom() or 1)
-  -- Tried again on the next load; meanwhile the model moves the game's way.
-  if ok then cameraBases[lookKey(m)], cameraFailed[lookKey(m)] = steps, nil else cameraFailed[lookKey(m)] = true end
+  if ok then cameraBases[lookKey(m)] = steps end
+  cameraFailed[lookKey(m)] = not ok or nil -- tried again on the next load; meanwhile moved the game's way
   return ok
 end
 
