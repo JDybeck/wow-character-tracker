@@ -1682,6 +1682,9 @@ public class AddonLuaTests
         script.Call(ns.Get("setPortraitAnim"), 48); // Combat gun
         Assert.Equal("ranged", script.Call(ns.Get("portraitWeapons")).String);
         script.Call(ns.Get("dressWeapons"), script.Globals.Get("m"));
+        Assert.Equal(0, script.DoString("return #tries").Number); // not before the character has loaded
+        script.DoString("m.unitLoaded = true");
+        script.Call(ns.Get("dressWeapons"), script.Globals.Get("m"));
         script.Call(ns.Get("dressWeapons"), script.Globals.Get("m")); // once per load
         Assert.False(script.DoString("return m.away").Boolean);
         Assert.Equal("item:gun@MAINHANDSLOT", script.DoString("return table.concat(tries, ',')").String);

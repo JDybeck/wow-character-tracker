@@ -239,7 +239,7 @@ function ns.buildPictureSettings(p)
     -- On the frame after and once more a moment later, as a second Default did: after a fresh
     -- load the first framing landed wrong (empty, off at the edge, too close) and the next one right.
     pcall(model.SetScript, model, "OnModelLoaded", function(self)
-      self.loaded = true
+      self.loaded, self.unitLoaded = true, true
       -- The game's camera read afresh for this look (LiveGrid.lua learnCamera), then ours set.
       -- Read once, a moment after the load (read on the load's frame, it could be off); framed
       -- on the next frame and again after the reading, and a bit after that, as the game puts

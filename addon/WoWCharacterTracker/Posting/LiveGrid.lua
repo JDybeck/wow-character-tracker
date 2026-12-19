@@ -396,7 +396,7 @@ local function clearFrame()
     if model then
       -- The framing again once it's loaded: set before, the camera can miss it.
       pcall(model.SetScript, model, "OnModelLoaded", function(self)
-        self.loaded = true
+        self.loaded, self.unitLoaded = true, true
         if not cameraBases[lookKey(self)] then pcall(ns.learnCamera, self) end
         pcall(ns.framePortrait, self)
       end)
@@ -700,6 +700,7 @@ function ns.modelInfo(m)
   if m.GetSheathed then
     local ok, away = pcall(m.GetSheathed, m)
     if ok then s = s .. (away and ", weapons away" or ", weapons out") end
+    s = s .. (m.rangedOn and ", ranged in hand" or "") .. (m.unitLoaded and "" or ", not loaded")
   end
   if ns.previewModel and ns.previewModel ~= m and ns.previewModel:IsVisible() then
     s = s .. "; preview " .. ns.modelInfo(ns.previewModel)
@@ -1486,15 +1487,16 @@ function ns.setPortraitSheathed(away)
 end
 
 -- The weapons on a model that can show them (a DressUpModel): away or drawn, and for ranged the
--- ranged weapon put in its hand, as the game only draws the melee ones. Once per load (ns.loadPlayer):
--- trying it on again reloads the model.
+-- ranged weapon put in its hand, as the game only draws the melee ones. Once per load (ns.loadPlayer),
+-- and only once the character has loaded (m.unitLoaded, set by OnModelLoaded): tried on before, the
+-- load dressed the model in your own gear again and the picture held the sword (2026-12-19).
 function ns.dressWeapons(m)
   if not m.SetSheathed then return end
   local weapons = ns.portraitWeapons()
   m:SetSheathed(weapons == "away")
   if weapons ~= "ranged" or not (m.dressUp and m.TryOn) then return end
   local link, hand = rangedWeapon()
-  if not link or m.rangedOn == link then return end
+  if not link or m.rangedOn == link or not m.unitLoaded then return end
   m.rangedOn = link
   for _, slot in ipairs({ 16, 17, RANGED_SLOT }) do pcall(m.UndressSlot, m, slot) end
   pcall(m.TryOn, m, link, hand)
@@ -1502,7 +1504,7 @@ end
 
 -- Loads your character afresh on a model (its weapons as you wear them), then frames it.
 function ns.loadPlayer(m)
-  m.rangedOn = nil
+  m.rangedOn, m.unitLoaded = nil, false
   m:ClearModel()
   m:SetUnit("player")
   ns.dressWeapons(m) -- before the framing, so a ranged weapon starts loading first
