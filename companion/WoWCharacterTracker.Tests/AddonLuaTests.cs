@@ -1660,6 +1660,41 @@ public class AddonLuaTests
         Assert.True(ids.Count >= 40);
     }
 
+    // Ranged: the bow, gun or wand in hand, put there by trying it on in the hand it's held in (a bow
+    // in the left), once per load; the ranged animations pick it until weapons are picked, and
+    // without a ranged weapon it's melee.
+    [Fact]
+    public void A_ranged_weapon_goes_in_hand()
+    {
+        var (script, ns) = LiveScript();
+        script.DoString("""
+            function UnitGUID() return 'Player-1-ABC' end
+            ranged = 'item:gun'
+            function GetInventoryItemLink(_, slot) if slot == 18 then return ranged end end
+            function GetItemInfoInstant(link) return 1, nil, nil, nil, nil, 2, link == 'item:bow' and 2 or 3 end
+            tries, undressed = {}, {}
+            m = { dressUp = true,
+              SetSheathed = function(self, away) self.away = away end,
+              UndressSlot = function(_, slot) table.insert(undressed, slot) end,
+              TryOn = function(_, link, hand) table.insert(tries, link .. '@' .. hand) end }
+            """);
+        Assert.Equal("away", script.Call(ns.Get("portraitWeapons")).String);
+        script.Call(ns.Get("setPortraitAnim"), 48); // Combat gun
+        Assert.Equal("ranged", script.Call(ns.Get("portraitWeapons")).String);
+        script.Call(ns.Get("dressWeapons"), script.Globals.Get("m"));
+        script.Call(ns.Get("dressWeapons"), script.Globals.Get("m")); // once per load
+        Assert.False(script.DoString("return m.away").Boolean);
+        Assert.Equal("item:gun@MAINHANDSLOT", script.DoString("return table.concat(tries, ',')").String);
+        Assert.Equal("16,17,18", script.DoString("return table.concat(undressed, ',')").String);
+        script.DoString("ranged = 'item:bow' m.rangedOn = nil tries = {}");
+        script.Call(ns.Get("dressWeapons"), script.Globals.Get("m"));
+        Assert.Equal("item:bow@SECONDARYHANDSLOT", script.DoString("return table.concat(tries, ',')").String);
+        script.DoString("ranged = nil");
+        Assert.Equal("out", script.Call(ns.Get("portraitWeapons")).String); // nothing ranged: melee
+        script.Call(ns.Get("setPortraitWeapons"), "away");
+        Assert.True(ns.Get("portraitSheathed").Function.Call().Boolean);
+    }
+
     // "Same for all characters": one interval for every character, starting from this one's.
     [Fact]
     public void The_interval_can_be_the_same_for_all_characters()

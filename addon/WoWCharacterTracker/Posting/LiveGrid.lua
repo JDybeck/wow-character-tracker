@@ -474,11 +474,7 @@ local function loadClear(size, wide)
     m.loaded = false
     -- Your current look (forms too), close up like a portrait, held still on the same frame so
     -- the two pictures match pixel for pixel.
-    local ok = pcall(function()
-      m:ClearModel()
-      m:SetUnit("player")
-      ns.framePortrait(m)
-    end)
+    local ok = pcall(ns.loadPlayer, m)
     if not ok then return false end
   end
   box:SetAlpha(0)
@@ -1435,24 +1431,73 @@ function ns.framePortrait(m, moving, closeUp)
   ns.tiltPortrait(m)
   if closeUp and m.SetAnimation then m:SetAnimation(homeAnim()) end -- Home plays it, looping
   if not moving then
-    if m.SetSheathed then m:SetSheathed(ns.portraitSheathed()) end
+    ns.dressWeapons(m)
     ns.posePortrait(m)
   end
 end
 
--- Weapons out or away in the picture, per character: nil until picked, and then they follow the
--- animation (out for the fighting ones).
-local WEAPONS_OUT = {}
-for _, id in ipairs({ 26, 27, 29, 48, 108, 56, 9, 17, 18, 87, 57, 58, 126, 59, 24, 21, 22, 30, 46, 49, 107 }) do WEAPONS_OUT[id] = true end
-function ns.portraitSheathed()
+-- The ranged weapon (bow, gun, crossbow, thrown, wand in the ranged slot) and the hand it's held
+-- in: bows in the left (off) hand, the rest in the right. nil without one (or on Retail, which has
+-- no ranged slot).
+local RANGED_SLOT, BOW = 18, 2
+local function rangedWeapon()
+  local link = GetInventoryItemLink and GetInventoryItemLink("player", RANGED_SLOT)
+  if not link or not GetItemInfoInstant then return nil end
+  local _, _, _, _, _, classID, subID = GetItemInfoInstant(link)
+  if classID ~= 2 then return nil end -- a relic, idol or totem isn't held
+  return link, subID == BOW and "SECONDARYHANDSLOT" or "MAINHANDSLOT"
+end
+function ns.hasRangedWeapon() return rangedWeapon() ~= nil end
+
+-- The picture's weapons, per character: "away", "out" (melee) or "ranged" (the ranged weapon in
+-- hand, where there is one). nil until picked, and then they follow the animation: ranged for the
+-- bow, gun and throwing ones, out for the other fighting ones, away for the rest.
+local WEAPONS_OUT, WEAPONS_RANGED = {}, {}
+for _, id in ipairs({ 26, 27, 56, 9, 17, 18, 87, 57, 58, 126, 59, 24, 21, 22, 30 }) do WEAPONS_OUT[id] = true end
+for _, id in ipairs({ 29, 48, 108, 46, 49, 107 }) do WEAPONS_RANGED[id] = true end
+function ns.portraitWeapons()
   local v = charGet("portraitSheathe")
-  if v == "out" then return false elseif v == "away" then return true end
-  return not WEAPONS_OUT[ns.portraitAnim()]
+  if v ~= "out" and v ~= "away" and v ~= "ranged" then
+    local anim = ns.portraitAnim()
+    v = WEAPONS_RANGED[anim] and "ranged" or WEAPONS_OUT[anim] and "out" or "away"
+  end
+  if v == "ranged" and not rangedWeapon() then v = "out" end
+  return v
+end
+
+function ns.portraitSheathed() return ns.portraitWeapons() == "away" end
+
+-- "away", "out" or "ranged"; nil: follow the animation.
+function ns.setPortraitWeapons(key)
+  charSet("portraitSheathe", (key == "away" or key == "out" or key == "ranged") and key or nil)
 end
 
 -- true: away, false: out, nil: follow the animation.
 function ns.setPortraitSheathed(away)
-  if away == nil then charSet("portraitSheathe", nil) else charSet("portraitSheathe", away and "away" or "out") end
+  if away == nil then ns.setPortraitWeapons(nil) else ns.setPortraitWeapons(away and "away" or "out") end
+end
+
+-- The weapons on a model that can show them (a DressUpModel): away or drawn, and for ranged the
+-- ranged weapon put in its hand, as the game only draws the melee ones. Once per load (ns.loadPlayer):
+-- trying it on again reloads the model.
+function ns.dressWeapons(m)
+  if not m.SetSheathed then return end
+  local weapons = ns.portraitWeapons()
+  m:SetSheathed(weapons == "away")
+  if weapons ~= "ranged" or not (m.dressUp and m.TryOn) then return end
+  local link, hand = rangedWeapon()
+  if not link or m.rangedOn == link then return end
+  m.rangedOn = link
+  for _, slot in ipairs({ 16, 17, RANGED_SLOT }) do pcall(m.UndressSlot, m, slot) end
+  pcall(m.TryOn, m, link, hand)
+end
+
+-- Loads your character afresh on a model (its weapons as you wear them), then frames it.
+function ns.loadPlayer(m)
+  m.rangedOn = nil
+  m:ClearModel()
+  m:SetUnit("player")
+  ns.framePortrait(m)
 end
 
 -- Holds a model showing "player" still at this character's animation and pose.
