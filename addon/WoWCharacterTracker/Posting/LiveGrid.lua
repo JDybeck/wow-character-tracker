@@ -396,6 +396,14 @@ local function clearFrame()
     if model then
       -- The framing again once it's loaded: set before, the camera can miss it.
       pcall(model.SetScript, model, "OnModelLoaded", function(self)
+        -- Ranged in hand: loaded a second time first, as the preview is. On the first load the
+        -- worn gear came in after this, over the ranged weapon, and the picture held the sword
+        -- while the preview (loaded three times on show) had the gun (2026-12-19).
+        if self.dressUp and not self.reloaded and ns.portraitWeapons() == "ranged" then
+          self.reloaded = true
+          C_Timer.After(0.1, function() pcall(ns.loadPlayer, self) end)
+          return
+        end
         self.loaded, self.unitLoaded = true, true
         if not cameraBases[lookKey(self)] then pcall(ns.learnCamera, self) end
         pcall(ns.framePortrait, self)
@@ -471,7 +479,7 @@ local function loadClear(size, wide)
     box:SetPoint(side, nil, side, (side == "LEFT" and -1 or 1) * (size + CLEAR_PAD - 1), 0)
   end
   for _, m in ipairs(clearModels) do
-    m.loaded = false
+    m.loaded, m.reloaded = false, nil
     -- Your current look (forms too), close up like a portrait, held still on the same frame so
     -- the two pictures match pixel for pixel.
     local ok = pcall(ns.loadPlayer, m)
@@ -898,7 +906,11 @@ ns.processShots = function()
           for _, m in ipairs(clearModels) do pcall(ns.posePortrait, m) end
         elseif ranged and not item.reposedRanged and settled >= CLEAR_SETTLE then
           item.reposedRanged = true
-          for _, m in ipairs(clearModels) do pcall(ns.posePortrait, m) end
+          for _, m in ipairs(clearModels) do
+            m.rangedOn = nil -- in hand again, should the gear have come in over it
+            pcall(ns.dressWeapons, m)
+            pcall(ns.posePortrait, m)
+          end
         end
         onNextFrame(ready)
         return
