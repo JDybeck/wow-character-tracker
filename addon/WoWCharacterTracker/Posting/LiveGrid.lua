@@ -292,7 +292,6 @@ end
 local function customCamera(m)
   if m.dressUp and m.MakeCurrentCameraCustom then pcall(m.MakeCurrentCameraCustom, m) end
 end
-ns.customCamera = customCamera
 
 -- Our own portrait camera. The game's (SetPortraitZoom) aims at wherever the model is at the time
 -- and keeps some of that aim afterwards: after a drag, tab switches and Default, the character
@@ -1491,16 +1490,9 @@ function ns.portraitWeapons()
   return v
 end
 
-function ns.portraitSheathed() return ns.portraitWeapons() == "away" end
-
 -- "away", "out" or "ranged"; nil: follow the animation.
 function ns.setPortraitWeapons(key)
   charSet("portraitSheathe", (key == "away" or key == "out" or key == "ranged") and key or nil)
-end
-
--- true: away, false: out, nil: follow the animation.
-function ns.setPortraitSheathed(away)
-  if away == nil then ns.setPortraitWeapons(nil) else ns.setPortraitWeapons(away and "away" or "out") end
 end
 
 -- The weapons on a model that can show them (a DressUpModel): away or drawn, and for ranged the

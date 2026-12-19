@@ -1602,19 +1602,19 @@ public class AddonLuaTests
         Assert.True(script.DoString("return WoWCharacterTrackerDB.portraitMove['Player-1-ABC'] == nil").Boolean);
     }
 
-    // Weapons follow the animation (out for Combat) until Sheathed / Unsheathed is picked.
+    // Weapons follow the animation (out for Combat) until Sheathed / Melee / Ranged is picked.
     [Fact]
     public void Weapons_follow_the_animation_until_picked()
     {
         var (script, ns) = LiveScript();
         script.DoString("function UnitGUID() return 'Player-1-ABC' end");
-        Assert.True(ns.Get("portraitSheathed").Function.Call().Boolean);
+        Assert.Equal("away", ns.Get("portraitWeapons").Function.Call().String);
         script.Call(ns.Get("setPortraitAnim"), 26);
-        Assert.False(ns.Get("portraitSheathed").Function.Call().Boolean);
-        script.Call(ns.Get("setPortraitSheathed"), true);
-        Assert.True(ns.Get("portraitSheathed").Function.Call().Boolean);
-        script.Call(ns.Get("setPortraitSheathed"), DynValue.Nil);
-        Assert.False(ns.Get("portraitSheathed").Function.Call().Boolean);
+        Assert.Equal("out", ns.Get("portraitWeapons").Function.Call().String);
+        script.Call(ns.Get("setPortraitWeapons"), "away");
+        Assert.Equal("away", ns.Get("portraitWeapons").Function.Call().String);
+        script.Call(ns.Get("setPortraitWeapons"), DynValue.Nil);
+        Assert.Equal("out", ns.Get("portraitWeapons").Function.Call().String);
     }
 
     // The picture and its preview are a DressUpModel (it can draw the weapons), with its camera made
@@ -1707,7 +1707,7 @@ public class AddonLuaTests
         script.DoString("ranged = nil");
         Assert.Equal("out", script.Call(ns.Get("portraitWeapons")).String); // nothing ranged: melee
         script.Call(ns.Get("setPortraitWeapons"), "away");
-        Assert.True(ns.Get("portraitSheathed").Function.Call().Boolean);
+        Assert.Equal("away", script.Call(ns.Get("portraitWeapons")).String);
     }
 
     // "Same for all characters": one interval for every character, starting from this one's.

@@ -415,7 +415,7 @@ function ns.buildPictureSettings(p)
     ns.setPortraitTurn(nil)
     ns.setPortraitTilt(nil)
     ns.setPortraitAnim(nil)
-    ns.setPortraitSheathed(nil)
+    ns.setPortraitWeapons(nil)
     if weapons then weapons.draw() end
     ns.setPortraitMove(nil)
     anim.draw()
