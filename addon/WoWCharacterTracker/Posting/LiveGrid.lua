@@ -824,7 +824,7 @@ ns.processShots = function()
   item.inCombat = InCombatLockdown() and true or nil
   -- Never wait forever on a screenshot event that doesn't come (that counts as failed). A see-through
   -- portrait may wait CLEAR_WAIT for its models first; the round one doesn't wait.
-  local clearWait = item.portrait and CLEAR_SIZES[ns.portraitStyle()] and (CLEAR_WAIT + CLEAR_SETTLE + STILL_WAIT + 1) or 0
+  local clearWait = item.portrait and CLEAR_SIZES[ns.portraitStyle()] and (CLEAR_WAIT + 2 * CLEAR_SETTLE + STILL_WAIT + 1) or 0
   C_Timer.After(5 + (item.delay or 0) + clearWait, function() if shotItem == item then ns.shotDone(false) end end)
 
   if item.bits then
@@ -877,11 +877,16 @@ ns.processShots = function()
       -- pose, so the shot waits until it stands still (STILL_WAIT at most), and settles again after.
       if clear and clearLoaded() and isMoving() and moved < STILL_WAIT and not InCombatLockdown() then
         moved = moved + (elapsed or 0)
-        settled, item.reposed = 0, nil
+        settled, item.reposed, item.reposedRanged = 0, nil, nil
         onNextFrame(ready)
         return
       end
-      if clear and clearLoaded() and settled < CLEAR_SETTLE and not InCombatLockdown() then
+      -- A ranged weapon tried on in hand loads after the model, and the pose set before it was
+      -- lost: the picture had the gun lowered where the preview aimed it (2026-12-19). So twice the
+      -- settle time then, and the pose once more halfway.
+      local ranged = clear and clearModels and clearModels[1] and clearModels[1].dressUp and ns.portraitWeapons() == "ranged"
+      local settle = ranged and 2 * CLEAR_SETTLE or CLEAR_SETTLE
+      if clear and clearLoaded() and settled < settle and not InCombatLockdown() then
         if settled == 0 and GetTime then item.stillAt = GetTime() end
         settled = settled + (elapsed or 0)
         -- The pose goes on again once the character stands still, with the settle time still to
@@ -889,6 +894,9 @@ ns.processShots = function()
         if not item.reposed then
           item.reposed = true
           reframeClear(true)
+          for _, m in ipairs(clearModels) do pcall(ns.posePortrait, m) end
+        elseif ranged and not item.reposedRanged and settled >= CLEAR_SETTLE then
+          item.reposedRanged = true
           for _, m in ipairs(clearModels) do pcall(ns.posePortrait, m) end
         end
         onNextFrame(ready)
@@ -1497,6 +1505,7 @@ function ns.loadPlayer(m)
   m.rangedOn = nil
   m:ClearModel()
   m:SetUnit("player")
+  ns.dressWeapons(m) -- before the framing, so a ranged weapon starts loading first
   ns.framePortrait(m)
 end
 
