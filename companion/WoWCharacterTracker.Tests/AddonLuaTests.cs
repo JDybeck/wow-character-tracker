@@ -1177,7 +1177,7 @@ public class AddonLuaTests
             CreateFrame = function(kind, _, parent)
               local f = { shown = false, alpha = 1, owner = parent }
               -- Each model sits in a clipping square of its own, on the box.
-              if kind == 'PlayerModel' then table.insert(models, f) clearBox = rawget(parent, 'owner') or parent end
+              if kind == 'PlayerModel' or kind == 'DressUpModel' then table.insert(models, f) clearBox = rawget(parent, 'owner') or parent end
               if kind == 'Frame' and parent == nil then table.insert(frames, f) end
               return setmetatable(f, { __index = function(_, k)
                 if k == 'SetScript' then return function(self, name, fn) if name == 'OnUpdate' then scripts.OnUpdate = fn else rawset(self, name, fn) end end end
@@ -1617,41 +1617,35 @@ public class AddonLuaTests
         Assert.False(ns.Get("portraitSheathed").Function.Call().Boolean);
     }
 
-    // Where the model can't sheathe (Forever's and Retail's PlayerModel), the character's own weapons
-    // are drawn for the picture and put back afterwards, never in a fight; the preview keeps them
-    // until it closes.
+    // The picture and its preview are a DressUpModel (it can draw the weapons), with its camera made
+    // custom before ours is set; a client without one that can gets the PlayerModel, Home always.
     [Fact]
-    public void Weapons_are_drawn_on_the_character_where_the_model_cant()
+    public void The_picture_model_is_one_that_can_draw_weapons()
     {
         var (script, ns) = LiveScript();
         script.DoString("""
-            function UnitGUID() return 'Player-1-ABC' end
-            sheath, toggles = 1, 0
-            function GetSheathState() return sheath end
-            function ToggleSheath() toggles = toggles + 1 sheath = sheath == 1 and 2 or 1 end
-            m = {}
+            customs = 0
+            function CreateFrame(kind)
+              local m = { kind = kind, Hide = function() end }
+              if kind == 'DressUpModel' and dressOk then
+                m.SetSheathed = function(self, away) self.away = away end
+                m.MakeCurrentCameraCustom = function() customs = customs + 1 end
+                m.SetCameraPosition = function() end
+              end
+              return m
+            end
+            dressOk = true
             """);
-        var m = script.Globals.Get("m");
-        Assert.True(script.Call(ns.Get("weaponsByLive"), m).Boolean);
-        Assert.False(script.Call(ns.Get("matchLiveWeapons"), m).Boolean); // Stand: away, as they are
-        script.Call(ns.Get("setPortraitAnim"), 26); // Combat: out
-        Assert.True(script.Call(ns.Get("matchLiveWeapons"), m).Boolean);
-        Assert.Equal(2, script.Globals.Get("sheath").Number);
-        Assert.False(script.Call(ns.Get("matchLiveWeapons"), m).Boolean); // already out
-        script.DoString("previewShown = true");
-        ns["previewModel"] = script.DoString("return { IsVisible = function() return previewShown end }");
-        ns.Get("restoreLiveWeapons").Function.Call();
-        Assert.Equal(2, script.Globals.Get("sheath").Number);
-        script.DoString("previewShown = false");
-        ns.Get("restoreLiveWeapons").Function.Call();
-        Assert.Equal(1, script.Globals.Get("sheath").Number); // back as they were
-        Assert.Equal(2, script.Globals.Get("toggles").Number);
-        // In a fight: left alone.
-        script.DoString("inCombat = true");
-        Assert.False(script.Call(ns.Get("matchLiveWeapons"), m).Boolean);
-        // A model that sheathes on its own does it itself.
-        script.DoString("inCombat = false");
-        Assert.False(script.Call(ns.Get("weaponsByLive"), script.DoString("return { SetSheathed = function() end }")).Boolean);
+        Assert.Equal("DressUpModel", script.Call(ns.Get("characterModel"), DynValue.Nil, true).Table.Get("kind").String);
+        Assert.Equal("PlayerModel", script.Call(ns.Get("characterModel"), DynValue.Nil).Table.Get("kind").String); // Home
+        script.DoString("dressOk = false");
+        Assert.Equal("PlayerModel", script.Call(ns.Get("characterModel"), DynValue.Nil, true).Table.Get("kind").String);
+        script.DoString("dressOk = true");
+        var m = script.Call(ns.Get("characterModel"), DynValue.Nil, true);
+        script.Globals["dm"] = m;
+        script.DoString("dm.SetPortraitZoom = function() end");
+        script.Call(ns.Get("aimPortrait"), m);
+        Assert.True(script.DoString("return customs").Number >= 1);
     }
 
     // The Animation list: every id once, and the first ones kept (saved picks stay valid).
