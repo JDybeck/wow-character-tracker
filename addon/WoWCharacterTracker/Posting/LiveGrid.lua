@@ -266,7 +266,7 @@ end
 -- game has one that can sheathe and take a custom camera: it can draw the weapons (a PlayerModel
 -- has no SetSheathed on Forever or Retail, and shows them away whatever the character does), and
 -- it holds a pose without copying the character's live movement. Its camera only follows ours once
--- made custom (MakeCurrentCameraCustom, as Narcissus' photo mode does): without that it ignored the
+-- made custom (MakeCurrentCameraCustom): without that it ignored the
 -- portrait zoom and the character flew off (2026-12-12). Home and the rest stay a PlayerModel.
 -- Both kinds of one picture share the same kind, so the picture is what the preview shows.
 -- nil if it can't be made.
