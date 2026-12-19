@@ -294,6 +294,9 @@ local function lookKey(m)
   return look .. "@" .. (type(m.cameraTag) == "string" and m.cameraTag or "picture")
 end
 function ns.knowsCamera(m) return cameraBases[lookKey(m)] ~= nil end
+local function canOwnCamera(m)
+  return m.GetCameraPosition and m.SetCameraPosition and m.SetCameraTarget and m.SetPortraitZoom and true or false
+end
 
 local function readCamera(m)
   local ok, px, py, pz = pcall(m.GetCameraPosition, m)
@@ -308,8 +311,13 @@ end
 
 -- Reads the game's camera along How close on a loaded model (put back in the middle first); false
 -- where the game can't say or set it, and the model then keeps the game's camera.
+-- Read once per look and size a session, by whichever model loads first (the preview, the picture's
+-- or Home's), never again on a model that has had our camera: the readings then carried the old
+-- move along (since 0.50.8 the preview loaded, and read, on every open), so the picture and the
+-- preview each went their own way, the picture the opposite way of the drag (2026-12-19).
 function ns.learnCamera(m)
-  if not (m.GetCameraPosition and m.SetCameraPosition and m.SetCameraTarget and m.SetPortraitZoom) then return false end
+  if not canOwnCamera(m) then return false end
+  if cameraBases[lookKey(m)] then return true end
   if m.SetPosition then m:SetPosition(0, 0, 0) end
   local steps, ok = {}, true
   for i = 0, ZOOM_STEPS do
@@ -617,11 +625,40 @@ local CHAT_EXTRAS = { "GeneralDockManager", "ChatFrameMenuButton", "ChatFrameCha
   "ChatAlertFrame", "FriendsMicroButton" }
 local hiddenChat
 
+-- The interface hidden for the character picture the way Alt+Z hides it (SetUIVisibility), not
+-- only made see-through: a 3D model ignores its parents' alpha, so another addon's 3D portrait
+-- under UIParent still landed on the picture as a dark shadow at alpha 0 (author, 2026-12-19; a
+-- quick Alt+Z before the shot gave a clean picture). The picture's own box and models have no
+-- parent, so they stay up. Hidden from when the models stand still (CLEAR_SETTLE before the shot)
+-- until the game says the file is written (ns.shotDone). An interface the player hid already is
+-- left alone.
+local uiHidden
+local function hideInterface()
+  if uiHidden or not UIParent or (UIParent.IsShown and not UIParent:IsShown()) then return uiHidden end
+  local ok = type(SetUIVisibility) == "function" and pcall(SetUIVisibility, false)
+  if not ok and not InCombatLockdown() and UIParent.Hide then ok = pcall(UIParent.Hide, UIParent) end
+  uiHidden = ok and true or nil
+  return uiHidden
+end
+local function showInterface()
+  if not uiHidden then return end
+  local ok = type(SetUIVisibility) == "function" and pcall(SetUIVisibility, true)
+  if not ok then
+    if InCombatLockdown() then return end -- UIParent can't be shown in a fight: ns.processShots after it
+    ok = UIParent.Show and pcall(UIParent.Show, UIParent)
+  end
+  if ok then uiHidden = nil end
+end
+ns.interfaceHidden = function() return uiHidden == true end
+
 -- forPicture: the character picture's shot, which hides the whole interface unless that's turned
 -- off (pictureHideUI, on by default: a UI frame or another addon's 3D view landed on the picture).
 local function hideChat(forPicture)
   local hideUI, hideChatOn = ns.setting("hideUI") == true, ns.setting("hideChat") == true
-  if forPicture then hideUI, hideChatOn = ns.setting("pictureHideUI") ~= false, false end
+  if forPicture then
+    if ns.setting("pictureHideUI") ~= false and hideInterface() then return end
+    hideUI, hideChatOn = ns.setting("pictureHideUI") ~= false, false
+  end
   if not (hideUI or hideChatOn) or hiddenChat then return end
   hiddenChat = {}
   local function fade(f)
@@ -642,6 +679,7 @@ local function hideChat(forPicture)
 end
 
 local function showChat()
+  showInterface()
   if not hiddenChat then return end
   for f, alpha in pairs(hiddenChat) do f:SetAlpha(alpha) end
   hiddenChat = nil
@@ -777,6 +815,7 @@ end
 ns.processShots = function()
   if shotBusy then return end
   if savedCVars and not InCombatLockdown() then restoreShotSettings() end -- left from a grid shot that ended in combat
+  if not InCombatLockdown() then showInterface() end -- one a fight kept hidden
   if #shotQueue == 0 then return end
   if time() <= lastShotSecond then
     C_Timer.After(0.25, ns.processShots)
@@ -843,6 +882,7 @@ ns.processShots = function()
       -- pose, so the shot waits until it stands still (STILL_WAIT at most), and settles again after.
       if clear and clearLoaded() and isMoving() and moved < STILL_WAIT and not InCombatLockdown() then
         moved = moved + (elapsed or 0)
+        if item.reposed then showChat() end -- moving again: the interface back while it waits
         settled, item.reposed = 0, nil
         onNextFrame(ready)
         return
@@ -854,6 +894,8 @@ ns.processShots = function()
         -- come: set on every frame, the models drew nothing (seen: empty squares, shots in a row).
         if not item.reposed then
           item.reposed = true
+          -- The interface goes now, the settle time before the shot, so it's surely gone by then.
+          hideChat(true)
           reframeClear(true)
           for _, m in ipairs(clearModels) do pcall(ns.posePortrait, m) end
         end
@@ -888,6 +930,7 @@ end
 -- shot changed go back to the player's own.
 function ns.stopShots()
   ns.loggingOut = true
+  showChat()
   if savedCVars and not InCombatLockdown() then restoreShotSettings() end
 end
 
@@ -1329,6 +1372,10 @@ end
 function ns.movePortrait(m)
   if m.ownCamera == true and ownCamera(m) then return end -- the camera moves instead
   if not m.SetPosition then return end
+  -- Where our camera can be used but isn't read yet, the model stays in the middle until
+  -- learnCamera has read it: the game's camera keeps some aim from a moved model, and a reading
+  -- taken off one carried the move into every framing after it (picture off, 2026-12-19).
+  if canOwnCamera(m) and not cameraBases[lookKey(m)] then m:SetPosition(0, 0, 0) return end
   local y, z = ns.portraitMove()
   m:SetPosition(0, y, z)
 end
