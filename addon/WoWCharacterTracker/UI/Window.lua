@@ -1276,6 +1276,8 @@ local function buildRequestBox()
   box:SetScript("OnHide", function(self)
     local f = self.request
     if self.answered or not f then return end
+    -- The whole interface hidden (Alt+Z, or for a character picture): it comes back with it.
+    if UIParent and UIParent.IsShown and not UIParent:IsShown() then return end
     self.request = nil
     C_Timer.After(0, function() ns.answerFriendRequest(f, "notnow") end)
   end)

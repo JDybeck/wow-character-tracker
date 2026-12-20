@@ -4,10 +4,19 @@ The app shows the notes for a new version when it finds an update, and the newes
 
 ## v0.50.9
 
-Update the addon with the app (it does this by itself), then /reload.
+Weapons and many more poses for your character picture, a picture that matches the Picture tab, and dungeon runs in one post. Update the addon with the app (it does this by itself), then /reload.
+
+### New
+
+- **Weapons in your picture.** On the Picture tab, pick **Sheathed**, **Melee** or **Ranged**. Ranged puts your bow, gun, crossbow or thrown weapon in hand. Until you pick, the weapons follow the animation.
+- **61 animations to pose in.** Fighting stances, attacks, shooting, casting, emotes, sitting and more. The long list opens in columns.
 
 ### Fixes and tweaks
 
+- **Your picture matches the Picture tab again.** The picture could be framed differently from the preview, as if the character had been moved the other way.
+- **Other addons no longer show on your picture.** The interface is now hidden the way Alt+Z hides it, from a moment before the picture until it's saved, so another addon's 3D portrait can't leave a shadow on it. Taken with the Picture tab's button, the addon window opens again on that tab afterwards.
+- **A picture on a flight path doesn't wait for the flight to end.**
+- **Shorter chat lines.** The addon's chat messages start with [WCT] instead of [Character Tracker].
 - **The dungeon run's post takes the place of its end boss post.** With Dungeon runs posted, the end boss kill isn't posted on its own anymore: the run's post, a few minutes later, has it with the kill's screenshot. To get both posts again, turn off **End boss in the dungeon run's post** under Sharing (next to "End bosses: first kill only") or on the addon's Sharing tab. Raid bosses still post on their own.
 
 ## v0.50.8
