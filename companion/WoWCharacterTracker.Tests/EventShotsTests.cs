@@ -229,4 +229,31 @@ public sealed class EventShotsTests : IDisposable
         Assert.DoesNotContain(sent, p => p.Id == "again"); // killed before: its own post stays back
         Assert.True(File.Exists(picture));
     }
+    // With "End boss in the dungeon run's post" on (the default), the end boss isn't posted on its
+    // own, a first kill too: the run's post comes with its picture.
+    [Fact]
+    public async Task A_run_post_takes_the_place_of_its_end_boss()
+    {
+        var at = DateTimeOffset.UtcNow.ToUnixTimeSeconds() - 200;
+        var picture = Picture("WoWScrnShot_boss.jpg", DateTimeOffset.FromUnixTimeSeconds(at).LocalDateTime.AddSeconds(1));
+        File.WriteAllText(SavedFile, "WoWCharacterTrackerDB = { events = { "
+            + $"{{ id = 'kill', kind = 'boss', boss = 'Hogger', guid = 'Player-1-0000000A', char = 'Aldric', level = 20, at = {at}, shot = true, run = 1000 }}"
+            + $", {{ id = 'Player-1-0000000A:run:1000', kind = 'run', guid = 'Player-1-0000000A', char = 'Aldric', level = 20, instance = 'Elwynn Keep', bosses = 'Hogger', cleared = true, at = {at + 70} }}"
+            + " } }");
+
+        var settings = new FlavorSettings { PostBosses = true, PostRuns = true, FirstBossKillOnly = false, KeepShots = false };
+        settings.SetShot("boss", true);
+        var hook = new WebhookInfo { Name = "hook", Url = "https://example.invalid" };
+        var sent = new List<(string Id, string? Shot)>();
+        using var tracker = new Tracker(flavor, dir, () => [hook], () => settings, _ => [hook],
+            (_, e, shot) => { lock (sent) sent.Add((e.Id, shot)); return Task.FromResult(true); }, backfill: true)
+        {
+            KeepShotsSince = at + 1_000,
+        };
+        await tracker.SyncAsync(report: true);
+
+        var run = Assert.Single(sent);
+        Assert.EndsWith(":run:1000", run.Id, StringComparison.Ordinal);
+        Assert.Equal(picture, run.Shot);
+    }
 }

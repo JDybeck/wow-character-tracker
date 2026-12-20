@@ -987,10 +987,16 @@ local SHOT_DELAY = { level = 1.0, boss = 1.5, keyrun = 2.0, loot = 0.3, mount = 
 -- the addon only sends events live (and screenshots them) when they'll actually be posted.
 -- Without those settings (an older app), everything counts as wanted.
 
--- A dungeon run's loot, which goes into the run's one post (Runs.lua). The end boss still posts on
--- its own, with its screenshot (the run is saved minutes later, often on a loading screen).
+-- A dungeon run's loot, which goes into the run's one post (Runs.lua). So does its end boss when the
+-- app says so (filters.endBossInRun, the app's FlavorSettings.HeldForRun): it still gets its
+-- screenshot, which the run's post carries (the run is saved minutes later, often on a loading
+-- screen). A raid's bosses post on their own.
 local function heldForRun(e, post)
-  return e.run ~= nil and post and post.run == true and e.kind == "loot"
+  if e.run == nil or not post or post.run ~= true then return false end
+  if e.kind == "loot" then return true end
+  -- More than a party: a raid's last boss from an addon before raid=true (it carries no midBoss).
+  return e.kind == "boss" and not e.midBoss and not e.raid and (tonumber(e.groupSize) or 0) <= 5
+    and ns.filters().endBossInRun == true
 end
 
 local function wanted(e)
@@ -1062,7 +1068,8 @@ function ns.addEvent(e)
   if ns.announce then ns.announce(e) end -- guild/group chat (Announce.lua)
   if ns.friendMoment then ns.friendMoment(e) end -- to friends within seconds (Friends.lua)
   local posted = wanted(e)
-  local shot = posted and wantsScreenshot(e)
+  local held = not posted and heldForRun(e, ns.postRules())
+  local shot = (posted or (held and e.kind == "boss")) and wantsScreenshot(e) -- a held end boss: for the run's post
   if shot then e.shot = true end
   ns.sendLive(e)
   if shot and not sharedShot(e.kind) then
@@ -1070,7 +1077,7 @@ function ns.addEvent(e)
     ns.processShots()
   end
   -- not posted by itself: maybe on request (not a run's loot, the run's post has it)
-  if not posted and ns.offerAsk and not heldForRun(e, ns.postRules()) then ns.offerAsk(e) end
+  if not posted and ns.offerAsk and not held then ns.offerAsk(e) end
 end
 
 -- One live check-in per login, so the app shows the character (level, gear, zone) right away.

@@ -332,6 +332,8 @@ sealed class Tracker : IDisposable
         {
             if (e.Kind == "boss" && s.PostBosses && s.SkipBossBecause(e) is { } who)
                 Log.Info($"{Tag}Not posting {e.Boss}: {who.Name} is in the group (they post it).");
+            else if (e.Kind == "boss" && s.PostBosses && s.HeldForRun(e))
+                Log.Info($"{Tag}Not posting {e.Boss} on its own: it goes into the dungeon run's post.");
             else if (e.Kind == "boss" && s.PostBosses && s.IsRepeatKill(e, history))
                 Log.Info($"{Tag}Not posting {e.Boss}: {e.Char} has killed it before (only first kills are posted).");
             posted!.Add(e.Id);

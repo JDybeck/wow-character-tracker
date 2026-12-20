@@ -113,7 +113,7 @@ static class SavedVariables
         if (value.Type != DataType.Table) return null;
         var f = value.Table;
         int? Number(string key) => f.Get(key).CastToNumber() is double n ? (int)n : null;
-        return new GameFilters(Number("split"), Number("before"), Number("after"), Lua.Flag(f, "rareBoe"), Lua.Flag(f, "firstKill"));
+        return new GameFilters(Number("split"), Number("before"), Number("after"), Lua.Flag(f, "rareBoe"), Lua.Flag(f, "firstKill"), Lua.Flag(f, "endBossInRun"));
     }
 
     // notes[guid] = { text, at }: notes edited in game. The game keeps "|" as "||".
