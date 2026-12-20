@@ -1177,7 +1177,7 @@ public class AddonLuaTests
             CreateFrame = function(kind, _, parent)
               local f = { shown = false, alpha = 1, owner = parent }
               -- Each model sits in a clipping square of its own, on the box.
-              if kind == 'PlayerModel' then table.insert(models, f) clearBox = rawget(parent, 'owner') or parent end
+              if kind == 'PlayerModel' or kind == 'DressUpModel' then table.insert(models, f) clearBox = rawget(parent, 'owner') or parent end
               if kind == 'Frame' and parent == nil then table.insert(frames, f) end
               return setmetatable(f, { __index = function(_, k)
                 if k == 'SetScript' then return function(self, name, fn) if name == 'OnUpdate' then scripts.OnUpdate = fn else rawset(self, name, fn) end end end
@@ -1602,19 +1602,112 @@ public class AddonLuaTests
         Assert.True(script.DoString("return WoWCharacterTrackerDB.portraitMove['Player-1-ABC'] == nil").Boolean);
     }
 
-    // Weapons follow the animation (out for Combat) until Sheathed / Unsheathed is picked.
+    // Weapons follow the animation (out for Combat) until Sheathed / Melee / Ranged is picked.
     [Fact]
     public void Weapons_follow_the_animation_until_picked()
     {
         var (script, ns) = LiveScript();
         script.DoString("function UnitGUID() return 'Player-1-ABC' end");
-        Assert.True(ns.Get("portraitSheathed").Function.Call().Boolean);
+        Assert.Equal("away", ns.Get("portraitWeapons").Function.Call().String);
         script.Call(ns.Get("setPortraitAnim"), 26);
-        Assert.False(ns.Get("portraitSheathed").Function.Call().Boolean);
-        script.Call(ns.Get("setPortraitSheathed"), true);
-        Assert.True(ns.Get("portraitSheathed").Function.Call().Boolean);
-        script.Call(ns.Get("setPortraitSheathed"), DynValue.Nil);
-        Assert.False(ns.Get("portraitSheathed").Function.Call().Boolean);
+        Assert.Equal("out", ns.Get("portraitWeapons").Function.Call().String);
+        script.Call(ns.Get("setPortraitWeapons"), "away");
+        Assert.Equal("away", ns.Get("portraitWeapons").Function.Call().String);
+        script.Call(ns.Get("setPortraitWeapons"), DynValue.Nil);
+        Assert.Equal("out", ns.Get("portraitWeapons").Function.Call().String);
+    }
+
+    // The picture and its preview are a DressUpModel (it can draw the weapons), with its camera made
+    // custom before ours is set; a client without one that can gets the PlayerModel, Home always.
+    [Fact]
+    public void The_picture_model_is_one_that_can_draw_weapons()
+    {
+        var (script, ns) = LiveScript();
+        script.DoString("""
+            customs = 0
+            function CreateFrame(kind)
+              local m = { kind = kind, Hide = function() end }
+              if kind == 'DressUpModel' and dressOk then
+                m.SetSheathed = function(self, away) self.away = away end
+                m.MakeCurrentCameraCustom = function() customs = customs + 1 end
+                m.SetCameraPosition = function() end
+              end
+              return m
+            end
+            dressOk = true
+            """);
+        Assert.Equal("DressUpModel", script.Call(ns.Get("characterModel"), DynValue.Nil, true).Table.Get("kind").String);
+        Assert.Equal("PlayerModel", script.Call(ns.Get("characterModel"), DynValue.Nil).Table.Get("kind").String); // Home
+        script.DoString("dressOk = false");
+        Assert.Equal("PlayerModel", script.Call(ns.Get("characterModel"), DynValue.Nil, true).Table.Get("kind").String);
+        script.DoString("dressOk = true");
+        var m = script.Call(ns.Get("characterModel"), DynValue.Nil, true);
+        script.Globals["dm"] = m;
+        script.DoString("dm.SetPortraitZoom = function() end");
+        script.Call(ns.Get("aimPortrait"), m);
+        Assert.True(script.DoString("return customs").Number >= 1);
+    }
+
+    // The picture waits for the character to stand still, but not on a flight path, which only stops
+    // at the end.
+    [Fact]
+    public void A_flight_path_doesnt_hold_the_picture_back()
+    {
+        var (script, ns) = LiveScript();
+        script.DoString("speed, taxi = 7, false function GetUnitSpeed() return speed end function UnitOnTaxi() return taxi end");
+        Assert.True(ns.Get("isMoving").Function.Call().Boolean);
+        script.DoString("taxi = true");
+        Assert.False(ns.Get("isMoving").Function.Call().Boolean);
+    }
+
+    // The Animation list: every id once, and the first ones kept (saved picks stay valid).
+    [Fact]
+    public void The_animation_list_keeps_its_ids()
+    {
+        var (script, ns) = LiveScript();
+        var ids = new List<double>();
+        foreach (var a in ns.Get("PORTRAIT_ANIMS").Table.Values) ids.Add(a.Table.Get(1).Number);
+        Assert.Equal(ids.Count, ids.Distinct().Count());
+        foreach (var id in new double[] { 0, 26, 17, 60, 66, 67, 68, 69, 70, 74, 75, 82, 84, 113 }) Assert.Contains(id, ids);
+        Assert.True(ids.Count >= 40);
+    }
+
+    // Ranged: the bow, gun or wand in hand, put there by trying it on in the hand it's held in (a bow
+    // in the left), once per load; the ranged animations pick it until weapons are picked, and
+    // without a ranged weapon it's melee.
+    [Fact]
+    public void A_ranged_weapon_goes_in_hand()
+    {
+        var (script, ns) = LiveScript();
+        script.DoString("""
+            function UnitGUID() return 'Player-1-ABC' end
+            ranged = 'item:gun'
+            function GetInventoryItemLink(_, slot) if slot == 18 then return ranged end end
+            function GetItemInfoInstant(link) return 1, nil, nil, nil, nil, 2, link == 'item:bow' and 2 or 3 end
+            tries, undressed = {}, {}
+            m = { dressUp = true,
+              SetSheathed = function(self, away) self.away = away end,
+              UndressSlot = function(_, slot) table.insert(undressed, slot) end,
+              TryOn = function(_, link, hand) table.insert(tries, link .. '@' .. hand) end }
+            """);
+        Assert.Equal("away", script.Call(ns.Get("portraitWeapons")).String);
+        script.Call(ns.Get("setPortraitAnim"), 48); // Combat gun
+        Assert.Equal("ranged", script.Call(ns.Get("portraitWeapons")).String);
+        script.Call(ns.Get("dressWeapons"), script.Globals.Get("m"));
+        Assert.Equal(0, script.DoString("return #tries").Number); // not before the character has loaded
+        script.DoString("m.unitLoaded = true");
+        script.Call(ns.Get("dressWeapons"), script.Globals.Get("m"));
+        script.Call(ns.Get("dressWeapons"), script.Globals.Get("m")); // once per load
+        Assert.False(script.DoString("return m.away").Boolean);
+        Assert.Equal("item:gun@MAINHANDSLOT", script.DoString("return table.concat(tries, ',')").String);
+        Assert.Equal("16,17,18", script.DoString("return table.concat(undressed, ',')").String);
+        script.DoString("ranged = 'item:bow' m.rangedOn = nil tries = {}");
+        script.Call(ns.Get("dressWeapons"), script.Globals.Get("m"));
+        Assert.Equal("item:bow@SECONDARYHANDSLOT", script.DoString("return table.concat(tries, ',')").String);
+        script.DoString("ranged = nil");
+        Assert.Equal("out", script.Call(ns.Get("portraitWeapons")).String); // nothing ranged: melee
+        script.Call(ns.Get("setPortraitWeapons"), "away");
+        Assert.Equal("away", script.Call(ns.Get("portraitWeapons")).String);
     }
 
     // "Same for all characters": one interval for every character, starting from this one's.

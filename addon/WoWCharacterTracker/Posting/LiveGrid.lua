@@ -250,7 +250,10 @@ local function cameraAt(m)
   return #parts > 0 and table.concat(parts, "|") or nil
 end
 
+-- Running, jumping or falling: the picture waits for it to stop (STILL_WAIT at most). Not on a flight
+-- path: that only stops at the end, and the picture waited the whole 15 s first (2026-12-19).
 local function isMoving()
+  if UnitOnTaxi and UnitOnTaxi("player") then return false end
   return (GetUnitSpeed and (GetUnitSpeed("player") or 0) > 0) or (IsFalling and IsFalling()) or false
 end
 ns.isMoving = isMoving
@@ -262,13 +265,32 @@ function ns.portraitStyle()
   return "round"
 end
 
--- A 3D model of your character for the picture, its preview and Home: one PlayerModel kind for
--- all, so the picture is what the preview shows. (Forever's DressUpModel can sheathe, but ignores
--- the portrait zoom and moves by other units: the character flew off with How close. Tried
--- 2026-12-12, don't switch back without a way to frame it the same.) nil if it can't be made.
-function ns.characterModel(parent)
+-- A 3D model of your character. The picture and its preview (posed) are a DressUpModel where the
+-- game has one that can sheathe and take a custom camera: it can draw the weapons (a PlayerModel
+-- has no SetSheathed on Forever or Retail, and shows them away whatever the character does), and
+-- it holds a pose without copying the character's live movement. Its camera only follows ours once
+-- made custom (MakeCurrentCameraCustom): without that it ignored the
+-- portrait zoom and the character flew off (2026-12-12). Home and the rest stay a PlayerModel.
+-- Both kinds of one picture share the same kind, so the picture is what the preview shows.
+-- nil if it can't be made.
+function ns.characterModel(parent, posed)
+  if posed then
+    local ok, model = pcall(CreateFrame, "DressUpModel", nil, parent)
+    if ok and model then
+      if model.SetSheathed and model.MakeCurrentCameraCustom and model.SetCameraPosition then
+        model.dressUp = true
+        return model
+      end
+      model:Hide()
+    end
+  end
   local ok, model = pcall(CreateFrame, "PlayerModel", nil, parent)
   return ok and model or nil
+end
+
+-- A DressUpModel's camera made custom, so the camera we set (or the portrait zoom) is the one drawn.
+local function customCamera(m)
+  if m.dressUp and m.MakeCurrentCameraCustom then pcall(m.MakeCurrentCameraCustom, m) end
 end
 
 -- Our own portrait camera. The game's (SetPortraitZoom) aims at wherever the model is at the time
@@ -313,14 +335,24 @@ function ns.learnCamera(m)
   if m.SetPosition then m:SetPosition(0, 0, 0) end
   local steps, ok = {}, true
   for i = 0, ZOOM_STEPS do
+    customCamera(m)
     m:SetPortraitZoom(i / ZOOM_STEPS)
+    customCamera(m) -- the zoom's camera kept as ours, to read
     steps[i] = readCamera(m)
     if not steps[i] then ok = false break end
+  end
+  -- A camera that didn't move along How close (a model that ignores the zoom) isn't learnt.
+  if ok then
+    local d = 0
+    for k = 1, 6 do d = d + math.abs(steps[ZOOM_STEPS][k] - steps[0][k]) end
+    if d < 1e-3 then ok = false end
   end
   -- The game's zoom back to How close: it puts its camera back again a moment later (on show, on
   -- layout), and left at the sweep's last step the preview sat on its closest view (zoom 1),
   -- whatever How close said, while the picture was right (2026-12-13).
+  customCamera(m)
   m:SetPortraitZoom(ns.portraitZoom and ns.portraitZoom() or 1)
+  customCamera(m)
   if ok then cameraBases[lookKey(m)] = steps end
   return ok
 end
@@ -339,6 +371,7 @@ local function ownCamera(m)
   c[2], c[5] = c[2] - y, c[5] - y
   c[3], c[6] = c[3] - z, c[6] - z
   if m.SetPosition then m:SetPosition(0, 0, 0) end
+  customCamera(m)
   m:SetCameraPosition(c[1], c[2], c[3])
   m:SetCameraTarget(c[4], c[5], c[6])
   return true
@@ -361,11 +394,19 @@ local function clearFrame()
     local bg = clearBox:CreateTexture(nil, "BACKGROUND", nil, 0)
     bg:SetColorTexture(shade, shade, shade, 1)
     clearBacks[i] = bg
-    local model = ns.characterModel(clearBox)
+    local model = ns.characterModel(clearBox, true)
     if model then
       -- The framing again once it's loaded: set before, the camera can miss it.
       pcall(model.SetScript, model, "OnModelLoaded", function(self)
-        self.loaded = true
+        -- Ranged in hand: loaded a second time first, as the preview is. On the first load the
+        -- worn gear came in after this, over the ranged weapon, and the picture held the sword
+        -- while the preview (loaded three times on show) had the gun (2026-12-19).
+        if self.dressUp and not self.reloaded and ns.portraitWeapons() == "ranged" then
+          self.reloaded = true
+          C_Timer.After(0.1, function() pcall(ns.loadPlayer, self) end)
+          return
+        end
+        self.loaded, self.unitLoaded = true, true
         if not cameraBases[lookKey(self)] then pcall(ns.learnCamera, self) end
         pcall(ns.framePortrait, self)
       end)
@@ -408,7 +449,9 @@ end
 -- Points a model frame showing "player" at your head and shoulders, like the game's portrait, at
 -- this character's picture zoom (ns.portraitZoom, the How close slider on the Picture tab).
 function ns.aimPortrait(m)
+  customCamera(m)
   m:SetPortraitZoom(ns.portraitZoom and ns.portraitZoom() or 1)
+  customCamera(m)
 end
 
 
@@ -438,14 +481,10 @@ local function loadClear(size, wide)
     box:SetPoint(side, nil, side, (side == "LEFT" and -1 or 1) * (size + CLEAR_PAD - 1), 0)
   end
   for _, m in ipairs(clearModels) do
-    m.loaded = false
+    m.loaded, m.reloaded = false, nil
     -- Your current look (forms too), close up like a portrait, held still on the same frame so
     -- the two pictures match pixel for pixel.
-    local ok = pcall(function()
-      m:ClearModel()
-      m:SetUnit("player")
-      ns.framePortrait(m)
-    end)
+    local ok = pcall(ns.loadPlayer, m)
     if not ok then return false end
   end
   box:SetAlpha(0)
@@ -667,6 +706,12 @@ function ns.modelInfo(m)
   local my, mz = ns.portraitMove()
   s = s .. string.format(", saved move %.2f %.2f, zoom %.2f", my, mz, ns.portraitZoom and ns.portraitZoom() or 0)
   s = s .. ", camera " .. (cameraAt(m) or "-") .. (m.ownCamera == true and " (own)" or " (game's)")
+  s = s .. ", " .. (m.dressUp and "DressUpModel" or "PlayerModel")
+  if m.GetSheathed then
+    local ok, away = pcall(m.GetSheathed, m)
+    if ok then s = s .. (away and ", weapons away" or ", weapons out") end
+    s = s .. (m.rangedOn and ", ranged in hand" or "") .. (m.unitLoaded and "" or ", not loaded")
+  end
   if ns.previewModel and ns.previewModel ~= m and ns.previewModel:IsVisible() then
     s = s .. "; preview " .. ns.modelInfo(ns.previewModel)
   end
@@ -790,7 +835,7 @@ ns.processShots = function()
   item.inCombat = InCombatLockdown() and true or nil
   -- Never wait forever on a screenshot event that doesn't come (that counts as failed). A see-through
   -- portrait may wait CLEAR_WAIT for its models first; the round one doesn't wait.
-  local clearWait = item.portrait and CLEAR_SIZES[ns.portraitStyle()] and (CLEAR_WAIT + CLEAR_SETTLE + STILL_WAIT + 1) or 0
+  local clearWait = item.portrait and CLEAR_SIZES[ns.portraitStyle()] and (CLEAR_WAIT + 2 * CLEAR_SETTLE + STILL_WAIT + 1) or 0
   C_Timer.After(5 + (item.delay or 0) + clearWait, function() if shotItem == item then ns.shotDone(false) end end)
 
   if item.bits then
@@ -841,13 +886,20 @@ ns.processShots = function()
       if clear and not item.loadedAt and GetTime then item.loadedAt = GetTime() end
       -- The game puts what the character is doing (running, jumping) on the model over the held
       -- pose, so the shot waits until it stands still (STILL_WAIT at most), and settles again after.
-      if clear and clearLoaded() and isMoving() and moved < STILL_WAIT and not InCombatLockdown() then
+      -- A DressUpModel holds its pose whatever the character does, so it doesn't wait.
+      if clear and clearLoaded() and not clearModels[1].dressUp and isMoving() and moved < STILL_WAIT
+        and not InCombatLockdown() then
         moved = moved + (elapsed or 0)
-        settled, item.reposed = 0, nil
+        settled, item.reposed, item.reposedRanged = 0, nil, nil
         onNextFrame(ready)
         return
       end
-      if clear and clearLoaded() and settled < CLEAR_SETTLE and not InCombatLockdown() then
+      -- A ranged weapon tried on in hand loads after the model, and the pose set before it was
+      -- lost: the picture had the gun lowered where the preview aimed it (2026-12-19). So twice the
+      -- settle time then, and the pose once more halfway.
+      local ranged = clear and clearModels and clearModels[1] and clearModels[1].dressUp and ns.portraitWeapons() == "ranged"
+      local settle = ranged and 2 * CLEAR_SETTLE or CLEAR_SETTLE
+      if clear and clearLoaded() and settled < settle and not InCombatLockdown() then
         if settled == 0 and GetTime then item.stillAt = GetTime() end
         settled = settled + (elapsed or 0)
         -- The pose goes on again once the character stands still, with the settle time still to
@@ -856,6 +908,13 @@ ns.processShots = function()
           item.reposed = true
           reframeClear(true)
           for _, m in ipairs(clearModels) do pcall(ns.posePortrait, m) end
+        elseif ranged and not item.reposedRanged and settled >= CLEAR_SETTLE then
+          item.reposedRanged = true
+          for _, m in ipairs(clearModels) do
+            m.rangedOn = nil -- in hand again, should the gear have come in over it
+            pcall(ns.dressWeapons, m)
+            pcall(ns.posePortrait, m)
+          end
         end
         onNextFrame(ready)
         return
@@ -1299,10 +1358,21 @@ function ns.tiltPortrait(m)
 end
 
 -- Which animation the pose is a moment of (the Animation list), per character: Stand until it's
--- picked. A model without it (a shapeshift form) shows its Stand.
+-- picked. A model without it (a shapeshift form) shows its Stand. The game's animation ids: fights
+-- and spells first, then emotes, then sitting and lying. Saved ids stay valid, so only add.
 ns.PORTRAIT_ANIMS = {
-  { 0, "Stand" }, { 26, "Combat" }, { 17, "Attack" }, { 60, "Talk" }, { 66, "Bow" }, { 67, "Wave" }, { 68, "Cheer" }, { 69, "Dance" },
-  { 70, "Laugh" }, { 74, "Roar" }, { 75, "Kneel" }, { 82, "Flex" }, { 84, "Point" }, { 113, "Salute" },
+  { 0, "Stand" }, { 26, "Combat" }, { 27, "Combat 2H" }, { 25, "Combat fists" }, { 29, "Combat bow" },
+  { 48, "Combat gun" }, { 108, "Combat throw" }, { 56, "Combat ability" }, { 9, "Wounded" }, { 17, "Attack" },
+  { 18, "Attack 2H" }, { 87, "Attack off-hand" }, { 16, "Punch" }, { 95, "Kick" }, { 57, "Strike" },
+  { 58, "Strike 2H" }, { 126, "Whirlwind" }, { 59, "Shield bash" }, { 24, "Shield block" }, { 21, "Parry" },
+  { 22, "Parry 2H" }, { 30, "Dodge" }, { 46, "Shoot bow" }, { 49, "Shoot gun" }, { 107, "Throw" },
+  { 55, "Battle shout" }, { 14, "Stunned" }, { 51, "Spell ready" }, { 52, "Spell charge" }, { 31, "Spell wind-up" },
+  { 53, "Cast" }, { 54, "Cast around" }, { 124, "Channel" }, { 125, "Channel around" }, { 120, "Stealth" },
+  { 60, "Talk" }, { 64, "Talk !" }, { 65, "Talk ?" }, { 66, "Bow" }, { 67, "Wave" }, { 68, "Cheer" },
+  { 80, "Applaud" }, { 69, "Dance" }, { 70, "Laugh" }, { 81, "Shout" }, { 74, "Roar" }, { 82, "Flex" },
+  { 84, "Point" }, { 113, "Salute" }, { 73, "Rude" }, { 76, "Kiss" }, { 83, "Shy" }, { 77, "Cry" },
+  { 79, "Beg" }, { 78, "Chicken" }, { 61, "Eat" }, { 75, "Kneel" }, { 97, "Sit" }, { 103, "Chair" },
+  { 100, "Sleep" },
 }
 local ANIM_IDS = {}
 for _, a in ipairs(ns.PORTRAIT_ANIMS) do ANIM_IDS[a[1]] = true end
@@ -1393,23 +1463,68 @@ function ns.framePortrait(m, moving, closeUp)
   ns.tiltPortrait(m)
   if closeUp and m.SetAnimation then m:SetAnimation(homeAnim()) end -- Home plays it, looping
   if not moving then
-    if m.SetSheathed then m:SetSheathed(ns.portraitSheathed()) end
+    ns.dressWeapons(m)
     ns.posePortrait(m)
   end
 end
 
--- Weapons out or away in the picture, per character: nil until picked, and then they follow the
--- animation (out for Combat and Attack).
-local WEAPONS_OUT = { [26] = true, [17] = true }
-function ns.portraitSheathed()
+-- The ranged weapon (bow, gun, crossbow, thrown, wand in the ranged slot) and the hand it's held
+-- in: bows in the left (off) hand, the rest in the right. nil without one (or on Retail, which has
+-- no ranged slot).
+local RANGED_SLOT, BOW = 18, 2
+local function rangedWeapon()
+  local link = GetInventoryItemLink and GetInventoryItemLink("player", RANGED_SLOT)
+  if not link or not GetItemInfoInstant then return nil end
+  local _, _, _, _, _, classID, subID = GetItemInfoInstant(link)
+  if classID ~= 2 then return nil end -- a relic, idol or totem isn't held
+  return link, subID == BOW and "SECONDARYHANDSLOT" or "MAINHANDSLOT"
+end
+function ns.hasRangedWeapon() return rangedWeapon() ~= nil end
+
+-- The picture's weapons, per character: "away", "out" (melee) or "ranged" (the ranged weapon in
+-- hand, where there is one). nil until picked, and then they follow the animation: ranged for the
+-- bow, gun and throwing ones, out for the other fighting ones, away for the rest.
+local WEAPONS_OUT, WEAPONS_RANGED = {}, {}
+for _, id in ipairs({ 26, 27, 56, 9, 17, 18, 87, 57, 58, 126, 59, 24, 21, 22, 30 }) do WEAPONS_OUT[id] = true end
+for _, id in ipairs({ 29, 48, 108, 46, 49, 107 }) do WEAPONS_RANGED[id] = true end
+function ns.portraitWeapons()
   local v = charGet("portraitSheathe")
-  if v == "out" then return false elseif v == "away" then return true end
-  return not WEAPONS_OUT[ns.portraitAnim()]
+  if v ~= "out" and v ~= "away" and v ~= "ranged" then
+    local anim = ns.portraitAnim()
+    v = WEAPONS_RANGED[anim] and "ranged" or WEAPONS_OUT[anim] and "out" or "away"
+  end
+  if v == "ranged" and not rangedWeapon() then v = "out" end
+  return v
 end
 
--- true: away, false: out, nil: follow the animation.
-function ns.setPortraitSheathed(away)
-  if away == nil then charSet("portraitSheathe", nil) else charSet("portraitSheathe", away and "away" or "out") end
+-- "away", "out" or "ranged"; nil: follow the animation.
+function ns.setPortraitWeapons(key)
+  charSet("portraitSheathe", (key == "away" or key == "out" or key == "ranged") and key or nil)
+end
+
+-- The weapons on a model that can show them (a DressUpModel): away or drawn, and for ranged the
+-- ranged weapon put in its hand, as the game only draws the melee ones. Once per load (ns.loadPlayer),
+-- and only once the character has loaded (m.unitLoaded, set by OnModelLoaded): tried on before, the
+-- load dressed the model in your own gear again and the picture held the sword (2026-12-19).
+function ns.dressWeapons(m)
+  if not m.SetSheathed then return end
+  local weapons = ns.portraitWeapons()
+  m:SetSheathed(weapons == "away")
+  if weapons ~= "ranged" or not (m.dressUp and m.TryOn) then return end
+  local link, hand = rangedWeapon()
+  if not link or m.rangedOn == link or not m.unitLoaded then return end
+  m.rangedOn = link
+  for _, slot in ipairs({ 16, 17, RANGED_SLOT }) do pcall(m.UndressSlot, m, slot) end
+  pcall(m.TryOn, m, link, hand)
+end
+
+-- Loads your character afresh on a model (its weapons as you wear them), then frames it.
+function ns.loadPlayer(m)
+  m.rangedOn, m.unitLoaded = nil, false
+  m:ClearModel()
+  m:SetUnit("player")
+  ns.dressWeapons(m) -- before the framing, so a ranged weapon starts loading first
+  ns.framePortrait(m)
 end
 
 -- Holds a model showing "player" still at this character's animation and pose.
