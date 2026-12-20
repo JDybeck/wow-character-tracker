@@ -85,7 +85,7 @@ local function noteBlocked(what)
   local line = string.format("%s %s (in combat: %s, last thing we did: %s)", date("%H:%M:%S"), what,
     tostring(InCombatLockdown()), lastDoing)
   table.insert(blockedPending, line)
-  if DEFAULT_CHAT_FRAME then DEFAULT_CHAT_FRAME:AddMessage("|cffff6060[Character Tracker] Blocked:|r " .. line) end
+  if DEFAULT_CHAT_FRAME then DEFAULT_CHAT_FRAME:AddMessage("|cffff6060[WCT] Blocked:|r " .. line) end
   ns.flushBlocked()
 end
 noteBlockedLater = noteBlocked
@@ -110,5 +110,5 @@ ns.recentBosses = {} -- [name] = time, so one kill isn't recorded twice
 ns.merchantOpen = false -- a mount that shows up while a vendor is open was bought
 
 function ns.say(msg)
-  print("|cff00ccff[Character Tracker]|r " .. msg)
+  print("|cff00ccff[WCT]|r " .. msg)
 end

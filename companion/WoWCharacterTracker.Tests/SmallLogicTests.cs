@@ -374,7 +374,7 @@ public class RatingTests
         try
         {
             AddonInstaller.WriteSettings(dir, s);
-            Assert.Contains("filters = { split = 20, before = 2, after = 100, rareBoe = false, firstKill = true }",
+            Assert.Contains("filters = { split = 20, before = 2, after = 100, rareBoe = false, firstKill = true, endBossInRun = true }",
                 File.ReadAllText(Path.Combine(dir, "Interface", "AddOns", "WoWCharacterTracker", "Settings.lua")));
         }
         finally { Directory.Delete(dir, recursive: true); }

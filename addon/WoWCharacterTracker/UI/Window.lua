@@ -172,7 +172,13 @@ local function buildFilters(p, anchor)
     function() return ns.filters().firstKill ~= false end,
     function(on) ns.editSettings(function(s) s.filters.firstKill = on end) end)
   firstKill:SetPoint("LEFT", rareBoe, "RIGHT", 200, 0)
-  return rareBoe
+  -- With Dungeon runs posted: the end boss goes into the run's post instead of its own (the app's RunTakesEndBoss).
+  local endBoss = ui.checkbox(p, "End boss in the dungeon run's post",
+    "With Dungeon runs posted, the end boss kill isn't posted on its own: the run's post has it, with its screenshot. Off: both are posted.",
+    function() return ns.filters().endBossInRun == true end,
+    function(on) ns.editSettings(function(s) s.filters.endBossInRun = on end) end)
+  endBoss:SetPoint("TOPLEFT", rareBoe, "BOTTOMLEFT", 0, -4)
+  return endBoss
 end
 
 -- The chat places (guild while it works, ns.GUILD_CHAT_ON, and the group) under anchor; returns the last box.

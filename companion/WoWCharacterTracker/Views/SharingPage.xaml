@@ -336,6 +336,8 @@
                         ToolTip="Only rare items that bind when equipped: world drops worth a shout, not every dungeon blue. Every rare still shows in the app's highlights."/>
               <CheckBox Style="{StaticResource ChipCheck}" Content="End bosses: first kill only" IsChecked="{Binding FirstBossKillOnly}" Visibility="{Binding IsRetail, Converter={StaticResource Hidden}}"
                         ToolTip="Post each character's first kill of each end boss, not the runs after it. Every kill still shows in the app's highlights."/>
+              <CheckBox Style="{StaticResource ChipCheck}" Content="End boss in the dungeon run's post" IsChecked="{Binding RunTakesEndBoss}" Visibility="{Binding IsRetail, Converter={StaticResource Hidden}}"
+                        ToolTip="With Dungeon runs posted, the end boss kill isn't posted on its own: the run's post a few minutes later has it, with its screenshot. Off: both are posted."/>
               <CheckBox Style="{StaticResource ChipCheck}" Content="Mythic+: timed only" IsChecked="{Binding KeyRunTimedOnly}" Visibility="{Binding IsRetail, Converter={StaticResource Visible}}"
                         ToolTip="Only keys beaten in time. Every run still shows in the app's highlights."/>
             </WrapPanel>

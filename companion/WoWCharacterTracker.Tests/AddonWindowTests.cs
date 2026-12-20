@@ -1010,8 +1010,10 @@ public class AddonWindowTests
             ns.setPortraitMove = function() end
             ns.movePortrait = function() end
             ns.framePortrait = function() end
-            ns.portraitSheathed = function() return true end
-            ns.setPortraitSheathed = function() end
+            ns.portraitWeapons = function() return 'away' end
+            ns.setPortraitWeapons = function() end
+            ns.hasRangedWeapon = function() return true end
+            ns.loadPlayer = function() end
             ns.portraitTurn = function() return 50 end
             ns.setPortraitTurn = function() end
             ns.turnPortrait = function() end

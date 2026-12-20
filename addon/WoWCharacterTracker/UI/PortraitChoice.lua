@@ -186,11 +186,7 @@ end
 local ZOOM_PREVIEW = (ns.PREVIEW_MODEL or 166) + 2 -- as tall as the three sliders and the buttons beside it; the model 1 in
 
 local function aimed(model)
-  pcall(function()
-    model:ClearModel()
-    model:SetUnit("player")
-    ns.framePortrait(model) -- still, on the frame the picture takes
-  end)
+  pcall(ns.loadPlayer, model) -- still, on the frame the picture takes
 end
 
 function ns.buildPictureSettings(p)
@@ -214,7 +210,7 @@ function ns.buildPictureSettings(p)
   spot:SetSize(ZOOM_PREVIEW, ZOOM_PREVIEW)
   spot:SetPoint("TOPLEFT", zoomHint, "BOTTOMLEFT", 0, -14)
   ui.box(spot, C.card, C.border)
-  local model = ns.characterModel(spot)
+  local model = ns.characterModel(spot, true) -- the picture's kind (LiveGrid.lua)
   if model then
     model:SetPoint("TOPLEFT", 1, -1)
     model:SetPoint("BOTTOMRIGHT", -1, 1)
@@ -243,7 +239,7 @@ function ns.buildPictureSettings(p)
     -- On the frame after and once more a moment later, as a second Default did: after a fresh
     -- load the first framing landed wrong (empty, off at the edge, too close) and the next one right.
     pcall(model.SetScript, model, "OnModelLoaded", function(self)
-      self.loaded = true
+      self.loaded, self.unitLoaded = true, true
       -- The game's camera read for this look once a session (LiveGrid.lua learnCamera), then ours set.
       -- Read once, a moment after the load (read on the load's frame, it could be off); framed
       -- on the next frame and again after the reading, and a bit after that, as the game puts
@@ -357,23 +353,25 @@ function ns.buildPictureSettings(p)
   animLabel:SetPoint("BOTTOMLEFT", slider, "TOPRIGHT", 70, 4)
   local anim, weapons
   anim = ui.dropdown(p, ns.PORTRAIT_ANIMS, ns.portraitAnim, function(id)
+    local before = ns.portraitWeapons()
     ns.setPortraitAnim(id)
     if model then
-      if model.SetSheathed then pcall(model.SetSheathed, model, ns.portraitSheathed()) end
-      pcall(ns.posePortrait, model)
+      -- Weapons that change with it: loaded again (a ranged weapon put in hand stays until then).
+      if ns.portraitWeapons() ~= before then aimed(model) else pcall(ns.posePortrait, model) end
     end
     if weapons then weapons.draw() end -- weapons follow the animation until picked
   end, 110)
   anim:SetPoint("TOPLEFT", animLabel, "BOTTOMLEFT", 0, -6)
-  -- Weapons: out or away (where the game's model frames can do that).
+  -- Weapons: away, out, or the ranged weapon in hand (where the game's model frames can do that,
+  -- and the character has one).
   if model and model.SetSheathed then
-    weapons = ui.choice(p, { { "away", "Sheathed" }, { "out", "Unsheathed" } },
-      function() return ns.portraitSheathed() and "away" or "out" end,
+    local items = { { "away", "Sheathed" }, { "out", "Melee" } }
+    if model.dressUp and model.TryOn and ns.hasRangedWeapon() then items[3] = { "ranged", "Ranged" } end
+    weapons = ui.choice(p, items, ns.portraitWeapons,
       function(key)
-        ns.setPortraitSheathed(key == "away")
-        pcall(model.SetSheathed, model, ns.portraitSheathed())
-        pcall(ns.posePortrait, model)
-      end, 90)
+        ns.setPortraitWeapons(key)
+        aimed(model) -- loaded again: a ranged weapon put in hand stays until then
+      end, 80)
     weapons:SetPoint("TOPLEFT", anim, "BOTTOMLEFT", 0, -10)
   end
   -- Pose: which moment of the standing animation the picture holds.
@@ -417,7 +415,7 @@ function ns.buildPictureSettings(p)
     ns.setPortraitTurn(nil)
     ns.setPortraitTilt(nil)
     ns.setPortraitAnim(nil)
-    ns.setPortraitSheathed(nil)
+    ns.setPortraitWeapons(nil)
     if weapons then weapons.draw() end
     ns.setPortraitMove(nil)
     anim.draw()

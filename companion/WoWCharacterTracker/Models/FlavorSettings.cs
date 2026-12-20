@@ -61,8 +61,11 @@ class FlavorSettings
     public bool PostPvpDied { get; set; }
     public bool FirstBossKillOnly { get; set; } = true; // each character's first kill of each end boss, not the farming after
     // Dungeon runs (Runs.lua, not on Retail): one post per 5-player dungeon run with its bosses, the
-    // group and who got what, in place of the run's loot posts (legendaries and the end boss still post on their own).
+    // group and who got what, in place of the run's loot posts (legendaries still post on their own).
     public bool PostRuns { get; set; }
+    // With runs posted, the dungeon's end boss goes into the run's post (which gets its screenshot)
+    // instead of a post of its own a few minutes before. Off: both post, as before 0.50.9.
+    public bool RunTakesEndBoss { get; set; } = true;
 
     // Finished Mythic+ runs (Retail, in place of end boss kills): from this key level up, and
     // optionally only the ones in time.
@@ -309,6 +312,7 @@ class FlavorSettings
             static int Level(int? typed, int now) => typed is int n ? Math.Clamp(n, 1, 100) : now;
             (LevelSplit, LevelEveryBefore, LevelEveryAfter) = (Level(f.Split, LevelSplit), Level(f.Before, LevelEveryBefore), Level(f.After, LevelEveryAfter));
             (RareBoeOnly, FirstBossKillOnly) = (f.RareBoe ?? RareBoeOnly, f.FirstKill ?? FirstBossKillOnly);
+            RunTakesEndBoss = f.EndBossInRun ?? RunTakesEndBoss;
         }
         // The Sharing table's Discord and screenshot boxes, from an addon that has them.
         foreach (var m in Moments.All)
@@ -382,7 +386,7 @@ class FlavorSettings
         (PostLevels, LevelSplit, LevelEveryBefore, LevelEveryAfter) = (d.PostLevels, d.LevelSplit, d.LevelEveryBefore, d.LevelEveryAfter);
         (PostRare, RareBoeOnly, PostEpic, PostMounts, PostBosses, PostDeaths) = (d.PostRare, d.RareBoeOnly, d.PostEpic, d.PostMounts, d.PostBosses, d.PostDeaths);
         PostFollowed = d.PostFollowed; // the list itself is the user's own, not a posting setting
-        (FirstBossKillOnly, PostRuns) = (d.FirstBossKillOnly, d.PostRuns);
+        (FirstBossKillOnly, PostRuns, RunTakesEndBoss) = (d.FirstBossKillOnly, d.PostRuns, d.RunTakesEndBoss);
         (PostKeyRuns, KeyRunMinLevel, KeyRunTimedOnly) = (d.PostKeyRuns, d.KeyRunMinLevel, d.KeyRunTimedOnly);
         (PostMaxLevel, PostDuels, PostMakgora, PostBattlegrounds, PostMPlus, PostPvp) = (d.PostMaxLevel, d.PostDuels, d.PostMakgora, d.PostBattlegrounds, d.PostMPlus, d.PostPvp);
         (PostProfessions, ProfessionSteps, PostAchievements, PostWeekly) = (d.PostProfessions, [.. d.ProfessionSteps], d.PostAchievements, d.PostWeekly);
@@ -456,9 +460,12 @@ class FlavorSettings
     public IReadOnlyList<Entry> MarkFollowed(IReadOnlyList<Entry> events) =>
         AllFollowed.Count == 0 ? events : [.. events.Select(e => Follows(e) ? e with { Followed = true } : e)];
 
-    // A dungeon run's loot, which goes into the run's one post instead. The end boss still posts on
-    // its own (with its screenshot): the run is saved minutes later, often on a loading screen.
-    public bool HeldForRun(Entry e) => PostRuns && e.Run > 0 && e.Kind == "loot";
+    // A dungeon run's loot, which goes into the run's one post instead. So does its end boss when
+    // RunTakesEndBoss is on: the run's post comes minutes later (on leaving or after a quiet while)
+    // and carries the boss's screenshot (Tracker.RunShot). A raid's bosses still post on their own,
+    // also a raid's last boss from an addon before 0.50.9 (no Raid flag, but more than a party).
+    public bool HeldForRun(Entry e) => PostRuns && e.Run > 0
+        && (e.Kind == "loot" || (e.Kind == "boss" && RunTakesEndBoss && !e.MidBoss && !e.Raid && e.GroupSize <= 5));
 
     public bool Wants(Entry e) => PostsAsFollowed(e) || e.Kind switch
     {
