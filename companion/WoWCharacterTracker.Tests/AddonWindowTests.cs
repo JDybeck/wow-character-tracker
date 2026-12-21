@@ -1781,12 +1781,16 @@ public class AddonWindowTests
         }
         var few = Load(Db(3));
         few.Call("openWindow", "characters");
-        Assert.True(Bool(few, "shownText('Char1').owner.portrait.width == 56"));
+        Assert.True(Bool(few, "shownText('Char1').owner.portrait.width == 62"));
         Assert.True(Bool(few, "shownText('<Zebs>  ·  1,234g  ·  4d 4h 0m played') ~= nil"));
+
+        var six = Load(Db(6)); // the most that fit at the window's smallest size
+        six.Call("openWindow", "characters");
+        Assert.True(Bool(six, "shownText('Char1').owner.portrait.width == 62"));
 
         var many = Load(Db(10));
         many.Call("openWindow", "characters");
-        Assert.True(Bool(many, "shownText('Char1').owner.portrait.width == 40"));
+        Assert.True(Bool(many, "shownText('Char1').owner.portrait.width == 48"));
         Assert.True(Bool(many, "shownText('<Zebs>  ·  1,234g  ·  4d 4h 0m played') == nil"));
     }
 
