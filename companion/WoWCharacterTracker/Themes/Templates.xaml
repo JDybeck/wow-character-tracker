@@ -15,7 +15,7 @@
   <!-- A character picture's shape: round for your own, a square with rounded corners for a friend's
        (the armory's head shot, which a circle cut off at the hair and shoulders). -->
   <Style x:Key="PictureShape" TargetType="Border">
-    <Setter Property="CornerRadius" Value="999"/>
+    <Setter Property="CornerRadius" Value="{Binding ActualWidth, RelativeSource={RelativeSource Self}, Converter={StaticResource CircleRadius}}"/>
     <Style.Triggers>
       <DataTrigger Binding="{Binding IsFriend}" Value="True">
         <Setter Property="CornerRadius" Value="{StaticResource RadiusM}"/>

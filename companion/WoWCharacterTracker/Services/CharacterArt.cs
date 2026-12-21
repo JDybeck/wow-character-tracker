@@ -93,12 +93,13 @@ static class CharacterArt
         1 / (1 + GridDecoder.FrameRoom), 1 / (1 + GridDecoder.FrameRoom));
 
     // The head and shoulders of a whole-body render with a see-through background (the armory's
-    // "main-raw"), as a square PNG of at most HeadPixels: the square is HeadShare of the body's height,
-    // centered across on the top HeadBand of it (the head), its top a little above the head. Checked
-    // by eye on 8 Forever characters (2026-12-10). Null when no character is drawn.
+    // "main-raw"), as a square PNG of at most HeadPixels: share of the body's height
+    // (BlizzardArmory.HeadShare, by race), and at least HeadWidths times the head's width (the top
+    // HeadBand of the body), centered across on the head, its top a little above it. Null when no
+    // character is drawn.
     internal const int HeadPixels = 256;
-    const double HeadShare = 0.26, HeadBand = 0.12, HeadAbove = 0.04;
-    internal static byte[]? HeadShot(byte[] png)
+    const double HeadBand = 0.12, HeadAbove = 0.06, HeadWidths = 1.9;
+    internal static byte[]? HeadShot(byte[] png, double share = 0.34)
     {
         var (px, w, h) = Pixels(png);
         var rows = new int[h];
@@ -114,7 +115,7 @@ static class CharacterArt
             for (var x = 0; x < w; x++)
                 if (px[(y * w + x) * 4 + 3] > 128) { left = Math.Min(left, x); right = Math.Max(right, x); }
         if (right < left) return null;
-        var side = Math.Clamp((int)Math.Round(body * HeadShare), 16, Math.Min(w, h));
+        var side = Math.Clamp((int)Math.Round(Math.Max(body * share, (right - left + 1) * HeadWidths)), 16, Math.Min(w, h));
         var x0 = Math.Clamp((left + right + 1) / 2 - side / 2, 0, w - side);
         var y0 = Math.Clamp(top - (int)Math.Round(side * HeadAbove), 0, h - side);
         var cut = new byte[side * side * 4];

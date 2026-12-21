@@ -19,13 +19,34 @@ static class BlizzardArmory
     // The armory's whole-body render with a see-through background (1600x1200, new models only; the
     // old models have none), marked "#head" so ImageCache keeps only the head and shoulders of it
     // (CharacterArt.HeadShot). The fragment never goes to the server. Checked on Forever 2026-12-10.
-    public static string? HeadUrl(string game, string region, string guid)
+    // The mark carries how much of the body's height the square takes for the race (HeadShare): a
+    // gnome's head is a far bigger part of it than a human's (2026-12-21: gnomes showed only the eyes).
+    public static string? HeadUrl(string game, string region, string guid, string raceFile = "")
     {
         if (game.Length == 0 || region.Length == 0 || CharacterId(guid) is not { } id) return null;
-        return $"https://render.worldofwarcraft.com/{game}-{region}/character/{id % 256}/{id}-main-raw.png" + HeadMark;
+        return $"https://render.worldofwarcraft.com/{game}-{region}/character/{id % 256}/{id}-main-raw.png{HeadMark}{(int)Math.Round(HeadShare(raceFile) * 100)}";
     }
     const string HeadMark = "#head";
-    public static bool IsHeadShot(string url) => url.EndsWith(HeadMark, StringComparison.Ordinal);
+    public static bool IsHeadShot(string url) => url.Contains(HeadMark, StringComparison.Ordinal);
+    // The share a head-shot address carries (0.34 when it says none).
+    public static double HeadShareOf(string url)
+    {
+        var i = url.IndexOf(HeadMark, StringComparison.Ordinal);
+        return i >= 0 && int.TryParse(url.AsSpan(i + HeadMark.Length), NumberStyles.Integer, CultureInfo.InvariantCulture, out var pct) && pct is >= 10 and <= 100
+            ? pct / 100.0 : HeadShare("");
+    }
+
+    // The head and shoulders' share of a render's drawn height, by race (UnitRace's file name):
+    // small races have big heads, tauren a hump and horns over theirs. By eye on Forever's renders.
+    public static double HeadShare(string raceFile) => raceFile switch
+    {
+        "Gnome" or "Mechagnome" or "Vulpera" => 0.55,
+        "Goblin" => 0.48,
+        "Dwarf" or "DarkIronDwarf" => 0.42,
+        "Tauren" or "HighmountainTauren" => 0.42,
+        "Pandaren" or "KulTiran" or "ZandalariTroll" => 0.38,
+        _ => 0.34,
+    };
 
     // "Name" "Surname" -> .../armory/character/zeb-drygbeck. Without a surname there's no address to make.
     public static string? ProfileUrl(string game, string region, string name, string surname)

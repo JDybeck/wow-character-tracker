@@ -22,6 +22,13 @@ sealed class FoldGlyph : IValueConverter
     public object ConvertBack(object value, Type targetType, object parameter, CultureInfo culture) => throw new NotSupportedException();
 }
 
+// A width to the corner radius that makes its square a circle (PictureShape: round pictures of any size).
+sealed class CircleRadius : IValueConverter
+{
+    public object Convert(object value, Type targetType, object parameter, CultureInfo culture) => new CornerRadius(value is double d ? d / 2 : 0);
+    public object ConvertBack(object value, Type targetType, object parameter, CultureInfo culture) => throw new NotSupportedException();
+}
+
 // true <-> false. Keeps a menu's button from reopening the menu its own click just closed.
 sealed class Not : IValueConverter
 {

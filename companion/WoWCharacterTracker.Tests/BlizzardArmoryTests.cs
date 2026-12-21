@@ -19,8 +19,10 @@ public class BlizzardArmoryTests
     [Fact]
     public void The_head_shot_comes_from_the_big_render()
     {
-        var url = BlizzardArmory.HeadUrl("forever", "eu", "Player-6948-003D4BBD");
-        Assert.Equal("https://render.worldofwarcraft.com/forever-eu/character/189/4017085-main-raw.png#head", url);
+        var url = BlizzardArmory.HeadUrl("forever", "eu", "Player-6948-003D4BBD", "Gnome");
+        Assert.Equal("https://render.worldofwarcraft.com/forever-eu/character/189/4017085-main-raw.png#head55", url);
+        Assert.Equal(0.55, BlizzardArmory.HeadShareOf(url!));
+        Assert.Equal(0.34, BlizzardArmory.HeadShareOf(BlizzardArmory.HeadUrl("forever", "eu", "Player-6948-003D4BBD", "Human")!));
         Assert.True(BlizzardArmory.IsHeadShot(url!));
         Assert.False(BlizzardArmory.IsHeadShot(BlizzardArmory.AvatarUrl("forever", "eu", "Player-6948-003D4BBD")!));
     }
@@ -41,14 +43,14 @@ public class BlizzardArmoryTests
         enc.Frames.Add(System.Windows.Media.Imaging.BitmapFrame.Create(System.Windows.Media.Imaging.BitmapSource.Create(w, h, 96, 96, System.Windows.Media.PixelFormats.Bgra32, null, px, w * 4)));
         using var ms = new MemoryStream();
         enc.Save(ms);
-        var head = CharacterArt.HeadShot(ms.ToArray());
+        var head = CharacterArt.HeadShot(ms.ToArray(), 0.26);
         Assert.NotNull(head);
         var img = System.Windows.Media.Imaging.BitmapFrame.Create(new MemoryStream(head!));
         Assert.Equal(256, img.PixelWidth);
         Assert.Equal(256, img.PixelHeight);
         var cut = new byte[256 * 256 * 4];
         new System.Windows.Media.Imaging.FormatConvertedBitmap(img, System.Windows.Media.PixelFormats.Bgra32, null, 0).CopyPixels(cut, 256 * 4, 0);
-        // 260 px of render (26% of 1000) from y 90: the head in the middle, clear above it and at the sides.
+        // 260 px of render (26% of 1000, more than 1.9 x the 80 px head) from y 84: the head in the middle, clear above it and at the sides.
         Assert.True(cut[(40 * 256 + 128) * 4 + 3] > 128); // the head
         Assert.True(cut[(2 * 256 + 128) * 4 + 3] < 128);  // above it
         Assert.True(cut[(40 * 256 + 4) * 4 + 3] < 128);   // beside it
