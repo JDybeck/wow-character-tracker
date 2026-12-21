@@ -95,11 +95,11 @@ static class CharacterArt
     // The head and shoulders of a whole-body render with a see-through background (the armory's
     // "main-raw"), as a square PNG of at most HeadPixels: share of the body's height
     // (BlizzardArmory.HeadShare, by race), widened to HeadWidths times the skull's width for a big
-    // head or helmet but never past MostWider times the race's share, centered across on the skull,
+    // head or helmet but never past MostWider times the race's share, centered across on the crown of the head,
     // its top a little above it. Null when no
     // character is drawn.
     internal const int HeadPixels = 256;
-    const double SkullBand = 0.08, HeadAbove = 0.06, HeadWidths = 1.8, MostWider = 1.25;
+    const double CrownBand = 0.03, SkullBand = 0.08, HeadAbove = 0.06, HeadWidths = 1.8, MostWider = 1.25;
     internal static byte[]? HeadShot(byte[] png, double share = 0.34)
     {
         var (px, w, h) = Pixels(png);
@@ -111,22 +111,31 @@ static class CharacterArt
         int top = Array.FindIndex(rows, r => r >= least), bottom = Array.FindLastIndex(rows, r => r >= least);
         if (top < 0 || bottom - top < 16) return null;
         var body = bottom - top + 1;
-        // The skull: in the top SkullBand of the body, the run of columns around the fullest one that are
-        // at least half as full. Shoulder pads, wings and weapons next to the head only reach into that band
-        // a little (or are thin), so they neither widen the square nor pull it off the face.
+        // The crown: the middle of what's drawn in the top CrownBand of the body, the top of the head or
+        // helm. The square is centered across on it, so a shoulder pad or wing beside the head (a dwarf's
+        // pauldrons reach up to its ears) can't pull the face off to one side.
+        double sumX = 0; var n = 0;
+        for (var y = top; y <= top + (int)(body * CrownBand) && y < h; y++)
+            for (var x = 0; x < w; x++)
+                if (px[(y * w + x) * 4 + 3] > 128) { sumX += x; n++; }
+        if (n == 0) return null;
+        var crown = (int)Math.Round(sumX / n);
+        // The skull's width: in the top SkullBand, the run of columns around the crown that are at least
+        // half as full as the crown's column. Gear beside the head only reaches into that band a little,
+        // so it doesn't widen the square.
         var cols = new int[w];
         for (var y = top; y <= top + (int)(body * SkullBand) && y < h; y++)
             for (var x = 0; x < w; x++)
                 if (px[(y * w + x) * 4 + 3] > 128) cols[x]++;
-        var peak = 0;
-        for (var x = 1; x < w; x++) if (cols[x] > cols[peak]) peak = x;
+        var peak = crown;
+        for (var x = Math.Max(0, crown - 3); x <= Math.Min(w - 1, crown + 3); x++) if (cols[x] > cols[peak]) peak = x;
         if (cols[peak] == 0) return null;
         int left = peak, right = peak;
         while (left > 0 && cols[left - 1] * 2 >= cols[peak]) left--;
         while (right < w - 1 && cols[right + 1] * 2 >= cols[peak]) right++;
         var byRace = body * share;
         var side = Math.Clamp((int)Math.Round(Math.Clamp((right - left + 1) * HeadWidths, byRace, byRace * MostWider)), 16, Math.Min(w, h));
-        var x0 = Math.Clamp((left + right + 1) / 2 - side / 2, 0, w - side);
+        var x0 = Math.Clamp(crown - side / 2, 0, w - side);
         var y0 = Math.Clamp(top - (int)Math.Round(side * HeadAbove), 0, h - side);
         var cut = new byte[side * side * 4];
         for (var y = 0; y < side; y++) Array.Copy(px, ((y0 + y) * w + x0) * 4, cut, y * side * 4, side * 4);
