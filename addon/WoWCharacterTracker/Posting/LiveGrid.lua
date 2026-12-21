@@ -818,7 +818,7 @@ function ns.shotDone(ok)
   local item = shotItem
   if item and item.bits then
     hideGrid()
-    showChat() -- a next frame that never came: normally it's all back already (takeShot)
+    showChat() -- the interface, if it was hidden for the character picture
     if item and item.portrait then ns.pictureFromTab = nil end
     -- A fight can start between the shot and the game's answer: no CVar changes in combat, so
     -- the player's settings come back once it's over (processShots on PLAYER_REGEN_ENABLED).
