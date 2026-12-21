@@ -1111,16 +1111,28 @@ function ns.portraitShotFailed()
   C_Timer.After(5, retry)
 end
 
+-- Without the app, nobody reads the grid and its screenshots would just pile up. An ignored
+-- character (Ignore tracking) sends nothing, not even the check-in.
+local function goesLive(guid)
+  return not ns.loggingOut and ns.hasApp() and WoWCharacterTrackerDB.live ~= false and type(Screenshot) == "function"
+    and not ns.isIgnored(guid)
+end
+
+-- The countdown before a picture (PortraitChoice.lua), in seconds; 0 when it's off.
+local function countdown() return ns.pictureCountdown and ns.pictureCountdown() or 0 end
+
 -- now: the event goes out right away instead of waiting for others to join it (the picture).
 function ns.sendLive(e, now)
-  -- Without the app, nobody reads the grid and its screenshots would just pile up.
-  if ns.loggingOut or not ns.hasApp() or WoWCharacterTrackerDB.live == false or type(Screenshot) ~= "function" then return end
-  if e and ns.isIgnored(e.guid) then return end -- Ignore tracking: not even the check-in
+  if not goesLive(e.guid) then return end
   if e.kind == "snapshot" then snapshotSent = true end
-  if e.kind == "snapshot" and not portraitSent and ns.isGhostly() then
-    -- No picture of the spirit: the check-in goes without one, and it's taken once alive.
+  if e.kind == "snapshot" and not portraitSent and (ns.isGhostly() or countdown() > 0) then
+    -- No picture of the spirit: the check-in goes without one, and it's taken once alive. Nor an
+    -- unannounced one with the countdown on: it goes on its own a moment later, counted down.
     e.picture = "none"
-    if ns.portraitStyle() ~= "none" and ns.portraitStyle() ~= "ask" then portraitWaiting = true end
+    if ns.portraitStyle() ~= "none" and ns.portraitStyle() ~= "ask" then
+      portraitWaiting = true
+      ns.backAlive()
+    end
   elseif e.kind == "portrait" or (e.kind == "snapshot" and not portraitSent) then e.picture = ns.portraitStyle()
   elseif e.kind == "snapshot" then e.picture = "none" end
   -- Taken as it's drawn, as the preview shows it, not centered again by the app.
@@ -1296,7 +1308,9 @@ end
 -- before, so no extra grid shot is taken. A new look still goes: the check-in has been already.
 -- asked: the player asked for this one (ns.pictureAsked until it's taken, kept while it waits for
 -- the character to be alive).
-function ns.sendPortrait(atLogin, asked)
+-- With the countdown on, that comes first (returns "countdown"), and this runs again at its end
+-- (counted), so a death or a changed style in the meantime still counts.
+function ns.sendPortrait(atLogin, asked, counted)
   local style = ns.portraitStyle()
   if ns.loggingOut or style == "none" or style == "ask" or InCombatLockdown() then return end
   if atLogin == true and ns.setting("portraitStyle") == nil then return end
@@ -1305,6 +1319,11 @@ function ns.sendPortrait(atLogin, asked)
     waitingAsked = asked or waitingAsked
     return
   end
+  if not counted and countdown() > 0 and goesLive(UnitGUID("player")) then
+    portraitSent = true -- the check-in carries none meanwhile, nor after a Not now
+    ns.countDownToPicture(atLogin, asked)
+    return "countdown"
+  end
   local ok, e = pcall(ns.liveEvent, "portrait")
   if not ok or not e or not e.guid then return end
   e.played = ns.playedNow()
@@ -1312,6 +1331,25 @@ function ns.sendPortrait(atLogin, asked)
   ns.pictureAsked = asked or ns.pictureAsked
   ns.sendLive(e, true)
   return true
+end
+
+-- Not now, on the countdown: no picture this time. One the addon wanted by itself is due again at
+-- the next login, whatever the interval. The button's and /wct picture's are just called off.
+function ns.pictureNotNow(asked)
+  ns.pictureFromTab, ns.timeNextPicture = nil, nil
+  if asked then
+    ns.say("No picture taken.")
+    return
+  end
+  local at, guid = WoWCharacterTrackerDB.portraitAt, UnitGUID("player")
+  if type(at) == "table" and guid then at[guid] = nil end
+  ns.say("No picture now. It's taken at your next login instead, or any time with /wct picture.")
+end
+
+-- A fight started during the countdown: it starts over a few seconds after the fight (ns.backAlive).
+function ns.pictureAfterFight(asked)
+  portraitWaiting = true
+  waitingAsked = asked or waitingAsked
 end
 
 -- A new picture on request (/wct picture, the Settings button), whatever the interval, with a chat
@@ -1328,13 +1366,16 @@ function ns.takePortraitNow(fromTab)
   elseif ns.isGhostly() then
     ns.sendPortrait(false, true)
     ns.say("Not while dead: the picture is taken once you're alive again.")
-  elseif ns.sendPortrait(false, true) then
+  else
+    local sent = ns.sendPortrait(false, true)
+    if not sent then
+      ns.say("Couldn't take a picture right now. Try again in a moment.")
+      return
+    end
     ns.pictureFromTab = fromTab == true or nil
     -- How long it took and where the model was, in chat: only with /wct picture debug on (testing).
     ns.timeNextPicture = type(WoWCharacterTrackerDB) == "table" and WoWCharacterTrackerDB.pictureDebug == true or nil
-    ns.say("Taking a new picture of this character. The app shows it in a moment.")
-  else
-    ns.say("Couldn't take a picture right now. Try again in a moment.")
+    if sent ~= "countdown" then ns.say("Taking a new picture of this character. The app shows it in a moment.") end
   end
 end
 

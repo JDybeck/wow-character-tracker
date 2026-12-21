@@ -104,6 +104,78 @@ function ns.startPictureTips()
   end)
 end
 
+-- The countdown before a picture (off unless picked on the Picture tab, for all characters): a small
+-- box in the middle of the screen with the seconds left and a Not now button. LiveGrid.lua
+-- ns.sendPortrait starts it, and takes the picture when it runs out.
+ns.PICTURE_COUNTDOWNS = { { 0, "Off" }, { 3, "3 sec" }, { 5, "5 sec" }, { 10, "10 sec" } }
+function ns.pictureCountdown()
+  return type(WoWCharacterTrackerDB) == "table" and tonumber(WoWCharacterTrackerDB.pictureCountdown) or 0
+end
+function ns.setPictureCountdown(seconds)
+  WoWCharacterTrackerDB.pictureCountdown = seconds > 0 and seconds or nil
+end
+
+local countBox
+local counting -- the countdown that's running: { atLogin, asked }
+
+-- Ends the countdown and hides its box; returns what was counting.
+local function endCountdown()
+  local was = counting
+  counting = nil
+  if countBox then countBox:Hide() end
+  return was
+end
+
+local function buildCountBox()
+  if countBox then return countBox end
+  countBox = CreateFrame("Frame", nil, UIParent)
+  countBox:SetSize(220, 112)
+  countBox:SetFrameStrata("DIALOG")
+  countBox:EnableMouse(true)
+  countBox:SetPoint("CENTER")
+  ui.box(countBox, C.window, C.border)
+  local title = ui.text(countBox, "GameFontNormal", "Taking your picture in")
+  title:SetPoint("TOP", 0, -12)
+  countBox.left = ui.text(countBox, "GameFontNormalHuge", "", 6)
+  countBox.left:SetPoint("TOP", title, "BOTTOM", 0, -8)
+  local notNow = ui.button(countBox, "Not now", 100, function()
+    local was = endCountdown()
+    if was then ns.pictureNotNow(was.asked) end
+  end)
+  notNow:SetPoint("BOTTOM", 0, 10)
+  countBox:Hide()
+  return countBox
+end
+
+-- One asked for while another counts down joins it.
+function ns.countDownToPicture(atLogin, asked)
+  if counting then
+    counting.asked = asked or counting.asked
+    return
+  end
+  local mine = { atLogin = atLogin, asked = asked }
+  counting = mine
+  local f = buildCountBox()
+  local function tick(left)
+    if counting ~= mine then return end -- Not now, or a fight
+    if left <= 0 then
+      endCountdown() -- the box is gone before anything of the picture starts
+      ns.sendPortrait(mine.atLogin, mine.asked, true)
+      return
+    end
+    f.left:SetText(tostring(left))
+    C_Timer.After(1, function() tick(left - 1) end)
+  end
+  tick(ns.pictureCountdown())
+  f:Show()
+end
+
+-- A fight starts (PLAYER_REGEN_DISABLED): out of the way, and again after it.
+function ns.pauseCountdown()
+  local was = endCountdown()
+  if was then ns.pictureAfterFight(was.asked) end
+end
+
 local CARD_W, PREVIEW = 140, 64
 
 local function buildBox()
@@ -483,13 +555,18 @@ function ns.buildPictureSettings(p)
     function() return ns.setting("pictureHideUI") ~= false end,
     function(on) ns.editSettings(function(s) s.pictureHideUI = on end) end)
   hideUi:SetPoint("TOPLEFT", shared, "BOTTOMLEFT", 0, -4)
+  -- The countdown before a picture, for every style taken in game: under these, or under Round's
+  -- button (placed on refresh, below).
+  local countLabel, countRow = ui.labeledChoice(p, hideUi, 4, -30, "Countdown", ns.PICTURE_COUNTDOWNS, ns.pictureCountdown, ns.setPictureCountdown, 70)
+  local countHint = ui.hint(p, "Counts down in the middle of the screen before a picture, with a Not now button.", countLabel)
+  countHint:SetPoint("TOPLEFT", countLabel, "BOTTOMLEFT", 0, -10)
   -- Home's live model: this framing (zoom and turn), or the standard close-up facing you.
   local homeStandard = ui.checkbox(p, "Use standard for Home", "Home shows your character close up and facing you, not with this framing.",
     ns.portraitHomeStandard, function(on)
       ns.setPortraitHomeStandard(on)
       ui.refresh(p) -- Home animation is for this framing only
     end)
-  homeStandard:SetPoint("TOPLEFT", hideUi, "BOTTOMLEFT", 0, -22)
+  homeStandard:SetPoint("TOPLEFT", countHint, "BOTTOMLEFT", -4, -16)
   -- Not standard: which animation Home plays (the same list and drop-down as the picture's).
   local homeAnimItems = { { ns.HOME_SAME, "Same as picture" } }
   for _, a in ipairs(ns.PORTRAIT_ANIMS) do homeAnimItems[#homeAnimItems + 1] = a end
@@ -509,6 +586,10 @@ function ns.buildPictureSettings(p)
     homeAnimLabel:SetShown(clear and not ns.portraitHomeStandard())
     homeAnim:SetShown(clear and not ns.portraitHomeStandard())
     roundNow:SetShown(style == "round")
+    for _, w in ipairs({ countLabel, countRow, countHint }) do w:SetShown(clear or style == "round") end
+    countLabel:ClearAllPoints()
+    if clear then countLabel:SetPoint("TOPLEFT", hideUi, "BOTTOMLEFT", 4, -30)
+    else countLabel:SetPoint("TOPLEFT", roundNow, "BOTTOMLEFT", 0, -22) end
   end)
   return shared
 end

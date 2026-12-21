@@ -1151,6 +1151,46 @@ public class AddonWindowTests
         Assert.Equal("none", c.Lua("return style").String);
     }
 
+    // The countdown before a picture: off by default, picked on the Picture tab. The box shows the
+    // seconds and is gone before the picture starts; Not now ends it without one, and a fight puts it
+    // off until after.
+    [Fact]
+    public void The_picture_countdown_counts_down_and_can_be_put_off()
+    {
+        var c = Load(settings: "{ post = {}, portraitStyle = 'clearhd' }");
+        c.Lua(PictureStubs);
+        Assert.Equal(0, c.Call("pictureCountdown").Number);
+        c.Call("openWindow", "picture");
+        Assert.True(Bool(c, "shownText('Countdown') ~= nil"));
+        c.Lua("local b = find('3 sec') b.scripts.OnClick(b)");
+        Assert.Equal(3, c.Call("pictureCountdown").Number);
+
+        c.Lua("""
+            pending, log = {}, {}
+            C_Timer.After = function(_, fn) table.insert(pending, fn) end
+            function second() local due = pending pending = {} for _, fn in ipairs(due) do fn() end end
+            function counting() return shownText('Taking your picture in') ~= nil end
+            ns.sendPortrait = function(_, asked, counted) table.insert(log, (counting() and 'seen ' or 'gone ') .. tostring(asked) .. tostring(counted)) end
+            ns.pictureNotNow = function(asked) table.insert(log, 'not now ' .. tostring(asked)) end
+            ns.pictureAfterFight = function(asked) table.insert(log, 'fight ' .. tostring(asked)) end
+            ns.countDownToPicture(true)
+            """);
+        Assert.True(Bool(c, "counting() and shownText('3') ~= nil"));
+        c.Lua("second()");
+        Assert.True(Bool(c, "counting() and shownText('2') ~= nil"));
+        c.Lua("ns.countDownToPicture(false, true)"); // one asked for joins it
+        c.Lua("second() second()");
+        Assert.Equal("gone truetrue", c.Lua("return table.concat(log, ',')").String);
+
+        c.Lua("log = {} ns.countDownToPicture(true) local b = find('Not now') b.scripts.OnClick(b) second() second() second()");
+        Assert.Equal("not now nil", c.Lua("return table.concat(log, ',')").String);
+        Assert.False(Bool(c, "counting()"));
+
+        c.Lua("log = {} ns.countDownToPicture(true) ns.pauseCountdown() second() second() second() ns.pauseCountdown()");
+        Assert.Equal("fight nil", c.Lua("return table.concat(log, ',')").String);
+        Assert.False(Bool(c, "counting()"));
+    }
+
     // Once a day, a chat line that the picture can be sharper, for anyone not on Ultra HD or Max HD,
     // and never right after a framing tip (or the other way round).
     [Fact]

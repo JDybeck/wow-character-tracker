@@ -121,7 +121,10 @@ function on.PLAYER_REGEN_ENABLED()
   end
 end
 
-function on.PLAYER_REGEN_DISABLED() ns.ui.closeForCombat() end -- the Settings tab's "Close in combat"
+function on.PLAYER_REGEN_DISABLED()
+  ns.ui.closeForCombat() -- the Settings tab's "Close in combat"
+  ns.pauseCountdown() -- the picture's countdown starts over after the fight (PortraitChoice.lua)
+end
 
 -- Level times
 function on.PLAYER_LEVEL_UP(level) ns.onLevelUp(level) end
