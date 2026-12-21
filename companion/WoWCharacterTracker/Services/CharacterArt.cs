@@ -94,11 +94,12 @@ static class CharacterArt
 
     // The head and shoulders of a whole-body render with a see-through background (the armory's
     // "main-raw"), as a square PNG of at most HeadPixels: share of the body's height
-    // (BlizzardArmory.HeadShare, by race), and at least HeadWidths times the head's width (the top
-    // HeadBand of the body), centered across on the head, its top a little above it. Null when no
+    // (BlizzardArmory.HeadShare, by race), widened to HeadWidths times the skull's width for a big
+    // head or helmet but never past MostWider times the race's share, centered across on the skull,
+    // its top a little above it. Null when no
     // character is drawn.
     internal const int HeadPixels = 256;
-    const double HeadBand = 0.12, HeadAbove = 0.06, HeadWidths = 1.9;
+    const double SkullBand = 0.08, HeadAbove = 0.06, HeadWidths = 1.8, MostWider = 1.25;
     internal static byte[]? HeadShot(byte[] png, double share = 0.34)
     {
         var (px, w, h) = Pixels(png);
@@ -110,12 +111,21 @@ static class CharacterArt
         int top = Array.FindIndex(rows, r => r >= least), bottom = Array.FindLastIndex(rows, r => r >= least);
         if (top < 0 || bottom - top < 16) return null;
         var body = bottom - top + 1;
-        int left = w, right = -1;
-        for (var y = top; y <= top + (int)(body * HeadBand) && y < h; y++)
+        // The skull: in the top SkullBand of the body, the run of columns around the fullest one that are
+        // at least half as full. Shoulder pads, wings and weapons next to the head only reach into that band
+        // a little (or are thin), so they neither widen the square nor pull it off the face.
+        var cols = new int[w];
+        for (var y = top; y <= top + (int)(body * SkullBand) && y < h; y++)
             for (var x = 0; x < w; x++)
-                if (px[(y * w + x) * 4 + 3] > 128) { left = Math.Min(left, x); right = Math.Max(right, x); }
-        if (right < left) return null;
-        var side = Math.Clamp((int)Math.Round(Math.Max(body * share, (right - left + 1) * HeadWidths)), 16, Math.Min(w, h));
+                if (px[(y * w + x) * 4 + 3] > 128) cols[x]++;
+        var peak = 0;
+        for (var x = 1; x < w; x++) if (cols[x] > cols[peak]) peak = x;
+        if (cols[peak] == 0) return null;
+        int left = peak, right = peak;
+        while (left > 0 && cols[left - 1] * 2 >= cols[peak]) left--;
+        while (right < w - 1 && cols[right + 1] * 2 >= cols[peak]) right++;
+        var byRace = body * share;
+        var side = Math.Clamp((int)Math.Round(Math.Clamp((right - left + 1) * HeadWidths, byRace, byRace * MostWider)), 16, Math.Min(w, h));
         var x0 = Math.Clamp((left + right + 1) / 2 - side / 2, 0, w - side);
         var y0 = Math.Clamp(top - (int)Math.Round(side * HeadAbove), 0, h - side);
         var cut = new byte[side * side * 4];
