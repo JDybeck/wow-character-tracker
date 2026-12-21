@@ -83,9 +83,9 @@ function ns.framingTip(now)
   ns.say(TIPS[n] .. " " .. pictureLink())
 end
 
--- The sharper picture reminder: once a week while the style is neither Ultra HD nor Max HD, a
+-- The sharper picture reminder: once a day while the style is neither Ultra HD nor Max HD, a
 -- little after login. Its second link stops it for good.
-local HD_AFTER, HD_EVERY = 20, 7 * 24 * 3600
+local HD_AFTER, HD_EVERY = 20, 24 * 3600
 function ns.hdReminder()
   if not tipsAllowed() then return end
   local db, style = WoWCharacterTrackerDB, ns.portraitStyle()

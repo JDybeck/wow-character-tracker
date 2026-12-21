@@ -1116,10 +1116,10 @@ public class AddonWindowTests
         Assert.Equal("none", c.Lua("return style").String);
     }
 
-    // Once a week, a chat line that the picture can be sharper, for anyone not on Ultra HD or Max HD,
+    // Once a day, a chat line that the picture can be sharper, for anyone not on Ultra HD or Max HD,
     // and never right after a framing tip (or the other way round).
     [Fact]
-    public void A_chat_line_reminds_weekly_about_the_sharper_picture_styles()
+    public void A_chat_line_reminds_daily_about_the_sharper_picture_styles()
     {
         var c = Load(settings: "{ post = {}, portraitStyle = 'clearhd' }");
         c.Lua(PictureStubs);
@@ -1137,7 +1137,7 @@ public class AddonWindowTests
         c.Lua("now = now + 2 * 3600 ns.hdReminder() ns.framingTip(false)"); // the framing tip's turn
         Assert.Equal(2, c.Lua("return #said").Number);
         Assert.DoesNotContain("sharper", c.Lua("return said[2]").String, StringComparison.Ordinal);
-        c.Lua("now = now + 7 * 24 * 3600 style = 'round' ns.hdReminder()"); // Round could be sharper too
+        c.Lua("now = now + 24 * 3600 style = 'round' ns.hdReminder()"); // Round could be sharper too
         Assert.Contains("sharper", c.Lua("return said[3]").String, StringComparison.Ordinal);
     }
 
