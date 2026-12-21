@@ -195,6 +195,67 @@ static class CharacterArt
         return bandClear * 10 >= band * (x1 - x0) * 9;
     }
 
+    // A Discord post's thumbnail is a small box (80 px at most), so a see-through picture is sent cut
+    // to the character: a square around what's drawn, with a little room (ThumbnailRoom), instead of
+    // the whole file with the clear room GridDecoder leaves around it. Thin bits sticking out at the
+    // sides or bottom (a weapon's tip, a cloak's edge: ThumbnailTrim of what's drawn on each of those
+    // sides) are cut off so the character itself is bigger; the top (the head) never is. Other
+    // pictures go as they are, and so does any picture that can't be read.
+    internal const double ThumbnailRoom = 0.02, ThumbnailTrim = 0.03;
+    public static byte[] ForThumbnail(byte[] png)
+    {
+        try
+        {
+            var (px, w, h) = Pixels(png);
+            if (!IsSeeThrough(px, w, h) || ThumbnailSquare(px, w, h) is not var (x, y, side) || side >= Math.Min(w, h)) return png;
+            var cut = new byte[side * side * 4];
+            for (var row = 0; row < side; row++)
+            {
+                var sy = y + row;
+                if (sy < 0 || sy >= h) continue;
+                for (var col = 0; col < side; col++)
+                {
+                    var sx = x + col;
+                    if (sx >= 0 && sx < w) Array.Copy(px, (sy * w + sx) * 4, cut, (row * side + col) * 4, 4);
+                }
+            }
+            return ImageRender.Png(BitmapSource.Create(side, side, 96, 96, PixelFormats.Bgra32, null, cut, side * 4));
+        }
+        catch (Exception ex) when (ex is NotSupportedException or ArgumentException or InvalidOperationException or FileFormatException or IOException) { return png; }
+    }
+
+    // The square ForThumbnail cuts: as wide as the character's wider side (less ThumbnailTrim) plus
+    // ThumbnailRoom, centered on it. It may reach past the picture's edge (clear there). Null when
+    // nothing is drawn.
+    internal static (int X, int Y, int Side)? ThumbnailSquare(byte[] px, int w, int h)
+    {
+        var rows = new int[h];
+        var cols = new int[w];
+        var drawn = 0;
+        for (var y = 0; y < h; y++)
+            for (var x = 0; x < w; x++)
+                if (px[(y * w + x) * 4 + 3] > 40) { rows[y]++; cols[x]++; drawn++; }
+        if (drawn == 0) return null;
+        // The first line from one end that keeps the cut at most ThumbnailTrim of what's drawn.
+        var most = drawn * ThumbnailTrim;
+        int Edge(int[] counts, bool fromEnd, double limit)
+        {
+            var cut = 0;
+            for (var i = 0; i < counts.Length; i++)
+            {
+                var k = fromEnd ? counts.Length - 1 - i : i;
+                if (counts[k] > 0 && cut + counts[k] > limit) return k;
+                cut += counts[k];
+            }
+            return fromEnd ? 0 : counts.Length - 1;
+        }
+        int left = Edge(cols, false, most), right = Edge(cols, true, most);
+        int top = Edge(rows, false, 0), bottom = Edge(rows, true, most);
+        int bw = right - left + 1, bh = bottom - top + 1;
+        var side = (int)Math.Round(Math.Max(bw, bh) * (1 + ThumbnailRoom * 2));
+        return (left + bw / 2 - side / 2, top + bh / 2 - side / 2, side);
+    }
+
     // Portraits from before the app rounded them off (0.47.1 and older) are square, with the game world
     // in the corners, which shows wherever a picture isn't cut round (a Discord post's thumbnail).
     // Rounds those off once, in place; a rounded one has see-through corners and is left alone.

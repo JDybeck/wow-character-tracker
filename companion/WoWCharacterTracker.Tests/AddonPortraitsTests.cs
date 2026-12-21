@@ -133,6 +133,36 @@ public class AddonPortraitsTests
         Assert.False(CharacterArt.IsSeeThrough(sliver.ToArray()));
     }
 
+    // A Discord thumbnail is tiny, so a see-through picture goes cut to a square around the character
+    // (with a little room), not with the clear room around it. A round portrait goes as it is.
+    [Fact]
+    public void A_see_through_thumbnail_is_cut_to_the_character()
+    {
+        const int n = 130;
+        var px = new byte[n * n * 4];
+        for (var y = 30; y < 115; y++) // a character 40 wide and 85 tall, low in the picture
+            for (var x = 45; x < 85; x++)
+                (px[(y * n + x) * 4 + 2], px[(y * n + x) * 4 + 3]) = (200, 255);
+        Assert.Equal((22, 28, 86), CharacterArt.ThumbnailSquare(px, n, n)); // 1-2 lines a side cut (3% of what is drawn), not the top
+        Assert.Null(CharacterArt.ThumbnailSquare(new byte[n * n * 4], n, n));
+        // A thin weapon sticking out to the left doesn't widen the square.
+        var spear = (byte[])px.Clone();
+        for (var x = 5; x < 45; x++) spear[(60 * n + x) * 4 + 3] = 255;
+        Assert.Equal((21, 28, 86), CharacterArt.ThumbnailSquare(spear, n, n)); // the spear is cut, one more column kept
+
+        static byte[] Png(byte[] px, int n) => WoWCharacterTracker.Ui.ImageRender.Png(BitmapSource.Create(n, n, 96, 96, PixelFormats.Bgra32, null, px, n * 4));
+        var cut = BitmapDecoder.Create(new MemoryStream(CharacterArt.ForThumbnail(Png(px, n))), BitmapCreateOptions.None, BitmapCacheOption.OnLoad).Frames[0];
+        Assert.Equal(86, cut.PixelWidth);
+        Assert.Equal(86, cut.PixelHeight);
+
+        var round = new byte[64 * 64 * 4];
+        Array.Fill(round, (byte)255);
+        AddonPortraits.RoundOff(round, 64);
+        var roundPng = Png(round, 64);
+        Assert.Equal(roundPng, CharacterArt.ForThumbnail(roundPng));
+        Assert.Equal(new byte[] { 1, 2, 3 }, CharacterArt.ForThumbnail([1, 2, 3]));
+    }
+
     // Plain 32-bit TGA, rows from the bottom; round, so the corners are see-through and the middle isn't.
     [Fact]
     public void A_portrait_is_a_round_tga()
