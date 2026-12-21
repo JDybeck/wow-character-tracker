@@ -208,7 +208,7 @@ ns.uhdSize = function()
 end
 -- A model isn't cut off at its frame's sides: side by side, each one drew into the other's square
 -- (seen in game 2026-12-18, the shoulder ~40% of the square past its edge, holes in the picture).
--- So the squares are WIDE_GAP of a square apart, the gap magenta like the rest of the box.
+-- So the squares are WIDE_GAP of a square apart, the gap left empty (only the box's frame is magenta).
 local WIDE_GAP = 0.75
 function ns.wideGap(size) return math.floor(size * WIDE_GAP + 0.5) end
 ns.maxhdSize = function()
@@ -375,6 +375,12 @@ local function ownCamera(m)
   local i = math.min(ZOOM_STEPS - 1, math.floor(zoom))
   local f, a, b = zoom - i, steps[i], steps[i + 1]
   local y, z = ns.portraitMove()
+  -- A scaled-up picture model (Ultra HD, Max HD) has the game's camera that much further off (its
+  -- distance follows the model's scale), so the move goes that much further too, or the character
+  -- moved only a fraction of the drag: the picture sat near the middle while the preview had it at
+  -- the side (author, Max HD, 2026-12-21).
+  local grow = m.moveScale or 1
+  y, z = y * grow, z * grow
   local c = {}
   for k = 1, 6 do c[k] = a[k] + (b[k] - a[k]) * f end
   -- The camera goes the other way, so the character looks moved as before.
@@ -396,9 +402,17 @@ local function clearFrame()
   clearBox:SetFrameStrata("TOOLTIP")
   clearBox:SetFrameLevel(10000)
   clearBox:EnableMouse(false)
-  local backing = clearBox:CreateTexture(nil, "BACKGROUND", nil, -8)
-  backing:SetColorTexture(1, 0, 1, 1)
-  backing:SetAllPoints()
+  -- A thin magenta frame around the two squares, CLEAR_PAD wide, for the app to find them by
+  -- (GridDecoder.FindClearBox reads only its outer edges). Not a filled box: Max HD's gap between
+  -- the squares showed as a third, pink picture (author, 2026-12-21); the game shows through it now.
+  for _, edge in ipairs({ { "TOPLEFT", "TOPRIGHT", "y" }, { "BOTTOMLEFT", "BOTTOMRIGHT", "y" },
+    { "TOPLEFT", "BOTTOMLEFT", "x" }, { "TOPRIGHT", "BOTTOMRIGHT", "x" } }) do
+    local strip = clearBox:CreateTexture(nil, "BACKGROUND", nil, -8)
+    strip:SetColorTexture(1, 0, 1, 1)
+    strip:SetPoint(edge[1])
+    strip:SetPoint(edge[2])
+    if edge[3] == "y" then strip:SetHeight(CLEAR_PAD) else strip:SetWidth(CLEAR_PAD) end
+  end
   clearModels, clearBacks = {}, {}
   for i, shade in ipairs({ 0, 1 }) do
     local bg = clearBox:CreateTexture(nil, "BACKGROUND", nil, 0)
@@ -447,6 +461,7 @@ local function layoutClear(size, wide)
       -- scale isn't known.
       if m.SetScale then m:SetScale(previewScale() / pixelScale() * size / ns.clearSize()) end
       m.cameraTag = size > ns.clearSize() and ("hd" .. size) or nil
+      m.moveScale = size / ns.clearSize() -- the scale-up over the preview's model (ownCamera)
       m:SetAllPoints(clearBacks[i])
     end
   end
@@ -670,9 +685,11 @@ local hiddenChat
 -- only made see-through: a 3D model ignores its parents' alpha, so another addon's 3D portrait
 -- under UIParent still landed on the picture as a dark shadow at alpha 0 (author, 2026-12-19; a
 -- quick Alt+Z before the shot gave a clean picture). The picture's own box and models have no
--- parent, so they stay up. Hidden from when the models stand still (CLEAR_SETTLE before the shot)
--- until the game says the file is written (ns.shotDone). An interface the player hid already is
--- left alone.
+-- parent, so they stay up. Hidden for as short as can be: in the shot's own frame only (the game
+-- draws that frame, then captures it, as with the grid) and back the frame after, since it has captured
+-- by then (the grid and the models go then too), not when it says the file is written: that was up
+-- to a second or more for a PNG, plus CLEAR_SETTLE before (author, 2026-12-21: "hide JUST before,
+-- show RIGHT after"). An interface the player hid already is left alone.
 -- Hiding the interface closes the open windows (Esc-closable ones), ours too. A friend request or a
 -- "Post to Discord?" box that was open comes back once the picture is taken, still waiting for its
 -- answer. The addon window only comes back, on the Picture tab, when the picture was taken from
@@ -767,7 +784,7 @@ end
 -- the screenshot took: that's the hitch a player feels), for /wct debug.
 local function logShot(item, ok)
   WoWCharacterTrackerDB.shotLog = ns.appendCapped(WoWCharacterTrackerDB.shotLog or {},
-    string.format("%s %s %s%s%s%s", date("%H:%M:%S"), item.bits and ("grid " .. (item.kinds or "")):gsub(" $", "") or (item.kind or "event"),
+    string.format("%s %s %s%s%s%s%s", date("%H:%M:%S"), item.bits and ("grid " .. (item.kinds or "")):gsub(" $", "") or (item.kind or "event"),
       ok and "ok" or "FAILED", item.inCombat and " in combat" or "", item.retried and " (retry)" or "",
       item.frameMs and string.format(" frame %dms", item.frameMs) or "", item.timing or ""), 20)
 end
@@ -870,8 +887,10 @@ local function takeShot(item)
   if not item.bits then lastEventShot = time() end
   Screenshot()
   -- The game captures at the end of this frame, so the next frame's start says how long it held.
+  -- The interface (or chat) comes back then too, without waiting for the file to be written.
   onNextFrame(function(elapsed)
     if item.bits then hideGrid() end
+    showChat()
     item.frameMs = math.floor((elapsed or 0) * 1000 + 0.5)
     if item.logWhenTimed ~= nil then logShot(item, item.logWhenTimed) end -- the game answered first
   end)
@@ -940,7 +959,6 @@ ns.processShots = function()
     local function shoot()
       if clear and not onScreen then
         showClear()
-        hideChat(true) -- the interface, so nothing of it lands on the picture's squares
         onScreen = 0
       end
       if clear and onScreen < CLEAR_ON_SCREEN and not InCombatLockdown() then
@@ -961,6 +979,9 @@ ns.processShots = function()
         end
       end
       grid:SetAlpha(1)
+      -- The interface, so nothing of it lands on the picture's squares: in the shot's own frame
+      -- only, like the grid (shown in the frame it's captured in), and back the next.
+      if clear then hideChat(true) end
       takeShot(item)
     end
     local function ready(elapsed)
@@ -973,7 +994,6 @@ ns.processShots = function()
       if clear and clearLoaded() and not clearModels[1].dressUp and isMoving() and moved < STILL_WAIT
         and not InCombatLockdown() then
         moved = moved + (elapsed or 0)
-        if item.reposed then showChat() end -- moving again: the interface back while it waits
         settled, item.reposed, item.reposedRanged = 0, nil, nil
         onNextFrame(ready)
         return
@@ -990,8 +1010,6 @@ ns.processShots = function()
         -- come: set on every frame, the models drew nothing (seen: empty squares, shots in a row).
         if not item.reposed then
           item.reposed = true
-          -- The interface goes now, the settle time before the shot, so it's surely gone by then.
-          hideChat(true)
           reframeClear(true)
           for _, m in ipairs(clearModels) do pcall(ns.posePortrait, m) end
         elseif ranged and not item.reposedRanged and settled >= CLEAR_SETTLE then
@@ -1509,7 +1527,8 @@ function ns.movePortrait(m)
   local key = lookKey(m)
   if canOwnCamera(m) and not cameraBases[key] and not cameraFailed[key] then m:SetPosition(0, 0, 0) return end
   local y, z = ns.portraitMove()
-  m:SetPosition(0, y, z)
+  local grow = m.moveScale or 1 -- as in ownCamera
+  m:SetPosition(0, y * grow, z * grow)
 end
 
 -- Home's live model in the standard close-up (the game's portrait, facing you), not this
