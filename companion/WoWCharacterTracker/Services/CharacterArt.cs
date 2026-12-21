@@ -95,12 +95,11 @@ static class CharacterArt
     // The head and shoulders of a whole-body render with a see-through background (the armory's
     // "main-raw"), as a square PNG of at most HeadPixels: share of the body's height
     // (BlizzardArmory.HeadShare, by race), widened to HeadWidths times the skull's width for a big
-    // head or helmet but never past MostWider times the race's share, centered across on the skull (found from the crown of the head),
-    // its top a little above it. Null when no
-    // character is drawn.
+    // head or helmet but never past MostWider times the race's share, centered across on the skull
+    // (found from the crown of the head), its top a little above it. Null when no character is drawn.
     internal const int HeadPixels = 256;
     const double CrownBand = 0.03, SkullBand = 0.08, HeadAbove = 0.06, HeadWidths = 1.8, MostWider = 1.25;
-    internal static byte[]? HeadShot(byte[] png, double share = 0.34, double drop = 0)
+    internal static byte[]? HeadShot(byte[] png, double share, double drop = 0)
     {
         var (px, w, h) = Pixels(png);
         var rows = new int[h];
@@ -142,11 +141,7 @@ static class CharacterArt
         for (var y = 0; y < side; y++) Array.Copy(px, ((y0 + y) * w + x0) * 4, cut, y * side * 4, side * 4);
         BitmapSource square = BitmapSource.Create(side, side, 96, 96, PixelFormats.Bgra32, null, cut, side * 4);
         if (side > HeadPixels) square = new TransformedBitmap(square, new ScaleTransform((double)HeadPixels / side, (double)HeadPixels / side));
-        var enc = new PngBitmapEncoder();
-        enc.Frames.Add(BitmapFrame.Create(square));
-        using var ms = new MemoryStream();
-        enc.Save(ms);
-        return ms.ToArray();
+        return ImageRender.Png(square);
     }
 
     // A PNG's pixels as top-down BGRA.

@@ -46,11 +46,7 @@ public class BlizzardArmoryTests
             for (var x = x0; x < x1; x++) px[(y * w + x) * 4 + 3] = 255;
             if (y is >= 150 and < 230) for (var x = 980; x < 1300; x++) px[(y * w + x) * 4 + 3] = 255;
         }
-        var enc = new System.Windows.Media.Imaging.PngBitmapEncoder();
-        enc.Frames.Add(System.Windows.Media.Imaging.BitmapFrame.Create(System.Windows.Media.Imaging.BitmapSource.Create(w, h, 96, 96, System.Windows.Media.PixelFormats.Bgra32, null, px, w * 4)));
-        using var ms = new MemoryStream();
-        enc.Save(ms);
-        var head = CharacterArt.HeadShot(ms.ToArray(), 0.26);
+        var head = CharacterArt.HeadShot(Png(px, w, h), 0.26);
         Assert.NotNull(head);
         var img = System.Windows.Media.Imaging.BitmapFrame.Create(new MemoryStream(head!));
         Assert.Equal(256, img.PixelWidth);
@@ -62,17 +58,21 @@ public class BlizzardArmoryTests
         Assert.True(cut[(2 * 256 + 128) * 4 + 3] < 128);  // above it
         Assert.True(cut[(40 * 256 + 4) * 4 + 3] < 128);   // beside it
         Assert.True(cut[(40 * 256 + 178) * 4 + 3] < 128); // and on the pad's side: the head stays in the middle
-        Assert.Null(CharacterArt.HeadShot(enc.Frames.Count > 0 ? Empty() : []));
+        Assert.Null(CharacterArt.HeadShot(Png(new byte[64 * 64 * 4], 64, 64), 0.34)); // nothing drawn
+
+        // In the addon it keeps its whole square (AddonPortraits.FromPicture): the head's top row is
+        // where it is in the head shot, not cut off with the clear room a picture taken in game has.
+        img.Freeze();
+        var tga = AddonPortraits.FromPicture(img, headShot: true);
+        Assert.True(AddonPortraits.IsWhole(tga));
+        int Alpha(int x, int y) => tga[18 + ((AddonPortraits.Size - 1 - y) * AddonPortraits.Size + x) * 4 + 3];
+        Assert.True(Alpha(64, 4) < 128);
+        Assert.True(Alpha(64, 12) > 128);
+        Assert.True(Alpha(40, 12) < 128); // the head is 40 of 128 px wide, not wider
     }
 
-    static byte[] Empty()
-    {
-        var enc = new System.Windows.Media.Imaging.PngBitmapEncoder();
-        enc.Frames.Add(System.Windows.Media.Imaging.BitmapFrame.Create(System.Windows.Media.Imaging.BitmapSource.Create(64, 64, 96, 96, System.Windows.Media.PixelFormats.Bgra32, null, new byte[64 * 64 * 4], 64 * 4)));
-        using var ms = new MemoryStream();
-        enc.Save(ms);
-        return ms.ToArray();
-    }
+    static byte[] Png(byte[] px, int w, int h) => WoWCharacterTracker.Ui.ImageRender.Png(
+        System.Windows.Media.Imaging.BitmapSource.Create(w, h, 96, 96, System.Windows.Media.PixelFormats.Bgra32, null, px, w * 4));
 
     [Theory]
     [InlineData("", "eu", "Player-6948-003D4BBD")]

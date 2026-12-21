@@ -29,7 +29,7 @@ local box
 local function pick(style)
   ns.editSettings(function(s) s.portraitStyle = style end)
   if box then box:Hide() end
-  if style ~= "none" and ns.sendPortrait then ns.sendPortrait() end
+  if style ~= "none" and ns.sendPortrait then ns.sendPortrait(false, true) end
   if ns.isClearStyle(style) then ns.framingTip(true) end -- the box doesn't show the framing
 end
 
