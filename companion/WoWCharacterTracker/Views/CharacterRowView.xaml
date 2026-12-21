@@ -11,7 +11,7 @@
                     <Setter Property="Margin" Value="24,12"/>
                     <Style.Triggers>
                       <DataTrigger Binding="{Binding IsFriend}" Value="True">
-                        <Setter Property="Margin" Value="24,9"/>
+                        <Setter Property="Margin" Value="24,8"/>
                       </DataTrigger>
                     </Style.Triggers>
                   </Style>
@@ -27,7 +27,7 @@
 
                 <!-- Portrait, then the name (trimmed when long) over realm and tag. -->
                 <DockPanel>
-                  <!-- Your own characters' pictures are bigger (the row has the room); a friend's row is slightly smaller. -->
+                  <!-- Your own see-through pictures reach past these 56 px (about 74 tall, below); a friend's fills its 60, in a slightly lower row. -->
                   <Grid DockPanel.Dock="Left">
                     <Grid.Style>
                       <Style TargetType="Grid">
@@ -36,8 +36,8 @@
                         <Setter Property="Margin" Value="0,0,14,0"/>
                         <Style.Triggers>
                           <DataTrigger Binding="{Binding IsFriend}" Value="True">
-                            <Setter Property="Width" Value="48"/>
-                            <Setter Property="Height" Value="48"/>
+                            <Setter Property="Width" Value="60"/>
+                            <Setter Property="Height" Value="60"/>
                             <Setter Property="Margin" Value="0,0,12,0"/>
                           </DataTrigger>
                         </Style.Triggers>
