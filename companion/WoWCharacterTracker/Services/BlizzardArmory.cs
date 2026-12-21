@@ -17,7 +17,7 @@ static class BlizzardArmory
     }
 
     // The armory's whole-body render with a see-through background (1600x1200, new models only; the
-    // old models have none), marked "#look" so ImageCache keeps only the head and shoulders of it
+    // old models have none), marked "#crop" so ImageCache keeps only the head and shoulders of it
     // (CharacterArt.HeadShot). The fragment never goes to the server. Checked on Forever 2026-12-10.
     // The mark carries how much of the body's height the square takes for the race (HeadShare): a
     // gnome's head is a far bigger part of it than a human's (2026-12-21: gnomes showed only the eyes).
@@ -26,8 +26,8 @@ static class BlizzardArmory
         if (game.Length == 0 || region.Length == 0 || CharacterId(guid) is not { } id) return null;
         return $"https://render.worldofwarcraft.com/{game}-{region}/character/{id % 256}/{id}-main-raw.png{HeadMark}{(int)Math.Round(HeadShare(raceFile) * 100)}";
     }
-    // Renamed (#head, #face, now #look) whenever the crop changes, so crops cached under an old address aren't reused.
-    const string HeadMark = "#look";
+    // Renamed (#head, #face, #look, now #crop) whenever the crop changes, so crops cached under an old address aren't reused.
+    const string HeadMark = "#crop";
     public static bool IsHeadShot(string url) => url.Contains(HeadMark, StringComparison.Ordinal);
     // The share a head-shot address carries (0.34 when it says none).
     public static double HeadShareOf(string url)
@@ -44,8 +44,9 @@ static class BlizzardArmory
         "Gnome" or "Mechagnome" or "Vulpera" => 0.55,
         "Goblin" => 0.48,
         "Dwarf" or "DarkIronDwarf" => 0.42,
-        "Tauren" or "HighmountainTauren" => 0.42,
-        "Pandaren" or "KulTiran" or "ZandalariTroll" => 0.38,
+        "Tauren" or "HighmountainTauren" => 0.50, // the hump is the top: a bigger square lifts the face to the middle
+        "Pandaren" or "KulTiran" or "ZandalariTroll" or "NightElf" => 0.38, // night elves: the long ears
+
         _ => 0.34,
     };
 

@@ -95,7 +95,7 @@ static class CharacterArt
     // The head and shoulders of a whole-body render with a see-through background (the armory's
     // "main-raw"), as a square PNG of at most HeadPixels: share of the body's height
     // (BlizzardArmory.HeadShare, by race), widened to HeadWidths times the skull's width for a big
-    // head or helmet but never past MostWider times the race's share, centered across on the crown of the head,
+    // head or helmet but never past MostWider times the race's share, centered across on the skull (found from the crown of the head),
     // its top a little above it. Null when no
     // character is drawn.
     internal const int HeadPixels = 256;
@@ -112,8 +112,9 @@ static class CharacterArt
         if (top < 0 || bottom - top < 16) return null;
         var body = bottom - top + 1;
         // The crown: the middle of what's drawn in the top CrownBand of the body, the top of the head or
-        // helm. The square is centered across on it, so a shoulder pad or wing beside the head (a dwarf's
-        // pauldrons reach up to its ears) can't pull the face off to one side.
+        // helm. The skull is found around it, and the square centered on the skull, so neither a shoulder
+        // pad or wing beside the head (a dwarf's pauldrons reach up to its ears) nor one long ear (night
+        // elves) pulls the face off to one side.
         double sumX = 0; var n = 0;
         for (var y = top; y <= top + (int)(body * CrownBand) && y < h; y++)
             for (var x = 0; x < w; x++)
@@ -135,7 +136,7 @@ static class CharacterArt
         while (right < w - 1 && cols[right + 1] * 2 >= cols[peak]) right++;
         var byRace = body * share;
         var side = Math.Clamp((int)Math.Round(Math.Clamp((right - left + 1) * HeadWidths, byRace, byRace * MostWider)), 16, Math.Min(w, h));
-        var x0 = Math.Clamp(crown - side / 2, 0, w - side);
+        var x0 = Math.Clamp((left + right + 1) / 2 - side / 2, 0, w - side);
         var y0 = Math.Clamp(top - (int)Math.Round(side * HeadAbove), 0, h - side);
         var cut = new byte[side * side * 4];
         for (var y = 0; y < side; y++) Array.Copy(px, ((y0 + y) * w + x0) * 4, cut, y * side * 4, side * 4);

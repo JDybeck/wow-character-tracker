@@ -20,7 +20,7 @@ public class BlizzardArmoryTests
     public void The_head_shot_comes_from_the_big_render()
     {
         var url = BlizzardArmory.HeadUrl("forever", "eu", "Player-6948-003D4BBD", "Gnome");
-        Assert.Equal("https://render.worldofwarcraft.com/forever-eu/character/189/4017085-main-raw.png#look55", url);
+        Assert.Equal("https://render.worldofwarcraft.com/forever-eu/character/189/4017085-main-raw.png#crop55", url);
         Assert.Equal(0.55, BlizzardArmory.HeadShareOf(url!));
         Assert.Equal(0.34, BlizzardArmory.HeadShareOf(BlizzardArmory.HeadUrl("forever", "eu", "Player-6948-003D4BBD", "Human")!));
         Assert.True(BlizzardArmory.IsHeadShot(url!));
