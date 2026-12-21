@@ -207,6 +207,9 @@ sealed class CharacterRow : Observable
         Wowhead.StatIcons.TryGetValue(s.Name, out var icon) ? Wowhead.IconUrl(icon, "small") : null, s.Name)).ToList();
     public bool HasStats => Stats.Length > 0;
     public string FullName => Surname.Length > 0 ? $"{Name} {Surname}" : Name;
+    // The Home card's big name: the surname on a row of its own once the whole name passes 12 letters
+    // (a first name and a surname are each at most 12), so a long name never gets cut off.
+    public string HeroName => Surname.Length > 0 && FullName.Length > 12 ? $"{Name}\n{Surname}" : FullName;
 
     // What isn't known is left out (its cell or line hidden), never shown as "-" or "?": the no
     // meaningless data rule. Sorting uses the numbers, not these texts.

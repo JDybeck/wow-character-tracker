@@ -200,14 +200,8 @@
     <!-- The character -->
     <ScrollViewer VerticalScrollBarVisibility="Auto" Visibility="{Binding HasHero, Converter={StaticResource Visible}}">
     <StackPanel>
-      <Border Style="{StaticResource CardBorder}" Padding="22,12,22,18" DataContext="{Binding Hero}">
+      <Border Style="{StaticResource CardBorder}" Padding="22,14,22,18" DataContext="{Binding Hero}">
         <StackPanel>
-          <!-- "Playing now" close to the top, so the room goes to the character's picture below it. -->
-          <StackPanel Orientation="Horizontal" Margin="0,0,0,2">
-            <Ellipse Width="8" Height="8" Fill="{StaticResource Green}" Margin="0,0,7,0" VerticalAlignment="Center"
-                     Visibility="{Binding DataContext.Playing, ElementName=Root, Converter={StaticResource Visible}}"/>
-            <TextBlock Style="{StaticResource FactLabel}" Text="{Binding DataContext.HeroTitle, ElementName=Root}"/>
-          </StackPanel>
           <Button AutomationProperties.Name="{Binding FullName}" Cursor="Hand" Margin="-6" ToolTip="Open on the Characters page" FocusVisualStyle="{x:Null}"
                   Command="{Binding DataContext.OpenCharacterCommand, RelativeSource={RelativeSource AncestorType=Window}}" CommandParameter="{Binding}">
             <Button.Template>
@@ -235,14 +229,14 @@
                    the character (PictureTrim), so it shows big beside the name instead of small in a ring. -->
               <Grid.Style>
                 <Style TargetType="Grid">
-                  <Setter Property="Width" Value="104"/>
-                  <Setter Property="Height" Value="104"/>
-                  <Setter Property="Margin" Value="0,0,24,0"/>
+                  <Setter Property="Width" Value="116"/>
+                  <Setter Property="Height" Value="116"/>
+                  <Setter Property="Margin" Value="0,0,28,0"/>
                   <Style.Triggers>
                     <DataTrigger Binding="{Binding PictureWhole}" Value="True">
-                      <Setter Property="Width" Value="150"/>
-                      <Setter Property="Height" Value="150"/>
-                      <Setter Property="Margin" Value="0,0,28,0"/>
+                      <Setter Property="Width" Value="172"/>
+                      <Setter Property="Height" Value="172"/>
+                      <Setter Property="Margin" Value="0,0,36,0"/>
                     </DataTrigger>
                   </Style.Triggers>
                 </Style>
@@ -258,8 +252,14 @@
               <!-- A see-through picture (the character alone): whole and a bit bigger, with no ring or disc behind it. -->
               <Border CornerRadius="{StaticResource RadiusS}" Visibility="{Binding PictureWhole, Converter={StaticResource Visible}}"><Border.Background><ImageBrush ImageSource="{Binding PictureUrl, Converter={StaticResource WebImage}}" Viewbox="{Binding PictureTrim}" ViewboxUnits="RelativeToBoundingBox" Stretch="UniformToFill" AlignmentY="Top"/></Border.Background></Border>
             </Grid>
+            <!-- "Playing now" over the name, so the picture gets the card's whole height beside them. -->
             <StackPanel VerticalAlignment="Center">
-              <TextBlock Text="{Binding FullName}" Foreground="{Binding ClassTextBrush}" FontSize="{StaticResource FontDisplay}" FontWeight="SemiBold" TextTrimming="CharacterEllipsis"/>
+              <StackPanel Orientation="Horizontal" Margin="0,0,0,8">
+                <Ellipse Width="8" Height="8" Fill="{StaticResource Green}" Margin="0,0,7,0" VerticalAlignment="Center"
+                         Visibility="{Binding DataContext.Playing, ElementName=Root, Converter={StaticResource Visible}}"/>
+                <TextBlock Style="{StaticResource FactLabel}" Text="{Binding DataContext.HeroTitle, ElementName=Root}"/>
+              </StackPanel>
+              <TextBlock Text="{Binding HeroName}" Foreground="{Binding ClassTextBrush}" FontSize="{StaticResource FontDisplay}" FontWeight="SemiBold" TextTrimming="CharacterEllipsis"/>
               <TextBlock FontSize="{StaticResource FontBody}" Foreground="{StaticResource TextSoft}" Margin="0,2,0,0" TextTrimming="CharacterEllipsis">
                 <Run Text="Level"/> <Run Text="{Binding Level, Mode=OneWay}"/> <Run Text="{Binding Race, Mode=OneWay}"/> <Run Text="{Binding ClassName, Mode=OneWay}"/>
               </TextBlock>
