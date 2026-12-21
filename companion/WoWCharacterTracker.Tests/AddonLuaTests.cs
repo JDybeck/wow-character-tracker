@@ -1265,9 +1265,8 @@ public class AddonLuaTests
             function m:SetCameraTarget(x, y, z) self.cam[4], self.cam[5], self.cam[6] = x, y, z end
             function m:SetPosition() end
             """);
-        var ns2 = ns;
-        Assert.True(script.Call(ns2.Get("learnCamera"), script.Globals.Get("m")).Boolean);
-        Assert.True(script.Call(ns2.Get("ownCamera"), script.Globals.Get("m")).Boolean);
+        Assert.True(script.Call(ns.Get("learnCamera"), script.Globals.Get("m")).Boolean);
+        Assert.True(script.Call(ns.Get("ownCamera"), script.Globals.Get("m")).Boolean);
         // The camera goes the other way of the move, position and target alike.
         Assert.Equal(-expected, script.DoString("return m.cam[2]").Number, 6);
         Assert.Equal(-expected, script.DoString("return m.cam[5]").Number, 6);

@@ -818,7 +818,7 @@ function ns.shotDone(ok)
   local item = shotItem
   if item and item.bits then
     hideGrid()
-    showChat() -- the interface, if it was hidden for the character picture
+    showChat() -- a next frame that never came: normally it's all back already (takeShot)
     if item and item.portrait then ns.pictureFromTab = nil end
     -- A fight can start between the shot and the game's answer: no CVar changes in combat, so
     -- the player's settings come back once it's over (processShots on PLAYER_REGEN_ENABLED).
@@ -866,10 +866,6 @@ local function takeShot(item)
     item.modelInfo = ok and info or nil
   end
   item.shotAt = GetTime and GetTime()
-  -- The last picture's model and the preview's (when open), kept for checking a framing mismatch.
-  if item.modelInfo and type(WoWCharacterTrackerDB) == "table" then
-    WoWCharacterTrackerDB.lastPictureModel = date("%Y-%m-%d %H:%M:%S") .. " " .. ns.portraitStyle() .. ": " .. item.modelInfo
-  end
   if not item.bits then lastEventShot = time() end
   Screenshot()
   -- The game captures at the end of this frame, so the next frame's start says how long it held.
