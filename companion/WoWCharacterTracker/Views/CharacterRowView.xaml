@@ -44,8 +44,9 @@
                     </Border>
                     <Border Style="{StaticResource PictureRing}" Opacity="0.7"
                             Visibility="{Binding PictureWhole, Converter={StaticResource Hidden}}"/>
-                    <!-- A see-through picture (the character alone): whole and a bit bigger, with no ring or disc behind it. -->
-                    <Border Margin="-3,-5,-3,0" CornerRadius="{StaticResource RadiusS}" Visibility="{Binding PictureWhole, Converter={StaticResource Visible}}"><Border.Background><ImageBrush ImageSource="{Binding PictureUrl, Converter={StaticResource WebImage}}" Viewbox="{Binding PictureTrim}" ViewboxUnits="RelativeToBoundingBox" Stretch="Uniform" AlignmentX="Center" AlignmentY="Bottom"/></Border.Background></Border>
+                    <!-- A see-through picture (the character alone): whole, with no ring or disc behind it, and reaching
+                         nearly the row's full height (the negative margin runs into the row's padding, a few px from each edge). -->
+                    <Border Margin="-7,-9,-7,-9" CornerRadius="{StaticResource RadiusS}" Visibility="{Binding PictureWhole, Converter={StaticResource Visible}}"><Border.Background><ImageBrush ImageSource="{Binding PictureUrl, Converter={StaticResource WebImage}}" Viewbox="{Binding PictureTrim}" ViewboxUnits="RelativeToBoundingBox" Stretch="Uniform" AlignmentX="Center" AlignmentY="Bottom"/></Border.Background></Border>
                     <!-- The faction crest as a small badge on the portrait's lower right, ringed in the row color. -->
                     <Grid Width="18" Height="18" Margin="0,0,-5,-3" HorizontalAlignment="Right" VerticalAlignment="Bottom" ToolTip="{Binding Faction}"
                           Visibility="{Binding FactionCrestUrl, Converter={StaticResource VisibleIfSet}}">
