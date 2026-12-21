@@ -143,16 +143,20 @@ public class AddonPortraitsTests
         for (var y = 30; y < 115; y++) // a character 40 wide and 85 tall, low in the picture
             for (var x = 45; x < 85; x++)
                 (px[(y * n + x) * 4 + 2], px[(y * n + x) * 4 + 3]) = (200, 255);
-        Assert.Equal((19, 26, 92), CharacterArt.ThumbnailSquare(px, n, n));
+        Assert.Equal((22, 28, 86), CharacterArt.ThumbnailSquare(px, n, n)); // 1-2 lines a side cut (3% of what is drawn), not the top
         Assert.Null(CharacterArt.ThumbnailSquare(new byte[n * n * 4], n, n));
+        // A thin weapon sticking out to the left doesn't widen the square.
+        var spear = (byte[])px.Clone();
+        for (var x = 5; x < 45; x++) spear[(60 * n + x) * 4 + 3] = 255;
+        Assert.Equal((21, 28, 86), CharacterArt.ThumbnailSquare(spear, n, n)); // the spear is cut, one more column kept
 
         var enc = new PngBitmapEncoder();
         enc.Frames.Add(BitmapFrame.Create(BitmapSource.Create(n, n, 96, 96, PixelFormats.Bgra32, null, px, n * 4)));
         using var ms = new MemoryStream();
         enc.Save(ms);
         var cut = BitmapDecoder.Create(new MemoryStream(CharacterArt.ForThumbnail(ms.ToArray())), BitmapCreateOptions.None, BitmapCacheOption.OnLoad).Frames[0];
-        Assert.Equal(92, cut.PixelWidth);
-        Assert.Equal(92, cut.PixelHeight);
+        Assert.Equal(86, cut.PixelWidth);
+        Assert.Equal(86, cut.PixelHeight);
 
         var round = new byte[64 * 64 * 4];
         Array.Fill(round, (byte)255);

@@ -145,9 +145,11 @@ static class CharacterArt
 
     // A Discord post's thumbnail is a small box (80 px at most), so a see-through picture is sent cut
     // to the character: a square around what's drawn, with a little room (ThumbnailRoom), instead of
-    // the whole file with the clear room GridDecoder leaves around it. Other pictures go as they are,
-    // and so does any picture that can't be read.
-    internal const double ThumbnailRoom = 0.04;
+    // the whole file with the clear room GridDecoder leaves around it. Thin bits sticking out at the
+    // sides or bottom (a weapon's tip, a cloak's edge: ThumbnailTrim of what's drawn on each of those
+    // sides) are cut off so the character itself is bigger; the top (the head) never is. Other
+    // pictures go as they are, and so does any picture that can't be read.
+    internal const double ThumbnailRoom = 0.02, ThumbnailTrim = 0.03;
     public static byte[] ForThumbnail(byte[] png)
     {
         try
@@ -174,20 +176,33 @@ static class CharacterArt
         catch (Exception ex) when (ex is NotSupportedException or ArgumentException or InvalidOperationException or FileFormatException or IOException) { return png; }
     }
 
-    // The square ForThumbnail cuts: as wide as the character's wider side plus ThumbnailRoom, centered
-    // on it. Rows and columns with only a few drawn pixels don't count (soft edges, stray specks).
-    // It may reach past the picture's edge (clear there). Null when nothing is drawn.
+    // The square ForThumbnail cuts: as wide as the character's wider side (less ThumbnailTrim) plus
+    // ThumbnailRoom, centered on it. It may reach past the picture's edge (clear there). Null when
+    // nothing is drawn.
     internal static (int X, int Y, int Side)? ThumbnailSquare(byte[] px, int w, int h)
     {
         var rows = new int[h];
         var cols = new int[w];
+        var drawn = 0;
         for (var y = 0; y < h; y++)
             for (var x = 0; x < w; x++)
-                if (px[(y * w + x) * 4 + 3] > 40) { rows[y]++; cols[x]++; }
-        var least = Math.Max(1, Math.Min(w, h) / 100);
-        int left = Array.FindIndex(cols, c => c >= least), right = Array.FindLastIndex(cols, c => c >= least);
-        int top = Array.FindIndex(rows, r => r >= least), bottom = Array.FindLastIndex(rows, r => r >= least);
-        if (left < 0 || top < 0) return null;
+                if (px[(y * w + x) * 4 + 3] > 40) { rows[y]++; cols[x]++; drawn++; }
+        if (drawn == 0) return null;
+        // The first line from one end that keeps the cut at most ThumbnailTrim of what's drawn.
+        var most = drawn * ThumbnailTrim;
+        int Edge(int[] counts, bool fromEnd, double limit)
+        {
+            var cut = 0;
+            for (var i = 0; i < counts.Length; i++)
+            {
+                var k = fromEnd ? counts.Length - 1 - i : i;
+                if (counts[k] > 0 && cut + counts[k] > limit) return k;
+                cut += counts[k];
+            }
+            return fromEnd ? 0 : counts.Length - 1;
+        }
+        int left = Edge(cols, false, most), right = Edge(cols, true, most);
+        int top = Edge(rows, false, 0), bottom = Edge(rows, true, most);
         int bw = right - left + 1, bh = bottom - top + 1;
         var side = (int)Math.Round(Math.Max(bw, bh) * (1 + ThumbnailRoom * 2));
         return (left + bw / 2 - side / 2, top + bh / 2 - side / 2, side);
