@@ -206,7 +206,7 @@ static class ImageCache
             }
             // The armory's whole-body render (BlizzardArmory.HeadUrl): only the head and shoulders are
             // kept, as a square (much sharper than the armory's own 84 px avatar).
-            if (BlizzardArmory.IsHeadShot(source)) bytes = CharacterArt.HeadShot(bytes, BlizzardArmory.HeadShareOf(source)) ?? throw new FormatException("no character in the render");
+            if (BlizzardArmory.IsHeadShot(source)) bytes = CharacterArt.HeadShot(bytes, BlizzardArmory.HeadShareOf(source), BlizzardArmory.HeadDropOf(source)) ?? throw new FormatException("no character in the render");
             var img = Decode(bytes);
             if (kept is not null) Save(kept, bytes);
             if (IsRefreshed(source)) LoadedAt[source] = DateTime.UtcNow;

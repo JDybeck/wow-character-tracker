@@ -100,7 +100,7 @@ static class CharacterArt
     // character is drawn.
     internal const int HeadPixels = 256;
     const double CrownBand = 0.03, SkullBand = 0.08, HeadAbove = 0.06, HeadWidths = 1.8, MostWider = 1.25;
-    internal static byte[]? HeadShot(byte[] png, double share = 0.34)
+    internal static byte[]? HeadShot(byte[] png, double share = 0.34, double drop = 0)
     {
         var (px, w, h) = Pixels(png);
         var rows = new int[h];
@@ -137,7 +137,7 @@ static class CharacterArt
         var byRace = body * share;
         var side = Math.Clamp((int)Math.Round(Math.Clamp((right - left + 1) * HeadWidths, byRace, byRace * MostWider)), 16, Math.Min(w, h));
         var x0 = Math.Clamp((left + right + 1) / 2 - side / 2, 0, w - side);
-        var y0 = Math.Clamp(top - (int)Math.Round(side * HeadAbove), 0, h - side);
+        var y0 = Math.Clamp(top + (int)Math.Round(body * drop) - (int)Math.Round(side * HeadAbove), 0, h - side);
         var cut = new byte[side * side * 4];
         for (var y = 0; y < side; y++) Array.Copy(px, ((y0 + y) * w + x0) * 4, cut, y * side * 4, side * 4);
         BitmapSource square = BitmapSource.Create(side, side, 96, 96, PixelFormats.Bgra32, null, cut, side * 4);
