@@ -167,11 +167,7 @@ static class CharacterArt
                     if (sx >= 0 && sx < w) Array.Copy(px, (sy * w + sx) * 4, cut, (row * side + col) * 4, 4);
                 }
             }
-            var enc = new PngBitmapEncoder();
-            enc.Frames.Add(BitmapFrame.Create(BitmapSource.Create(side, side, 96, 96, PixelFormats.Bgra32, null, cut, side * 4)));
-            using var ms = new MemoryStream();
-            enc.Save(ms);
-            return ms.ToArray();
+            return ImageRender.Png(BitmapSource.Create(side, side, 96, 96, PixelFormats.Bgra32, null, cut, side * 4));
         }
         catch (Exception ex) when (ex is NotSupportedException or ArgumentException or InvalidOperationException or FileFormatException or IOException) { return png; }
     }

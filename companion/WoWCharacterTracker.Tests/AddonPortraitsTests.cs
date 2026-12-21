@@ -150,22 +150,16 @@ public class AddonPortraitsTests
         for (var x = 5; x < 45; x++) spear[(60 * n + x) * 4 + 3] = 255;
         Assert.Equal((21, 28, 86), CharacterArt.ThumbnailSquare(spear, n, n)); // the spear is cut, one more column kept
 
-        var enc = new PngBitmapEncoder();
-        enc.Frames.Add(BitmapFrame.Create(BitmapSource.Create(n, n, 96, 96, PixelFormats.Bgra32, null, px, n * 4)));
-        using var ms = new MemoryStream();
-        enc.Save(ms);
-        var cut = BitmapDecoder.Create(new MemoryStream(CharacterArt.ForThumbnail(ms.ToArray())), BitmapCreateOptions.None, BitmapCacheOption.OnLoad).Frames[0];
+        static byte[] Png(byte[] px, int n) => WoWCharacterTracker.Ui.ImageRender.Png(BitmapSource.Create(n, n, 96, 96, PixelFormats.Bgra32, null, px, n * 4));
+        var cut = BitmapDecoder.Create(new MemoryStream(CharacterArt.ForThumbnail(Png(px, n))), BitmapCreateOptions.None, BitmapCacheOption.OnLoad).Frames[0];
         Assert.Equal(86, cut.PixelWidth);
         Assert.Equal(86, cut.PixelHeight);
 
         var round = new byte[64 * 64 * 4];
         Array.Fill(round, (byte)255);
         AddonPortraits.RoundOff(round, 64);
-        var enc2 = new PngBitmapEncoder();
-        enc2.Frames.Add(BitmapFrame.Create(BitmapSource.Create(64, 64, 96, 96, PixelFormats.Bgra32, null, round, 64 * 4)));
-        using var ms2 = new MemoryStream();
-        enc2.Save(ms2);
-        Assert.Equal(ms2.ToArray(), CharacterArt.ForThumbnail(ms2.ToArray()));
+        var roundPng = Png(round, 64);
+        Assert.Equal(roundPng, CharacterArt.ForThumbnail(roundPng));
         Assert.Equal(new byte[] { 1, 2, 3 }, CharacterArt.ForThumbnail([1, 2, 3]));
     }
 
