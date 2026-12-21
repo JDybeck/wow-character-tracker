@@ -137,14 +137,15 @@
                     </Button.Template>
                     <DockPanel>
                       <Grid DockPanel.Dock="Left" Width="28" Height="28" Margin="0,0,8,0" VerticalAlignment="Center">
-                        <Ellipse Fill="{Binding Current.ClassSoftBrush}" Stroke="{StaticResource Glint}"/>
+                        <!-- A friend's picture: a square with rounded corners (PictureShape). -->
+                        <Border CornerRadius="{StaticResource RadiusS}" Background="{Binding Current.ClassSoftBrush}" BorderBrush="{StaticResource Glint}" BorderThickness="1"/>
                         <TextBlock Text="{Binding Current.Initial}" Foreground="{Binding Current.ClassTextBrush}" FontSize="{StaticResource FontSmall}" FontWeight="Bold" HorizontalAlignment="Center" VerticalAlignment="Center"/>
-                        <Image Source="{Binding Current.PictureUrl, Converter={StaticResource WebImage}}" Stretch="UniformToFill">
-                          <Image.Clip>
-                            <EllipseGeometry Center="14,14" RadiusX="14" RadiusY="14"/>
-                          </Image.Clip>
-                        </Image>
-                        <Ellipse Stroke="{Binding Current.ClassBrush}" StrokeThickness="1.5"/>
+                        <Border CornerRadius="{StaticResource RadiusS}">
+                          <Border.Background>
+                            <ImageBrush ImageSource="{Binding Current.PictureUrl, Converter={StaticResource WebImage}}" Stretch="UniformToFill"/>
+                          </Border.Background>
+                        </Border>
+                        <Border CornerRadius="{StaticResource RadiusS}" BorderBrush="{Binding Current.ClassBrush}" BorderThickness="1.5"/>
                       </Grid>
                       <StackPanel VerticalAlignment="Center">
                         <DockPanel>

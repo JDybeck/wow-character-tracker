@@ -12,6 +12,17 @@
     <ResourceDictionary Source="Controls.xaml"/>
   </ResourceDictionary.MergedDictionaries>
 
+  <!-- A character picture's shape: round for your own, a square with rounded corners for a friend's
+       (the armory's head shot, which a circle cut off at the hair and shoulders). -->
+  <Style x:Key="PictureShape" TargetType="Border">
+    <Setter Property="CornerRadius" Value="999"/>
+    <Style.Triggers>
+      <DataTrigger Binding="{Binding IsFriend}" Value="True">
+        <Setter Property="CornerRadius" Value="{StaticResource RadiusM}"/>
+      </DataTrigger>
+    </Style.Triggers>
+  </Style>
+
   <!-- A coin: a small colored dot (gold, silver, copper) after the amount, like the game. -->
   <DataTemplate x:Key="CoinTemplate" DataType="{x:Type vm:Coin}">
     <StackPanel Orientation="Horizontal" Margin="0,0,6,0">

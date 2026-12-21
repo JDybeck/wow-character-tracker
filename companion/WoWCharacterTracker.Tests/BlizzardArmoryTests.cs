@@ -15,6 +15,55 @@ public class BlizzardArmoryTests
         Assert.Equal("https://render.worldofwarcraft.com/forever-eu/character/189/4017085-avatar-sd.jpg",
             BlizzardArmory.AvatarUrl("forever", "eu", "Player-6948-003D4BBD", sd: true));
 
+    // A friend's sharper picture: the big see-through render, marked to be cut down to the head.
+    [Fact]
+    public void The_head_shot_comes_from_the_big_render()
+    {
+        var url = BlizzardArmory.HeadUrl("forever", "eu", "Player-6948-003D4BBD");
+        Assert.Equal("https://render.worldofwarcraft.com/forever-eu/character/189/4017085-main-raw.png#head", url);
+        Assert.True(BlizzardArmory.IsHeadShot(url!));
+        Assert.False(BlizzardArmory.IsHeadShot(BlizzardArmory.AvatarUrl("forever", "eu", "Player-6948-003D4BBD")!));
+    }
+
+    // The head shot: a square from the top of the drawn body, centered on the head, at most 256 px.
+    [Fact]
+    public void A_head_shot_is_a_square_around_the_head()
+    {
+        // A 1600x1200 render: a "body" 160 wide from y 100 to 1100, its "head" 80 wide at x 900-980.
+        const int w = 1600, h = 1200;
+        var px = new byte[w * h * 4];
+        for (var y = 100; y < 1100; y++)
+        {
+            var (x0, x1) = y < 200 ? (900, 980) : (860, 1020);
+            for (var x = x0; x < x1; x++) px[(y * w + x) * 4 + 3] = 255;
+        }
+        var enc = new System.Windows.Media.Imaging.PngBitmapEncoder();
+        enc.Frames.Add(System.Windows.Media.Imaging.BitmapFrame.Create(System.Windows.Media.Imaging.BitmapSource.Create(w, h, 96, 96, System.Windows.Media.PixelFormats.Bgra32, null, px, w * 4)));
+        using var ms = new MemoryStream();
+        enc.Save(ms);
+        var head = CharacterArt.HeadShot(ms.ToArray());
+        Assert.NotNull(head);
+        var img = System.Windows.Media.Imaging.BitmapFrame.Create(new MemoryStream(head!));
+        Assert.Equal(256, img.PixelWidth);
+        Assert.Equal(256, img.PixelHeight);
+        var cut = new byte[256 * 256 * 4];
+        new System.Windows.Media.Imaging.FormatConvertedBitmap(img, System.Windows.Media.PixelFormats.Bgra32, null, 0).CopyPixels(cut, 256 * 4, 0);
+        // 260 px of render (26% of 1000) from y 90: the head in the middle, clear above it and at the sides.
+        Assert.True(cut[(40 * 256 + 128) * 4 + 3] > 128); // the head
+        Assert.True(cut[(2 * 256 + 128) * 4 + 3] < 128);  // above it
+        Assert.True(cut[(40 * 256 + 4) * 4 + 3] < 128);   // beside it
+        Assert.Null(CharacterArt.HeadShot(enc.Frames.Count > 0 ? Empty() : []));
+    }
+
+    static byte[] Empty()
+    {
+        var enc = new System.Windows.Media.Imaging.PngBitmapEncoder();
+        enc.Frames.Add(System.Windows.Media.Imaging.BitmapFrame.Create(System.Windows.Media.Imaging.BitmapSource.Create(64, 64, 96, 96, System.Windows.Media.PixelFormats.Bgra32, null, new byte[64 * 64 * 4], 64 * 4)));
+        using var ms = new MemoryStream();
+        enc.Save(ms);
+        return ms.ToArray();
+    }
+
     [Theory]
     [InlineData("", "eu", "Player-6948-003D4BBD")]
     [InlineData("forever", "", "Player-6948-003D4BBD")]

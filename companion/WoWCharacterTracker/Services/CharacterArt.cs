@@ -92,6 +92,42 @@ static class CharacterArt
         GridDecoder.FrameRoom / 2 / (1 + GridDecoder.FrameRoom), GridDecoder.FrameRoom / 2 / (1 + GridDecoder.FrameRoom),
         1 / (1 + GridDecoder.FrameRoom), 1 / (1 + GridDecoder.FrameRoom));
 
+    // The head and shoulders of a whole-body render with a see-through background (the armory's
+    // "main-raw"), as a square PNG of at most HeadPixels: the square is HeadShare of the body's height,
+    // centered across on the top HeadBand of it (the head), its top a little above the head. Checked
+    // by eye on 8 Forever characters (2026-12-10). Null when no character is drawn.
+    internal const int HeadPixels = 256;
+    const double HeadShare = 0.26, HeadBand = 0.12, HeadAbove = 0.04;
+    internal static byte[]? HeadShot(byte[] png)
+    {
+        var (px, w, h) = Pixels(png);
+        var rows = new int[h];
+        for (var y = 0; y < h; y++)
+            for (var x = 0; x < w; x++)
+                if (px[(y * w + x) * 4 + 3] > 128) rows[y]++;
+        var least = Math.Max(2, w / 400);
+        int top = Array.FindIndex(rows, r => r >= least), bottom = Array.FindLastIndex(rows, r => r >= least);
+        if (top < 0 || bottom - top < 16) return null;
+        var body = bottom - top + 1;
+        int left = w, right = -1;
+        for (var y = top; y <= top + (int)(body * HeadBand) && y < h; y++)
+            for (var x = 0; x < w; x++)
+                if (px[(y * w + x) * 4 + 3] > 128) { left = Math.Min(left, x); right = Math.Max(right, x); }
+        if (right < left) return null;
+        var side = Math.Clamp((int)Math.Round(body * HeadShare), 16, Math.Min(w, h));
+        var x0 = Math.Clamp((left + right + 1) / 2 - side / 2, 0, w - side);
+        var y0 = Math.Clamp(top - (int)Math.Round(side * HeadAbove), 0, h - side);
+        var cut = new byte[side * side * 4];
+        for (var y = 0; y < side; y++) Array.Copy(px, ((y0 + y) * w + x0) * 4, cut, y * side * 4, side * 4);
+        BitmapSource square = BitmapSource.Create(side, side, 96, 96, PixelFormats.Bgra32, null, cut, side * 4);
+        if (side > HeadPixels) square = new TransformedBitmap(square, new ScaleTransform((double)HeadPixels / side, (double)HeadPixels / side));
+        var enc = new PngBitmapEncoder();
+        enc.Frames.Add(BitmapFrame.Create(square));
+        using var ms = new MemoryStream();
+        enc.Save(ms);
+        return ms.ToArray();
+    }
+
     // A PNG's pixels as top-down BGRA.
     static (byte[] Px, int W, int H) Pixels(byte[] png)
     {

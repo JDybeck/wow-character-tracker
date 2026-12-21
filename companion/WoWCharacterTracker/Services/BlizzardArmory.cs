@@ -16,7 +16,18 @@ static class BlizzardArmory
         return $"https://render.worldofwarcraft.com/{game}-{region}/character/{id % 256}/{id}-avatar{(sd ? "-sd" : "")}.jpg";
     }
 
-    // "Zeb" "Drygbeck" -> .../armory/character/zeb-drygbeck. Without a surname there's no address to make.
+    // The armory's whole-body render with a see-through background (1600x1200, new models only; the
+    // old models have none), marked "#head" so ImageCache keeps only the head and shoulders of it
+    // (CharacterArt.HeadShot). The fragment never goes to the server. Checked on Forever 2026-12-10.
+    public static string? HeadUrl(string game, string region, string guid)
+    {
+        if (game.Length == 0 || region.Length == 0 || CharacterId(guid) is not { } id) return null;
+        return $"https://render.worldofwarcraft.com/{game}-{region}/character/{id % 256}/{id}-main-raw.png" + HeadMark;
+    }
+    const string HeadMark = "#head";
+    public static bool IsHeadShot(string url) => url.EndsWith(HeadMark, StringComparison.Ordinal);
+
+    // "Name" "Surname" -> .../armory/character/zeb-drygbeck. Without a surname there's no address to make.
     public static string? ProfileUrl(string game, string region, string name, string surname)
     {
         if (game.Length == 0 || region.Length == 0 || name.Length == 0 || surname.Length == 0) return null;
