@@ -266,6 +266,46 @@
               </TextBlock>
               <TextBlock Text="{Binding ZoneText}" FontSize="{StaticResource FontSmall}" Foreground="{StaticResource Dim}" Margin="0,2,0,0" TextTrimming="CharacterEllipsis"
                          Visibility="{Binding HasZone, Converter={StaticResource Visible}}"/>
+              <!-- The slim XP bar while leveling (none at max level or level 1), its percent beside it. -->
+              <StackPanel Orientation="Horizontal" Margin="0,8,0,0" ToolTip="{Binding LevelPercentTip}"
+                          Visibility="{Binding ShowsXpBar, Converter={StaticResource Visible}}">
+                <ProgressBar Width="200" Height="4" Minimum="0" Maximum="100" Value="{Binding LevelPercent, Mode=OneWay}" Foreground="{Binding ClassTextBrush}"
+                             Background="{StaticResource Track}" BorderThickness="0" VerticalAlignment="Center"/>
+                <TextBlock Text="{Binding LevelPercentText}" FontSize="{StaticResource FontCaption}" Foreground="{StaticResource Dim}" Margin="8,0,0,0" VerticalAlignment="Center"/>
+              </StackPanel>
+              <!-- Item level, gold, played and this level as a compact row under the name (were tiles in a row of their own). -->
+              <WrapPanel Margin="0,10,0,0" DataContext="{Binding DataContext.Card, ElementName=Root}">
+                <WrapPanel.Resources>
+                  <Style TargetType="StackPanel">
+                    <Setter Property="Orientation" Value="Horizontal"/>
+                    <Setter Property="Margin" Value="0,0,18,2"/>
+                  </Style>
+                  <Style x:Key="StatValue" TargetType="TextBlock">
+                    <Setter Property="FontSize" Value="{StaticResource FontHeading}"/>
+                    <Setter Property="FontWeight" Value="SemiBold"/>
+                    <Setter Property="Foreground" Value="{StaticResource Text}"/>
+                    <Setter Property="VerticalAlignment" Value="Bottom"/>
+                  </Style>
+                  <Style x:Key="StatLabel" TargetType="TextBlock">
+                    <Setter Property="FontSize" Value="{StaticResource FontSmall}"/>
+                    <Setter Property="Foreground" Value="{StaticResource Dim}"/>
+                    <Setter Property="Margin" Value="5,0,0,1"/>
+                    <Setter Property="VerticalAlignment" Value="Bottom"/>
+                  </Style>
+                </WrapPanel.Resources>
+                <StackPanel Visibility="{Binding ItemLevel, Converter={StaticResource VisibleIfSet}}">
+                  <TextBlock Style="{StaticResource StatValue}" Text="{Binding ItemLevel}"/><TextBlock Style="{StaticResource StatLabel}" Text="item level"/>
+                </StackPanel>
+                <StackPanel Visibility="{Binding Gold, Converter={StaticResource VisibleIfSet}}">
+                  <TextBlock Style="{StaticResource StatValue}" Text="{Binding Gold}"/><TextBlock Style="{StaticResource StatLabel}" Text="{Binding DataContext.GoldLabel, ElementName=Root}"/>
+                </StackPanel>
+                <StackPanel Visibility="{Binding Played, Converter={StaticResource VisibleIfSet}}">
+                  <TextBlock Style="{StaticResource StatValue}" Text="{Binding Played}"/><TextBlock Style="{StaticResource StatLabel}" Text="played"/>
+                </StackPanel>
+                <StackPanel Visibility="{Binding DataContext.ShowThisLevel, ElementName=Root, Converter={StaticResource Visible}}">
+                  <TextBlock Style="{StaticResource StatValue}" Text="{Binding DataContext.ThisLevelText, ElementName=Root}"/><TextBlock Style="{StaticResource StatLabel}" Text="this level"/>
+                </StackPanel>
+              </WrapPanel>
             </StackPanel>
           </DockPanel>
           </Button>
@@ -273,21 +313,6 @@
           <TextBlock Text="{Binding DataContext.PaceText, ElementName=Root}" FontSize="{StaticResource FontSmall}" Foreground="{StaticResource TextSoft}" Margin="0,14,0,0"
                      Visibility="{Binding DataContext.PaceText, ElementName=Root, Converter={StaticResource VisibleIfSet}}"/>
 
-          <!-- One row; a collapsed tile (This level at max level) leaves no gap. -->
-          <UniformGrid Rows="1" Margin="0,14,-8,0" DataContext="{Binding DataContext.Card, ElementName=Root}">
-            <Border Style="{StaticResource Tile}" Visibility="{Binding ItemLevel, Converter={StaticResource VisibleIfSet}}">
-              <StackPanel><TextBlock Style="{StaticResource TileValue}" Text="{Binding ItemLevel}"/><TextBlock Style="{StaticResource Hint}" Text="Item level"/></StackPanel>
-            </Border>
-            <Border Style="{StaticResource Tile}" Visibility="{Binding Gold, Converter={StaticResource VisibleIfSet}}">
-              <StackPanel><TextBlock Style="{StaticResource TileValue}" Text="{Binding Gold}"/><TextBlock Style="{StaticResource Hint}" Text="{Binding DataContext.GoldLabel, ElementName=Root}"/></StackPanel>
-            </Border>
-            <Border Style="{StaticResource Tile}" Visibility="{Binding Played, Converter={StaticResource VisibleIfSet}}">
-              <StackPanel><TextBlock Style="{StaticResource TileValue}" Text="{Binding Played}"/><TextBlock Style="{StaticResource Hint}" Text="Played"/></StackPanel>
-            </Border>
-            <Border Style="{StaticResource Tile}" Visibility="{Binding DataContext.ShowThisLevel, ElementName=Root, Converter={StaticResource Visible}}">
-              <StackPanel><TextBlock Style="{StaticResource TileValue}" Text="{Binding DataContext.ThisLevelText, ElementName=Root}"/><TextBlock Style="{StaticResource Hint}" Text="This level"/></StackPanel>
-            </Border>
-          </UniformGrid>
 
           <TextBlock Text="{Binding Leveling.EstimateText}" Style="{StaticResource Hint}" Margin="0,12,0,0"
                      Visibility="{Binding Leveling.HasEstimate, Converter={StaticResource Visible}}"/>

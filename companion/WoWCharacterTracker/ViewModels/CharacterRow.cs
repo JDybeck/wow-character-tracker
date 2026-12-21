@@ -380,6 +380,8 @@ sealed class CharacterRow : Observable
     public int? LevelPercent { get; init; }
     public long LevelPercentAt { get; init; }
     public string LevelPercentText => LevelPercent is { } p ? $"{p}%" : "";
+    // The Home card's slim XP bar: only while leveling, and not at level 1 (bank alts never level).
+    public bool ShowsXpBar => LevelPercent is not null && !AtMaxLevel && Level > 1;
     public string? LevelPercentTip => LevelPercent is { } p ? $"{p}% into level {Level}, updated {Format.Ago(LevelPercentAt)}" : null;
     public string PlayedText => Played > 0 ? Format.Played(Played) : "";
     public bool ShowsPlayed => IsOwn && Played > 0;
