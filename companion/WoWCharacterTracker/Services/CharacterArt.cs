@@ -10,13 +10,12 @@ namespace WoWCharacterTracker.Services;
 // Both come from Wowhead's icon CDN. (Class colors are in Models/GameColors.)
 static class CharacterArt
 {
-    const string IconBase = "https://wow.zamimg.com/images/wow/icons/large/";
-
     // Remembers which portrait URLs exist so a new race we don't know falls back to the class icon.
     static readonly ConcurrentDictionary<string, bool> UrlExists = new();
 
-    public static string? ClassIconUrl(string classFile) =>
-        classFile.Length > 0 ? $"{IconBase}classicon_{classFile.ToLowerInvariant()}.jpg" : null;
+    // The class's own icon (the one character creation shows), Wowhead's "large" size by default.
+    public static string? ClassIconUrl(string classFile, string size = "large") =>
+        classFile.Length > 0 ? Wowhead.IconUrl($"classicon_{classFile.ToLowerInvariant()}", size) : null;
 
     // The race portrait matches the character best; the class icon is the fallback. Which picture a
     // character gets overall is CharacterPicture's call.
@@ -24,7 +23,7 @@ static class CharacterArt
     {
         if (raceFile.Length > 0)
         {
-            var portrait = $"{IconBase}race_{raceFile.ToLowerInvariant()}_{sex}.jpg";
+            var portrait = Wowhead.IconUrl($"race_{raceFile.ToLowerInvariant()}_{sex}", "large");
             if (await ExistsAsync(portrait)) return portrait;
         }
         return ClassIconUrl(classFile);

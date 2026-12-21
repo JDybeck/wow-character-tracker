@@ -1,6 +1,6 @@
 namespace WoWCharacterTracker.Services;
 
-// What a character does in a group, for its icon: tank, healer, or which kind of damage, melee,
+// What a character does in a group: tank, healer, or which kind of damage, melee,
 // ranged (bows and guns) or caster. Retail says tank/healer/damage itself (role); Forever doesn't,
 // so there it comes from the top talent tree (spec).
 static class Roles
@@ -38,16 +38,5 @@ static class Roles
     public static string Name(string kind) => kind switch
     {
         Tank => "Tank", Healer => "Healer", Melee => "Melee damage", Ranged => "Ranged damage", Caster => "Caster damage", _ => "",
-    };
-
-    // Wowhead icon names (Wowhead.IconUrl).
-    public static string? Icon(string kind) => kind switch
-    {
-        Tank => "ability_warrior_defensivestance",
-        Healer => "spell_holy_flashheal",
-        Melee => "ability_meleedamage",
-        Ranged => "inv_weapon_bow_07",
-        Caster => "spell_fire_flamebolt",
-        _ => null,
     };
 }
