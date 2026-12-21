@@ -1,8 +1,9 @@
 -- The window's Home tab (/wct), laid out like the app's Home page in two columns. On the left, the
--- character you're playing (portrait on a class-tinted card, XP, its numbers, its level times from
--- Leveling.lua as a small chart, a level history that folds open, and today), and under it the
--- friends who share with you, the one seen last first. On the right, your newest moments and your
--- friends'. Redrawn every few seconds while it's shown, so played time ticks.
+-- character you're playing (picture on a class-tinted card, with name, XP and its numbers beside it, its
+-- level times from Leveling.lua as a small chart, a level history that folds open, and today), and
+-- under it the friends who share with you, the one seen last first. On the right, your newest moments
+-- and your friends', with a line between them to drag. Redrawn every few seconds while it's shown, so
+-- played time ticks.
 local ADDON, ns = ...
 local ui = ns.ui
 local C = ui.COLOR
@@ -15,15 +16,25 @@ local CHART_HEIGHT = 30
 local BAR_STEP = 9 -- a bar and its gap
 local HISTORY_ROWS = 20
 local ROW = 19
-local MOMENT_ROW = 40 -- an icon and two lines
-local FEED_SIZE = 6   -- moment rows per list at least; a taller page gets more
+local MOMENT_ROW = 46 -- a picture and two lines
+local FEED_SIZE = 10  -- moment rows at least, both lists together; a taller page gets more
+local LIST_LEAST = 2  -- rows each list keeps, wherever the line between them is dragged
 local FEED_MAX = 50   -- kept per list, the mouse wheel scrolls through them
+local LIST_HEAD = 28  -- a list's title
+local SPLIT = 16      -- the line between the lists, with room to grab it
 local FRIENDS_SHOWN = 6
-local FRIEND_ROW = 38
-local PORTRAIT = 68
-local PORTRAIT_WHOLE = 88 -- a see-through picture (ns.portraitWhole): bigger, no ring
+local FRIEND_ROW = 42
+local ROW_FACE = 36   -- the picture on a friend's and a moment's row
+local ROW_TEXT = ROW_FACE + 10 -- where its text starts
+-- The card's picture: two sizes (the live model reads its camera per size), the big one from
+-- HERO_WIDE of room in the card. It fills the card's colored top from edge to edge. Round pictures
+-- (no ns.portraitWhole) are smaller, with their ring.
+local HERO, HERO_NARROW, HERO_WIDE = 170, 120, 370
+local HERO_ROUND = 0.8
+local HERO_GAP = 10   -- between the picture and the text
+local STAT_ROW = 20
 local CIRCLE = "Interface\\CharacterFrame\\TempPortraitAlphaMask"
-local GOLD = { 1, 0.82, 0, 1 }
+local GOLD = "|cffffd100"
 local TODAY_MAX = 12 -- room for every stat Today.lua has
 local REDRAW_EVERY = 2 -- seconds
 local GROW = 1 -- a point more than the window's fonts (Ui.lua ui.font): Home is read at a glance, so its text is a size up
@@ -80,26 +91,20 @@ local function midnight()
   return time({ year = t.year, month = t.month, day = t.day, hour = 0 })
 end
 
--- value nil: unknown, so the tile hides (no "?").
--- The text stays inside the tile (the layout gives it fitWidth): a smaller size before it spills.
-local function fitTile(t)
-  if not t.fitWidth then return end
-  ui.fitText(t.value, t.fitWidth, 10)
-  ui.fitText(t.label, t.fitWidth, 9)
-end
-
-local function setTile(t, value, label)
-  t.value:SetText(value or "")
-  t.label:SetText(label)
-  t.known = value ~= nil
-  fitTile(t)
+-- A number and what it is, "31 item level" with the label in grey, as Today shows them. value nil:
+-- unknown, so it hides (no "?").
+local function setStat(fs, value, label, color)
+  fs.known = value ~= nil
+  if not value then return fs:SetText("") end
+  if color then value = color .. value .. "|r" end
+  fs:SetText(label and string.format("%s |cff9a9a9a%s|r", value, label) or value)
 end
 
 local hideTip = ns.hideTip
 
 
--- The whole line on hover, for a moment cut short by its column; under it, a run of level-ups'
--- levels, each with its time (self.lines).
+-- The whole line on hover, for a moment cut short by its column; under it, the moments a run stands
+-- for, each with its time (self.lines).
 local function showRowTip(self)
   if not (GameTooltip and self.full) then return end
   GameTooltip:SetOwner(self, "ANCHOR_TOP")
@@ -125,8 +130,8 @@ local function contentWidth() return ns.pageWidth and math.max(WIDTH, ns.pageWid
 -- The left column's width for a page this wide (the right one takes the rest).
 local function leftWidth(w) return math.floor((w - GAP) * 0.48) end
 
--- A moment: its icon (the item's, else the class's), the line, and who and when under it. A
--- friend's opens their character.
+-- A moment: its icon (the item's, else the character's picture), who did what, and when under it (and
+-- whose friend it is). A friend's opens their character.
 local function newMomentRow(parent)
   local row = CreateFrame("Frame", nil, parent)
   row:SetHeight(MOMENT_ROW - 2)
@@ -136,12 +141,12 @@ local function newMomentRow(parent)
   row.hover:SetAllPoints()
   row.hover:Hide()
   row.icon = row:CreateTexture(nil, "ARTWORK")
-  row.icon:SetSize(30, 30)
+  row.icon:SetSize(ROW_FACE, ROW_FACE)
   row.icon:SetPoint("LEFT", row, "LEFT", 0, 0)
-  row.portrait = ui.portrait(row, 30)
+  row.portrait = ui.portrait(row, ROW_FACE)
   row.portrait:SetPoint("LEFT", row, "LEFT", 0, 0)
   row.what = bigText(row, "GameFontHighlightSmall")
-  row.what:SetPoint("TOPLEFT", row, "TOPLEFT", 38, -3)
+  row.what:SetPoint("TOPLEFT", row, "TOPLEFT", ROW_TEXT, -6)
   row.what:SetWordWrap(false)
   row.sub = bigText(row, "GameFontDisableSmall")
   row.sub:SetPoint("TOPLEFT", row.what, "BOTTOMLEFT", 0, -3)
@@ -154,8 +159,8 @@ end
 
 local function sizeMomentRow(row, width)
   row:SetWidth(width)
-  row.what:SetWidth(math.max(40, width - 38))
-  row.sub:SetWidth(math.max(40, width - 38))
+  row.what:SetWidth(math.max(40, width - ROW_TEXT))
+  row.sub:SetWidth(math.max(40, width - ROW_TEXT))
 end
 
 -- The item's icon for loot and mounts; else the character's portrait (the app's picture, or the
@@ -177,7 +182,133 @@ local function setRowIcon(row, classFile, itemId, guid)
   end
 end
 
-local hexColor = ui.classHex
+-- What a moment says, in the app's words (its HighlightText.cs and MomentRuns.cs): a verb and what it's
+-- about, after the character's name ("Aria " + "killed " + "Hogger (Elwynn)"). Chat and the ask box
+-- keep their own lines (Announce.lua ns.momentLine), and those say which events are moments at all.
+local COLORS = { level = "93c5fd", boss = "fbbf24", duel = "93c5fd", bg = "93c5fd", mplus = "c084fc", keyrun = "c084fc",
+  mount = "4ade80", profession = "fcd34d", reputation = "22c55e", achievement = "ffd100", weekly = "ffd100" }
+local LOST, OTHER = "94a3b8", "f87171" -- a loss; a rating, a Mak'gora won, a death
+
+-- The subject's color, "|cffRRGGBB": the item's quality for loot, else the kind's.
+local function momentColor(e)
+  if e.kind == "loot" then
+    local q = ITEM_QUALITY_COLORS and ITEM_QUALITY_COLORS[e.quality]
+    return q and q.hex or "|cffffffff"
+  end
+  return "|cff" .. (e.lost and LOST or COLORS[e.kind] or OTHER)
+end
+
+-- An event to show: one with a chat line, and the losses that leaves out.
+local LOSSES = { duel = true, makgora = true, bg = true }
+local function isMoment(e)
+  return (ns.momentLine and ns.momentLine(e) ~= nil) or (e.lost and LOSSES[e.kind]) or false
+end
+
+local function stepText(e)
+  if e.kind == "reputation" then return e.renown and ("Renown " .. e.renown) or ns.standingName(e.step or 8) end
+  return tostring(e.step or 0)
+end
+local function rated(e) return (tonumber(e.rating) or 0) > 0 and " (" .. e.rating .. ")" or "" end
+local function named(s, other) return (s and s ~= "") and s or other end
+local function words(e)
+  local k = e.kind
+  if k == "level" then return e.maxLevel and "reached max level " or "reached level ", tostring(e.level or "") end
+  if k == "boss" then return "killed ", (e.boss or "") .. (named(e.instance) and " (" .. e.instance .. ")" or "") end
+  if k == "loot" then return "looted ", named(e.item, "an item") end
+  if k == "mount" then return e.bought and "bought " or "got ", named(e.mount, "a mount") end
+  if k == "duel" then
+    return e.lost and (e.fled and "ran from a duel with " or "lost a duel to ") or "won a duel against ", named(e.opponent, "someone")
+  end
+  if k == "makgora" then return e.lost and "lost a Mak'gora to " or "won a Mak'gora against ", named(e.opponent, "someone") end
+  if k == "bg" then return e.lost and "lost " or "won ", named(e.instance, "a battleground") end
+  if k == "keyrun" then
+    local key, up = string.format("+%d %s", e.keyLevel or 0, named(e.instance, "Mythic+")), e.upgrades or 0
+    if up > 0 then return "timed ", string.format("%s (+%d)", key, up) end
+    return "finished ", key .. " (over time)"
+  end
+  if k == "profession" then return "reached ", stepText(e) .. " " .. named(e.profession, "in a profession") end
+  if k == "reputation" then return "reached ", stepText(e) .. " with " .. named(e.reputation, "a faction") end
+  if k == "mplus" then return "reached ", stepText(e) .. " Mythic+ rating" .. rated(e) end
+  if k == "pvp" then return "reached ", stepText(e) .. " in " .. named(e.bracket, "PvP") .. rated(e) end
+  if k == "achievement" then return "earned ", named(e.achievement, "an achievement") end
+  if k == "weekly" then
+    return "got ", named(e.item, "an item") .. ((e.sell or 0) > 0 and " (" .. ns.goldText(e.sell) .. ")" or "") .. " from the weekly satchel"
+  end
+  if k == "death" then return "", string.format("died at level %d", e.level or 0) .. (named(e.killer) and ", killed by " .. e.killer or "") end
+  return "", k or ""
+end
+
+local function joinNames(names)
+  if #names == 1 then return names[1] end
+  return table.concat(names, ", ", 1, #names - 1) .. " and " .. names[#names]
+end
+-- Each value once, oldest first (run is newest first).
+local function oldestFirst(run, value)
+  local out, seen = {}, {}
+  for i = #run, 1, -1 do
+    local v = value(run[i])
+    if v ~= nil and not seen[v] then seen[v], out[#out + 1] = true, v end
+  end
+  return out
+end
+-- Up to three names, oldest first, else how many ("8 bosses").
+local function few(names, plural) return #names > 3 and (#names .. " " .. plural) or joinNames(names) end
+-- "won 3 duels against ", "lost 2 Mak'goras to ", "won 2, lost 1 duels against ".
+local function versus(k, won, lost)
+  local what = k == "duel" and "duels" or "Mak'goras"
+  if lost == 0 then return string.format("won %d %s against ", won, what) end
+  if won == 0 then return string.format("lost %d %s to ", lost, what) end
+  return string.format("won %d, lost %d %s against ", won, lost, what)
+end
+
+-- A run's words (newest first): the verb, the steps before the highest ("75, 150, "), the subject and
+-- what follows it (" 6 times"). A single moment says what it always says.
+local function runWords(run)
+  local e = run[1]
+  local k = e.kind
+  local verb, subject = words(e)
+  if #run == 1 then return verb, "", subject, "" end
+  local times, lost = string.format(" %d times", #run), 0
+  for _, x in ipairs(run) do if x.lost then lost = lost + 1 end end
+  local won = #run - lost
+  if k == "level" then
+    local levels = oldestFirst(run, function(x) return x.level end)
+    table.sort(levels)
+    local n = #levels
+    if n == 1 then return verb, "", subject, "" end
+    if levels[n] - levels[1] == n - 1 then return "reached levels ", "", levels[1] .. " to " .. levels[n], "" end
+    return "reached levels ", table.concat(levels, ", ", 1, n - 1) .. ", ", tostring(levels[n]), ""
+  end
+  if k == "profession" or k == "reputation" or k == "mplus" or k == "pvp" then
+    local steps = oldestFirst(run, stepText)
+    return verb, #steps > 1 and (table.concat(steps, ", ", 1, #steps - 1) .. ", ") or "", subject, ""
+  end
+  if k == "bg" and won > 0 and lost > 0 then return string.format("won %d, lost %d in ", won, lost), "", subject, "" end
+  if k == "duel" or k == "makgora" then return versus(k, won, lost), "", subject, "" end
+  if k == "boss" then
+    local names = oldestFirst(run, function(x) return x.boss end)
+    return "killed ", "", few(names, "bosses"), (named(e.instance) and " in " .. e.instance or "") .. (#names == 1 and times or "")
+  end
+  if k == "achievement" then return "earned ", "", few(oldestFirst(run, function(x) return x.achievement end), "achievements"), "" end
+  return verb, "", subject, times
+end
+
+-- A moment on its own, as a sentence: "Reached 225 Alchemy", "Level 6" in a list of levels.
+local function sentence(e)
+  if e.kind == "level" then return "Level " .. tostring(e.level or "") end
+  local verb, subject = words(e)
+  return ((verb .. subject):gsub("^%l", string.upper))
+end
+
+-- A run's hover: each moment with when, the newest on top (a timed level says how long it took).
+local function runLines(run)
+  local out = {}
+  for i, e in ipairs(run) do
+    local took = e.kind == "level" and (tonumber(e.seconds) or 0) > 0 and ("took " .. ns.formatDuration(e.seconds) .. "  ·  ") or ""
+    out[i] = { sentence(e), took .. ns.ago(e.at) }
+  end
+  return out
+end
 
 -- A friend row's hover: how long the last level took while they level; at max level that's old
 -- news, so their latest moment instead, or no hover at all.
@@ -188,41 +319,30 @@ local function friendTip(c)
     return #fl > 0 and (ns.fullName(c) .. ": " .. ns.levelText(fl[#fl])) or nil
   end
   for _, e in ipairs(ns.friendHighlights(c)) do
-    local what = e.kind ~= "level" and ns.momentLine(e)
-    if what then return string.format("%s: %s  (%s)", ns.fullName(c), what, ns.ago(e.at)) end
+    if e.kind ~= "level" and isMoment(e) then
+      local verb, subject = words(e)
+      return string.format("%s %s%s  (%s)", ns.fullName(c), verb, subject, ns.ago(e.at))
+    end
   end
   return nil
 end
 
--- open: what a click does (nil: nothing, no hover). itemId: the item the moment is about, for its
--- tooltip. label: whose friend it is, beside the time. lines: more for the hover, { left, right } each.
-local function setMomentRow(row, who, classFile, what, at, open, itemId, label, guid, lines)
-  setRowIcon(row, classFile, itemId, guid)
-  row.what:SetText(what)
-  local parts = { hexColor(classFile) .. (who or "?") .. "|r" }
-  if label and label ~= "" then parts[#parts + 1] = label end
-  parts[#parts + 1] = ns.ago(at)
-  row.sub:SetText(table.concat(parts, "  ·  "))
-  row.full, row.open, row.itemId, row.lines = (who or "?") .. ": " .. what, open, itemId, lines
+-- run: the moments the row stands for, newest first. open: what a click does (nil: nothing, no
+-- hover). itemId: the item the moment is about, for its tooltip. label: whose friend it is, beside
+-- the time. lines: more for the hover, { left, right } each.
+local function setMomentRow(row, run, open, itemId, label, lines)
+  local e = run[1]
+  local who = ns.fullName(e)
+  local verb, steps, subject, tail = runWords(run)
+  setRowIcon(row, e.classFile, itemId, e.guid)
+  row.what:SetText(ui.classHex(e.classFile) .. who .. "|r " .. verb .. steps .. momentColor(e) .. subject .. "|r" .. tail)
+  row.sub:SetText((label and label ~= "" and (label .. "  ·  ") or "") .. ns.ago(e.at))
+  row.full, row.open, row.itemId, row.lines = who .. " " .. verb .. steps .. subject .. tail, open, itemId, lines
   row:Show()
 end
 
 local ITEM_KINDS = { loot = true, mount = true }
 local function momentItem(e) return ITEM_KINDS[e.kind] and tonumber(e.itemId) or nil end
-
--- A run of level-ups (newest first): "Ding! Levels 4 to 6." and on hover each level with its time
--- and when, the newest on top (only a timed level says how long it took).
-local function levelRunLine(levels)
-  return string.format("Ding! Levels %d to %d.", levels[#levels].level, levels[1].level)
-end
-local function levelLines(levels)
-  local out = {}
-  for i, e in ipairs(levels) do
-    local took = type(e.seconds) == "number" and e.seconds > 0 and ("took " .. ns.formatDuration(e.seconds) .. "  ·  ") or ""
-    out[i] = { "Level " .. e.level, took .. ns.ago(e.at) }
-  end
-  return out
-end
 
 -- Shows col.size rows of col.list from col.offset (the mouse wheel moves it), and "1-6 of 50" when
 -- there's more. col.size grows with a taller page.
@@ -234,13 +354,7 @@ local function showColumn(col)
     if item then
       local e = item.e
       local open = item.c and function() ns.toggleFriendDetails(item.c, item.label) end or nil
-      local what, lines = ns.momentLine(e), nil
-      if item.levels then
-        what, lines = levelRunLine(item.levels), levelLines(item.levels)
-      elseif (item.count or 1) > 1 then
-        what = string.format("%s  (%d times)", what, item.count)
-      end
-      setMomentRow(row, ns.fullName(e), e.classFile, what, e.at, open, momentItem(e), item.label, e.guid, lines)
+      setMomentRow(row, item.run, open, momentItem(e), item.label, #item.run > 1 and runLines(item.run) or nil)
     else
       row:Hide()
     end
@@ -250,40 +364,46 @@ local function showColumn(col)
   col.more:SetText(string.format("%d-%d of %d", col.offset + 1, math.min(col.offset + size, #list), #list))
 end
 
--- A list of moments from list ({ e, c, label, count }: c and label for a friend's, whose click opens
--- it; count: a run of the same moment shown once, as runs() makes them).
+-- A list of moments from list ({ e, c, label, run }: c and label for a friend's, whose click opens
+-- it; run: the moments an item stands for, as runs() makes them).
 local function fillColumn(col, list)
   col.list = list
   showColumn(col)
 end
 
--- Friends' moments come in bursts (a battleground won ten times in an evening): a character's run of
--- the same line, with nothing else in between (theirs or anyone's), is one item at its newest, with how many it
--- stands for (the app's MomentRuns). Level-ups one after another (6, 5, 4) are one item too, its
--- levels in item.levels; a max-level ding and deaths are each their own. list: newest first.
--- levelsOnly: only level-ups group (your own moments).
-local function runKey(e, levelsOnly)
-  if e.kind == "level" then return not e.maxLevel and type(e.level) == "number" and "level" or nil end
-  if levelsOnly or e.kind == "death" then return nil end
-  return ns.momentLine(e)
+-- Moments come in bursts (a battleground won ten times in an evening, a profession from 75 to 300): a
+-- character's moments of one kind on one day (the PC's calendar day) are one item at its newest,
+-- whatever came in between, its moments in item.run, newest first (the app's MomentRuns). Items
+-- (loot, mounts, the weekly satchel), a max-level ding and deaths are each their own. list: newest first.
+local function runKey(e)
+  local k = e.kind
+  if k == "level" then return not e.maxLevel and type(e.level) == "number" and "level" or nil end
+  if k == "death" or k == "loot" or k == "mount" or k == "weekly" then return nil end
+  if k == "bg" or k == "boss" then return k .. "\0" .. tostring(e.instance) end
+  if k == "duel" or k == "makgora" then return k .. "\0" .. tostring(e.opponent) end
+  if k == "profession" then return k .. "\0" .. tostring(e.profession) end
+  if k == "reputation" then return k .. "\0" .. tostring(e.reputation) end
+  if k == "pvp" then return k .. "\0" .. tostring(e.bracket) end
+  if k == "mplus" or k == "achievement" then return k end
+  return k .. "\0" .. sentence(e)
 end
-local function runs(list, levelsOnly)
-  local out, last = {}, nil
+local function dayOf(at)
+  local t = type(at) == "number" and date("*t", at)
+  return type(t) == "table" and ((t.year or 0) * 10000 + (t.month or 0) * 100 + (t.day or 0)) or 0
+end
+local function runs(list)
+  local out, open = {}, {}
   for _, item in ipairs(list) do
     local e = item.e
-    local key = runKey(e, levelsOnly)
-    if last and last.guid ~= (e.guid or "") then last = nil end
-    local levels = last and last.item.levels or (last and { last.item.e })
-    if key and last and last.key == key and (key ~= "level" or levels[#levels].level == e.level + 1) then
-      last.item.count = last.item.count + 1
-      if key == "level" then
-        levels[#levels + 1] = e
-        last.item.levels = levels
-      end
+    local key = runKey(e)
+    key = key and (tostring(e.guid) .. "\0" .. dayOf(e.at) .. "\0" .. key)
+    local into = key and open[key]
+    if into then
+      into.run[#into.run + 1] = e
     else
-      item.count = 1
+      item.run = { e }
       out[#out + 1] = item
-      last = { key = key, item = item, guid = e.guid or "" }
+      if key then open[key] = item end
     end
   end
   return out
@@ -299,7 +419,7 @@ end
 
 
 -- events[i] as the feed shows it, or nil when it doesn't go to Discord: what LiveGrid's wanted()
--- says, a boss again only without first kills only (the app's IsRepeatKill), and a moment posted
+-- says, a dungeon's end boss and loot that go there in the run's post (ns.heldForRun), a boss again only without first kills only (the app's IsRepeatKill), and a moment posted
 -- from the ask box as the moment it was. Without the app every moment counts. repeats: repeatKills.
 local function postedMoment(events, i, repeats)
   local e = events[i]
@@ -309,6 +429,7 @@ local function postedMoment(events, i, repeats)
     return shown
   end
   if not ns.setting("post") then return e end
+  if ns.heldForRun and ns.heldForRun(e) then return e end
   if ns.wanted and not ns.wanted(e) then return nil end
   if repeats[i] then return nil end
   return e
@@ -364,8 +485,8 @@ local function buildAppHint(p)
 end
 
 
--- "12,345g account": the gold of all your characters in this game (this one's live), under the
--- character's own gold. Just "Gold" with only this one.
+-- "12,345g account": the gold of all your characters in this game (this one's live), after the
+-- character's own gold. nil with only this one.
 local function accountGold(me)
   local total, others = me.money or 0, 0
   for guid, c in pairs(db().chars or {}) do
@@ -373,7 +494,7 @@ local function accountGold(me)
       total, others = total + c.money, others + 1
     end
   end
-  if others == 0 then return "Gold" end
+  if others == 0 then return nil end
   return ns.formatGold(total) .. " account"
 end
 
@@ -623,7 +744,7 @@ local function sizeFriendRow(row, width)
   for _, pair in ipairs({ { row.label, row.who }, { row.when, row.what } }) do
     local right = math.min(cap, ui.textWidth(pair[1]) + 2)
     pair[1]:SetWidth(right)
-    pair[2]:SetWidth(math.max(40, width - 38 - right - 10))
+    pair[2]:SetWidth(math.max(40, width - ROW_TEXT - right - 10))
   end
 end
 
@@ -635,10 +756,10 @@ local function newFriendRow(parent)
   ui.fill(row.hover, C.hover)
   row.hover:SetAllPoints()
   row.hover:Hide()
-  row.portrait = ui.portrait(row, 30)
+  row.portrait = ui.portrait(row, ROW_FACE)
   row.portrait:SetPoint("LEFT", row, "LEFT", 0, 0)
   row.who = bigText(row, "GameFontHighlightSmall")
-  row.who:SetPoint("TOPLEFT", row, "TOPLEFT", 38, -2)
+  row.who:SetPoint("TOPLEFT", row, "TOPLEFT", ROW_TEXT, -5)
   row.who:SetWordWrap(false)
   row.what = bigText(row, "GameFontDisableSmall")
   row.what:SetPoint("TOPLEFT", row.who, "BOTTOMLEFT", 0, -3)
@@ -646,7 +767,7 @@ local function newFriendRow(parent)
   row.label = bigText(row, "GameFontHighlightSmall")
   row.label:SetJustifyH("RIGHT")
   row.label:SetWordWrap(false)
-  row.label:SetPoint("TOPRIGHT", row, "TOPRIGHT", 0, -2)
+  row.label:SetPoint("TOPRIGHT", row, "TOPRIGHT", 0, -5)
   row.when = bigText(row, "GameFontDisableSmall")
   row.when:SetJustifyH("RIGHT")
   row.when:SetWordWrap(false)
@@ -655,6 +776,134 @@ local function newFriendRow(parent)
   row:SetScript("OnLeave", rowLeave)
   row:SetScript("OnMouseUp", rowClick)
   return row
+end
+
+-- The moments card: your newest moments, and under them your friends', with a line between them to
+-- drag. feed.rows is how many rows the two share, feed.width how wide they are; feed.place() lays
+-- them out.
+local function newFeed(p)
+  local momentsCard = newCard(p)
+  local function column(title, empty)
+    local col = { rows = {}, list = {}, offset = 0, size = 0 } -- size: feed.place
+    -- Each list takes the wheel itself: past its ends, or without more, the page scrolls.
+    col.frame = CreateFrame("Frame", nil, momentsCard)
+    col.frame:EnableMouseWheel(true)
+    col.frame:SetScript("OnMouseWheel", function(_, delta)
+      if scrollColumn(col, delta) then return end
+      local page = p:GetParent()
+      if page and page.GetVerticalScrollRange then ui.scrollBy(page, delta) end
+    end)
+    col.title = bigText(col.frame, "GameFontNormal", title)
+    ui.tint(col.title, C.accent)
+    col.title:SetPoint("TOPLEFT", col.frame, "TOPLEFT", 0, 0)
+    col.more = bigText(col.frame, "GameFontDisableSmall")
+    col.more:SetPoint("TOPRIGHT", col.frame, "TOPRIGHT", 0, -2)
+    col.empty = bigText(col.frame, "GameFontDisableSmall", empty)
+    col.empty:SetPoint("TOPLEFT", col.frame, "TOPLEFT", 0, -26)
+    return col
+  end
+  -- Friends' first: the newest list made takes the wheel's tests' place (yours, on top).
+  local theirs = column("Friends' moments", "Nothing from friends yet.")
+  local mine = column("Latest moments", "Nothing yet. Level-ups, boss kills and loot show up here.")
+
+  -- The line between them can be dragged, like the app's, to give either list more rows. The
+  -- friends' share of them is kept with the window's other choices.
+  local function friendShare()
+    local share = tonumber((db().window or {}).homeFriendShare)
+    return share and share > 0 and share < 1 and share or 0.5
+  end
+  local feed = { card = momentsCard, mine = mine, theirs = theirs, rows = FEED_SIZE, width = 300 }
+  local splitter = CreateFrame("Frame", nil, momentsCard)
+  splitter:SetHeight(SPLIT)
+  splitter:SetFrameLevel((momentsCard:GetFrameLevel() or 1) + 5)
+  splitter:EnableMouse(true)
+  local divider = splitter:CreateTexture(nil, "ARTWORK")
+  divider:SetPoint("LEFT")
+  divider:SetPoint("RIGHT")
+  local over, dragging = false, false
+  local function drawDivider()
+    ui.fill(divider, (over or dragging) and C.accent or C.border)
+    divider:SetHeight((over or dragging) and 2 or 1)
+  end
+  drawDivider()
+  local function stopDrag()
+    dragging = false
+    splitter:SetScript("OnUpdate", nil)
+    drawDivider()
+  end
+  -- The line follows the cursor a row at a time.
+  local function dragLine()
+    if IsMouseButtonDown and not IsMouseButtonDown("LeftButton") then return stopDrag() end
+    local top = momentsCard:GetTop()
+    if not (top and GetCursorPosition) then return end
+    local _, cy = GetCursorPosition()
+    local y = top - cy / (momentsCard:GetEffectiveScale() or 1)
+    local own = math.floor((y - PAD - LIST_HEAD - SPLIT / 2) / MOMENT_ROW + 0.5)
+    own = math.max(LIST_LEAST, math.min(feed.rows - LIST_LEAST, own))
+    if own == mine.size then return end
+    local d = db()
+    d.window = d.window or {}
+    d.window.homeFriendShare = (feed.rows - own) / feed.rows
+    feed.place()
+    showColumn(mine)
+    showColumn(theirs)
+  end
+  splitter:SetScript("OnMouseDown", function(_, button)
+    if button and button ~= "LeftButton" then return end
+    dragging = true
+    hideTip()
+    splitter:SetScript("OnUpdate", dragLine)
+  end)
+  splitter:SetScript("OnMouseUp", stopDrag)
+  splitter:SetScript("OnHide", function()
+    over = false
+    stopDrag()
+  end)
+  splitter:SetScript("OnEnter", function(self)
+    over = true
+    drawDivider()
+    if dragging or not GameTooltip then return end
+    GameTooltip:SetOwner(self, "ANCHOR_TOP")
+    GameTooltip:SetText("Drag to give your friends' moments more or less room", 1, 1, 1)
+    GameTooltip:Show()
+  end)
+  splitter:SetScript("OnLeave", function()
+    over = false
+    drawDivider()
+    hideTip()
+  end)
+
+  -- feed.rows rows shared by the two lists, built as they're needed, the lists placed one over the
+  -- other. Returns the height they take.
+  function feed.place()
+    local friends = math.floor(feed.rows * friendShare() + 0.5)
+    theirs.size = math.max(LIST_LEAST, math.min(feed.rows - LIST_LEAST, friends))
+    mine.size = feed.rows - theirs.size
+    local y = PAD
+    for i, col in ipairs({ mine, theirs }) do
+      if i == 2 then
+        splitter:ClearAllPoints()
+        splitter:SetPoint("TOPLEFT", momentsCard, "TOPLEFT", PAD, -y)
+        splitter:SetPoint("TOPRIGHT", momentsCard, "TOPRIGHT", -PAD, -y)
+        y = y + SPLIT
+      end
+      local listHeight = LIST_HEAD + col.size * MOMENT_ROW
+      for r = #col.rows + 1, col.size do col.rows[r] = newMomentRow(col.frame) end
+      col.frame:ClearAllPoints()
+      col.frame:SetPoint("TOPLEFT", momentsCard, "TOPLEFT", PAD, -y)
+      col.frame:SetSize(feed.width, listHeight)
+      col.empty:SetWidth(feed.width)
+      for r, row in ipairs(col.rows) do
+        row:ClearAllPoints()
+        row:SetPoint("TOPLEFT", col.frame, "TOPLEFT", 0, 2 - LIST_HEAD - (r - 1) * MOMENT_ROW)
+        sizeMomentRow(row, feed.width)
+      end
+      y = y + listHeight
+    end
+    return y + PAD
+  end
+  feed.place()
+  return feed
 end
 
 function ns.buildHomeTab(p)
@@ -667,44 +916,31 @@ function ns.buildHomeTab(p)
   local tint = card:CreateTexture(nil, "BORDER")
   tint:SetPoint("TOPLEFT", 1, -1)
   tint:SetPoint("TOPRIGHT", -1, -1)
-  tint:SetHeight(104)
 
   local dot = card:CreateTexture(nil, "ARTWORK")
   dot:SetSize(6, 6)
   dot:SetColorTexture(0.3, 0.85, 0.4)
-  dot:SetPoint("TOPLEFT", card, "TOPLEFT", PAD, -15)
   local nowLabel = bigText(card, "GameFontDisableSmall", "PLAYING NOW")
   nowLabel:SetPoint("LEFT", dot, "RIGHT", 6, 0)
 
   local ring = card:CreateTexture(nil, "ARTWORK")
   ring:SetTexture(CIRCLE)
-  ring:SetSize(PORTRAIT + 6, PORTRAIT + 6)
-  ring:SetPoint("TOPLEFT", card, "TOPLEFT", PAD, -30)
-  local heroSize = PORTRAIT -- PORTRAIT_WHOLE for a see-through picture (drawHeader)
-  local liveModel -- your character's live 3D model, until the app's see-through picture loads (drawHeader)
-  local portrait = ui.portrait(card, PORTRAIT)
+  local heroSize = HERO -- the picture's room (drawHeader)
+  local liveModels = {} -- [size] = your character's live 3D model at that size (drawHeader)
+  local portrait = ui.portrait(card, HERO)
   portrait:SetPoint("CENTER", ring, "CENTER")
-  local classColor = { 1, 1, 1, 1 } -- the level badge's edge, the class's color
-  local levelBadge = CreateFrame("Frame", nil, card)
-  levelBadge:SetSize(30, 17)
-  levelBadge:SetPoint("BOTTOMRIGHT", ring, "BOTTOMRIGHT", 4, 0)
-  levelBadge:SetFrameLevel((portrait:GetFrameLevel() or 1) + 2)
-  ui.box(levelBadge, C.bar, classColor)
-  local levelText = bigText(levelBadge, "GameFontHighlightSmall")
-  levelText:SetJustifyH("CENTER")
-  levelText:SetPoint("CENTER", 0, 0)
 
   local name = bigText(card, "GameFontNormalHuge")
-  name:SetPoint("TOPLEFT", ring, "TOPRIGHT", 12, -8) -- drawHeader moves it for a see-through picture
   name:SetWordWrap(false)
   local sub = bigText(card, "GameFontHighlight")
-  sub:SetPoint("TOPLEFT", name, "BOTTOMLEFT", 0, -4)
   local zone = bigText(card, "GameFontDisableSmall")
-  local headerWidth = 200 -- name, race and class, zone: beside the portrait (fit)
+  local headerWidth = 200 -- name, level, race and class, zone: beside the picture (fit)
   local headerTexts = { name, sub, zone }
-  zone:SetPoint("TOPLEFT", sub, "BOTTOMLEFT", 0, -3)
+  local function fitHeader()
+    for _, fs in ipairs(headerTexts) do ui.fitText(fs, headerWidth, fs == name and 14 or 9) end
+  end
 
-  -- XP to the next level, with this level's time; the time to the top at your pace on the right.
+  -- XP to the next level with its percent, then the numbers that are known, as many to a line as fit.
   local xpBar = CreateFrame("StatusBar", nil, card)
   xpBar:SetHeight(6)
   xpBar:SetStatusBarTexture("Interface\\Buttons\\WHITE8X8")
@@ -713,24 +949,15 @@ function ns.buildHomeTab(p)
   track:SetAllPoints()
   track:SetColorTexture(1, 1, 1, 0.08)
   local xpText = bigText(card, "GameFontDisableSmall")
-  local estimate = bigText(card, "GameFontDisableSmall")
-  estimate:SetJustifyH("RIGHT")
+  xpText:SetPoint("LEFT", xpBar, "RIGHT", 8, 0)
   xpText:SetWordWrap(false)
-  estimate:SetWordWrap(false)
+  local stats = {}
+  for i = 1, 4 do stats[i] = bigText(card, "GameFontHighlight") end
 
+  -- Under the picture: how long the last level took, and the time to the top at your pace.
   local pace = bigText(card, "GameFontHighlightSmall")
-  local tiles = {}
-  for i = 1, 3 do
-    local t = CreateFrame("Frame", nil, card)
-    t:SetHeight(46)
-    ui.box(t, C.bar, C.border)
-    t.value = bigText(t, "GameFontHighlightLarge")
-    t.value:SetPoint("TOPLEFT", t, "TOPLEFT", 8, -6)
-    t.label = bigText(t, "GameFontDisableSmall")
-    t.label:SetPoint("TOPLEFT", t.value, "BOTTOMLEFT", 0, -2)
-    tiles[i] = t
-  end
-  ui.tint(tiles[2].value, GOLD)
+  local estimate = bigText(card, "GameFontDisableSmall")
+  estimate:SetWordWrap(false)
 
   -- The mini chart (Ui.lua): a bar per level, the last CHART_BARS.
   local chart = ui.levelChart(card, CHART_BARS, CHART_HEIGHT, BAR_STEP)
@@ -786,57 +1013,8 @@ function ns.buildHomeTab(p)
   end
   local openFriends = ui.button(friendsCard, "Friends tab", 110, function() ns.openWindow("friends") end)
 
-  -- The newest moments: yours, then your friends', in the right column's card ----------------------
-  local momentsCard = newCard(p)
-  local function column(title, empty)
-    local col = { rows = {}, list = {}, offset = 0, size = FEED_SIZE }
-    -- Each list takes the wheel itself: past its ends, or without more, the page scrolls.
-    col.frame = CreateFrame("Frame", nil, momentsCard)
-    col.frame:EnableMouseWheel(true)
-    col.frame:SetScript("OnMouseWheel", function(_, delta)
-      if scrollColumn(col, delta) then return end
-      local page = p:GetParent()
-      if page and page.GetVerticalScrollRange then ui.scrollBy(page, delta) end
-    end)
-    col.title = bigText(col.frame, "GameFontNormal", title)
-    ui.tint(col.title, C.accent)
-    col.title:SetPoint("TOPLEFT", col.frame, "TOPLEFT", 0, 0)
-    col.more = bigText(col.frame, "GameFontDisableSmall")
-    col.more:SetPoint("TOPRIGHT", col.frame, "TOPRIGHT", 0, -2)
-    col.empty = bigText(col.frame, "GameFontDisableSmall", empty)
-    col.empty:SetPoint("TOPLEFT", col.frame, "TOPLEFT", 0, -26)
-    for i = 1, FEED_SIZE do col.rows[i] = newMomentRow(col.frame) end
-    return col
-  end
-  -- Friends' first: the newest list made takes the wheel's tests' place (yours, on top).
-  local theirs = column("Friends' moments", "Nothing from friends yet.")
-  local mine = column("Latest moments", "Nothing yet. Level-ups, boss kills and loot show up here.")
-  local divider = momentsCard:CreateTexture(nil, "ARTWORK")
-  ui.fill(divider, C.border)
-  divider:SetHeight(1)
-
-  -- n rows per list, built as they're needed, the lists placed one over the other.
-  local feedRows, listWidth = FEED_SIZE, 300
-  local function placeLists()
-    local listHeight = 28 + feedRows * MOMENT_ROW
-    for i, col in ipairs({ mine, theirs }) do
-      col.size = feedRows
-      for r = #col.rows + 1, feedRows do col.rows[r] = newMomentRow(col.frame) end
-      col.frame:ClearAllPoints()
-      col.frame:SetPoint("TOPLEFT", momentsCard, "TOPLEFT", PAD, -(PAD + (i - 1) * (listHeight + 14)))
-      col.frame:SetSize(listWidth, listHeight)
-      col.empty:SetWidth(listWidth)
-      for r, row in ipairs(col.rows) do
-        row:ClearAllPoints()
-        row:SetPoint("TOPLEFT", col.frame, "TOPLEFT", 0, -26 - (r - 1) * MOMENT_ROW)
-        sizeMomentRow(row, listWidth)
-      end
-    end
-    divider:ClearAllPoints()
-    divider:SetPoint("TOPLEFT", momentsCard, "TOPLEFT", PAD, -(PAD + listHeight + 6))
-    divider:SetPoint("TOPRIGHT", momentsCard, "TOPRIGHT", -PAD, -(PAD + listHeight + 6))
-    return PAD + 2 * listHeight + 14 + PAD
-  end
+  -- The newest moments: yours, then your friends', in the right column --------------------------------
+  local feed = newFeed(p)
 
   -- Everything sized for the page's width (the window can be resized).
   local function fit()
@@ -848,15 +1026,12 @@ function ns.buildHomeTab(p)
     hint.text:SetWidth(w - 24)
     card:SetWidth(left)
     friendsCard:SetWidth(left)
-    momentsCard:SetWidth(w - left - GAP)
-    listWidth = w - left - GAP - 2 * PAD
-    headerWidth = inner - heroSize - (heroSize == PORTRAIT and 18 or 20)
-    for _, fs in ipairs(headerTexts) do ui.fitText(fs, headerWidth, fs == name and 14 or 10) end
-    xpBar:SetWidth(inner)
-    -- XP on the left, the time to max on the right: each its own half, cut short before they meet.
-    xpText:SetWidth(math.floor(inner * 0.55) - 4)
-    estimate:SetWidth(math.floor(inner * 0.45) - 4)
-    for _, fs in ipairs({ pace, factLines[1], factLines[2] }) do fs:SetWidth(inner) end
+    feed.card:SetWidth(w - left - GAP)
+    feed.width = w - left - GAP - 2 * PAD
+    headerWidth = left - PAD - 1 - heroSize - HERO_GAP
+    fitHeader()
+    xpBar:SetWidth(math.min(200, headerWidth - 44)) -- its percent beside it
+    for _, fs in ipairs({ pace, estimate, factLines[1], factLines[2] }) do fs:SetWidth(inner) end
     for _, row in ipairs(history) do
       row:SetWidth(inner)
       row.zone:SetWidth(math.max(0, inner - 165 - 70))
@@ -885,47 +1060,61 @@ function ns.buildHomeTab(p)
     card:ClearAllPoints()
     card:SetPoint("TOPLEFT", p, "TOPLEFT", 16, -top)
     local left = leftWidth(width)
-    momentsCard:ClearAllPoints()
-    momentsCard:SetPoint("TOPLEFT", p, "TOPLEFT", 16 + left + GAP, -top)
+    feed.card:ClearAllPoints()
+    feed.card:SetPoint("TOPLEFT", p, "TOPLEFT", 16 + left + GAP, -top)
 
-    local y = 30 + heroSize + 6 + 10
-    xpBar:ClearAllPoints()
-    xpText:ClearAllPoints()
-    estimate:ClearAllPoints()
-    if xpBar:IsShown() then
-      at(xpBar, card, y, -2)
-      xpText:SetPoint("TOPLEFT", xpBar, "BOTTOMLEFT", 0, -4)
-      estimate:SetPoint("TOPRIGHT", xpBar, "BOTTOMRIGHT", 0, -4)
-      y = y + 6 + 20
-    else
-      at(xpText, card, y, -2)
-      estimate:SetPoint("TOPRIGHT", card, "TOPRIGHT", -PAD, -y)
-      y = y + ((xpText:GetText() or "") ~= "" and 18 or 0)
-    end
-    if pace:IsShown() then
-      at(pace, card, y + 4, -2)
-      y = y + 4 + 20
-    end
-    -- Only the tiles with a value, sharing the row.
-    local known = 0
-    for _, t in ipairs(tiles) do if t.known then known = known + 1 end end
-    if known > 0 then
-      local tileWidth = math.floor((left - 2 * PAD - 6 * (known - 1)) / known)
-      local n = 0
-      for _, t in ipairs(tiles) do
-        t:SetShown(t.known)
-        if t.known then
-          t:SetWidth(tileWidth)
-          t.fitWidth = tileWidth - 16
-          fitTile(t)
-          at(t, card, y, -2 + n * (tileWidth + 6))
-          n = n + 1
-        end
+    -- Beside the picture: the name and numbers, in the middle of its height.
+    local textX = 1 + heroSize + HERO_GAP
+    local hasXp = xpBar:IsShown()
+    local lines, x = {}, 0 -- the numbers, as many to a line as fit
+    for _, fs in ipairs(stats) do
+      fs:SetShown(fs.known)
+      if fs.known then
+        ui.fitText(fs, headerWidth, 10)
+        local w = math.min(headerWidth, math.ceil(ui.textWidth(fs)) + 2)
+        fs:SetWidth(w)
+        if #lines == 0 or x + w > headerWidth then lines[#lines + 1], x = {}, 0 end
+        table.insert(lines[#lines], { fs, x })
+        x = x + w + 14
       end
-      y = y + 46 + 10
-    else
-      for _, t in ipairs(tiles) do t:Hide() end
     end
+    local textHeight = 78 + (hasXp and 16 or 0) + (#lines > 0 and 6 or 0) + #lines * STAT_ROW
+    local band = math.max(heroSize, textHeight + 10) -- the colored top's height
+    ring:ClearAllPoints()
+    ring:SetPoint("CENTER", card, "TOPLEFT", 1 + heroSize / 2, -(1 + band - heroSize / 2)) -- on its bottom edge
+    local y = 1 + math.floor((band - textHeight) / 2)
+    local function beside(w, dy)
+      w:ClearAllPoints()
+      w:SetPoint("TOPLEFT", card, "TOPLEFT", textX, -(y + dy))
+    end
+    beside(dot, 5)
+    beside(name, 15)
+    beside(sub, 43)
+    beside(zone, 62)
+    y = y + 78
+    if hasXp then
+      beside(xpBar, 6)
+      y = y + 16
+    end
+    if #lines > 0 then y = y + 6 end
+    for _, statLine in ipairs(lines) do
+      for _, stat in ipairs(statLine) do
+        stat[1]:ClearAllPoints()
+        stat[1]:SetPoint("TOPLEFT", card, "TOPLEFT", textX + stat[2], -y)
+      end
+      y = y + STAT_ROW
+    end
+    y = band
+    tint:SetHeight(y) -- the class glow, behind the picture and what's beside it
+
+    y = y + 3
+    for _, fs in ipairs({ pace, estimate }) do
+      if fs:IsShown() then
+        at(fs, card, y + 4, -2)
+        y = y + 20
+      end
+    end
+    y = y + 8
 
     local open = historyOpen()
     chart:SetShown(summary ~= nil)
@@ -1007,17 +1196,17 @@ function ns.buildHomeTab(p)
     friendsCard:SetHeight(friendsHeight)
     local leftHeight = cardHeight + GAP + friendsHeight
 
-    -- The moments take the left column's height, or the window's if that's taller: more rows each.
+    -- The moments take the left column's height, or the window's if that's taller: more rows.
     local room = math.max(leftHeight, (ns.pageHeight and ns.pageHeight() or 0) - top - 20)
-    local rows = math.max(FEED_SIZE, math.min(FEED_MAX, math.floor((room - 2 * PAD - 14 - 48) / (2 * MOMENT_ROW))))
-    local changed = rows ~= feedRows
-    feedRows = rows
-    local rightHeight = placeLists()
+    local rows = math.max(FEED_SIZE, math.min(2 * FEED_MAX, math.floor((room - 2 * PAD - SPLIT - 2 * LIST_HEAD) / MOMENT_ROW)))
+    local changed = rows ~= feed.rows
+    feed.rows = rows
+    local rightHeight = feed.place()
     if changed then
-      showColumn(mine)
-      showColumn(theirs)
+      showColumn(feed.mine)
+      showColumn(feed.theirs)
     end
-    momentsCard:SetHeight(math.max(rightHeight, leftHeight))
+    feed.card:SetHeight(math.max(rightHeight, leftHeight))
     p:SetHeight(top + math.max(rightHeight, leftHeight) + 16)
   end
   hint.onHide = layout
@@ -1030,17 +1219,16 @@ function ns.buildHomeTab(p)
     -- picture. It's your look right now, where a picture file only changes on /reload.
     local live = UnitGUID and me.guid == UnitGUID("player") or false
     local whole = ns.portraitWhole(me.guid) or live
-    local key = tostring(live) .. "~" .. tostring(me.guid) .. "~" .. tostring(me.classFile) .. "~" .. tostring(me.level) .. "~" .. (me.name or "") .. "~" .. tostring(whole)
+    local size = leftWidth(contentWidth()) - 2 * PAD >= HERO_WIDE and HERO or HERO_NARROW
+    local key = size .. "~" .. tostring(live) .. "~" .. tostring(me.guid) .. "~" .. tostring(me.classFile) .. "~" .. tostring(me.level) .. "~" .. (me.name or "") .. "~" .. tostring(whole)
       .. "~" .. (me.race or "") .. "~" .. (me.class or "") .. "~" .. (me.zone or "") -- a new width refits in the layout
     if key == headerKey then return end
     headerKey = key
     local r, g, b = ui.classRgb(me.classFile)
     ui.gradient(tint, r, g, b, 0.28, 0.02)
     ring:SetVertexColor(r, g, b)
-    classColor[1], classColor[2], classColor[3] = r, g, b
-    ui.box(levelBadge, C.bar, classColor)
     ui.setPortrait(portrait, { guid = me.guid, classFile = me.classFile })
-    if live and not liveModel then
+    if live and not liveModels[size] then
       local model = ns.characterModel(portrait)
       if model then
         model:SetAllPoints()
@@ -1050,7 +1238,7 @@ function ns.buildHomeTab(p)
         pcall(model.SetScript, model, "OnModelLoaded", function(self)
           -- The picture's camera, learnt for this size (LiveGrid.lua learnCamera) unless the
           -- standard close-up shows.
-          self.cameraTag = "home"
+          self.cameraTag = "home" .. size
           if not ns.portraitHomeStandard() and not ns.knowsCamera(self) then pcall(ns.learnCamera, self) end
           pcall(ns.framePortrait, self, true, true)
           -- Again a moment later: the game puts its own camera back after reading it.
@@ -1067,36 +1255,37 @@ function ns.buildHomeTab(p)
             end)
           end)
         end)
-        liveModel = model
+        liveModels[size] = model
       else
         live, whole = false, ns.portraitWhole(me.guid)
       end
     end
-    if liveModel then
-      liveModel:SetShown(live)
-      if live then
+    for modelSize, model in pairs(liveModels) do
+      local shown = live and modelSize == size
+      model:SetShown(shown)
+      if shown then
         pcall(function()
-          liveModel:ClearModel()
-          liveModel:SetUnit("player")
-          ns.framePortrait(liveModel, true, true)
+          model:ClearModel()
+          model:SetUnit("player")
+          ns.framePortrait(model, true, true)
         end)
       end
     end
     portrait.icon:SetShown(not live and portrait.icon:IsShown())
-    -- A see-through picture like the app's: bigger, no ring or disc, more room before the name.
-    heroSize = whole and PORTRAIT_WHOLE or PORTRAIT
-    ring:SetSize(heroSize + 6, heroSize + 6)
+    -- A see-through picture fills its room; a round one is a bit smaller, with a ring.
+    heroSize = size
+    local face = whole and size or math.floor(size * HERO_ROUND)
+    ring:SetSize(face + 6, face + 6)
     ring:SetAlpha(whole and 0 or 1)
-    portrait:SetSize(heroSize, heroSize)
-    tint:SetHeight(30 + heroSize + 6 + (whole and 4 or 0)) -- the class glow reaches below the picture
-    name:ClearAllPoints()
-    name:SetPoint("TOPLEFT", ring, "TOPRIGHT", whole and 14 or 12, whole and -16 or -8)
-    levelText:SetText(me.level or "")
+    portrait:SetSize(face, face)
     name:SetText(me.name or "")
     name:SetTextColor(r, g, b)
-    sub:SetText(string.format("%s %s", me.race or "", me.class or ""))
+    local who = {}
+    if me.level then who[1] = "Level " .. me.level end
+    for _, s in ipairs({ me.race or "", me.class or "" }) do if s ~= "" then who[#who + 1] = s end end
+    sub:SetText(table.concat(who, " "))
     zone:SetText(me.zone or "")
-    for _, fs in ipairs(headerTexts) do ui.fitText(fs, headerWidth, fs == name and 14 or 10) end
+    fitHeader()
   end
 
   -- The parts that change while you play: portrait, name, XP and the numbers.
@@ -1109,16 +1298,16 @@ function ns.buildHomeTab(p)
     if hasXp then
       xpBar:SetMinMaxValues(0, me.xpMax)
       xpBar:SetValue(me.xp or 0)
-      local text = string.format("%d%% to %d", math.floor(100 * (me.xp or 0) / me.xpMax), me.level + 1)
-      if me.levelTime then text = text .. "  ·  " .. ns.formatDuration(me.levelTime) .. " on this level" end
-      xpText:SetText(text)
+      xpText:SetText(string.format("%d%%", math.floor(100 * (me.xp or 0) / me.xpMax)))
     else
       xpText:SetText("")
     end
 
-    setTile(tiles[1], ui.itemLevelText(me.ilvl), "Item level")
-    setTile(tiles[2], me.money and ui.gold(me.money) or nil, accountGold(me))
-    setTile(tiles[3], (me.played or 0) > 0 and ns.formatPlayed(me.played) or nil, "Played")
+    setStat(stats[1], ui.itemLevelText(me.ilvl), "item level")
+    local money = me.money or 0
+    setStat(stats[2], money >= 10000 and ns.formatGold(money) or money > 0 and ns.goldText(money) or nil, accountGold(me), GOLD)
+    setStat(stats[3], (me.played or 0) > 0 and ns.formatPlayed(me.played) or nil, "played")
+    setStat(stats[4], not atMax and (me.levelTime or 0) > 0 and ns.formatDuration(me.levelTime) or nil, "this level")
 
     -- The chart, with the level being played as a paler last bar.
     -- At max level the last ding is old news: no pace line (the level history still has it).
@@ -1126,7 +1315,8 @@ function ns.buildHomeTab(p)
     pace:SetShown(not atMax)
     chart.draw(levels, not atMax and me.levelTime and me.level and { level = me.level + 1, seconds = me.levelTime } or nil)
     local left = not atMax and not ns.IS_RETAIL and ns.timeToMax(levels, db().xpTable, me.level, me.xp, me.xpMax, me.maxLevel)
-    estimate:SetText(left and string.format("~%s to %d", ns.formatPlayed(left), me.maxLevel) or "")
+    estimate:SetText(left and string.format("About %s to level %d at your pace", ns.formatPlayed(left), me.maxLevel) or "")
+    estimate:SetShown(left ~= nil and left ~= false)
   end
 
   -- The parts that come from the events: level times, today's counts, the chart and the feed.
@@ -1143,20 +1333,20 @@ function ns.buildHomeTab(p)
     factLines[2]:SetText(summary and summary.count > 1 and string.format("Slowest %s (%d to %d)",
       ns.formatDuration(summary.slowest.seconds), summary.slowest.level - 1, summary.slowest.level) or "")
 
-    -- Your newest moments that go to Discord, with a line (ns.momentLine), any of your characters.
-    -- Level-ups one after another are one item (runs), so a few more are read than are shown.
+    -- Your newest moments that go to Discord, any of your characters.
+    -- A day's moments of one kind are one item (runs), so more are read than are shown.
     local list, repeats = {}, repeatKills(events)
     for i = #events, 1, -1 do
-      if #list >= FEED_MAX * 2 then break end
+      if #list >= FEED_MAX * 5 then break end
       local e = type(events[i]) == "table" and postedMoment(events, i, repeats)
-      if e and ns.momentLine and ns.momentLine(e) then list[#list + 1] = { e = e } end
+      if e and isMoment(e) then list[#list + 1] = { e = e } end
     end
-    list = runs(list, true)
+    list = runs(list)
     for i = #list, FEED_MAX + 1, -1 do list[i] = nil end
-    fillColumn(mine, list)
+    fillColumn(feed.mine, list)
   end
 
-  -- Friends: each one's newest character, and the newest of their characters' highlights.
+  -- Friends: each one's newest character, and the newest of their characters' highlights and level-ups.
   local function drawFriends()
     local latest, happened = {}, {}
     for _, f in ipairs(ns.sharedWithYou and ns.sharedWithYou() or {}) do
@@ -1169,14 +1359,22 @@ function ns.buildHomeTab(p)
       for _, char in ipairs(f.chars or {}) do
         for _, e in ipairs(ns.friendHighlights(char)) do
           e.char, e.surname, e.classFile, e.guid = char.char, char.surname, char.classFile, char.guid
-          if ns.momentLine(e) then happened[#happened + 1] = { e = e, c = char, label = label } end
+          if isMoment(e) then happened[#happened + 1] = { e = e, c = char, label = label } end
+        end
+        -- Their level-ups too, from the level times they share.
+        for _, l in ipairs(ns.friendLevels(char)) do
+          if (l.at or 0) > 0 then
+            happened[#happened + 1] = { c = char, label = label, e = { kind = "level", level = l.level, seconds = l.seconds, at = l.at,
+              maxLevel = l.level == tonumber(char.maxLevel) or nil,
+              char = char.char, surname = char.surname, classFile = char.classFile, guid = char.guid } }
+          end
         end
       end
     end
     table.sort(happened, function(a, b) return a.e.at > b.e.at end)
     happened = runs(happened)
     for i = #happened, FEED_MAX + 1, -1 do happened[i] = nil end
-    fillColumn(theirs, happened)
+    fillColumn(feed.theirs, happened)
 
     table.sort(latest, ns.newestFirst)
     shownFriends = math.min(#latest, FRIENDS_SHOWN)

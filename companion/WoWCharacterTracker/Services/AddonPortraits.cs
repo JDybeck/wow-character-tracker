@@ -8,7 +8,7 @@ namespace WoWCharacterTracker.Services;
 
 // The characters' pictures for the addon window (your characters and your friends'): the app can't
 // send the game a picture, but an addon can show a texture file from its own folder. So the app
-// keeps round 64x64 TGA files in the addon's Portraits folder and an index (Portraits.lua, by GUID)
+// keeps round 128x128 TGA files in the addon's Portraits folder and an index (Portraits.lua, by GUID)
 // that the addon reads when it loads (ui.setPortrait in Ui.lua).
 // The game only finds files that were there when it started: a file added while it runs stays
 // blank until a restart, while a changed one loads on /reload. So the folder holds a fixed set of
@@ -16,7 +16,7 @@ namespace WoWCharacterTracker.Services;
 // slot while it has a picture. New faces then only need a /reload.
 static partial class AddonPortraits
 {
-    public const int Size = 64;      // a power of two, as the game wants
+    public const int Size = 128;     // a power of two, as the game wants; 128 for the addon's bigger pictures (Characters rows and details, 2026-12-21)
     public const int SlotCount = 128; // 16 KB each
     public const string IndexFile = "Portraits.lua";
 
@@ -93,19 +93,21 @@ static partial class AddonPortraits
 
     // A picture as the addon's TGA: the middle square, scaled, and cut round like the game's
     // portraits. A see-through picture (the character alone, CharacterArt.IsSeeThrough) is shown
-    // whole instead, like in the app: trimmed to the character (the top of it, a square as wide as it
-    // is), with slightly rounded corners, and marked (IsWhole) so the addon draws it without its ring.
+    // whole instead, like in the app: the square framed in game (CharacterArt.Framed), with slightly
+    // rounded corners, and marked (IsWhole) so the addon draws it without its ring. An armory head shot
+    // (headShot, BlizzardArmory.HeadUrl) is whole too, but already cut to its square: it has none of
+    // the clear room Framed leaves out, so all of it is used.
     // Frozen pictures (ImageCache's) can be read on any thread.
-    public static byte[] FromPicture(BitmapSource picture)
+    public static byte[] FromPicture(BitmapSource picture, bool headShot = false)
     {
         BitmapSource src = picture;
         if (src.Format != PixelFormats.Bgra32) src = new FormatConvertedBitmap(src, PixelFormats.Bgra32, null, 0);
         int w = src.PixelWidth, h = src.PixelHeight;
         var all = new byte[w * h * 4];
         src.CopyPixels(all, w * 4, 0);
-        var whole = CharacterArt.IsSeeThrough(all, w, h);
+        var whole = headShot || CharacterArt.IsSeeThrough(all, w, h);
         Int32Rect square;
-        if (whole)
+        if (whole && !headShot)
         {
             var t = CharacterArt.Framed; // as framed in game, like the app shows it
             int side = Math.Max(1, (int)Math.Round(t.Width * Math.Min(w, h)));
@@ -169,7 +171,7 @@ static partial class AddonPortraits
         if (await ImageCache.LoadAsync(source).ConfigureAwait(false) is not { } picture) return null;
         try
         {
-            var tga = FromPicture(picture);
+            var tga = FromPicture(picture, BlizzardArmory.IsHeadShot(source));
             Converted[source] = (stamp, tga);
             return tga;
         }

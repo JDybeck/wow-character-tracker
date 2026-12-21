@@ -36,6 +36,9 @@ local FIELDS = {
   reputations = { kind = "string", max = 1200, category = "reputations", lines = true },
   money = { kind = "number", category = "gold" },
   highlights = { kind = "string", max = 1024, category = "highlights", lines = true },
+  -- The highlights after the newest ones in `highlights`, same lines. Own field, so addons before it
+  -- (they cut `highlights` at 1024 and would show a half line) still get the newest ones whole.
+  moreHighlights = { kind = "string", max = 2048, category = "highlights", lines = true },
   -- Leveling: level times as "level~seconds~at" lines, played, time on this level, the XP bar.
   levels = { kind = "string", max = 1600, category = "leveling", lines = true },
   played = { kind = "number", category = "leveling" },
@@ -56,7 +59,8 @@ local MAX_LEVELS = 80
 -- Highlights go as one line each, newest first: "kind~at~level" and then the kind's own fields in
 -- this order. A field with a category (FIELD_CATEGORY) stays empty unless that one is allowed too.
 -- Who was in the group stays home, only its size goes. The app reads the same order (FriendData.cs).
-local MAX_HIGHLIGHTS = 10
+-- The first FIRST_HIGHLIGHTS go in `highlights`, the rest up to MAX_HIGHLIGHTS in `moreHighlights`.
+local FIRST_HIGHLIGHTS, MAX_HIGHLIGHTS = 10, 30
 local HIGHLIGHT_FIELDS = {
   boss = { "boss", "instance", "groupSize" },
   keyrun = { "instance", "keyLevel", "upgrades" },
@@ -122,14 +126,15 @@ local function highlightValue(v)
   return ""
 end
 
--- The newest highlights among events (any order, other kinds skipped) as lines, nil without any.
+-- The newest highlights among events (any order, other kinds skipped) as lines: the newest ones
+-- for `highlights` and the next ones for `moreHighlights`, each nil without any.
 local function encodeHighlights(events, allowed)
   local list = {}
   for _, e in ipairs(events or {}) do
     if ns.isFriendHighlight(e) then list[#list + 1] = e end
   end
   table.sort(list, ns.newestFirst)
-  local lines, size = {}, 0
+  local first, more, size = {}, {}, 0
   for i = 1, math.min(#list, MAX_HIGHLIGHTS) do
     local e = list[i]
     local parts = { e.kind, highlightValue(e.at), highlightValue(e.level) }
@@ -138,11 +143,18 @@ local function encodeHighlights(events, allowed)
       parts[#parts + 1] = (not category or allowed[category]) and highlightValue(e[key]) or ""
     end
     local line = table.concat(parts, "~")
-    if size + #line + 1 > FIELDS.highlights.max then break end
-    lines[#lines + 1] = line
-    size = size + #line + 1
+    -- Whole lines only: the first field until it has FIRST_HIGHLIGHTS or is full, then the second.
+    if #more == 0 and #first < FIRST_HIGHLIGHTS and size + #line + 1 <= FIELDS.highlights.max then
+      first[#first + 1] = line
+      size = size + #line + 1
+    else
+      if #more == 0 then size = 0 end
+      if size + #line + 1 > FIELDS.moreHighlights.max then break end
+      more[#more + 1] = line
+      size = size + #line + 1
+    end
   end
-  return #lines > 0 and table.concat(lines, "\n") or nil
+  return #first > 0 and table.concat(first, "\n") or nil, #more > 0 and table.concat(more, "\n") or nil
 end
 
 -- Level times ({ level, seconds, at }, any order) as lines, the newest MAX_LEVELS levels, nil without any.
@@ -347,7 +359,8 @@ end
 local FLAGS = { bought = true, lost = true, fled = true }
 function ns.friendHighlights(c)
   local out = {}
-  for line in string.gmatch(c and c.highlights or "", "[^\n]+") do
+  local text = c and ((c.highlights or "") .. "\n" .. (c.moreHighlights or "")) or ""
+  for line in string.gmatch(text, "[^\n]+") do
     local p = {}
     for v in string.gmatch(line .. "~", "([^~]*)~") do p[#p + 1] = v end
     local keys, at = HIGHLIGHT_FIELDS[p[1]], tonumber(p[2])
@@ -393,15 +406,15 @@ function ns.encodeFriendChar(guid, char, items, allowed, events, levels, days, c
   for key in pairs(FIELDS) do values[key] = char[key] end
   values.guid, values.at, values.main = guid, char.lastSeen, main
   values.gear, values.enchants = items and items.gear, items and items.enchants
-  values.highlights = allowed.highlights and encodeHighlights(events, allowed) or nil
+  if allowed.highlights then values.highlights, values.moreHighlights = encodeHighlights(events, allowed) end
   values.levels = allowed.leveling and encodeLevels(levels) or nil
   values.days = allowed.leveling and encodeDays(days, counts, allowed) or nil
   values.recipes = encodeRecipes(char.recipes)
   values.reputations = encodeReputations(char.reputations)
   local text, key = joinFields(values, allowed)
-  -- Addons before recipes take at most OLD_MAX_TEXT and drop the whole character above it, so
-  -- reputations and then recipes stay home when it would be longer.
-  for _, extra in ipairs({ "reputations", "recipes" }) do
+  -- Addons before recipes take at most OLD_MAX_TEXT and drop the whole character above it, so the
+  -- older highlights, reputations and then recipes stay home when it would be longer.
+  for _, extra in ipairs({ "moreHighlights", "reputations", "recipes" }) do
     if #text > OLD_MAX_TEXT and values[extra] then
       values[extra] = nil
       text, key = joinFields(values, allowed)

@@ -563,9 +563,22 @@ public class ItemKindTests
     [InlineData("DRUID", "Feral Combat", "ability_druid_catform")] // Forever's tree name
     [InlineData("DEMONHUNTER", "Devourer", "classicon_demonhunter_void")]
     [InlineData("WARRIOR", "", null)]
-    [InlineData("WARRIOR", "Gladiator", null)] // unknown: the row falls back to the role icon
+    [InlineData("WARRIOR", "Gladiator", null)] // unknown: the row falls back to the class icon
     public void Spec_icons_go_by_class_and_spec(string classFile, string spec, string? icon) =>
         Assert.Equal(icon, SpecIcons.Of(classFile, spec));
+
+    // No spec (or one without an icon): the class's own icon beside the class, its name as the hover.
+    [Theory]
+    [InlineData("Fire", "https://wow.zamimg.com/images/wow/icons/medium/spell_fire_firebolt02.jpg", "Fire")]
+    [InlineData("", "https://wow.zamimg.com/images/wow/icons/medium/classicon_mage.jpg", "Mage")]
+    [InlineData("Spellblade", "https://wow.zamimg.com/images/wow/icons/medium/classicon_mage.jpg", "Spellblade")]
+    public void Without_a_spec_icon_the_row_shows_the_class_icon(string spec, string url, string tipStart)
+    {
+        var row = CharacterRow.Build(new TrackerData([], [new Snapshot("Player-1-0000000B", "Sample", "Realm", 20, "Mage", "MAGE", "Gnome", "Gnome", "male",
+            spec, "", 0, 0, "", "", "", 0, false, "Normal")]), Flavors.Forever, new GameLookup(Flavors.Forever, () => { })).Single();
+        Assert.Equal(url, row.SpecIconUrl);
+        Assert.StartsWith(tipStart, row.SpecIconTip, StringComparison.Ordinal);
+    }
 
     // The set part of Wowhead's tooltip for a Retail tier piece and a weapon set piece, as Wowhead sends it.
     const string TierHtml = "<br /><br /><span class=\"q\"><a href=\"/item-set=2055/x\" class=\"q\">Baleful Grave-Knight's Crucible</a> (0/5)</span>"

@@ -136,7 +136,10 @@ public class LiveGridTests(ITestOutputHelper output)
     [InlineData("TOPRIGHT", 0, true, 200, "0,0,1000,200,w")] // ... only 4 px apart from 0.50.7
     [InlineData("BOTTOMLEFT", -7, true, 192)]
     [InlineData("BOTTOMRIGHT", 3, false, 192)] // a JPEG still finds it, if not as clean at the box's edges
-    public void A_see_through_portrait_comes_out_without_its_background(string corner, int off, bool asPng, int face, string crop = "")
+    [InlineData("TOPLEFT", 2, true, 200, "0,0,1000,200,w150", true)] // Max HD with only a thin magenta frame, the world in the gap
+    [InlineData("TOPRIGHT", 5, true, 174, "0,0,1000,174", true)] // ... and No background
+    [InlineData("TOPRIGHT", 0, false, 200, "0,0,1000,200,w150", true)] // ... as a JPEG
+    public void A_see_through_portrait_comes_out_without_its_background(string corner, int off, bool asPng, int face, string crop = "", bool frameOnly = false)
     {
         const int width = 1920, height = 1080, pad = 4;
         var gap = GridDecoder.WideGap(crop);
@@ -157,6 +160,9 @@ public class LiveGridTests(ITestOutputHelper output)
                     int u = wide ? y : x, v = wide ? x : y;
                     var inU = u >= pad && u < pad + face;
                     var square = !inU ? -1 : v >= pad && v < pad + face ? 0 : v >= pad + between + face && v < pad + between + 2 * face ? 1 : -1;
+                    // frameOnly: only the box's outer edge is magenta; the gap between the squares is the world.
+                    var edge = u < pad || u >= pad + face || v < pad || v >= (wide ? boxW : boxH) - pad;
+                    if (square < 0 && frameOnly && !edge) continue;
                     if (square < 0) { (px[i], px[i + 1], px[i + 2]) = ((byte)255, (byte)0, (byte)255); continue; }
                     var shade = square * 255;
                     double fu = u - pad - face / 2.0 + 0.5, fv = v - pad - square * (face + between) - face / 2.0 + 0.5;

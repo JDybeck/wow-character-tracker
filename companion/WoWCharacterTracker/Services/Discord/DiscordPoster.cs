@@ -171,7 +171,7 @@ sealed class DiscordPoster(string webhookUrl, Flavor flavor, string nameStyle = 
     async Task AddPortraitAsync(Dictionary<string, object> embed, List<(byte[] Data, string Name)> files, string guid)
     {
         if (CharacterPicture.GamePortrait(flavor, guid, standardPortrait?.Invoke(guid) == true) is not { } own) return;
-        try { files.Add((await File.ReadAllBytesAsync(own), "portrait.png")); }
+        try { files.Add((CharacterArt.ForThumbnail(await File.ReadAllBytesAsync(own)), "portrait.png")); }
         catch (IOException) { return; } // being replaced by a new check-in right now, the standard one will do
         embed["thumbnail"] = new { url = "attachment://portrait.png" };
     }

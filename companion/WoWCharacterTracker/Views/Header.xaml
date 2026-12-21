@@ -151,43 +151,54 @@
                 <TextBlock Text="In game commands" FontSize="{StaticResource FontBody}" Foreground="{StaticResource Text}"/>
               </StackPanel>
               <Button.ToolTip>
-                <StackPanel>
-                  <TextBlock Text="In game commands" FontWeight="SemiBold" Margin="0,0,0,6"/>
-                  <!-- Two columns with the same line height, so each command lines up with what it does
-                       (the addon's /wct help, Commands.lua, has the same list). -->
-                  <StackPanel Orientation="Horizontal">
-                    <TextBlock FontFamily="{StaticResource Mono}" FontSize="{StaticResource FontSmall}" LineHeight="20" Margin="0,0,16,0">
-                      /wct<LineBreak/>/wct times<LineBreak/>/wct test<LineBreak/>/wct live<LineBreak/>/wct popup<LineBreak/>
-                      /wct note<LineBreak/>/wct note lock<LineBreak/>/wct friends<LineBreak/>/wct friends help<LineBreak/>
-                      /wct options<LineBreak/>/wct debug<LineBreak/>/wct help
-                    </TextBlock>
-                    <TextBlock FontSize="{StaticResource FontSmall}" LineHeight="20">
-                      the addon window, with every option<LineBreak/>
-                      your last 10 level times<LineBreak/>
-                      check that instant posting works<LineBreak/>
-                      instant posting on or off<LineBreak/>
-                      reload popup after a ding on or off<LineBreak/>
-                      this character's note box, on or off<LineBreak/>
-                      pin it (unlock moves it, reset centers it)<LineBreak/>
-                      the Battle.net friends you share with<LineBreak/>
-                      asking, sharing, what friends get<LineBreak/>
-                      the addon's page in the game's options<LineBreak/>
-                      save details for tracking down problems<LineBreak/>
-                      this list, in game
+                <!-- Wider than the 360 every other tooltip gets, which cut off the long descriptions. -->
+                <ToolTip MaxWidth="540">
+                  <StackPanel>
+                    <TextBlock Text="In game commands" FontWeight="SemiBold" Margin="0,0,0,6"/>
+                    <!-- Two columns with the same line height, so each command lines up with what it does
+                         (keep it in step with the slash commands in the addon's Core/Commands.lua). -->
+                    <StackPanel Orientation="Horizontal">
+                      <TextBlock FontFamily="{StaticResource Mono}" FontSize="{StaticResource FontSmall}" LineHeight="20" Margin="0,0,16,0">
+                        /wct<LineBreak/>/wct help<LineBreak/>/wct times<LineBreak/>/wct note<LineBreak/>/wct note lock<LineBreak/>
+                        /wct friends<LineBreak/>/wct friends help<LineBreak/>/wct recipes &lt;name&gt;<LineBreak/>/wct professions<LineBreak/>/wct rep<LineBreak/>
+                        /wct picture<LineBreak/>/wct picture help<LineBreak/>/wct picture max<LineBreak/>/wct frame<LineBreak/>/wct incognito 1h<LineBreak/>
+                        /wct test<LineBreak/>/wct live<LineBreak/>/wct popup<LineBreak/>/wct debug
+                      </TextBlock>
+                      <TextBlock FontSize="{StaticResource FontSmall}" LineHeight="20">
+                        the addon window, with every option<LineBreak/>
+                        the main commands, in game<LineBreak/>
+                        your last 10 level times<LineBreak/>
+                        this character's note box, on or off<LineBreak/>
+                        pin it (unlock moves it, reset centers it)<LineBreak/>
+                        the Battle.net friends you share with<LineBreak/>
+                        asking, sharing, what friends get<LineBreak/>
+                        who knows a recipe, you or your friends<LineBreak/>
+                        every profession and who has it<LineBreak/>
+                        this character's reputations<LineBreak/>
+                        take a new character picture now<LineBreak/>
+                        the picture styles and their words<LineBreak/>
+                        switch style: nobg, ultra, max, round, armory<LineBreak/>
+                        the Picture tab: move, zoom and pose it<LineBreak/>
+                        no posts or chat lines (30m, 2h, 4h, off)<LineBreak/>
+                        check that instant posting works<LineBreak/>
+                        instant posting on or off<LineBreak/>
+                        reload popup after a ding on or off<LineBreak/>
+                        save details for tracking down problems
+                      </TextBlock>
+                    </StackPanel>
+                    <!-- What reaches the app right away, and what waits for the game to write its saved file. -->
+                    <TextBlock Text="What updates when" FontWeight="SemiBold" Margin="0,14,0,6"/>
+                    <TextBlock FontSize="{StaticResource FontSmall}" LineHeight="19" MaxWidth="440" TextWrapping="Wrap">
+                      <Run Text="Right away (live):" FontWeight="SemiBold"/>
+                      <Run Text="level-ups, boss kills and runs, loot, mounts, deaths, duels, Mak'gora, battlegrounds, rating steps, new professions, reputations and achievements, and the weekly satchel. Your character picture right after the loading screen, and a check-in about 15 seconds after you log in (level, gear level, zone, gold, talents)."/>
+                      <LineBreak/><LineBreak/>
+                      <Run Text="On /reload or logout:" FontWeight="SemiBold"/>
+                      <Run Text="gear, bags and bank, stats, talent picks, recipes and reputation standings. The game only writes its saved file then (or when you exit). Loading screens like dungeons, portals and boats don't count, and a crash doesn't save. The bank updates when you open it."/>
+                      <LineBreak/><LineBreak/>
+                      <Run Text="Settings you change in the app (Sharing, Settings) reach the game on your next /reload or login."/>
                     </TextBlock>
                   </StackPanel>
-                  <!-- What reaches the app right away, and what waits for the game to write its saved file. -->
-                  <TextBlock Text="What updates when" FontWeight="SemiBold" Margin="0,14,0,6"/>
-                  <TextBlock FontSize="{StaticResource FontSmall}" LineHeight="19" MaxWidth="440" TextWrapping="Wrap">
-                    <Run Text="Right away (live):" FontWeight="SemiBold"/>
-                    <Run Text="level-ups, boss kills, posted loot, mounts, hardcore deaths, duels, Mak'gora and rating steps, and a check-in about 15 seconds after you log in (level, gear level, zone, gold, talents, the Forever portrait)."/>
-                    <LineBreak/><LineBreak/>
-                    <Run Text="On /reload or logout:" FontWeight="SemiBold"/>
-                    <Run Text="gear, bags and bank, stats, talent picks, and loot that isn't posted. The game only writes its saved file then (or when you exit). Loading screens like dungeons, portals and boats don't count, and a crash doesn't save. The bank updates when you open it."/>
-                    <LineBreak/><LineBreak/>
-                    <Run Text="Settings from Sharing reach the game on your next /reload or login."/>
-                  </TextBlock>
-                </StackPanel>
+                </ToolTip>
               </Button.ToolTip>
             </Button>
             <Button AutomationProperties.Name="Feedback" Style="{StaticResource MenuLine}" Command="{Binding OpenUrlCommand}" CommandParameter="https://github.com/JDybeck/wow-character-tracker/discussions"

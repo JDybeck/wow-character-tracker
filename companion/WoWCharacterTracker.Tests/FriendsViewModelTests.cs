@@ -88,7 +88,7 @@ public class FriendsViewModelTests
         Assert.Equal(["Kalle#3333", "Zeb#2222"], f.Vm.Cards.Select(c => c.Tag)); // by name
         Assert.Equal("Zeb", f.Vm.Cards[1].Current.Name); // the one played last
         Assert.Equal("2 characters", f.Vm.Cards[1].CountText);
-        Assert.StartsWith("seen ", f.Vm.Cards[1].LastSeenText); // when they last played any of theirs
+        Assert.Equal(Format.Ago(f.Vm.Cards[1].LastSeen), f.Vm.Cards[1].LastSeenText); // when they last played any of theirs
         Assert.Equal(f.Vm.Characters.Where(c => c.FriendTag == "Zeb#2222").Max(c => c.LastSeen), f.Vm.Cards[1].LastSeen);
 
         f.Config.FriendOrder = ["Zeb#2222"];
@@ -115,6 +115,38 @@ public class FriendsViewModelTests
         Assert.True(f.Vm.Cards.Single(c => c.Tag == "Zeb#2222").IsSelected);
         f.Vm.SelectFriendCommand.Execute(f.Vm.Cards.Single(c => c.Tag == "Zeb#2222")); // again: everyone
         Assert.Equal(3, f.Vm.Characters.Count);
+    }
+
+    // Collapse all folds every listed friend and keeps it; with all folded it opens them again. A
+    // folded friend picked on their card, or opened from Home, opens.
+    [Fact]
+    public void Collapse_all_folds_every_listed_friend_and_opens_them_again()
+    {
+        var f = new Fixture();
+        Assert.Equal("Collapse all", f.Vm.FoldAllText);
+        f.Vm.Characters.First(c => c.FriendTag == "Kalle#3333").FriendOpen = false; // one folded by hand
+        Assert.Equal("Collapse all", f.Vm.FoldAllText); // the other is still open
+
+        f.Vm.FoldAllCommand.Execute(null);
+        Assert.All(f.Vm.Characters, c => Assert.False(c.FriendOpen));
+        Assert.Equal(["Kalle#3333", "Zeb#2222"], f.Config.FoldedFriends.Order());
+        Assert.Equal("Expand all", f.Vm.FoldAllText);
+        f.Vm.Show(f.Data); // the next sync keeps them folded
+        Assert.All(f.Vm.Characters, c => Assert.False(c.FriendOpen));
+
+        f.Vm.SelectFriendCommand.Execute(f.Vm.Cards.Single(c => c.Tag == "Zeb#2222"));
+        Assert.All(f.Vm.Characters, c => Assert.True(c.FriendOpen));
+        f.Vm.SelectFriendCommand.Execute(f.Vm.Cards.Single(c => c.Tag == "Zeb#2222")); // everyone again
+        Assert.Equal(["Kalle#3333"], f.Config.FoldedFriends);
+        f.Vm.Open(f.Vm.Characters.First(c => c.FriendTag == "Kalle#3333"));
+        Assert.Empty(f.Config.FoldedFriends);
+
+        f.Vm.FoldAllCommand.Execute(null);
+        f.Vm.FoldAllCommand.Execute(null);
+        Assert.All(f.Vm.Characters, c => Assert.True(c.FriendOpen));
+        Assert.Empty(f.Config.FoldedFriends);
+        f.Vm.ShowSettings = true;
+        Assert.False(f.Vm.ShowsFoldAll);
     }
 
     // A friend's own main (sent with their characters) leads their card and list until you pick

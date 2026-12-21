@@ -73,9 +73,9 @@
         <RowDefinition Height="*"/>
       </Grid.RowDefinitions>
 
-      <Border Background="{DynamicResource CardHeader}" BorderBrush="{DynamicResource Line}" BorderThickness="0,0,0,1" CornerRadius="12,12,0,0" Padding="35,12,35,12">
+      <Border Background="{DynamicResource CardHeader}" BorderBrush="{DynamicResource Line}" BorderThickness="0,0,0,1" CornerRadius="12,12,0,0" Padding="35,8,35,8">
         <DockPanel>
-          <Button AutomationProperties.LabeledBy="{Binding ElementName=SettingsLabel}" DockPanel.Dock="Right" Style="{StaticResource ButtonBase}" Padding="12,6" VerticalAlignment="Top" Command="{Binding ToggleSettingsCommand}"
+          <Button AutomationProperties.LabeledBy="{Binding ElementName=SettingsLabel}" DockPanel.Dock="Right" Style="{StaticResource ButtonBase}" Padding="10,5" VerticalAlignment="Top" Command="{Binding ToggleSettingsCommand}"
                   ToolTip="Who can see your characters, what they see, and what you get from friends">
             <StackPanel Orientation="Horizontal">
               <TextBlock Style="{StaticResource Icon}" Text="&#xE713;" FontSize="{StaticResource FontSmall}" Foreground="{StaticResource TextSoft}" Margin="0,0,7,0"/>
@@ -91,7 +91,16 @@
               </TextBlock>
             </StackPanel>
           </Button>
-          <StackPanel Margin="0,0,16,0">
+          <!-- Folds every listed friend's characters away, or opens them all again. -->
+          <Button AutomationProperties.Name="{Binding FoldAllText}" DockPanel.Dock="Right" Style="{StaticResource ButtonBase}" Padding="10,5" Margin="0,0,6,0" VerticalAlignment="Top"
+                  Command="{Binding FoldAllCommand}" ToolTip="Show or hide the characters of every friend listed"
+                  Visibility="{Binding ShowsFoldAll, Converter={StaticResource Visible}}">
+            <StackPanel Orientation="Horizontal">
+              <TextBlock Style="{StaticResource Icon}" Text="{Binding AnyOpen, Converter={StaticResource FoldGlyph}}" FontSize="{StaticResource FontSmall}" Foreground="{StaticResource TextSoft}" Margin="0,0,7,0"/>
+              <TextBlock Text="{Binding FoldAllText}" FontSize="{StaticResource FontSmall}" Foreground="{StaticResource TextSoft}"/>
+            </StackPanel>
+          </Button>
+          <StackPanel Margin="0,0,10,-4"> <!-- the last row of cards has 4 px under it -->
             <!-- A card per friend, in the order you drag them into (the addon's Friends tab shows the
                  same). A click lists only theirs, a second click everyone. Dragging: FriendsPage.xaml.cs. -->
             <ItemsControl x:Name="FriendGrid" ItemsSource="{Binding Cards}" Focusable="False" AllowDrop="True" Background="Transparent"
@@ -101,23 +110,28 @@
               </ItemsControl.ItemsPanel>
               <ItemsControl.ItemTemplate>
                 <DataTemplate DataType="{x:Type vm:FriendCard}">
-                  <!-- Compact: name and when they last played, then their main or the character played last; the rest is in the tooltip. -->
-                  <Button AutomationProperties.Name="{Binding Name}" Width="200" Margin="0,0,6,6" Cursor="Hand" AllowDrop="True" FocusVisualStyle="{x:Null}"
+                  <!-- One line, as wide as it needs: name and when they last played. The character on the picture and the rest are in the tooltip. -->
+                  <Button AutomationProperties.Name="{Binding Name}" MaxWidth="220" Margin="0,0,5,4" Cursor="Hand" AllowDrop="True" FocusVisualStyle="{x:Null}"
                           Command="{Binding DataContext.SelectFriendCommand, ElementName=FriendGrid}" CommandParameter="{Binding}"
                           PreviewMouseLeftButtonDown="Card_MouseDown" PreviewMouseLeftButtonUp="Card_MouseUp" PreviewMouseMove="Card_MouseMove" DragOver="Card_DragOver" Drop="Card_Drop">
                     <Button.ToolTip>
                       <StackPanel MaxWidth="320">
                         <TextBlock Text="{Binding Name}" FontWeight="SemiBold"/>
+                        <TextBlock>
+                          <Run Text="{Binding Current.FullName, Mode=OneWay}" Foreground="{Binding Current.ClassTextBrush, Mode=OneWay}"/>
+                          <Run Text="{Binding Current.Level, Mode=OneWay}"/>
+                        </TextBlock>
                         <TextBlock Text="{Binding CountText}"/>
                         <TextBlock Text="{Binding SeenText}"/>
                         <TextBlock Text="{Binding TotalsText}" Visibility="{Binding TotalsText, Converter={StaticResource VisibleIfSet}}"/>
                         <TextBlock Text="Click to list only their characters, again for everyone. Drag to move them." Margin="0,6,0,0" TextWrapping="Wrap" Opacity="0.7"/>
+                        <TextBlock Text="What they share reaches the app on your next /reload or logout. To get it fresh, type /wct friends ask &lt;BattleTag&gt; in game." Margin="0,6,0,0" TextWrapping="Wrap" Opacity="0.7"/>
                       </StackPanel>
                     </Button.ToolTip>
                     <Button.Template>
                       <ControlTemplate TargetType="Button">
                         <Grid>
-                          <Border x:Name="Bd" CornerRadius="{StaticResource RadiusM}" Padding="8,5" Background="{DynamicResource CardHeader}" BorderBrush="{DynamicResource Line}" BorderThickness="1">
+                          <Border x:Name="Bd" CornerRadius="{StaticResource RadiusM}" Padding="4,3,8,3" Background="{DynamicResource CardHeader}" BorderBrush="{DynamicResource Line}" BorderThickness="1">
                             <ContentPresenter/>
                           </Border>
                           <Border x:Name="Ring" Style="{StaticResource FocusRingBorder}" CornerRadius="{StaticResource RadiusM}"/>
@@ -136,34 +150,19 @@
                       </ControlTemplate>
                     </Button.Template>
                     <DockPanel>
-                      <Grid DockPanel.Dock="Left" Width="28" Height="28" Margin="0,0,8,0" VerticalAlignment="Center">
-                        <Ellipse Fill="{Binding Current.ClassSoftBrush}" Stroke="{StaticResource Glint}"/>
-                        <TextBlock Text="{Binding Current.Initial}" Foreground="{Binding Current.ClassTextBrush}" FontSize="{StaticResource FontSmall}" FontWeight="Bold" HorizontalAlignment="Center" VerticalAlignment="Center"/>
-                        <Image Source="{Binding Current.PictureUrl, Converter={StaticResource WebImage}}" Stretch="UniformToFill">
-                          <Image.Clip>
-                            <EllipseGeometry Center="14,14" RadiusX="14" RadiusY="14"/>
-                          </Image.Clip>
-                        </Image>
-                        <Ellipse Stroke="{Binding Current.ClassBrush}" StrokeThickness="1.5"/>
-                      </Grid>
-                      <StackPanel VerticalAlignment="Center">
-                        <DockPanel>
-                          <TextBlock DockPanel.Dock="Right" Text="{Binding LastSeenText}" FontSize="{StaticResource FontCaption}" Foreground="{StaticResource Dim}" Margin="6,1,0,0"
-                                     VerticalAlignment="Center" ToolTip="When they last played"/>
-                          <TextBlock Text="{Binding Name}" FontSize="{StaticResource FontSmall}" FontWeight="SemiBold" Foreground="White" TextTrimming="CharacterEllipsis"/>
-                        </DockPanel>
-                        <TextBlock FontSize="{StaticResource FontCaption}" TextTrimming="CharacterEllipsis">
-                          <Run Text="{Binding Current.FullName, Mode=OneWay}" Foreground="{Binding Current.ClassTextBrush, Mode=OneWay}"/>
-                          <Run Text="{Binding Current.Level, Mode=OneWay}" Foreground="{StaticResource Dim}"/>
-                        </TextBlock>
-                      </StackPanel>
+                      <!-- A friend's picture: the armory's head shot on its own, with rounded corners. -->
+                      <Border DockPanel.Dock="Left" Width="20" Height="20" Margin="0,0,6,0" VerticalAlignment="Center" CornerRadius="{StaticResource RadiusS}">
+                        <Border.Background>
+                          <ImageBrush ImageSource="{Binding Current.PictureUrl, Converter={StaticResource WebImage}}" Stretch="UniformToFill"/>
+                        </Border.Background>
+                      </Border>
+                      <TextBlock DockPanel.Dock="Right" Text="{Binding LastSeenText}" FontSize="{StaticResource FontCaption}" Foreground="{StaticResource Dim}" Margin="6,1,0,0" VerticalAlignment="Center"/>
+                      <TextBlock Text="{Binding Name}" FontSize="{StaticResource FontSmall}" FontWeight="SemiBold" Foreground="White" VerticalAlignment="Center" TextTrimming="CharacterEllipsis"/>
                     </DockPanel>
                   </Button>
                 </DataTemplate>
               </ItemsControl.ItemTemplate>
             </ItemsControl>
-            <TextBlock Margin="0,0,0,0" FontSize="{StaticResource FontCaption}" Foreground="{StaticResource Dim}" TextWrapping="Wrap"
-                       Text="What friends share reaches the app on your next /reload or logout. To get it fresh, type /wct friends ask &lt;BattleTag&gt; in game."/>
           </StackPanel>
         </DockPanel>
       </Border>
@@ -437,7 +436,7 @@
             </ItemsControl>
           </StackPanel>
           <TextBlock FontSize="{StaticResource FontCaption}" Foreground="{StaticResource Dim}" TextWrapping="Wrap" Margin="0,18,0,0"
-                     Text="The same settings as in game, where you also pick what you get from friends. Changes here reach the game on your next /reload. If you also change something in game before that, the newest change wins as a whole."/>
+                     Text="What friends share reaches the app on your next /reload or logout; to get it fresh, type /wct friends ask &lt;BattleTag&gt; in game. These are the same settings as in game, where you also pick what you get from friends. Changes here reach the game on your next /reload. If you also change something in game before that, the newest change wins as a whole."/>
         </StackPanel>
       </ScrollViewer>
     </Grid>

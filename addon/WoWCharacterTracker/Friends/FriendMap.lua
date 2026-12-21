@@ -287,7 +287,7 @@ function ns.friendPins()
       positions[account], layers[account] = nil, nil
     elseif not group[p.guid] then
       local note, elsewhere = realmNote(ns.plainRealm(f.realm), myRealm, layer, myLayer)
-      out[#out + 1] = { tag = f.tag, label = f.label, character = f.character, classFile = f.classFile, level = f.level,
+      out[#out + 1] = { tag = f.tag, guid = p.guid, label = f.label, character = f.character, classFile = f.classFile, level = f.level,
         realm = f.realm, otherRealm = elsewhere, realmNote = note, shared = sharedChar(f.tag, p.guid),
         mapID = p.mapID, x = p.x, y = p.y, age = age, faded = age > fadeAfter(p.rate) }
     end

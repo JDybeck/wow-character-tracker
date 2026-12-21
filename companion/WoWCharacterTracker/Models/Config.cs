@@ -98,6 +98,10 @@ class Config
     // Slides, fades and the tab orb (Ui/Motion). Off: everything switches instantly.
     public bool Animations { get; set; } = true;
 
+    // The friends' moments' share of the Home feed card's height (under your own moments), set by
+    // dragging the line between them (HomePage). Kept between 0.15 and 0.85.
+    public double FriendFeedShare { get; set; } = 0.5;
+
     // The console stays open next to the rail instead of sliding out on hover.
     public bool ConsolePinned { get; set; }
 

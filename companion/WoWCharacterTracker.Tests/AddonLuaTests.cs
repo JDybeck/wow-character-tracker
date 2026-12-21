@@ -1191,9 +1191,13 @@ public class AddonLuaTests
               end })
             end
             function SetPortraitTexture() portraitTex = portraitTex + 1 return true end
+            uiShown = true
+            UIParent = { IsShown = function() return uiShown end }
+            function SetUIVisibility(shown) uiShown = shown end
             function Screenshot()
               shots = shots + 1 shotAlpha = frames[1] and frames[1].alpha
               shotClearX = clearBox and clearBox.x
+              shotUiShown = uiShown
             end
             """);
         SendLive(script, ns, "snapshot");
@@ -1214,16 +1218,23 @@ public class AddonLuaTests
         }
         // A few frames; a see-through shot waits CLEAR_SETTLE (0.5 s) after the models say loaded.
         var seenBefore = 0; // frames the grid was on screen before the shot's
+        var hiddenBefore = 0; // frames the interface was hidden before the shot's
         for (var i = 0; i < 60 && script.Globals.Get("shots").Number == 0; i++)
         {
             script.DoString("frame()");
             if (script.Globals.Get("shots").Number == 0 && GridShown()) seenBefore++;
+            if (script.Globals.Get("shots").Number == 0 && !script.Globals.Get("uiShown").Boolean) hiddenBefore++;
         }
         Assert.Equal(1, script.Globals.Get("shots").Number);
         Assert.Equal(1, script.Globals.Get("shotAlpha").Number); // seen in the captured frame
         Assert.True(GridShown());
+        // The interface is hidden for the see-through picture only, in the shot's own frame.
+        var hidesUi = seeThrough && !fightStarts;
+        Assert.Equal(!hidesUi, script.Globals.Get("shotUiShown").Boolean);
+        Assert.Equal(0, hiddenBefore);
         script.DoString("frame()");
         Assert.False(GridShown()); // gone the next frame, the game hasn't even answered yet
+        Assert.True(script.Globals.Get("uiShown").Boolean); // and the interface is back by then
         var round = style == "round" || (seeThrough && fightStarts);
         // The round portrait is on screen a couple of frames first, or the game hasn't drawn it yet
         // and the shot has whatever was behind it; a grid with no picture still goes in one frame.
@@ -1232,6 +1243,33 @@ public class AddonLuaTests
         if (seeThrough && !fightStarts)
             Assert.Equal(0, script.Globals.Get("shotClearX").Number); // at its spot in the captured frame
         Assert.Equal(round ? 1 : 0, script.Globals.Get("portraitTex").Number);
+    }
+
+    // A scaled-up picture model (Ultra HD, Max HD) has the game's camera further off by its scale,
+    // so the framing's move goes as much further: the Max HD picture had the character near the
+    // middle while the preview, dragged, had it at the side (2026-12-21).
+    [Theory]
+    [InlineData(null, 0.1)]
+    [InlineData(3.0, 0.3)]
+    public void A_scaled_up_picture_model_moves_as_far_as_the_preview(double? grow, double expected)
+    {
+        var (script, ns) = LiveScript();
+        ns["portraitMove"] = script.DoString("return function() return 0.1, 0 end");
+        ns["portraitZoom"] = script.DoString("return function() return 0.5 end");
+        script.DoString($$"""
+            m = { cam = { 0, 0, 0, 1, 0, 0 }, moveScale = {{(grow is { } g ? g.ToString(System.Globalization.CultureInfo.InvariantCulture) : "nil")}} }
+            function m:SetPortraitZoom(z) self.cam = { 5 - z, 0, 1, 0, 0, 1 } end
+            function m:GetCameraPosition() return self.cam[1], self.cam[2], self.cam[3] end
+            function m:GetCameraTarget() return self.cam[4], self.cam[5], self.cam[6] end
+            function m:SetCameraPosition(x, y, z) self.cam[1], self.cam[2], self.cam[3] = x, y, z end
+            function m:SetCameraTarget(x, y, z) self.cam[4], self.cam[5], self.cam[6] = x, y, z end
+            function m:SetPosition() end
+            """);
+        Assert.True(script.Call(ns.Get("learnCamera"), script.Globals.Get("m")).Boolean);
+        Assert.True(script.Call(ns.Get("ownCamera"), script.Globals.Get("m")).Boolean);
+        // The camera goes the other way of the move, position and target alike.
+        Assert.Equal(-expected, script.DoString("return m.cam[2]").Number, 6);
+        Assert.Equal(-expected, script.DoString("return m.cam[5]").Number, 6);
     }
 
     // The picture goes right after the loading screen, on its own and right away (not after the
@@ -1258,6 +1296,28 @@ public class AddonLuaTests
         script.DoString("wait(1)");
         script.Call(ns.Get("sendLive"), script.Globals.Get("snap"));
         Assert.Equal(sent ? "none" : style, script.DoString("return snap.picture").String);
+    }
+
+    // A picture that hid the interface says why in chat, and how to keep it up, once a session; not
+    // when the interface wasn't hidden (switch off), and not for one the player asked for (/wct picture,
+    // the Picture tab's button): only for one taken automatically.
+    [Theory]
+    [InlineData(true, false, 1)]
+    [InlineData(false, false, 0)]
+    [InlineData(true, true, 0)]
+    public void A_picture_that_hid_the_interface_says_why_once(bool hidden, bool asked, int lines)
+    {
+        var (script, ns) = LiveScript();
+        var said = new List<string>();
+        ns["say"] = (Action<string>)(line => said.Add(line));
+        for (var i = 0; i < 2; i++)
+        {
+            ns["uiHiddenForPicture"] = hidden ? DynValue.True : DynValue.Nil;
+            ns["pictureAsked"] = asked ? DynValue.True : DynValue.Nil;
+            script.Call(ns.Get("explainHiddenInterface"));
+            Assert.True(ns.Get("uiHiddenForPicture").IsNil()); // used up by each picture
+        }
+        Assert.Equal(lines, said.Count(l => l.Contains("Hide the interface while your picture is taken", StringComparison.Ordinal)));
     }
 
     // The picture's shot right after login failed (or the game never answered): the check-in
@@ -1345,6 +1405,83 @@ public class AddonLuaTests
         Assert.Equal(sent, said[0].StartsWith("Taking a new picture", StringComparison.Ordinal));
     }
 
+    // With the countdown on (Picture tab), the login picture is announced first: nothing is taken until
+    // it runs out, and the check-in carries none meanwhile.
+    [Theory]
+    [InlineData("round")]
+    [InlineData("clearhd")]
+    public void With_the_countdown_the_picture_waits_for_it(string style)
+    {
+        var (script, ns) = CountdownScript(style);
+        script.Call(ns.Get("sendPortrait"), true);
+        script.DoString("snap = { kind = 'snapshot', id = 'snap', guid = 'Player-1-ABC' }");
+        script.Call(ns.Get("sendLive"), script.Globals.Get("snap"));
+        Assert.Equal("none", script.DoString("return snap.picture").String);
+        script.DoString("for i = 1, 300 do frame(0.016) end");
+        Assert.Equal(1, script.Globals.Get("counted").Number);
+        Assert.Equal(0, script.Globals.Get("shots").Number);
+
+        script.Call(ns.Get("sendPortrait"), true, DynValue.Nil, true); // it ran out
+        script.DoString("for i = 1, 300 do if shots > 0 then break end frame(0.016) end");
+        Assert.Equal(1, script.Globals.Get("shots").Number);
+        Assert.Equal(1, script.Globals.Get("counted").Number);
+    }
+
+    // Without the app there's no picture, so no countdown to one either.
+    [Fact]
+    public void No_countdown_when_no_picture_would_go()
+    {
+        var (script, ns) = CountdownScript("clearhd");
+        script.DoString("WoWCharacterTrackerDB.live = false");
+        script.Call(ns.Get("sendPortrait"), true);
+        Assert.Equal(0, script.Globals.Get("counted").Number);
+    }
+
+    // The login came in a fight: the check-in would carry the picture. With the countdown on it
+    // carries none, and the countdown starts once the fight is over.
+    [Fact]
+    public void With_the_countdown_the_check_in_takes_no_picture_unannounced()
+    {
+        var (script, ns) = CountdownScript("round");
+        script.DoString("inCombat = true");
+        script.Call(ns.Get("sendPortrait"), true);
+        script.DoString("snap = { kind = 'snapshot', id = 'snap', guid = 'Player-1-ABC' }");
+        script.Call(ns.Get("sendLive"), script.Globals.Get("snap"));
+        Assert.Equal("none", script.DoString("return snap.picture").String);
+        script.DoString("wait(4)");
+        Assert.Equal(0, script.Globals.Get("counted").Number);
+        script.DoString("inCombat = false");
+        script.Call(ns.Get("backAlive")); // PLAYER_REGEN_ENABLED
+        script.DoString("wait(4)");
+        Assert.Equal(1, script.Globals.Get("counted").Number);
+    }
+
+    // Not now: a picture the addon wanted is due at the next login even within its interval; one the
+    // player asked for is only called off.
+    [Theory]
+    [InlineData(false)]
+    [InlineData(true)]
+    public void Not_now_leaves_the_login_picture_due(bool asked)
+    {
+        var (script, ns) = CountdownScript("clearhd");
+        script.DoString("WoWCharacterTrackerDB.portraitEvery = { ['Player-1-ABC'] = 7 } WoWCharacterTrackerDB.portraitAt = { ['Player-1-ABC'] = time() - 86400 } WoWCharacterTrackerDB.portraitStyleAt = { ['Player-1-ABC'] = 'clearhd' }");
+        script.Call(ns.Get("pictureNotNow"), asked);
+        script.Call(ns.Get("loginPortrait"));
+        Assert.Equal(asked ? 0 : 1, script.Globals.Get("counted").Number);
+    }
+
+    static (Script Script, Table Ns) CountdownScript(string style)
+    {
+        var (script, ns) = LiveScript();
+        ns["say"] = (Action<string>)(_ => { });
+        script.DoString($"WoWCharacterTrackerSettings.portraitStyle = '{style}' function UnitGUID() return 'Player-1-ABC' end counted = 0");
+        ns["characterInfo"] = script.DoString("return function() return { guid = 'Player-1-ABC', level = 12 } end");
+        ns["playedNow"] = script.DoString("return function() return 5000 end");
+        ns["pictureCountdown"] = script.DoString("return function() return 5 end");
+        ns["countDownToPicture"] = script.DoString("return function() counted = counted + 1 end");
+        return (script, ns);
+    }
+
     // Dead or a ghost, the game draws the spirit (a night elf's wisp), not the character: no picture
     // is taken then, the check-in carries none, and the one that was due goes once alive again.
     [Fact]
@@ -1375,6 +1512,7 @@ public class AddonLuaTests
         script.Call(ns.Get("backAlive")); // PLAYER_UNGHOST
         script.DoString("wait(4) for i = 1, 150 do if shots > 0 then break end frame(0.016) end");
         Assert.Equal(1, script.Globals.Get("shots").Number);
+        Assert.True(ns.Get("pictureAsked").Boolean); // still the one asked for, so chat doesn't say it was automatic
     }
 
     // A grid that carries the picture and is due while dead (the check-in waited out a fight that
@@ -1408,7 +1546,7 @@ public class AddonLuaTests
         script.DoString("WoWCharacterTrackerSettings.portraitStyle = 'clearhd' function UnitGUID() return 'Player-1-ABC' end");
         ns["characterInfo"] = script.DoString("return function() return { guid = 'Player-1-ABC', level = 12 } end");
         ns["playedNow"] = script.DoString("return function() return 5000 end");
-        script.DoString("WoWCharacterTrackerDB.portraitEvery = { ['Player-1-ABC'] = 7 } WoWCharacterTrackerDB.portraitAt = { ['Player-1-ABC'] = time() - 86400 }");
+        script.DoString("WoWCharacterTrackerDB.portraitEvery = { ['Player-1-ABC'] = 7 } WoWCharacterTrackerDB.portraitAt = { ['Player-1-ABC'] = time() - 86400 } WoWCharacterTrackerDB.portraitStyleAt = { ['Player-1-ABC'] = 'clearhd' }");
         script.Call(ns.Get("loginPortrait"));
         script.DoString("for i = 1, 300 do if shots > 0 then break end frame(0.016) end");
         Assert.Equal(0, script.Globals.Get("shots").Number);
@@ -1422,6 +1560,30 @@ public class AddonLuaTests
         Assert.Equal(1, script.Globals.Get("shots").Number);
     }
 
+    // Within the interval, a picture kept from another style (Max HD picked since, or one from before
+    // styles were remembered) is taken again at login; then it waits for the interval again.
+    [Theory]
+    [InlineData("'clearhd'")]
+    [InlineData("nil")]
+    public void The_login_picture_goes_within_the_interval_when_the_style_changed(string kept)
+    {
+        var (script, ns) = LiveScript();
+        script.DoString("WoWCharacterTrackerSettings.portraitStyle = 'maxhd' function UnitGUID() return 'Player-1-ABC' end");
+        ns["characterInfo"] = script.DoString("return function() return { guid = 'Player-1-ABC', level = 12 } end");
+        ns["playedNow"] = script.DoString("return function() return 5000 end");
+        script.DoString($"WoWCharacterTrackerDB.portraitEvery = {{ ['Player-1-ABC'] = 7 }} WoWCharacterTrackerDB.portraitAt = {{ ['Player-1-ABC'] = time() - 86400 }} WoWCharacterTrackerDB.portraitStyleAt = {{ ['Player-1-ABC'] = {kept} }}");
+        script.Call(ns.Get("loginPortrait"));
+        script.DoString("for i = 1, 300 do if shots > 0 then break end frame(0.016) end");
+        Assert.Equal(1, script.Globals.Get("shots").Number);
+
+        script.Call(ns.Get("portraitTaken"), "maxhd");
+        Assert.Equal("maxhd", script.DoString("return WoWCharacterTrackerDB.portraitStyleAt['Player-1-ABC']").String);
+        script.DoString("shots = 0");
+        script.Call(ns.Get("loginPortrait"));
+        script.DoString("for i = 1, 300 do if shots > 0 then break end frame(0.016) end");
+        Assert.Equal(0, script.Globals.Get("shots").Number);
+    }
+
     // Within the interval, a character the app has no picture of (a new PC, a cleared folder)
     // still takes it at login.
     [Fact]
@@ -1432,7 +1594,7 @@ public class AddonLuaTests
         ns["characterInfo"] = script.DoString("return function() return { guid = 'Player-1-ABC', level = 12 } end");
         ns["playedNow"] = script.DoString("return function() return 5000 end");
         ns["portraitSlot"] = script.DoString("return function() return nil end");
-        script.DoString("WoWCharacterTrackerDB.portraitEvery = { ['Player-1-ABC'] = 7 } WoWCharacterTrackerDB.portraitAt = { ['Player-1-ABC'] = time() - 86400 }");
+        script.DoString("WoWCharacterTrackerDB.portraitEvery = { ['Player-1-ABC'] = 7 } WoWCharacterTrackerDB.portraitAt = { ['Player-1-ABC'] = time() - 86400 } WoWCharacterTrackerDB.portraitStyleAt = { ['Player-1-ABC'] = 'clearhd' }");
         script.Call(ns.Get("loginPortrait"));
         script.DoString("for i = 1, 300 do if shots > 0 then break end frame(0.016) end");
         Assert.Equal(1, script.Globals.Get("shots").Number);

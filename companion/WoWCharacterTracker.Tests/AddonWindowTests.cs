@@ -55,6 +55,13 @@ public class AddonWindowTests
           return f
         end
         UIParent = widget()
+        -- A click on a chat link: linkClicked(owner, link, text, button), as the game's EventRegistry calls it.
+        EventRegistry = { RegisterCallback = function(_, event, f) if event == "SetItemRef" then linkClicked = f end end }
+        function strsplit(sep, s)
+          local out = {}
+          for part in (s .. sep):gmatch("(.-)" .. sep) do out[#out + 1] = part end
+          return unpack(out)
+        end
         function named(name)
           for _, f in ipairs(frames) do
             if f.name == name then return f end
@@ -71,6 +78,12 @@ public class AddonWindowTests
         function shownText(s)
           for _, fs in ipairs(strings) do
             if onScreen(fs) and fs.text == s then return fs end
+          end
+        end
+        -- The shown text that says s once its colors are taken out (Home's moments).
+        function plainText(s)
+          for _, fs in ipairs(strings) do
+            if onScreen(fs) and type(fs.text) == "string" and fs.text:gsub("|c%x%x%x%x%x%x%x%x", ""):gsub("|r", "") == s then return fs end
           end
         end
         -- The shown buttons in the row that shows `text`, as "A,B".
@@ -141,12 +154,14 @@ public class AddonWindowTests
         c.Lua("SlashCmdList.CHARACTERTRACKER('')");
         Assert.True(Bool(c, "shownText('PLAYING NOW') ~= nil"));
         Assert.True(Bool(c, "shownText('Zeb') ~= nil"));
-        Assert.True(Bool(c, "shownText('Night Elf Warrior') ~= nil"));
-        Assert.True(Bool(c, "shownText(45) ~= nil")); // the level, on the portrait's badge
-        Assert.True(Bool(c, "shownText('25% to 46  ·  20m 0s on this level') ~= nil")); // under the XP bar
-        Assert.True(Bool(c, "shownText('1,540g account') ~= nil")); // 340g here and 1,200g on the alt
+        Assert.True(Bool(c, "shownText('Level 45 Night Elf Warrior') ~= nil"));
+        Assert.True(Bool(c, "shownText('25%') ~= nil")); // beside the XP bar
+        Assert.True(Bool(c, "plainText('35 item level') ~= nil"));
+        Assert.True(Bool(c, "plainText('340g 1,540g account') ~= nil")); // 340g here and 1,200g on the alt
+        Assert.True(Bool(c, "plainText('1d 3h 46m played') ~= nil"));
+        Assert.True(Bool(c, "plainText('20m 0s this level') ~= nil"));
         Assert.True(Bool(c, "shownText('44 to 45 took 2h 54m  ·  average 1h 57m') ~= nil"));
-        Assert.True(Bool(c, "shownText('Killed Archaedas in Uldaman!') ~= nil"));
+        Assert.True(Bool(c, "plainText('Zeb killed Archaedas (Uldaman)') ~= nil"));
         // The level history is folded until opened, and stays as you left it.
         Assert.False(Bool(c, "find('44 to 45') and onScreen(find('44 to 45'))"));
         c.Lua("click('Level history')");
@@ -187,7 +202,7 @@ public class AddonWindowTests
         Assert.Equal(0, Num(c, "portraits"));
         c.Lua("level = 46; tick()"); // a ding
         Assert.Equal(1, Num(c, "portraits"));
-        Assert.True(Bool(c, "shownText(46) ~= nil"));
+        Assert.True(Bool(c, "shownText('Level 46 Warrior') ~= nil"));
         c.Lua("tick()");
         Assert.Equal(1, Num(c, "portraits"));
         c.Lua("ns.ui.refresh(home)"); // a theme change or resize draws it all again
@@ -227,20 +242,19 @@ public class AddonWindowTests
         c.Script.Call(c.Script.LoadString(File.ReadAllText(AddonLuaTests.AddonFile("Announce.lua"))), "WoWCharacterTracker", c.Ns);
         c.Lua("SlashCmdList.CHARACTERTRACKER('')");
 
-        // The item isn't in the stub's cache, so the line carries a link built from its id (Announce.lua itemLink).
-        c.Lua("r = shownText('Looted |cffffffff|Hitem:2244::::::::|h[Krol Blade]|h|r!').owner; r.scripts.OnEnter(r)");
+        c.Lua("r = plainText('Zeb looted Krol Blade').owner; r.scripts.OnEnter(r)");
         Assert.True(Bool(c, "GameTooltip.up and GameTooltip.owner == r"));
         Assert.Equal("item:2244:", c.Lua("return GameTooltip.link").String);
 
-        c.Lua("r = shownText('Killed Archaedas in Uldaman!').owner; r.scripts.OnEnter(r)");
+        c.Lua("r = plainText('Zeb killed Archaedas (Uldaman)').owner; r.scripts.OnEnter(r)");
         Assert.True(Bool(c, "GameTooltip.link == nil"));
-        Assert.Equal("Zeb: Killed Archaedas in Uldaman!", c.Lua("return GameTooltip.text").String);
+        Assert.Equal("Zeb killed Archaedas (Uldaman)", c.Lua("return GameTooltip.text").String);
     }
 
-    // Level-ups one after another are one row in Latest moments, each level with its time on hover; a
-    // break in the levels or any other moment in between (another character's too) starts a new row.
+    // A character's level-ups of one day are one row in Latest moments, whatever came in between, each
+    // level with its time on hover; another day or another character is its own row.
     [Fact]
-    public void Home_groups_level_ups_one_after_another()
+    public void Home_groups_a_days_level_ups()
     {
         var c = Load("""
             { chars = {}, items = {}, events = {
@@ -256,6 +270,46 @@ public class AddonWindowTests
             function UnitName() return 'Aria' end
             function UnitLevel() return 7 end
             function UnitClass() return 'Warrior', 'WARRIOR' end
+            -- Before 8 seconds is the day before.
+            function date(f, t) return { year = 2026, month = 11, day = f == '*t' and (t or 99) < 8 and 8 or 9 } end
+            ns.playedNow = function() return 100000 end
+            ns.levelTimeNow = function() return 1200 end
+            """);
+        c.Lua(TooltipStub);
+        c.Script.Call(c.Script.LoadString(File.ReadAllText(AddonLuaTests.AddonFile("Announce.lua"))), "WoWCharacterTracker", c.Ns);
+        c.Lua("SlashCmdList.CHARACTERTRACKER('')");
+
+        Assert.True(Bool(c, "plainText('Aria reached levels 4 to 7') ~= nil")); // Bram's in between doesn't split it
+        Assert.True(Bool(c, "plainText('Aria reached level 5') == nil"));
+        Assert.True(Bool(c, "plainText('Bram reached level 9') ~= nil"));
+        Assert.True(Bool(c, "plainText('Aria reached level 2') ~= nil")); // the day before
+        c.Lua("r = plainText('Aria reached levels 4 to 7').owner; r.scripts.OnEnter(r)");
+        Assert.Equal("Aria reached levels 4 to 7", c.Lua("return GameTooltip.text").String);
+        Assert.Equal(4, Num(c, "#GameTooltip.lines"));
+        Assert.StartsWith("Level 7 | ", c.Lua("return GameTooltip.lines[1]").String, StringComparison.Ordinal);
+        Assert.DoesNotContain("took", c.Lua("return GameTooltip.lines[1]").String, StringComparison.Ordinal); // not timed
+        Assert.StartsWith("Level 5 | took 15m 0s  ·  ", c.Lua("return GameTooltip.lines[3]").String, StringComparison.Ordinal);
+    }
+
+    // A day's profession steps are one row, lowest to highest with the highest picked out; a day's
+    // kills in one instance name the bosses.
+    [Fact]
+    public void Home_groups_a_days_profession_steps_and_bosses()
+    {
+        var c = Load("""
+            { chars = {}, items = {}, events = {
+              { kind = 'profession', guid = 'Player-1-0000000A', char = 'Aria', step = 75, profession = 'Tailoring', at = 5 },
+              { kind = 'profession', guid = 'Player-1-0000000A', char = 'Aria', step = 75, profession = 'Alchemy', at = 10 },
+              { kind = 'boss', guid = 'Player-1-0000000A', char = 'Aria', boss = 'Lucifron', instance = 'Molten Core', at = 12 },
+              { kind = 'profession', guid = 'Player-1-0000000A', char = 'Aria', step = 150, profession = 'Alchemy', at = 20 },
+              { kind = 'boss', guid = 'Player-1-0000000A', char = 'Aria', boss = 'Magmadar', instance = 'Molten Core', at = 22 },
+              { kind = 'profession', guid = 'Player-1-0000000A', char = 'Aria', step = 150, profession = 'Tailoring', at = 25 },
+              { kind = 'profession', guid = 'Player-1-0000000A', char = 'Aria', step = 225, profession = 'Alchemy', at = 30 } } }
+            """);
+        c.Lua("""
+            function UnitName() return 'Aria' end
+            function UnitLevel() return 60 end
+            function UnitClass() return 'Warrior', 'WARRIOR' end
             function date() return { year = 2026, month = 11, day = 9 } end
             ns.playedNow = function() return 100000 end
             ns.levelTimeNow = function() return 1200 end
@@ -264,17 +318,12 @@ public class AddonWindowTests
         c.Script.Call(c.Script.LoadString(File.ReadAllText(AddonLuaTests.AddonFile("Announce.lua"))), "WoWCharacterTracker", c.Ns);
         c.Lua("SlashCmdList.CHARACTERTRACKER('')");
 
-        Assert.True(Bool(c, "shownText('Ding! Levels 4 to 6.') ~= nil"));
-        Assert.True(Bool(c, "find('Ding! Level 5. 4 to 5 took 15m 0s.') == nil"));
-        Assert.True(Bool(c, "shownText('Ding! Level 9.') ~= nil"));
-        Assert.True(Bool(c, "shownText('Ding! Level 7.') ~= nil")); // another character's in between breaks it
-        Assert.True(Bool(c, "shownText('Ding! Level 2. 1 to 2 took 5m 0s.') ~= nil")); // the boss after it does
-        c.Lua("r = shownText('Ding! Levels 4 to 6.').owner; r.scripts.OnEnter(r)");
-        Assert.Equal("Aria: Ding! Levels 4 to 6.", c.Lua("return GameTooltip.text").String);
+        Assert.True(Bool(c, "plainText('Aria reached 75, 150, 225 Alchemy') ~= nil"));
+        Assert.True(Bool(c, "plainText('Aria reached 75, 150 Tailoring') ~= nil"));
+        Assert.True(Bool(c, "plainText('Aria killed Lucifron and Magmadar in Molten Core') ~= nil"));
+        c.Lua("r = plainText('Aria reached 75, 150, 225 Alchemy').owner; r.scripts.OnEnter(r)");
         Assert.Equal(3, Num(c, "#GameTooltip.lines"));
-        Assert.StartsWith("Level 6 | ", c.Lua("return GameTooltip.lines[1]").String, StringComparison.Ordinal);
-        Assert.DoesNotContain("took", c.Lua("return GameTooltip.lines[1]").String, StringComparison.Ordinal); // not timed
-        Assert.StartsWith("Level 5 | took 15m 0s  ·  ", c.Lua("return GameTooltip.lines[2]").String, StringComparison.Ordinal);
+        Assert.StartsWith("Reached 225 Alchemy | ", c.Lua("return GameTooltip.lines[1]").String, StringComparison.Ordinal);
     }
 
     // Item links in chat show their tooltip on hover (the game only does it on a click), hooked once.
@@ -322,17 +371,135 @@ public class AddonWindowTests
             function date() return { year = 2026, month = 11, day = 9 } end
             ns.playedNow = function() return 100000 end -- Character.lua's
             ns.levelTimeNow = function() return 1200 end
-            function shownCount(s)
-              local n = 0
-              for _, fs in ipairs(strings) do if onScreen(fs) and fs.text == s then n = n + 1 end end
-              return n
+            """);
+        c.Lua("SlashCmdList.CHARACTERTRACKER('')");
+        Assert.True(Bool(c, "plainText('Zeb reached level 45') ~= nil"));
+        Assert.True(Bool(c, "plainText('Zeb reached level 44') == nil"));
+        Assert.True(Bool(c, "plainText('Zeb killed Archaedas (Uldaman)') == nil")); // bosses aren't posted here
+        Assert.True(Bool(c, "plainText('Zeb killed Ironaya (Uldaman)') ~= nil")); // but this one was, from the ask box
+    }
+
+    // With Dungeon runs posted, a dungeon's end boss and loot go to Discord in the run's post, not on
+    // their own (LiveGrid.lua heldForRun): they're still moments on Home, like in the app.
+    [Fact]
+    public void Home_lists_the_kills_and_loot_a_dungeon_runs_post_carries()
+    {
+        var c = Load("""
+            { chars = {}, items = {}, events = {
+              { kind = 'loot', guid = 'Player-1-0000000A', char = 'Aria', level = 45, item = 'Stoneslayer', itemId = 9418, quality = 3, at = 10, run = 5 },
+              { kind = 'boss', guid = 'Player-1-0000000A', char = 'Aria', level = 45, boss = 'Archaedas', instance = 'Uldaman', groupSize = 5, at = 20, run = 5 },
+              { kind = 'loot', guid = 'Player-1-0000000A', char = 'Aria', level = 45, item = 'Worn Ring', itemId = 9419, quality = 3, at = 30 } } }
+            """, settings: "{ post = { boss = true, run = true, rare = false }, filters = { firstKill = true, endBossInRun = true } }");
+        foreach (var file in new[] { "LiveGrid.lua", "Announce.lua" })
+            c.Script.Call(c.Script.LoadString(File.ReadAllText(AddonLuaTests.AddonFile(file))), "WoWCharacterTracker", c.Ns);
+        c.Lua("""
+            function UnitName() return 'Aria' end
+            function UnitLevel() return 45 end
+            function UnitClass() return 'Warrior', 'WARRIOR' end
+            function date() return { year = 2026, month = 11, day = 9 } end
+            ns.playedNow = function() return 100000 end
+            ns.levelTimeNow = function() return 1200 end
+            """);
+        c.Lua("SlashCmdList.CHARACTERTRACKER('')");
+        Assert.True(Bool(c, "plainText('Aria killed Archaedas (Uldaman)') ~= nil"));
+        Assert.True(Bool(c, "plainText('Aria looted Stoneslayer') ~= nil"));
+        Assert.True(Bool(c, "plainText('Aria looted Worn Ring') == nil")); // outside a dungeon and not posted
+    }
+
+    // A moment says the same on Home as in the app (HighlightText and MomentRuns), whatever its kind.
+    [Theory]
+    [InlineData("{ kind = 'bg', instance = 'Warsong Gulch' }", 6, 0, "won Warsong Gulch 6 times")]
+    [InlineData("{ kind = 'bg', instance = 'Warsong Gulch' }", 1, 0, "won Warsong Gulch")]
+    [InlineData("{ kind = 'bg', instance = 'Warsong Gulch' }", 3, 2, "won 3, lost 2 in Warsong Gulch")]
+    [InlineData("{ kind = 'bg', instance = 'Arathi Basin' }", 0, 1, "lost Arathi Basin")]
+    [InlineData("{ kind = 'duel', opponent = 'Bram' }", 2, 0, "won 2 duels against Bram")]
+    [InlineData("{ kind = 'duel', opponent = 'Bram' }", 0, 1, "lost a duel to Bram")]
+    [InlineData("{ kind = 'makgora', opponent = 'Bram' }", 1, 0, "won a Mak'gora against Bram")]
+    [InlineData("{ kind = 'boss', boss = 'Ragnaros', instance = 'Molten Core' }", 1, 0, "killed Ragnaros (Molten Core)")]
+    [InlineData("{ kind = 'boss', boss = 'Ragnaros', instance = 'Molten Core' }", 2, 0, "killed Ragnaros in Molten Core 2 times")]
+    [InlineData("{ kind = 'keyrun', instance = 'Skyreach', keyLevel = 10, upgrades = 2 }", 1, 0, "timed +10 Skyreach (+2)")]
+    [InlineData("{ kind = 'keyrun', instance = 'Skyreach', keyLevel = 10 }", 1, 0, "finished +10 Skyreach (over time)")]
+    [InlineData("{ kind = 'mount', mount = 'Swift Raptor' }", 1, 0, "got Swift Raptor")]
+    [InlineData("{ kind = 'reputation', reputation = 'Argent Dawn', step = 8 }", 1, 0, "reached Exalted with Argent Dawn")]
+    [InlineData("{ kind = 'mplus', step = 2000, rating = 2012 }", 1, 0, "reached 2000 Mythic+ rating (2012)")]
+    [InlineData("{ kind = 'achievement', achievement = 'Field of Honor' }", 1, 0, "earned Field of Honor")]
+    [InlineData("{ kind = 'death', level = 40, killer = 'Hogger' }", 1, 0, "died at level 40, killed by Hogger")]
+    public void Home_says_a_moment_in_the_apps_words(string moment, int won, int lost, string words)
+    {
+        var c = Load();
+        c.Script.Call(c.Script.LoadString(File.ReadAllText(AddonLuaTests.AddonFile("Announce.lua"))), "WoWCharacterTracker", c.Ns);
+        c.Lua($$"""
+            function UnitName() return 'Aria' end
+            function UnitLevel() return 45 end
+            function UnitClass() return 'Warrior', 'WARRIOR' end
+            function date() return { year = 2026, month = 11, day = 9 } end
+            ns.playedNow = function() return 100000 end
+            ns.levelTimeNow = function() return 1200 end
+            ns.standingName = ns.standingName or function() return 'Exalted' end
+            for i = 1, {{won + lost}} do
+              local e = {{moment}}
+              e.guid, e.char, e.at, e.lost = 'Player-1-0000000A', 'Aria', i, i > {{won}} or nil
+              WoWCharacterTrackerDB.events[i] = e
             end
             """);
         c.Lua("SlashCmdList.CHARACTERTRACKER('')");
-        Assert.True(Bool(c, "shownText('Ding! Level 45.') ~= nil"));
-        Assert.True(Bool(c, "shownText('Ding! Level 44.') == nil"));
-        Assert.Equal(0, Num(c, "shownCount('Killed Archaedas in Uldaman!')")); // bosses aren't posted here
-        Assert.True(Bool(c, "shownText('Killed Ironaya in Uldaman!') ~= nil")); // but this one was, from the ask box
+        Assert.True(Bool(c, $"plainText([[Aria {words}]]) ~= nil"), words);
+
+        // The app's own words for the same moments.
+        var run = Enumerable.Range(1, won + lost).Select(i => Saved(c.Lua($"return WoWCharacterTrackerDB.events[{i}]").Table)).Reverse().ToList();
+        var line = MomentRuns.Line(run);
+        Assert.Equal(words, line.Verb + line.Steps + line.Subject + line.Tail);
+    }
+
+    // An event as the app reads it from the saved file (SavedVariables.cs).
+    static Entry Saved(MoonSharp.Interpreter.Table t) => Entry.From(
+        k => t.Get(k) is { Type: MoonSharp.Interpreter.DataType.Boolean } flag ? (flag.Boolean ? "true" : "false") : t.Get(k).CastToString() ?? "",
+        k => t.Get(k).CastToNumber() ?? 0);
+
+    // The line between the two lists of moments drags a row at a time, and stays where it was put.
+    [Fact]
+    public void The_line_between_the_moments_lists_can_be_dragged()
+    {
+        var events = string.Join(",\n", Enumerable.Range(1, 30).Select(i =>
+            $"{{ kind = 'boss', guid = 'Player-1-0000000A', char = 'Aria', level = 45, boss = 'Boss {i}', instance = 'Dungeon {i}', at = {i} }}"));
+        var c = Load("{ chars = {}, items = {}, events = {\n" + events + " } }");
+        c.Lua("""
+            function UnitClass() return 'Warrior', 'WARRIOR' end
+            function UnitLevel() return 45 end
+            function date() return { year = 2026, month = 11, day = 9 } end
+            ns.playedNow = function() return 100 end
+            ns.levelTimeNow = function() return 10 end
+            """);
+        c.Lua(TooltipStub);
+        c.Script.Call(c.Script.LoadString(File.ReadAllText(AddonLuaTests.AddonFile("Announce.lua"))), "WoWCharacterTracker", c.Ns);
+        c.Call("openWindow", "home");
+        c.Lua("""
+            card = shownText('Latest moments').owner.parent
+            card.GetTop = function() return 1000 end
+            card.GetEffectiveScale = function() return 1 end
+            for _, f in ipairs(frames) do if f.parent == card and f.scripts.OnMouseDown then line = f end end
+            line.scripts.OnEnter(line)
+            down = true
+            function IsMouseButtonDown() return down end
+            function drag(y) GetCursorPosition = function() return 0, 1000 - y end; line.scripts.OnUpdate(line) end
+            function count()
+              local n = 0
+              for _, fs in ipairs(strings) do if onScreen(fs) and type(fs.text) == 'string' and fs.text:find('killed') then n = n + 1 end end
+              return n
+            end
+            before = count()
+            """);
+        Assert.Contains("Drag to give", c.Lua("return GameTooltip.text").String, StringComparison.Ordinal);
+        c.Lua("line.scripts.OnMouseDown(line, 'LeftButton'); drag(5000)");
+        var most = Num(c, "count()");
+        Assert.True(most > Num(c, "before")); // yours got more, up to what the friends' list keeps
+        c.Lua("drag(0)");
+        Assert.Equal(2, Num(c, "count()")); // and yours keeps two
+        c.Lua("drag(5000); down = false; line.scripts.OnUpdate(line)"); // let go outside the window
+        Assert.True(Bool(c, "line.scripts.OnUpdate == nil"));
+        c.Call("openWindow", "home");
+        Assert.Equal(most, Num(c, "count()"));
+        Assert.InRange(Num(c, "WoWCharacterTrackerDB.window.homeFriendShare"), 0.01, 0.49);
     }
 
     // The level steps and filters on the Sharing tab change the In game setting the app takes on sync.
@@ -378,7 +545,7 @@ public class AddonWindowTests
         Assert.True(Bool(c, "shownText('3 |cff9a9a9aveins|r') ~= nil"));
         Assert.True(Bool(c, "shownText('5 |cff9a9a9afish|r') == nil"));
         Assert.True(Bool(c, "shownText('?') == nil")); // unknown values hide instead of showing "?"
-        Assert.True(Bool(c, "shownText('Item level') == nil")); // and an unknown tile hides
+        Assert.True(Bool(c, "plainText('0 item level') == nil and plainText(' item level') == nil")); // and an unknown number hides
         c.Lua("click('+2 more')");
         Assert.True(Bool(c, "shownText('1 |cff9a9a9askin|r') ~= nil")); // one of a count is singular
         Assert.True(Bool(c, "shownText('5 |cff9a9a9afish|r') ~= nil"));
@@ -1109,23 +1276,89 @@ public class AddonWindowTests
         Assert.Equal("none", c.Lua("return style").String);
     }
 
-    // Once, a chat line that the sharper styles are there; not to someone already on one, and not
-    // again after it was said.
+    // The countdown before a picture: off by default, picked on the Picture tab. The box shows the
+    // seconds and is gone before the picture starts; Not now ends it without one, and a fight puts it
+    // off until after.
     [Fact]
-    public void A_chat_line_tells_once_about_the_sharper_picture_styles()
+    public void The_picture_countdown_counts_down_and_can_be_put_off()
     {
         var c = Load(settings: "{ post = {}, portraitStyle = 'clearhd' }");
+        c.Lua(PictureStubs);
+        Assert.Equal(0, c.Call("pictureCountdown").Number);
+        c.Call("openWindow", "picture");
+        Assert.True(Bool(c, "shownText('Countdown') ~= nil"));
+        c.Lua("local b = find('3 sec') b.scripts.OnClick(b)");
+        Assert.Equal(3, c.Call("pictureCountdown").Number);
+
         c.Lua("""
-            said = {}
-            ns.say = function(line) table.insert(said, line) end
-            ns.portraitStyle = function() return 'uhd' end
-            ns.hdNotice()
+            pending, log = {}, {}
+            C_Timer.After = function(_, fn) table.insert(pending, fn) end
+            function second() local due = pending pending = {} for _, fn in ipairs(due) do fn() end end
+            function counting() return shownText('Taking your picture in') ~= nil end
+            ns.sendPortrait = function(_, asked, counted) table.insert(log, (counting() and 'seen ' or 'gone ') .. tostring(asked) .. tostring(counted)) end
+            ns.pictureNotNow = function(asked) table.insert(log, 'not now ' .. tostring(asked)) end
+            ns.pictureAfterFight = function(asked) table.insert(log, 'fight ' .. tostring(asked)) end
+            ns.countDownToPicture(true)
             """);
-        Assert.Equal(0, c.Lua("return #said").Number); // already on Ultra HD
-        c.Lua("ns.portraitStyle = function() return 'clearhd' end ns.hdNotice() ns.hdNotice()");
+        Assert.True(Bool(c, "counting() and shownText('3') ~= nil"));
+        c.Lua("second()");
+        Assert.True(Bool(c, "counting() and shownText('2') ~= nil"));
+        c.Lua("ns.countDownToPicture(false, true)"); // one asked for joins it
+        c.Lua("second() second()");
+        Assert.Equal("gone truetrue", c.Lua("return table.concat(log, ',')").String);
+
+        c.Lua("log = {} ns.countDownToPicture(true) local b = find('Not now') b.scripts.OnClick(b) second() second() second()");
+        Assert.Equal("not now nil", c.Lua("return table.concat(log, ',')").String);
+        Assert.False(Bool(c, "counting()"));
+
+        c.Lua("log = {} ns.countDownToPicture(true) ns.pauseCountdown() second() second() second() ns.pauseCountdown()");
+        Assert.Equal("fight nil", c.Lua("return table.concat(log, ',')").String);
+        Assert.False(Bool(c, "counting()"));
+    }
+
+    // Once a day, a chat line that the picture can be sharper, for anyone not on Ultra HD or Max HD,
+    // and never right after a framing tip (or the other way round).
+    [Fact]
+    public void A_chat_line_reminds_daily_about_the_sharper_picture_styles()
+    {
+        var c = Load(settings: "{ post = {}, portraitStyle = 'clearhd' }");
+        c.Lua(PictureStubs);
+        c.Lua("""
+            said, now, style = {}, 1e9, 'uhd'
+            time = function() return now end
+            ns.say = function(line) table.insert(said, line) end
+            ns.portraitStyle = function() return style end
+            ns.hdReminder() style = 'maxhd' ns.hdReminder() style = 'ask' ns.hdReminder()
+            """);
+        Assert.Equal(0, c.Lua("return #said").Number);
+        c.Lua("style = 'clearhd' ns.hdReminder() ns.hdReminder() ns.framingTip(false)");
         Assert.Equal(1, c.Lua("return #said").Number);
-        Assert.Contains("/wct picture help", c.Lua("return said[1]").String, StringComparison.Ordinal);
-        Assert.True(Bool(c, "WoWCharacterTrackerDB.hdNoticeDone == true"));
+        Assert.Contains("|Haddon:WoWCharacterTracker:picture|h[Open the Picture tab]|h|r (/wct frame)", c.Lua("return said[1]").String, StringComparison.Ordinal);
+        c.Lua("now = now + 2 * 3600 ns.hdReminder() ns.framingTip(false)"); // the framing tip's turn
+        Assert.Equal(2, c.Lua("return #said").Number);
+        Assert.DoesNotContain("sharper", c.Lua("return said[2]").String, StringComparison.Ordinal);
+        c.Lua("now = now + 24 * 3600 style = 'round' ns.hdReminder()"); // Round could be sharper too
+        Assert.Contains("sharper", c.Lua("return said[3]").String, StringComparison.Ordinal);
+    }
+
+    // The links in those lines: one opens the Picture tab, one stops the reminder for good. Another
+    // addon's link does nothing here.
+    [Fact]
+    public void The_reminders_links_open_the_picture_tab_and_stop_it()
+    {
+        var c = Load(settings: "{ post = {}, portraitStyle = 'clearhd' }");
+        c.Lua(PictureStubs);
+        c.Lua("said, now = {}, 1e9 time = function() return now end ns.say = function(line) table.insert(said, line) end");
+        c.Lua("linkClicked(ns, 'addon:OtherAddon:picture', '', 'LeftButton') linkClicked(ns, 'item:19019', '', 'LeftButton')");
+        Assert.True(Bool(c, "not ns.windowShown()"));
+        c.Lua("linkClicked(ns, 'addon:WoWCharacterTracker:picture', '', 'LeftButton')");
+        Assert.True(Bool(c, "ns.windowShown()"));
+        Assert.Equal("picture", c.Lua("return WoWCharacterTrackerDB.window.tab").String);
+
+        c.Lua("linkClicked(ns, 'addon:WoWCharacterTracker:stophd', '', 'LeftButton')");
+        Assert.Equal(1, c.Lua("return #said").Number); // says it stopped
+        c.Lua("ns.hdReminder()");
+        Assert.Equal(1, c.Lua("return #said").Number);
     }
 
     // Without the app the Picture tab stays in the bar and says what the app adds, with its link;
@@ -1746,12 +1979,16 @@ public class AddonWindowTests
         }
         var few = Load(Db(3));
         few.Call("openWindow", "characters");
-        Assert.True(Bool(few, "shownText('Char1').owner.portrait.width == 48"));
+        Assert.True(Bool(few, "shownText('Char1').owner.portrait.width == 62"));
         Assert.True(Bool(few, "shownText('<Zebs>  ·  1,234g  ·  4d 4h 0m played') ~= nil"));
+
+        var six = Load(Db(6)); // the most that fit at the window's smallest size
+        six.Call("openWindow", "characters");
+        Assert.True(Bool(six, "shownText('Char1').owner.portrait.width == 62"));
 
         var many = Load(Db(10));
         many.Call("openWindow", "characters");
-        Assert.True(Bool(many, "shownText('Char1').owner.portrait.width == 28"));
+        Assert.True(Bool(many, "shownText('Char1').owner.portrait.width == 48"));
         Assert.True(Bool(many, "shownText('<Zebs>  ·  1,234g  ·  4d 4h 0m played') == nil"));
     }
 
@@ -1780,6 +2017,10 @@ public class AddonWindowTests
         Assert.Equal(@"Interface\TargetingFrame\UI-Classes-Circles", c.Lua("return icon('Alt').texture").String); // no portrait: the class icon in its place
         Assert.True(Bool(c, "icon('Alt').shown"));
         Assert.Equal("live:player", c.Lua("return icon('Zeb').texture").String); // the one being played
+        // The same file for a friend's map pin (MapPins.lua); nil sends the pin to the class icon.
+        Assert.Equal(@"Interface\AddOns\WoWCharacterTracker\Portraits\7", c.Lua("return ns.portraitFile('Player-1-0000000B')").String);
+        Assert.True(c.Lua("return ns.portraitFile('Player-1-0000000C')").IsNil());
+        Assert.True(c.Lua("return ns.portraitFile(nil)").IsNil());
     }
 
     // Home: friends' moments beside yours, and a friend's row opens their details like the Friends tab.
@@ -1802,13 +2043,15 @@ public class AddonWindowTests
         c.Script.Call(c.Script.LoadString(File.ReadAllText(AddonLuaTests.AddonFile("Announce.lua"))), "WoWCharacterTracker", c.Ns);
         c.Call("openWindow", "home");
         Assert.True(Bool(c, "shownText(\"Friends' moments\") ~= nil"));
-        Assert.True(Bool(c, "shownText('Killed Ragnaros in Molten Core!') ~= nil"));
+        Assert.True(Bool(c, "plainText('Cidrin Frostmane killed Ragnaros (Molten Core)') ~= nil"));
+        // Their level-ups are moments too, from the level times they share.
+        Assert.True(Bool(c, "plainText('Cidrin Frostmane reached max level 60') ~= nil"));
         // A moment that isn't about an item shows the character's portrait.
-        Assert.Equal(@"Interface\AddOns\WoWCharacterTracker\Portraits\3", c.Lua("return shownText('Killed Ragnaros in Molten Core!').owner.portrait.icon.texture").String);
-        Assert.False(Bool(c, "shownText('Killed Ragnaros in Molten Core!').owner.icon.shown"));
+        Assert.Equal(@"Interface\AddOns\WoWCharacterTracker\Portraits\3", c.Lua("return plainText('Cidrin Frostmane killed Ragnaros (Molten Core)').owner.portrait.icon.texture").String);
+        Assert.False(Bool(c, "plainText('Cidrin Frostmane killed Ragnaros (Molten Core)').owner.icon.shown"));
         // At max level the hover is their latest moment, not how long 59 to 60 took.
         var tip = c.Lua("return shownText('Cidrin Frostmane').owner.full").String;
-        Assert.StartsWith("Cidrin Frostmane: Killed Ragnaros in Molten Core!", tip);
+        Assert.StartsWith("Cidrin Frostmane killed Ragnaros (Molten Core)", tip);
         Assert.DoesNotContain("took", tip);
         Assert.True(Bool(c, "shownText('Cid#3') ~= nil")); // no nickname: the battletag
         // With a nickname, only the nickname: no battletag beside it.
@@ -1816,7 +2059,7 @@ public class AddonWindowTests
         c.Call("openWindow", "home");
         Assert.True(Bool(c, "shownText('Cidi') ~= nil"));
         Assert.True(Bool(c, "shownText('Cidi (Cid#3)') == nil"));
-        c.Lua("local r = shownText('Killed Ragnaros in Molten Core!').owner; r.scripts.OnMouseUp(r)");
+        c.Lua("local r = plainText('Cidrin Frostmane killed Ragnaros (Molten Core)').owner; r.scripts.OnMouseUp(r)");
         Assert.True(Bool(c, "onScreen(named('WoWCharacterTrackerDetailsPanel'))"));
         Assert.True(Bool(c, "shownText('Cidrin Frostmane') ~= nil"));
     }
@@ -1883,12 +2126,13 @@ public class AddonWindowTests
         Assert.True(Bool(c, "shownText('Got a new mount: |cffffffff|Hitem:19872::::::::|h[Swift Razzashi Raptor]|h|r!').owner.itemId == 19872")); // its game tooltip on hover
     }
 
-    // Home keeps more moments than it shows: the wheel scrolls the column under the cursor.
+    // Home keeps more moments than it shows: the wheel scrolls the column under the cursor. (Each boss
+    // in its own dungeon, so a day's kills don't make one row.)
     [Fact]
     public void Home_moments_scroll_with_the_wheel()
     {
         var events = string.Join(",\n", Enumerable.Range(1, 8).Select(i =>
-            $"{{ kind = 'boss', guid = 'Player-1-0000000A', char = 'Zeb', level = 45, boss = 'Boss {i}', instance = 'Uldaman', at = {i} }}"));
+            $"{{ kind = 'boss', guid = 'Player-1-0000000A', char = 'Zeb', level = 45, boss = 'Boss {i}', instance = 'Dungeon {i}', at = {i} }}"));
         var c = Load("{ chars = {}, items = {}, events = {\n" + events + " } }");
         c.Lua("""
             function UnitClass() return 'Warrior', 'WARRIOR' end
@@ -1900,23 +2144,24 @@ public class AddonWindowTests
             """);
         c.Script.Call(c.Script.LoadString(File.ReadAllText(AddonLuaTests.AddonFile("Announce.lua"))), "WoWCharacterTracker", c.Ns);
         c.Call("openWindow", "home");
-        Assert.True(Bool(c, "shownText('1-6 of 8') ~= nil"));
-        Assert.True(Bool(c, "shownText('Killed Boss 8 in Uldaman!') ~= nil and shownText('Killed Boss 2 in Uldaman!') == nil"));
+        Assert.True(Bool(c, "shownText('1-5 of 8') ~= nil"));
+        Assert.True(Bool(c, "plainText('Zeb killed Boss 8 (Dungeon 8)') ~= nil and plainText('Zeb killed Boss 2 (Dungeon 2)') == nil"));
         c.Lua("""
             for _, f in ipairs(frames) do if f.scripts.OnMouseWheel then moments = f end end
             moments.GetLeft = function() return 0 end
             moments.scripts.OnMouseWheel(moments, -1)
             moments.scripts.OnMouseWheel(moments, -1)
+            moments.scripts.OnMouseWheel(moments, -1)
             moments.scripts.OnMouseWheel(moments, -1) -- past the end: stays
             """);
-        Assert.True(Bool(c, "shownText('3-8 of 8') ~= nil"));
-        Assert.True(Bool(c, "shownText('Killed Boss 1 in Uldaman!') ~= nil and shownText('Killed Boss 8 in Uldaman!') == nil"));
+        Assert.True(Bool(c, "shownText('4-8 of 8') ~= nil"));
+        Assert.True(Bool(c, "plainText('Zeb killed Boss 1 (Dungeon 1)') ~= nil and plainText('Zeb killed Boss 8 (Dungeon 8)') == nil"));
 
         // A taller window fills its bottom with more moments: all eight fit, nothing left to scroll.
         c.Lua("named('WoWCharacterTrackerWindow').GetHeight = function() return 1400 end");
         c.Call("openWindow", "home");
-        Assert.True(Bool(c, "shownText('Killed Boss 8 in Uldaman!') ~= nil and shownText('Killed Boss 1 in Uldaman!') ~= nil"));
-        Assert.True(Bool(c, "shownText('1-8 of 8') == nil and shownText('3-8 of 8') == nil"));
+        Assert.True(Bool(c, "plainText('Zeb killed Boss 8 (Dungeon 8)') ~= nil and plainText('Zeb killed Boss 1 (Dungeon 1)') ~= nil"));
+        Assert.True(Bool(c, "shownText('1-8 of 8') == nil and shownText('4-8 of 8') == nil"));
     }
 
     [Fact]

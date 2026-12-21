@@ -7,6 +7,7 @@ using System.Windows.Data;
 using System.Windows.Media;
 using System.Windows.Media.Imaging;
 using System.Windows.Threading;
+using WoWCharacterTracker.Services;
 
 namespace WoWCharacterTracker.Ui;
 
@@ -52,9 +53,11 @@ static class ImageCache
     static readonly string[] RefreshedHosts = ["render.worldofwarcraft.com"];
     static readonly TimeSpan RefreshAfter = TimeSpan.FromDays(2);
     static readonly TimeSpan Timeout = TimeSpan.FromSeconds(15);
-    // Portraits are shown 110 px wide at most (a see-through one on the Home card): decoded at most this
-    // wide, enough for 200% display scaling, so a big one doesn't sit in memory at full size.
-    const int PortraitPixels = 240;
+    // Portraits are shown 240 px wide at most (your own see-through picture on the Home card), and that
+    // is only the framed part of the file (CharacterArt.Framed, about three quarters across): decoded
+    // at most this wide, enough for that at 150% display scaling, so a big one doesn't sit in memory at
+    // full size. The full picture opens in Windows' viewer.
+    const int PortraitPixels = 480;
 
     static bool IsWeb(string source) => source.StartsWith("http", StringComparison.OrdinalIgnoreCase);
 
@@ -202,6 +205,9 @@ static class ImageCache
                 if (IsRefreshed(source)) LoadedAt[source] = DateTime.UtcNow;
                 return old;
             }
+            // The armory's whole-body render (BlizzardArmory.HeadUrl): only the head and shoulders are
+            // kept, as a square (much sharper than the armory's own 84 px avatar).
+            if (BlizzardArmory.IsHeadShot(source)) bytes = CharacterArt.HeadShot(bytes, BlizzardArmory.HeadShareOf(source), BlizzardArmory.HeadDropOf(source)) ?? throw new FormatException("no character in the render");
             var img = Decode(bytes);
             if (kept is not null) Save(kept, bytes);
             if (IsRefreshed(source)) LoadedAt[source] = DateTime.UtcNow;

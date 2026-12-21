@@ -207,6 +207,9 @@ sealed class CharacterRow : Observable
         Wowhead.StatIcons.TryGetValue(s.Name, out var icon) ? Wowhead.IconUrl(icon, "small") : null, s.Name)).ToList();
     public bool HasStats => Stats.Length > 0;
     public string FullName => Surname.Length > 0 ? $"{Name} {Surname}" : Name;
+    // The Home card's big name: the surname on a row of its own once the whole name passes 12 letters
+    // (a first name and a surname are each at most 12), so a long name never gets cut off.
+    public string HeroName => Surname.Length > 0 && FullName.Length > 12 ? $"{Name}\n{Surname}" : FullName;
 
     // What isn't known is left out (its cell or line hidden), never shown as "-" or "?": the no
     // meaningless data rule. Sorting uses the numbers, not these texts.
@@ -377,6 +380,8 @@ sealed class CharacterRow : Observable
     public int? LevelPercent { get; init; }
     public long LevelPercentAt { get; init; }
     public string LevelPercentText => LevelPercent is { } p ? $"{p}%" : "";
+    // The Home card's slim XP bar: only while leveling, and not at level 1 (bank alts never level).
+    public bool ShowsXpBar => LevelPercent is not null && !AtMaxLevel && Level > 1;
     public string? LevelPercentTip => LevelPercent is { } p ? $"{p}% into level {Level}, updated {Format.Ago(LevelPercentAt)}" : null;
     public string PlayedText => Played > 0 ? Format.Played(Played) : "";
     public bool ShowsPlayed => IsOwn && Played > 0;
@@ -411,11 +416,14 @@ sealed class CharacterRow : Observable
     // Tank, healer, or melee/ranged/caster damage (Roles), as a small WoW icon with its name as the tooltip.
     public bool IsRetail { get; init; }
     public string RoleKind => Roles.Of(Role, ClassFile, Spec, IsRetail);
-    public string? RoleIconUrl => Roles.Icon(RoleKind) is { } icon ? Wowhead.IconUrl(icon, "small") : null;
     public string RoleName => Roles.Name(RoleKind);
-    // Next to the class: the spec's own icon, or the role's when the spec isn't known (SpecIcons).
-    public string? SpecIconUrl => SpecIcons.Of(ClassFile, Spec) is { } icon ? Wowhead.IconUrl(icon, "medium") : RoleIconUrl;
-    public string SpecIconTip => Spec.Length > 0 && RoleName.Length > 0 ? $"{Spec} ({RoleName})" : RoleName;
+    // Next to the class: the spec's own icon, or the class's own (the character creation icon) when
+    // the spec isn't known (SpecIcons).
+    public string? SpecIconUrl => SpecIcons.Of(ClassFile, Spec) is { } icon ? Wowhead.IconUrl(icon, "medium")
+        : CharacterArt.ClassIconUrl(ClassFile, "medium");
+    public string SpecIconTip => (Spec.Length > 0 ? Spec : ClassName) is { Length: > 0 } what
+        ? RoleName.Length > 0 ? $"{what} ({RoleName})" : what
+        : RoleName;
 
     string? pictureUrl;
     public string? PictureUrl { get => pictureUrl; set => Set(ref pictureUrl, value); }
@@ -427,6 +435,12 @@ sealed class CharacterRow : Observable
     // Where the character is drawn in a see-through picture (share of it): the views show only that part, big.
     System.Windows.Rect pictureTrim = new(0, 0, 1, 1);
     public System.Windows.Rect PictureTrim { get => pictureTrim; private set => Set(ref pictureTrim, value); }
+
+    // Your character's in-game picture file while it's the one shown (null otherwise, and for a
+    // friend's): its Overview shows it big, opens it full size and saves it under the character's name.
+    string? gamePictureFile;
+    public string? GamePictureFile { get => gamePictureFile; private set { if (Set(ref gamePictureFile, value)) Raise(nameof(ShowsBigPicture)); } }
+    public bool ShowsBigPicture => GamePictureFile is not null;
 
     public PictureSubject Picture => new(Guid, Region, Realm, Name, RaceFile, Sex, ClassFile);
 
@@ -456,9 +470,11 @@ sealed class CharacterRow : Observable
                 PictureUrl = own;
                 PictureTrim = trim;
                 PictureWhole = whole;
+                GamePictureFile = own;
                 return;
             }
             PictureWhole = false;
+            GamePictureFile = null;
             PictureUrl ??= CharacterArt.ClassIconUrl(ClassFile);
             // None captured yet: the armory picture, when it has one.
             var armory = inGame ? null : await CharacterPicture.ArmoryAsync(flavor, Picture, ArmorySd);

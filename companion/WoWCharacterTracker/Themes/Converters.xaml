@@ -7,6 +7,7 @@
              xmlns:infra="clr-namespace:WoWCharacterTracker.Infrastructure">
 
   <ui:BoolToVisibility x:Key="Visible"/>
+  <ui:CircleRadius x:Key="CircleRadius"/>
   <ui:BoolToVisibility x:Key="Hidden" Invert="True"/>
   <ui:NullToVisibility x:Key="VisibleIfSet"/>
   <ui:NullToVisibility x:Key="HiddenIfSet" Invert="True"/>
@@ -16,6 +17,5 @@
   <BooleanToVisibilityConverter x:Key="BoolVis"/>
   <ui:Not x:Key="Not"/>
   <ui:FoldGlyph x:Key="FoldGlyph"/>
-  <ui:Times x:Key="Times"/>
   <ui:WebImage x:Key="WebImage"/>
 </ResourceDictionary>

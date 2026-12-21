@@ -208,7 +208,7 @@ ns.uhdSize = function()
 end
 -- A model isn't cut off at its frame's sides: side by side, each one drew into the other's square
 -- (seen in game 2026-12-18, the shoulder ~40% of the square past its edge, holes in the picture).
--- So the squares are WIDE_GAP of a square apart, the gap magenta like the rest of the box.
+-- So the squares are WIDE_GAP of a square apart, the gap left empty (only the box's frame is magenta).
 local WIDE_GAP = 0.75
 function ns.wideGap(size) return math.floor(size * WIDE_GAP + 0.5) end
 ns.maxhdSize = function()
@@ -375,6 +375,12 @@ local function ownCamera(m)
   local i = math.min(ZOOM_STEPS - 1, math.floor(zoom))
   local f, a, b = zoom - i, steps[i], steps[i + 1]
   local y, z = ns.portraitMove()
+  -- A scaled-up picture model (Ultra HD, Max HD) has the game's camera that much further off (its
+  -- distance follows the model's scale), so the move goes that much further too, or the character
+  -- moved only a fraction of the drag: the picture sat near the middle while the preview had it at
+  -- the side (author, Max HD, 2026-12-21).
+  local grow = m.moveScale or 1
+  y, z = y * grow, z * grow
   local c = {}
   for k = 1, 6 do c[k] = a[k] + (b[k] - a[k]) * f end
   -- The camera goes the other way, so the character looks moved as before.
@@ -396,9 +402,17 @@ local function clearFrame()
   clearBox:SetFrameStrata("TOOLTIP")
   clearBox:SetFrameLevel(10000)
   clearBox:EnableMouse(false)
-  local backing = clearBox:CreateTexture(nil, "BACKGROUND", nil, -8)
-  backing:SetColorTexture(1, 0, 1, 1)
-  backing:SetAllPoints()
+  -- A thin magenta frame around the two squares, CLEAR_PAD wide, for the app to find them by
+  -- (GridDecoder.FindClearBox reads only its outer edges). Not a filled box: Max HD's gap between
+  -- the squares showed as a third, pink picture (author, 2026-12-21); the game shows through it now.
+  for _, edge in ipairs({ { "TOPLEFT", "TOPRIGHT", "y" }, { "BOTTOMLEFT", "BOTTOMRIGHT", "y" },
+    { "TOPLEFT", "BOTTOMLEFT", "x" }, { "TOPRIGHT", "BOTTOMRIGHT", "x" } }) do
+    local strip = clearBox:CreateTexture(nil, "BACKGROUND", nil, -8)
+    strip:SetColorTexture(1, 0, 1, 1)
+    strip:SetPoint(edge[1])
+    strip:SetPoint(edge[2])
+    if edge[3] == "y" then strip:SetHeight(CLEAR_PAD) else strip:SetWidth(CLEAR_PAD) end
+  end
   clearModels, clearBacks = {}, {}
   for i, shade in ipairs({ 0, 1 }) do
     local bg = clearBox:CreateTexture(nil, "BACKGROUND", nil, 0)
@@ -447,6 +461,7 @@ local function layoutClear(size, wide)
       -- scale isn't known.
       if m.SetScale then m:SetScale(previewScale() / pixelScale() * size / ns.clearSize()) end
       m.cameraTag = size > ns.clearSize() and ("hd" .. size) or nil
+      m.moveScale = size / ns.clearSize() -- the scale-up over the preview's model (ownCamera)
       m:SetAllPoints(clearBacks[i])
     end
   end
@@ -670,9 +685,11 @@ local hiddenChat
 -- only made see-through: a 3D model ignores its parents' alpha, so another addon's 3D portrait
 -- under UIParent still landed on the picture as a dark shadow at alpha 0 (author, 2026-12-19; a
 -- quick Alt+Z before the shot gave a clean picture). The picture's own box and models have no
--- parent, so they stay up. Hidden from when the models stand still (CLEAR_SETTLE before the shot)
--- until the game says the file is written (ns.shotDone). An interface the player hid already is
--- left alone.
+-- parent, so they stay up. Hidden for as short as can be: in the shot's own frame only (the game
+-- draws that frame, then captures it, as with the grid) and back the frame after, since it has captured
+-- by then (the grid and the models go then too), not when it says the file is written: that was up
+-- to a second or more for a PNG, plus CLEAR_SETTLE before (author, 2026-12-21: "hide JUST before,
+-- show RIGHT after"). An interface the player hid already is left alone.
 -- Hiding the interface closes the open windows (Esc-closable ones), ours too. A friend request or a
 -- "Post to Discord?" box that was open comes back once the picture is taken, still waiting for its
 -- answer. The addon window only comes back, on the Picture tab, when the picture was taken from
@@ -693,8 +710,23 @@ local function hideInterface()
   local ok = type(SetUIVisibility) == "function" and pcall(SetUIVisibility, false)
   if not ok and not InCombatLockdown() and UIParent.Hide then ok = pcall(UIParent.Hide, UIParent) end
   uiHidden = ok and true or nil
-  if uiHidden then reopen = open end
+  if uiHidden then reopen, ns.uiHiddenForPicture = open, true end
   return uiHidden
+end
+
+-- After a picture that hid the interface, a chat line once a session saying why and how to keep it
+-- up (author, 2026-12-21: a player sees the interface blink away and back with no reason given).
+-- Only for a picture the addon took on its own (at login, by the interval): never for one the
+-- player asked for (/wct picture, the Picture tab's button, picking a style; ns.pictureAsked), who
+-- knows why (author, 2026-12-21).
+local saidWhyHidden
+function ns.explainHiddenInterface()
+  if not ns.uiHiddenForPicture then return end
+  ns.uiHiddenForPicture = nil
+  if saidWhyHidden or ns.pictureAsked then return end
+  saidWhyHidden = true
+  ns.say("Your character picture was taken automatically, so the interface was hidden for a split second to keep it off the picture. "
+    .. "To keep it up, turn off \"Hide the interface while your picture is taken\" on the Picture tab (/wct frame).")
 end
 local function showInterface()
   if not uiHidden then return end
@@ -752,7 +784,7 @@ end
 -- the screenshot took: that's the hitch a player feels), for /wct debug.
 local function logShot(item, ok)
   WoWCharacterTrackerDB.shotLog = ns.appendCapped(WoWCharacterTrackerDB.shotLog or {},
-    string.format("%s %s %s%s%s%s", date("%H:%M:%S"), item.bits and ("grid " .. (item.kinds or "")):gsub(" $", "") or (item.kind or "event"),
+    string.format("%s %s %s%s%s%s%s", date("%H:%M:%S"), item.bits and ("grid " .. (item.kinds or "")):gsub(" $", "") or (item.kind or "event"),
       ok and "ok" or "FAILED", item.inCombat and " in combat" or "", item.retried and " (retry)" or "",
       item.frameMs and string.format(" frame %dms", item.frameMs) or "", item.timing or ""), 20)
 end
@@ -802,7 +834,10 @@ function ns.shotDone(ok)
   if item and item.bits then
     hideGrid()
     showChat() -- the interface, if it was hidden for the character picture
-    if item and item.portrait then ns.pictureFromTab = nil end
+    if item.portrait then
+      ns.explainHiddenInterface()
+      ns.pictureFromTab, ns.pictureAsked = nil, nil
+    end
     -- A fight can start between the shot and the game's answer: no CVar changes in combat, so
     -- the player's settings come back once it's over (processShots on PLAYER_REGEN_ENABLED).
     if not InCombatLockdown() then restoreShotSettings() end
@@ -820,7 +855,7 @@ function ns.shotDone(ok)
       end
     end
     -- A picture that went: the login one waits for its character's interval from now (ns.loginPortrait).
-    if ok ~= false and item.bits and item.portrait and not item.fellBack and ns.portraitTaken then ns.portraitTaken() end
+    if ok ~= false and item.bits and item.portrait and not item.fellBack and ns.portraitTaken then ns.portraitTaken(item.style) end
     if item.taken and not item.frameMs then item.logWhenTimed = ok ~= false else logShot(item, ok ~= false) end
     -- A grid that carried this session's picture and failed: the check-in carries it again.
     if ok == false and item.bits and item.portrait and ns.portraitShotFailed then ns.portraitShotFailed() end
@@ -852,8 +887,10 @@ local function takeShot(item)
   if not item.bits then lastEventShot = time() end
   Screenshot()
   -- The game captures at the end of this frame, so the next frame's start says how long it held.
+  -- The interface (or chat) comes back then too, without waiting for the file to be written.
   onNextFrame(function(elapsed)
     if item.bits then hideGrid() end
+    showChat()
     item.frameMs = math.floor((elapsed or 0) * 1000 + 0.5)
     if item.logWhenTimed ~= nil then logShot(item, item.logWhenTimed) end -- the game answered first
   end)
@@ -906,6 +943,7 @@ ns.processShots = function()
     ns.doing("data grid screenshot")
     drawGrid(item.bits)
     local style = item.portrait and ns.portraitStyle() or "none"
+    item.style = style
     local clear = CLEAR_SIZES[style] and loadClear(ns.pictureSize(style), ns.pictureWide(style))
     local round = style == "round" or (CLEAR_SIZES[style] and not clear)
     local roundShown = showPortrait(round)
@@ -921,7 +959,6 @@ ns.processShots = function()
     local function shoot()
       if clear and not onScreen then
         showClear()
-        hideChat(true) -- the interface, so nothing of it lands on the picture's squares
         onScreen = 0
       end
       if clear and onScreen < CLEAR_ON_SCREEN and not InCombatLockdown() then
@@ -942,6 +979,9 @@ ns.processShots = function()
         end
       end
       grid:SetAlpha(1)
+      -- The interface, so nothing of it lands on the picture's squares: in the shot's own frame
+      -- only, like the grid (shown in the frame it's captured in), and back the next.
+      if clear then hideChat(true) end
       takeShot(item)
     end
     local function ready(elapsed)
@@ -954,7 +994,6 @@ ns.processShots = function()
       if clear and clearLoaded() and not clearModels[1].dressUp and isMoving() and moved < STILL_WAIT
         and not InCombatLockdown() then
         moved = moved + (elapsed or 0)
-        if item.reposed then showChat() end -- moving again: the interface back while it waits
         settled, item.reposed, item.reposedRanged = 0, nil, nil
         onNextFrame(ready)
         return
@@ -971,8 +1010,6 @@ ns.processShots = function()
         -- come: set on every frame, the models drew nothing (seen: empty squares, shots in a row).
         if not item.reposed then
           item.reposed = true
-          -- The interface goes now, the settle time before the shot, so it's surely gone by then.
-          hideChat(true)
           reframeClear(true)
           for _, m in ipairs(clearModels) do pcall(ns.posePortrait, m) end
         elseif ranged and not item.reposedRanged and settled >= CLEAR_SETTLE then
@@ -1058,7 +1095,8 @@ end
 -- the check-in 15 s later then carries none, so nothing big shows on screen then.
 local portraitSent, snapshotSent, portraitRetried = false, false, false
 -- A picture was due while dead or a ghost: it's taken once the character is alive (ns.backAlive).
-local portraitWaiting = false
+-- waitingAsked: the player asked for that one.
+local portraitWaiting, waitingAsked = false, nil
 -- A grid that carried this session's picture failed. Before the check-in, the check-in carries it
 -- again. After it (the grid waited out a fight), the picture is sent once more on its own.
 function ns.portraitShotFailed()
@@ -1073,16 +1111,28 @@ function ns.portraitShotFailed()
   C_Timer.After(5, retry)
 end
 
+-- Without the app, nobody reads the grid and its screenshots would just pile up. An ignored
+-- character (Ignore tracking) sends nothing, not even the check-in.
+local function goesLive(guid)
+  return not ns.loggingOut and ns.hasApp() and WoWCharacterTrackerDB.live ~= false and type(Screenshot) == "function"
+    and not ns.isIgnored(guid)
+end
+
+-- The countdown before a picture (PortraitChoice.lua), in seconds; 0 when it's off.
+local function countdown() return ns.pictureCountdown and ns.pictureCountdown() or 0 end
+
 -- now: the event goes out right away instead of waiting for others to join it (the picture).
 function ns.sendLive(e, now)
-  -- Without the app, nobody reads the grid and its screenshots would just pile up.
-  if ns.loggingOut or not ns.hasApp() or WoWCharacterTrackerDB.live == false or type(Screenshot) ~= "function" then return end
-  if e and ns.isIgnored(e.guid) then return end -- Ignore tracking: not even the check-in
+  if not goesLive(e.guid) then return end
   if e.kind == "snapshot" then snapshotSent = true end
-  if e.kind == "snapshot" and not portraitSent and ns.isGhostly() then
-    -- No picture of the spirit: the check-in goes without one, and it's taken once alive.
+  if e.kind == "snapshot" and not portraitSent and (ns.isGhostly() or countdown() > 0) then
+    -- No picture of the spirit: the check-in goes without one, and it's taken once alive. Nor an
+    -- unannounced one with the countdown on: it goes on its own a moment later, counted down.
     e.picture = "none"
-    if ns.portraitStyle() ~= "none" and ns.portraitStyle() ~= "ask" then portraitWaiting = true end
+    if ns.portraitStyle() ~= "none" and ns.portraitStyle() ~= "ask" then
+      portraitWaiting = true
+      ns.backAlive()
+    end
   elseif e.kind == "portrait" or (e.kind == "snapshot" and not portraitSent) then e.picture = ns.portraitStyle()
   elseif e.kind == "snapshot" then e.picture = "none" end
   -- Taken as it's drawn, as the preview shows it, not centered again by the app.
@@ -1153,6 +1203,7 @@ local function wanted(e)
   return post[e.kind] and true or false
 end
 ns.wanted = wanted -- the app's tests check it against FlavorSettings.Wants
+function ns.heldForRun(e) return heldForRun(e, ns.postRules()) end -- Home lists those moments too
 
 -- The screenshot box an event goes by: its kind, but a PvP death has its own box ("pvpdied", the
 -- app's Moments.ShotOf). Settings from an app before that have no pvpdied: those go by "died" still.
@@ -1256,20 +1307,50 @@ end
 -- be taken, and not in a fight (then the check-in carries it). At login (atLogin) not without the
 -- portraitStyle setting either (Retail, or an older app): the check-in carries the picture as
 -- before, so no extra grid shot is taken. A new look still goes: the check-in has been already.
-function ns.sendPortrait(atLogin)
+-- asked: the player asked for this one (ns.pictureAsked until it's taken, kept while it waits for
+-- the character to be alive).
+-- With the countdown on, that comes first (returns "countdown"), and this runs again at its end
+-- (counted), so a death or a changed style in the meantime still counts.
+function ns.sendPortrait(atLogin, asked, counted)
   local style = ns.portraitStyle()
   if ns.loggingOut or style == "none" or style == "ask" or InCombatLockdown() then return end
   if atLogin == true and ns.setting("portraitStyle") == nil then return end
   if ns.isGhostly() then
     portraitWaiting = true -- the spirit isn't the character: once alive (ns.backAlive)
+    waitingAsked = asked or waitingAsked
     return
+  end
+  if not counted and countdown() > 0 and goesLive(UnitGUID("player")) then
+    portraitSent = true -- the check-in carries none meanwhile, nor after a Not now
+    ns.countDownToPicture(atLogin, asked)
+    return "countdown"
   end
   local ok, e = pcall(ns.liveEvent, "portrait")
   if not ok or not e or not e.guid then return end
   e.played = ns.playedNow()
   portraitSent = true
+  ns.pictureAsked = asked or ns.pictureAsked
   ns.sendLive(e, true)
   return true
+end
+
+-- Not now, on the countdown: no picture this time. One the addon wanted by itself is due again at
+-- the next login, whatever the interval. The button's and /wct picture's are just called off.
+function ns.pictureNotNow(asked)
+  ns.pictureFromTab, ns.timeNextPicture = nil, nil
+  if asked then
+    ns.say("No picture taken.")
+    return
+  end
+  local at, guid = WoWCharacterTrackerDB.portraitAt, UnitGUID("player")
+  if type(at) == "table" and guid then at[guid] = nil end
+  ns.say("No picture now. It's taken at your next login instead, or any time with /wct picture.")
+end
+
+-- A fight started during the countdown: it starts over a few seconds after the fight (ns.backAlive).
+function ns.pictureAfterFight(asked)
+  portraitWaiting = true
+  waitingAsked = asked or waitingAsked
 end
 
 -- A new picture on request (/wct picture, the Settings button), whatever the interval, with a chat
@@ -1284,15 +1365,18 @@ function ns.takePortraitNow(fromTab)
   elseif InCombatLockdown() then
     ns.say("Not in combat. Try again once the fight is over.")
   elseif ns.isGhostly() then
-    ns.sendPortrait()
+    ns.sendPortrait(false, true)
     ns.say("Not while dead: the picture is taken once you're alive again.")
-  elseif ns.sendPortrait() then
+  else
+    local sent = ns.sendPortrait(false, true)
+    if not sent then
+      ns.say("Couldn't take a picture right now. Try again in a moment.")
+      return
+    end
     ns.pictureFromTab = fromTab == true or nil
     -- How long it took and where the model was, in chat: only with /wct picture debug on (testing).
     ns.timeNextPicture = type(WoWCharacterTrackerDB) == "table" and WoWCharacterTrackerDB.pictureDebug == true or nil
-    ns.say("Taking a new picture of this character. The app shows it in a moment.")
-  else
-    ns.say("Couldn't take a picture right now. Try again in a moment.")
+    if sent ~= "countdown" then ns.say("Taking a new picture of this character. The app shows it in a moment.") end
   end
 end
 
@@ -1304,10 +1388,11 @@ local clearRetries = 0
 function ns.clearFellBack()
   if clearRetries >= 2 then return end
   clearRetries = clearRetries + 1
+  local asked = ns.pictureAsked -- the retry is still the one the player asked for
   local function retry()
     if ns.loggingOut or not CLEAR_SIZES[ns.portraitStyle()] then return end
     if InCombatLockdown() then C_Timer.After(5, retry) return end
-    ns.sendPortrait()
+    ns.sendPortrait(false, asked)
   end
   C_Timer.After(15 * clearRetries, retry)
 end
@@ -1325,16 +1410,18 @@ function ns.backAlive()
   C_Timer.After(3, function()
     if mine ~= aliveTimer or not portraitWaiting or ns.loggingOut then return end
     if InCombatLockdown() or ns.isGhostly() then return end -- the next PLAYER_REGEN_ENABLED or resurrection tries again
-    portraitWaiting = false
-    ns.sendPortrait()
+    local asked = waitingAsked
+    portraitWaiting, waitingAsked = false, nil
+    ns.sendPortrait(false, asked)
   end)
 end
 
 -- How often the No background picture is taken again at login, in days (0: every login, -1: never,
 -- only on request), and when it last went, in the saved file (portraitEvery, portraitAt by GUID).
 -- Per character, or one setting for all of them (portraitEveryShared, portraitEveryAll). The Round
--- one is small and goes every login. Picking a style takes it whatever the interval; a character
--- without one, and a new look, too, unless it's Never (then a chat line says how, ns.lookChanged).
+-- one is small and goes every login. A character whose picture is in another style (portraitStyleAt)
+-- takes it at the next login whatever the interval; a character without one, and a new look, too,
+-- unless it's Never (then a chat line says how, ns.lookChanged).
 ns.PORTRAIT_EVERY = { { 0, "Every login" }, { 1, "Daily" }, { 7, "Weekly" }, { 30, "Monthly" }, { -1, "Never" } }
 
 local function portraitTable(key)
@@ -1482,7 +1569,8 @@ function ns.movePortrait(m)
   local key = lookKey(m)
   if canOwnCamera(m) and not cameraBases[key] and not cameraFailed[key] then m:SetPosition(0, 0, 0) return end
   local y, z = ns.portraitMove()
-  m:SetPosition(0, y, z)
+  local grow = m.moveScale or 1 -- as in ownCamera
+  m:SetPosition(0, y * grow, z * grow)
 end
 
 -- Home's live model in the standard close-up (the game's portrait, facing you), not this
@@ -1660,9 +1748,11 @@ function ns.lookChanged()
   ns.say("Your look changed. Type /wct picture for a new character picture in the app.")
 end
 
-function ns.portraitTaken()
-  local at, guid = portraitTable("portraitAt"), myGuid()
+-- When, and in which style (portraitStyleAt by GUID), this character's picture was last taken.
+function ns.portraitTaken(style)
+  local at, styles, guid = portraitTable("portraitAt"), portraitTable("portraitStyleAt"), myGuid()
   if at and guid then at[guid] = time() end
+  if styles and guid then styles[guid] = style end
 end
 
 -- Right after the loading screen at login or /reload: the picture, unless this character's was taken
@@ -1675,8 +1765,13 @@ function ns.loginPortrait()
   end
   local at = days > 0 and portraitTable("portraitAt")
   local last = at and at[myGuid() or ""]
+  -- A picture taken in another style (picked since, here or in the app; or kept from before styles
+  -- were remembered) is taken again whatever the interval: picking Max HD didn't change a character's
+  -- picture until its interval ran out (2026-12-21).
+  local styles = days > 0 and portraitTable("portraitStyleAt")
+  local sameStyle = styles and styles[myGuid() or ""] == ns.portraitStyle()
   -- A character the app has no picture of (a new PC, a cleared folder) takes it whatever the interval.
-  if last and time() - last < days * 86400 and (not ns.portraitSlot or ns.portraitSlot(myGuid())) then
+  if last and sameStyle and time() - last < days * 86400 and (not ns.portraitSlot or ns.portraitSlot(myGuid())) then
     portraitSent = true
     return
   end

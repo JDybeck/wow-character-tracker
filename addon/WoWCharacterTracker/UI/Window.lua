@@ -411,7 +411,7 @@ end
 -- A click on a friend's card opens that character's details beside the window.
 local C = ui.COLOR
 local DAY = 86400
-local CARD = 40     -- a friend or character card
+local CARD = 52     -- a friend's character row
 local REQUEST = 34  -- a request banner
 local drawFriends
 local openSharing -- opens what you share with one contact beside the window (set further down)
@@ -900,6 +900,7 @@ end
 -- The unfolded info under a row: the facts on the left, the level times and their chart on the
 -- right. One per tab page, placed under whichever row is open.
 local EXPAND_CHART = 40
+local EXPAND_PICTURE = 112
 local function newExpansion(p, width)
   local ex = CreateFrame("Frame", nil, p)
   ui.box(ex, C.bar, C.border)
@@ -950,18 +951,29 @@ local function drawExpansion(ex, c, friend)
     place(ex.notShared, ex, 12, top)
     top = top + 22
   end
+  -- Your own character's picture, big, left of its facts (the app's 128 px file); a friend's
+  -- character keeps the row's small one.
+  local pic = friend == nil and c.guid and ns.portraitSlot and ns.portraitSlot(c.guid) and EXPAND_PICTURE or nil
+  ex.picture = ex.picture or ui.portrait(ex, EXPAND_PICTURE)
+  ex.picture:SetShown(pic ~= nil)
+  if pic then
+    ui.setPortrait(ex.picture, c)
+    place(ex.picture, ex, 12, top)
+  end
+  local lx = pic and (12 + pic + 12) or 12
+  local lw = pic and (ex.half - pic - 12) or ex.half
   -- The item level, big, opening the gear beside the window (one panel at a time).
   local gearCount = c.notShared and 0 or #ns.friendGear(c)
   ex.gear = ex.gear or ui.gearTile(ex)
-  ex.gear:SetWidth(ex.half)
+  ex.gear:SetWidth(lw)
   if ui.drawGearTile(ex.gear, not c.notShared and c.ilvl or nil, gearCount, function()
     if not details then buildDetails() end
     if details:IsShown() and detailsKey == charKey(c) then details:Hide() else drawDetails(c, friend) end
   end) then
-    place(ex.gear, ex, 12, top)
+    place(ex.gear, ex, lx, top)
   end
   local leftTop = ex.gear:IsShown() and (top + ui.GEAR_TILE + ui.FACT_GAP) or top
-  local left = ui.factTiles(ex, ex.left, facts(c), 12, leftTop, ex.half, 2)
+  local left = ui.factTiles(ex, ex.left, facts(c), lx, leftTop, lw, 2)
   if left == leftTop and leftTop > top then left = leftTop - ui.FACT_GAP end -- the tile alone: its bottom
   -- A profession meter with known recipes opens them (RecipeWindow.lua); the rest get a button below.
   local profs = ui.parseProfessions(c.professions)
@@ -970,8 +982,9 @@ local function drawExpansion(ex, c, friend)
   for _, prof in ipairs(recipeProfs) do recipeCounts[prof.name] = prof.count end
   for _, prof in ipairs(profs) do metered[prof.name] = true end
   local openRecipes = function(name) ns.openRecipes(c, name, friend) end
-  if #profs > 0 then left = ui.professionRows(ex, ex.profs, profs, 12, left > leftTop and (left + ui.FACT_GAP) or leftTop, ex.half, recipeCounts, openRecipes) - ui.FACT_GAP
-  else ui.professionRows(ex, ex.profs, profs, 12, left, ex.half) end
+  if #profs > 0 then left = ui.professionRows(ex, ex.profs, profs, lx, left > leftTop and (left + ui.FACT_GAP) or leftTop, lw, recipeCounts, openRecipes) - ui.FACT_GAP
+  else ui.professionRows(ex, ex.profs, profs, lx, left, lw) end
+  if pic then left = math.max(left, top + pic) end
   local x = 24 + ex.half
   local levels = levelsOf(c)
   local right = ui.factTiles(ex, ex.right, ns.levelingFacts(levels, c), x, top, ex.half, 2)
@@ -1517,10 +1530,10 @@ end
 -- level and item level in pills, and when it was last seen. Clicking it opens the details.
 local function newCharRow(p, width)
   local row = newCard(p, width)
-  row.portrait = ui.portrait(row, 28)
+  row.portrait = ui.portrait(row, 44)
   row.portrait:SetPoint("LEFT", row, "LEFT", 16, 0)
-  row.nameText:SetPoint("TOPLEFT", row, "TOPLEFT", 18 + ui.ROW_PORTRAIT, -6)
-  row.infoText:SetPoint("TOPLEFT", row, "TOPLEFT", 18 + ui.ROW_PORTRAIT, -23)
+  row.nameText:SetPoint("TOPLEFT", row, "TOPLEFT", 18 + ui.ROW_PORTRAIT, -12)
+  row.infoText:SetPoint("TOPLEFT", row, "TOPLEFT", 18 + ui.ROW_PORTRAIT, -29)
   row.infoText:SetWidth(width - 380 - ui.ROW_PORTRAIT)
   row.classText = ui.text(row, "GameFontHighlightSmall")
   row.classText:SetPoint("LEFT", row, "RIGHT", -360, 0)
@@ -1561,7 +1574,7 @@ end
 -- The Friends tab: a grid of friends (as many columns as the window's width fits) in the order you drag them into (shared with
 -- the app through ns.setFriendOrder), each showing the character they play or played last. A click
 -- opens the friend's section under their row: nickname, state and buttons, and their characters.
-local GRID_MIN_CARD, GRID_GAP, GRID_CARD = 210, 8, 64
+local GRID_MIN_CARD, GRID_GAP, GRID_CARD = 220, 8, 72
 local SECTION_TOP = 90 -- the friend section's header, above their characters
 
 local function buildFriends(p)
@@ -1716,18 +1729,18 @@ local function buildFriends(p)
     card.dot:SetPoint("TOPRIGHT", card, "TOPRIGHT", -9, -10)
     -- The portrait of the character they play, then who (nickname and BattleTag, beside the online
     -- dot) and that character.
-    card.portrait = ui.portrait(card, 40)
+    card.portrait = ui.portrait(card, 50)
     card.portrait:SetPoint("LEFT", card, "LEFT", 16, 0)
     card.whoText = ui.text(card, "GameFontNormalSmall")
-    card.whoText:SetPoint("TOPLEFT", card, "TOPLEFT", 16 + ui.CARD_PORTRAIT, -9)
+    card.whoText:SetPoint("TOPLEFT", card, "TOPLEFT", 16 + ui.CARD_PORTRAIT, -13)
     card.whoText:SetWidth(cardWidth - 40 - ui.CARD_PORTRAIT)
     card.whoText:SetWordWrap(false)
     card.nameText = ui.text(card, "GameFontHighlight")
-    card.nameText:SetPoint("TOPLEFT", card, "TOPLEFT", 16 + ui.CARD_PORTRAIT, -24)
+    card.nameText:SetPoint("TOPLEFT", card, "TOPLEFT", 16 + ui.CARD_PORTRAIT, -28)
     card.nameText:SetWidth(cardWidth - 24 - ui.CARD_PORTRAIT)
     card.nameText:SetWordWrap(false)
     card.infoText = ui.text(card, "GameFontDisableSmall")
-    card.infoText:SetPoint("TOPLEFT", card, "TOPLEFT", 16 + ui.CARD_PORTRAIT, -43)
+    card.infoText:SetPoint("TOPLEFT", card, "TOPLEFT", 16 + ui.CARD_PORTRAIT, -47)
     card.infoText:SetWidth(cardWidth - 24 - ui.CARD_PORTRAIT)
     card.infoText:SetWordWrap(false)
     card:SetScript("OnEnter", showHover)

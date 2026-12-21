@@ -93,6 +93,7 @@ sealed class MainViewModel : Observable
             if (File.Exists(path)) Browser.Open(path);
             else Log.Warn($"That screenshot isn't there anymore: {path}");
         });
+        SavePictureCommand = new RelayCommand(p => { if (p is CharacterRow c) SavePicture(c); });
         OpenTalentsCommand = new RelayCommand(OpenTalents);
         PostTalentsCommand = new RelayCommand(p =>
         {
@@ -226,6 +227,7 @@ sealed class MainViewModel : Observable
     public ICommand PostCharacterCommand { get; }
     public ICommand PostHighlightCommand { get; }
     public ICommand ShowShotCommand { get; }
+    public ICommand SavePictureCommand { get; }
     public ICommand OpenTalentsCommand { get; }
     public ICommand PostTalentsCommand { get; }
     public ICommand ExportCharacterCommand { get; }
@@ -462,6 +464,29 @@ sealed class MainViewModel : Observable
         foreach (var w in WebhooksFor(tab, c))
             if (await PosterFor(tab, w).PostTalentsAsync(c, other))
                 Log.Success($"[{tab.Name}] Posted {c.Name}'s {(other is null ? "" : other.Build.Name.ToLowerInvariant() + " ")}talents to \"{w.Name}\".");
+    }
+
+    // Saves a copy of your character's in-game picture, named after the character (the kept file is
+    // named by its GUID), where the user picks.
+    void SavePicture(CharacterRow c)
+    {
+        if (c.GamePictureFile is not { } file || !File.Exists(file)) return;
+        var dialog = new Microsoft.Win32.SaveFileDialog
+        {
+            FileName = string.Concat(c.FullName.Split(Path.GetInvalidFileNameChars())) + ".png",
+            DefaultExt = ".png",
+            Filter = "PNG picture (*.png)|*.png",
+        };
+        if (dialog.ShowDialog() != true) return;
+        try
+        {
+            File.Copy(file, dialog.FileName, overwrite: true);
+            Log.Success($"Saved {c.Name}'s picture to {dialog.FileName}.");
+        }
+        catch (Exception ex) when (ex is IOException or UnauthorizedAccessException)
+        {
+            Log.Warn($"Couldn't save {c.Name}'s picture: {ex.Message}");
+        }
     }
 
     // Saves the character as a JSON file for the armory proof of concept (ArmoryExport), where the user picks.

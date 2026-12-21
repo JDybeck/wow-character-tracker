@@ -5,7 +5,17 @@
              xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
              PreviewMouseLeftButtonDown="Row_MouseDown">
               <Grid>
-              <Grid Margin="24,12" Background="Transparent">
+              <Grid Background="Transparent">
+                <Grid.Style>
+                  <Style TargetType="Grid">
+                    <Setter Property="Margin" Value="24,12"/>
+                    <Style.Triggers>
+                      <DataTrigger Binding="{Binding IsFriend}" Value="True">
+                        <Setter Property="Margin" Value="24,8"/>
+                      </DataTrigger>
+                    </Style.Triggers>
+                  </Style>
+                </Grid.Style>
                 <Grid.ColumnDefinitions>
                   <ColumnDefinition Width="*"/>
                   <ColumnDefinition Width="{StaticResource ColClass}"/>
@@ -17,18 +27,36 @@
 
                 <!-- Portrait, then the name (trimmed when long) over realm and tag. -->
                 <DockPanel>
-                  <Grid DockPanel.Dock="Left" Width="42" Height="42" Margin="0,0,12,0">
-                    <Ellipse Fill="{Binding ClassSoftBrush}" Stroke="{StaticResource Glint}" Visibility="{Binding PictureWhole, Converter={StaticResource Hidden}}"/>
-                    <TextBlock Text="{Binding Initial}" Visibility="{Binding PictureWhole, Converter={StaticResource Hidden}}" Foreground="{Binding ClassTextBrush}" FontSize="{StaticResource FontHeading}" FontWeight="Bold"
+                  <!-- Your own see-through pictures reach past these 56 px (about 74 tall, below); a friend's fills its 60, in a slightly lower row. -->
+                  <Grid DockPanel.Dock="Left">
+                    <Grid.Style>
+                      <Style TargetType="Grid">
+                        <Setter Property="Width" Value="56"/>
+                        <Setter Property="Height" Value="56"/>
+                        <Setter Property="Margin" Value="0,0,14,0"/>
+                        <Style.Triggers>
+                          <DataTrigger Binding="{Binding IsFriend}" Value="True">
+                            <Setter Property="Width" Value="60"/>
+                            <Setter Property="Height" Value="60"/>
+                            <Setter Property="Margin" Value="0,0,12,0"/>
+                          </DataTrigger>
+                        </Style.Triggers>
+                      </Style>
+                    </Grid.Style>
+                    <Border Style="{StaticResource PictureDisc}"
+                            Visibility="{Binding PictureWhole, Converter={StaticResource Hidden}}"/>
+                    <TextBlock Style="{StaticResource PictureInitial}" Text="{Binding Initial}" Visibility="{Binding PictureWhole, Converter={StaticResource Hidden}}" Foreground="{Binding ClassTextBrush}" FontSize="{StaticResource FontHeading}" FontWeight="Bold"
                                HorizontalAlignment="Center" VerticalAlignment="Center"/>
-                    <Image Source="{Binding PictureUrl, Converter={StaticResource WebImage}}" Stretch="UniformToFill" Visibility="{Binding PictureWhole, Converter={StaticResource Hidden}}">
-                      <Image.Clip>
-                        <EllipseGeometry Center="21,21" RadiusX="21" RadiusY="21"/>
-                      </Image.Clip>
-                    </Image>
-                    <Ellipse Stroke="{Binding ClassBrush}" StrokeThickness="1.5" Visibility="{Binding PictureWhole, Converter={StaticResource Hidden}}" Opacity="0.7"/>
-                    <!-- A see-through picture (the character alone): whole and a bit bigger, with no ring or disc behind it. -->
-                    <Border Margin="-3,-5,-3,0" CornerRadius="{StaticResource RadiusS}" Visibility="{Binding PictureWhole, Converter={StaticResource Visible}}"><Border.Background><ImageBrush ImageSource="{Binding PictureUrl, Converter={StaticResource WebImage}}" Viewbox="{Binding PictureTrim}" ViewboxUnits="RelativeToBoundingBox" Stretch="Uniform" AlignmentX="Center" AlignmentY="Bottom"/></Border.Background></Border>
+                    <Border Style="{StaticResource PictureShape}" Visibility="{Binding PictureWhole, Converter={StaticResource Hidden}}">
+                      <Border.Background>
+                        <ImageBrush ImageSource="{Binding PictureUrl, Converter={StaticResource WebImage}}" Stretch="UniformToFill"/>
+                      </Border.Background>
+                    </Border>
+                    <Border Style="{StaticResource PictureRing}" Opacity="0.7"
+                            Visibility="{Binding PictureWhole, Converter={StaticResource Hidden}}"/>
+                    <!-- A see-through picture (the character alone): whole, with no ring or disc behind it, and reaching
+                         nearly the row's full height (the negative margin runs into the row's padding, a few px from each edge). -->
+                    <Border Margin="-7,-9,-7,-9" CornerRadius="{StaticResource RadiusS}" Visibility="{Binding PictureWhole, Converter={StaticResource Visible}}"><Border.Background><ImageBrush ImageSource="{Binding PictureUrl, Converter={StaticResource WebImage}}" Viewbox="{Binding PictureTrim}" ViewboxUnits="RelativeToBoundingBox" Stretch="Uniform" AlignmentX="Center" AlignmentY="Bottom"/></Border.Background></Border>
                     <!-- The faction crest as a small badge on the portrait's lower right, ringed in the row color. -->
                     <Grid Width="18" Height="18" Margin="0,0,-5,-3" HorizontalAlignment="Right" VerticalAlignment="Bottom" ToolTip="{Binding Faction}"
                           Visibility="{Binding FactionCrestUrl, Converter={StaticResource VisibleIfSet}}">

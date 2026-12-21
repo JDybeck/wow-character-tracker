@@ -7,20 +7,6 @@
              xmlns:ui="clr-namespace:WoWCharacterTracker.Ui"
              xmlns:vm="clr-namespace:WoWCharacterTracker.ViewModels">
   <UserControl.Resources>
-    <Style x:Key="Tile" TargetType="Border">
-      <Setter Property="Background" Value="{DynamicResource Hover}"/>
-      <Setter Property="BorderBrush" Value="{DynamicResource Line}"/>
-      <Setter Property="BorderThickness" Value="1"/>
-      <Setter Property="CornerRadius" Value="{StaticResource RadiusL}"/>
-      <Setter Property="Padding" Value="12,9"/>
-      <Setter Property="Margin" Value="0,0,8,0"/>
-    </Style>
-    <Style x:Key="TileValue" TargetType="TextBlock">
-      <Setter Property="FontSize" Value="{StaticResource FontTitle}"/>
-      <Setter Property="FontWeight" Value="SemiBold"/>
-      <Setter Property="Foreground" Value="White"/>
-      <Setter Property="TextTrimming" Value="CharacterEllipsis"/>
-    </Style>
     <!-- A moment's character name (DataContext MomentRow): class colored, underlined on hover, opens the
          character on Characters, or a friend's on the Friends page. -->
     <Style x:Key="CharacterLink" TargetType="Hyperlink">
@@ -52,24 +38,13 @@
       <Setter Property="ItemTemplate">
         <Setter.Value>
           <DataTemplate DataType="{x:Type vm:MomentRow}">
-            <!-- A run of level-ups lists each level with its time on hover (LevelsTip; none on other rows). -->
-            <Border x:Name="Box" CornerRadius="{StaticResource RadiusL}" Padding="10,8" Margin="0,0,6,4" BorderThickness="1" BorderBrush="Transparent" Background="Transparent"
-                    ToolTip="{Binding LevelsTip}">
+            <!-- A run lists each of its moments with when on hover (MomentsTip; none on other rows). -->
+            <Border x:Name="Box" CornerRadius="{StaticResource RadiusL}" Padding="10,6" Margin="0,0,6,2" BorderThickness="1" BorderBrush="Transparent" Background="Transparent"
+                    ToolTip="{Binding MomentsTip}">
               <DockPanel>
                 <Grid DockPanel.Dock="Left" Width="34" Height="34" Margin="0,0,12,0">
                   <!-- A moment without an item (level-up, boss kill, battleground...): the character's portrait. -->
-                  <Grid DataContext="{Binding Character}" Visibility="{Binding DataContext.ShowsPortrait, RelativeSource={RelativeSource AncestorType=DockPanel}, Converter={StaticResource Visible}}">
-                    <Ellipse Fill="{Binding ClassSoftBrush}" Stroke="{StaticResource Glint}" Visibility="{Binding PictureWhole, Converter={StaticResource Hidden}}"/>
-                    <TextBlock Text="{Binding Initial}" Visibility="{Binding PictureWhole, Converter={StaticResource Hidden}}" Foreground="{Binding ClassTextBrush}" FontSize="{StaticResource FontBody}" FontWeight="Bold" HorizontalAlignment="Center" VerticalAlignment="Center"/>
-                    <Image Source="{Binding PictureUrl, Converter={StaticResource WebImage}}" Stretch="UniformToFill" Visibility="{Binding PictureWhole, Converter={StaticResource Hidden}}">
-                      <Image.Clip>
-                        <EllipseGeometry Center="17,17" RadiusX="17" RadiusY="17"/>
-                      </Image.Clip>
-                    </Image>
-                    <Ellipse Stroke="{Binding ClassBrush}" StrokeThickness="1.5" Visibility="{Binding PictureWhole, Converter={StaticResource Hidden}}"/>
-                    <!-- A see-through picture (the character alone): whole and a bit bigger, with no ring or disc behind it. -->
-                    <Border Margin="-3,-5,-3,0" CornerRadius="{StaticResource RadiusS}" Visibility="{Binding PictureWhole, Converter={StaticResource Visible}}"><Border.Background><ImageBrush ImageSource="{Binding PictureUrl, Converter={StaticResource WebImage}}" Viewbox="{Binding PictureTrim}" ViewboxUnits="RelativeToBoundingBox" Stretch="Uniform" AlignmentX="Center" AlignmentY="Bottom"/></Border.Background></Border>
-                  </Grid>
+                  <ContentPresenter Content="{Binding Character}" ContentTemplate="{StaticResource SmallPicture}" Visibility="{Binding ShowsPortrait, Converter={StaticResource Visible}}"/>
                   <!-- Loot, mounts, the weekly satchel: the item's icon, else the kind's glyph. -->
                   <Grid DataContext="{Binding Row}" ui:ItemTip.Info="{Binding Info}"
                         Visibility="{Binding DataContext.ShowsPortrait, RelativeSource={RelativeSource AncestorType=DockPanel}, Converter={StaticResource Hidden}}">
@@ -82,7 +57,7 @@
                 </Grid>
                 <!-- Posted, or a Share button (your own moments only). Share shows on hover or keyboard
                      focus, and always on a big moment, so the feed reads as a story, not a column of buttons.
-                     On a run of level-ups, Share opens the levels, each with its own Share. -->
+                     On a run, Share opens its moments, each with its own Share. -->
                 <Grid DockPanel.Dock="Right" VerticalAlignment="Center" Margin="8,0,0,0"
                       Visibility="{Binding Character.IsOwn, Converter={StaticResource Visible}}">
                   <TextBlock Text="&#x2713; Posted" FontSize="{StaticResource FontCaption}" Foreground="{StaticResource Green}" VerticalAlignment="Center"
@@ -90,29 +65,32 @@
                   <Grid x:Name="Shares" Opacity="0" IsHitTestVisible="False" Visibility="{Binding Posted, Converter={StaticResource Hidden}}">
                     <Button x:Name="Share" Style="{StaticResource ChipButton}" Content="Share" ToolTip="Post this moment to Discord"
                             Command="{Binding DataContext.PostHighlightCommand, RelativeSource={RelativeSource AncestorType=Window}}" CommandParameter="{Binding}"/>
-                    <Button x:Name="ShareLevels" Style="{StaticResource ChipButton}" Content="Share" ToolTip="Pick a level to post to Discord"
-                            Visibility="Collapsed" Click="OpenLevels" IsHitTestVisible="{Binding IsOpen, ElementName=LevelsMenu, Converter={StaticResource Not}}"/>
-                    <Popup x:Name="LevelsMenu" IsOpen="{Binding ShowLevels}" StaysOpen="False" PlacementTarget="{Binding ElementName=ShareLevels}"
+                    <Button x:Name="ShareMoments" Style="{StaticResource ChipButton}" Content="Share" ToolTip="Pick a moment to post to Discord"
+                            Visibility="Collapsed" Click="OpenMoments" IsHitTestVisible="{Binding IsOpen, ElementName=MomentsMenu, Converter={StaticResource Not}}"/>
+                    <Popup x:Name="MomentsMenu" IsOpen="{Binding ShowMoments}" StaysOpen="False" PlacementTarget="{Binding ElementName=ShareMoments}"
                            Placement="Bottom" HorizontalOffset="-180" VerticalOffset="4" AllowsTransparency="True" PopupAnimation="Fade">
                       <Border Width="250" Padding="10,8" Background="{DynamicResource Card}" BorderBrush="{DynamicResource Line}" BorderThickness="1" CornerRadius="{StaticResource RadiusL}">
-                        <ItemsControl ItemsSource="{Binding Levels}" Focusable="False">
-                          <ItemsControl.ItemTemplate>
-                            <DataTemplate DataType="{x:Type vm:MomentRow}">
-                              <DockPanel Margin="0,3">
-                                <Grid DockPanel.Dock="Right" VerticalAlignment="Center" Margin="8,0,0,0">
-                                  <TextBlock Text="&#x2713; Posted" FontSize="{StaticResource FontCaption}" Foreground="{StaticResource Green}" VerticalAlignment="Center"
-                                             Visibility="{Binding Posted, Converter={StaticResource Visible}}"/>
-                                  <Button Style="{StaticResource ChipButton}" Content="Share" Margin="0,6,0,0" ToolTip="Post this level-up to Discord" Click="PostLevel"
-                                          Visibility="{Binding Posted, Converter={StaticResource Hidden}}"/>
-                                </Grid>
-                                <StackPanel VerticalAlignment="Center">
-                                  <TextBlock FontSize="{StaticResource FontBody}" FontWeight="SemiBold" Foreground="{StaticResource Text}" Text="{Binding LevelName}"/>
-                                  <TextBlock FontSize="{StaticResource FontCaption}" Foreground="{StaticResource Dim}" Text="{Binding LevelDetail}"/>
-                                </StackPanel>
-                              </DockPanel>
-                            </DataTemplate>
-                          </ItemsControl.ItemTemplate>
-                        </ItemsControl>
+                        <!-- A busy day can have dozens: the list scrolls instead of leaving the screen. -->
+                        <ScrollViewer MaxHeight="360" VerticalScrollBarVisibility="Auto">
+                          <ItemsControl ItemsSource="{Binding Moments}" Focusable="False">
+                            <ItemsControl.ItemTemplate>
+                              <DataTemplate DataType="{x:Type vm:MomentRow}">
+                                <DockPanel Margin="0,3">
+                                  <Grid DockPanel.Dock="Right" VerticalAlignment="Center" Margin="8,0,0,0">
+                                    <TextBlock Text="&#x2713; Posted" FontSize="{StaticResource FontCaption}" Foreground="{StaticResource Green}" VerticalAlignment="Center"
+                                               Visibility="{Binding Posted, Converter={StaticResource Visible}}"/>
+                                    <Button Style="{StaticResource ChipButton}" Content="Share" Margin="0,6,0,0" ToolTip="Post this moment to Discord" Click="PostRunMoment"
+                                            Visibility="{Binding Posted, Converter={StaticResource Hidden}}"/>
+                                  </Grid>
+                                  <StackPanel VerticalAlignment="Center">
+                                    <TextBlock FontSize="{StaticResource FontBody}" FontWeight="SemiBold" Foreground="{StaticResource Text}" Text="{Binding MomentName}"/>
+                                    <TextBlock FontSize="{StaticResource FontCaption}" Foreground="{StaticResource Dim}" Text="{Binding MomentDetail}"/>
+                                  </StackPanel>
+                                </DockPanel>
+                              </DataTemplate>
+                            </ItemsControl.ItemTemplate>
+                          </ItemsControl>
+                        </ScrollViewer>
                       </Border>
                     </Popup>
                   </Grid>
@@ -132,9 +110,10 @@
                       </Hyperlink>
                     </TextBlock>
                     <TextBlock DockPanel.Dock="Left" FontSize="{StaticResource FontBody}" FontWeight="SemiBold" Foreground="{StaticResource Text}" Text="{Binding Verb}"/>
-                    <!-- A friend's run of the same moment ends "3 times" (MomentRuns), in the text's color. -->
+                    <!-- A run of the same moment (MomentRuns) ends "3 times" in the text's color, or lists the steps
+                         reached that day before the highest, which is bold: "150, 225, 300 Alchemy". -->
                     <TextBlock FontSize="{StaticResource FontBody}" FontWeight="SemiBold" TextTrimming="CharacterEllipsis" Foreground="{Binding Row.TextBrush}"
-                               HorizontalAlignment="Left" ui:ItemTip.Info="{Binding Row.Info}"><Run Text="{Binding Subject, Mode=OneWay}"/><Run Text="{Binding Tail, Mode=OneWay}" Foreground="{StaticResource Text}"/></TextBlock>
+                               HorizontalAlignment="Left" ui:ItemTip.Info="{Binding Row.Info}"><Run Text="{Binding Steps, Mode=OneWay}"/><Run Text="{Binding Subject, Mode=OneWay}"><Run.Style><Style TargetType="Run"><Style.Triggers><DataTrigger Binding="{Binding SubjectBold}" Value="True"><Setter Property="FontWeight" Value="Bold"/></DataTrigger></Style.Triggers></Style></Run.Style></Run><Run Text="{Binding Tail, Mode=OneWay}" Foreground="{StaticResource Text}"/></TextBlock>
                   </DockPanel>
                   <TextBlock FontSize="{StaticResource FontCaption}" Foreground="{StaticResource Dim}" TextTrimming="CharacterEllipsis" Text="{Binding When}"/>
                 </StackPanel>
@@ -147,9 +126,9 @@
                 <Setter TargetName="Shares" Property="Opacity" Value="1"/>
                 <Setter TargetName="Shares" Property="IsHitTestVisible" Value="True"/>
               </DataTrigger>
-              <DataTrigger Binding="{Binding HasLevels}" Value="True">
+              <DataTrigger Binding="{Binding HasMoments}" Value="True">
                 <Setter TargetName="Share" Property="Visibility" Value="Collapsed"/>
-                <Setter TargetName="ShareLevels" Property="Visibility" Value="Visible"/>
+                <Setter TargetName="ShareMoments" Property="Visibility" Value="Visible"/>
               </DataTrigger>
               <Trigger SourceName="Box" Property="IsMouseOver" Value="True">
                 <Setter TargetName="Shares" Property="Opacity" Value="1"/>
@@ -165,8 +144,8 @@
                 <Setter TargetName="Shares" Property="Opacity" Value="1"/>
                 <Setter TargetName="Shares" Property="IsHitTestVisible" Value="True"/>
               </Trigger>
-              <!-- While the levels are open the row keeps its Share, so the list stays put by it. -->
-              <Trigger SourceName="LevelsMenu" Property="IsOpen" Value="True">
+              <!-- While the list is open the row keeps its Share, so the list stays put by it. -->
+              <Trigger SourceName="MomentsMenu" Property="IsOpen" Value="True">
                 <Setter TargetName="Shares" Property="Opacity" Value="1"/>
                 <Setter TargetName="Shares" Property="IsHitTestVisible" Value="True"/>
               </Trigger>
@@ -198,13 +177,8 @@
     <!-- The character -->
     <ScrollViewer VerticalScrollBarVisibility="Auto" Visibility="{Binding HasHero, Converter={StaticResource Visible}}">
     <StackPanel>
-      <Border Style="{StaticResource CardBorder}" Padding="22,18" DataContext="{Binding Hero}">
+      <Border Style="{StaticResource CardBorder}" Padding="22,14,22,18" DataContext="{Binding Hero}">
         <StackPanel>
-          <StackPanel Orientation="Horizontal" Margin="0,0,0,12">
-            <Ellipse Width="8" Height="8" Fill="{StaticResource Green}" Margin="0,0,7,0" VerticalAlignment="Center"
-                     Visibility="{Binding DataContext.Playing, ElementName=Root, Converter={StaticResource Visible}}"/>
-            <TextBlock Style="{StaticResource FactLabel}" Text="{Binding DataContext.HeroTitle, ElementName=Root}"/>
-          </StackPanel>
           <Button AutomationProperties.Name="{Binding FullName}" Cursor="Hand" Margin="-6" ToolTip="Open on the Characters page" FocusVisualStyle="{x:Null}"
                   Command="{Binding DataContext.OpenCharacterCommand, RelativeSource={RelativeSource AncestorType=Window}}" CommandParameter="{Binding}">
             <Button.Template>
@@ -232,36 +206,88 @@
                    the character (PictureTrim), so it shows big beside the name instead of small in a ring. -->
               <Grid.Style>
                 <Style TargetType="Grid">
-                  <Setter Property="Width" Value="88"/>
-                  <Setter Property="Height" Value="88"/>
-                  <Setter Property="Margin" Value="0,0,20,0"/>
+                  <Setter Property="Width" Value="116"/>
+                  <Setter Property="Height" Value="116"/>
+                  <Setter Property="Margin" Value="0,0,28,0"/>
                   <Style.Triggers>
+                    <!-- As tall as the text beside it (two-row name, XP bar, stats), at least 172 and at most 240. -->
                     <DataTrigger Binding="{Binding PictureWhole}" Value="True">
-                      <Setter Property="Width" Value="110"/>
-                      <Setter Property="Height" Value="110"/>
-                      <Setter Property="Margin" Value="8,0,20,0"/>
+                      <Setter Property="Width" Value="{Binding ActualHeight, ElementName=HeroText}"/>
+                      <Setter Property="Height" Value="{Binding ActualHeight, ElementName=HeroText}"/>
+                      <Setter Property="MinWidth" Value="172"/>
+                      <Setter Property="MinHeight" Value="172"/>
+                      <Setter Property="MaxWidth" Value="240"/>
+                      <Setter Property="MaxHeight" Value="240"/>
+                      <Setter Property="Margin" Value="0,0,36,0"/>
                     </DataTrigger>
                   </Style.Triggers>
                 </Style>
               </Grid.Style>
               <Ellipse Fill="{Binding ClassSoftBrush}" Stroke="{StaticResource Glint}" Visibility="{Binding PictureWhole, Converter={StaticResource Hidden}}"/>
               <TextBlock Text="{Binding Initial}" Visibility="{Binding PictureWhole, Converter={StaticResource Hidden}}" Foreground="{Binding ClassTextBrush}" FontSize="{StaticResource FontDisplay}" FontWeight="Bold" HorizontalAlignment="Center" VerticalAlignment="Center"/>
-              <Image Source="{Binding PictureUrl, Converter={StaticResource WebImage}}" Stretch="UniformToFill" Visibility="{Binding PictureWhole, Converter={StaticResource Hidden}}">
-                <Image.Clip>
-                  <EllipseGeometry Center="44,44" RadiusX="44" RadiusY="44"/>
-                </Image.Clip>
-              </Image>
+              <Ellipse Visibility="{Binding PictureWhole, Converter={StaticResource Hidden}}">
+                <Ellipse.Fill>
+                  <ImageBrush ImageSource="{Binding PictureUrl, Converter={StaticResource WebImage}}" Stretch="UniformToFill"/>
+                </Ellipse.Fill>
+              </Ellipse>
               <Ellipse Stroke="{Binding ClassBrush}" StrokeThickness="2" Visibility="{Binding PictureWhole, Converter={StaticResource Hidden}}"/>
               <!-- A see-through picture (the character alone): whole and a bit bigger, with no ring or disc behind it. -->
               <Border CornerRadius="{StaticResource RadiusS}" Visibility="{Binding PictureWhole, Converter={StaticResource Visible}}"><Border.Background><ImageBrush ImageSource="{Binding PictureUrl, Converter={StaticResource WebImage}}" Viewbox="{Binding PictureTrim}" ViewboxUnits="RelativeToBoundingBox" Stretch="UniformToFill" AlignmentY="Top"/></Border.Background></Border>
             </Grid>
-            <StackPanel VerticalAlignment="Center">
-              <TextBlock Text="{Binding FullName}" Foreground="{Binding ClassTextBrush}" FontSize="{StaticResource FontDisplay}" FontWeight="SemiBold" TextTrimming="CharacterEllipsis"/>
+            <!-- "Playing now" over the name, so the picture gets the card's whole height beside them. -->
+            <StackPanel x:Name="HeroText" VerticalAlignment="Center">
+              <!-- Small and close over the name (11 px is the smallest text, so lighter instead of smaller); FactLabel's own top margin is dropped so the dot sits level with the text. -->
+              <StackPanel Orientation="Horizontal" Margin="1,0,0,1">
+                <Ellipse Width="6" Height="6" Fill="{StaticResource Green}" Margin="0,0,5,0" VerticalAlignment="Center"
+                         Visibility="{Binding DataContext.Playing, ElementName=Root, Converter={StaticResource Visible}}"/>
+                <TextBlock Style="{StaticResource FactLabel}" Margin="0" FontWeight="Normal" VerticalAlignment="Center" Text="{Binding DataContext.HeroTitle, ElementName=Root}"/>
+              </StackPanel>
+              <TextBlock Text="{Binding HeroName}" Foreground="{Binding ClassTextBrush}" FontSize="{StaticResource FontDisplay}" FontWeight="SemiBold" TextTrimming="CharacterEllipsis"/>
               <TextBlock FontSize="{StaticResource FontBody}" Foreground="{StaticResource TextSoft}" Margin="0,2,0,0" TextTrimming="CharacterEllipsis">
                 <Run Text="Level"/> <Run Text="{Binding Level, Mode=OneWay}"/> <Run Text="{Binding Race, Mode=OneWay}"/> <Run Text="{Binding ClassName, Mode=OneWay}"/>
               </TextBlock>
               <TextBlock Text="{Binding ZoneText}" FontSize="{StaticResource FontSmall}" Foreground="{StaticResource Dim}" Margin="0,2,0,0" TextTrimming="CharacterEllipsis"
                          Visibility="{Binding HasZone, Converter={StaticResource Visible}}"/>
+              <!-- The slim XP bar while leveling (none at max level or level 1), its percent beside it. -->
+              <StackPanel Orientation="Horizontal" Margin="0,8,0,0" ToolTip="{Binding LevelPercentTip}"
+                          Visibility="{Binding ShowsXpBar, Converter={StaticResource Visible}}">
+                <ProgressBar Width="200" Height="4" Minimum="0" Maximum="100" Value="{Binding LevelPercent, Mode=OneWay}" Foreground="{Binding ClassTextBrush}"
+                             Background="{StaticResource Track}" BorderThickness="0" VerticalAlignment="Center"/>
+                <TextBlock Text="{Binding LevelPercentText}" FontSize="{StaticResource FontCaption}" Foreground="{StaticResource Dim}" Margin="8,0,0,0" VerticalAlignment="Center"/>
+              </StackPanel>
+              <!-- Item level, gold, played and this level as a compact row under the name (were tiles in a row of their own). -->
+              <WrapPanel Margin="0,10,0,0" DataContext="{Binding DataContext.Card, ElementName=Root}">
+                <WrapPanel.Resources>
+                  <Style TargetType="StackPanel">
+                    <Setter Property="Orientation" Value="Horizontal"/>
+                    <Setter Property="Margin" Value="0,0,18,2"/>
+                  </Style>
+                  <Style x:Key="StatValue" TargetType="TextBlock">
+                    <Setter Property="FontSize" Value="{StaticResource FontHeading}"/>
+                    <Setter Property="FontWeight" Value="SemiBold"/>
+                    <Setter Property="Foreground" Value="{StaticResource Text}"/>
+                    <Setter Property="VerticalAlignment" Value="Bottom"/>
+                  </Style>
+                  <Style x:Key="StatLabel" TargetType="TextBlock">
+                    <Setter Property="FontSize" Value="{StaticResource FontSmall}"/>
+                    <Setter Property="Foreground" Value="{StaticResource Dim}"/>
+                    <Setter Property="Margin" Value="5,0,0,1"/>
+                    <Setter Property="VerticalAlignment" Value="Bottom"/>
+                  </Style>
+                </WrapPanel.Resources>
+                <StackPanel Visibility="{Binding ItemLevel, Converter={StaticResource VisibleIfSet}}">
+                  <TextBlock Style="{StaticResource StatValue}" Text="{Binding ItemLevel}"/><TextBlock Style="{StaticResource StatLabel}" Text="item level"/>
+                </StackPanel>
+                <StackPanel Visibility="{Binding Gold, Converter={StaticResource VisibleIfSet}}">
+                  <TextBlock Style="{StaticResource StatValue}" Text="{Binding Gold}"/><TextBlock Style="{StaticResource StatLabel}" Text="{Binding DataContext.GoldLabel, ElementName=Root}"/>
+                </StackPanel>
+                <StackPanel Visibility="{Binding Played, Converter={StaticResource VisibleIfSet}}">
+                  <TextBlock Style="{StaticResource StatValue}" Text="{Binding Played}"/><TextBlock Style="{StaticResource StatLabel}" Text="played"/>
+                </StackPanel>
+                <StackPanel Visibility="{Binding DataContext.ShowThisLevel, ElementName=Root, Converter={StaticResource Visible}}">
+                  <TextBlock Style="{StaticResource StatValue}" Text="{Binding DataContext.ThisLevelText, ElementName=Root}"/><TextBlock Style="{StaticResource StatLabel}" Text="this level"/>
+                </StackPanel>
+              </WrapPanel>
             </StackPanel>
           </DockPanel>
           </Button>
@@ -269,21 +295,6 @@
           <TextBlock Text="{Binding DataContext.PaceText, ElementName=Root}" FontSize="{StaticResource FontSmall}" Foreground="{StaticResource TextSoft}" Margin="0,14,0,0"
                      Visibility="{Binding DataContext.PaceText, ElementName=Root, Converter={StaticResource VisibleIfSet}}"/>
 
-          <!-- One row; a collapsed tile (This level at max level) leaves no gap. -->
-          <UniformGrid Rows="1" Margin="0,14,-8,0" DataContext="{Binding DataContext.Card, ElementName=Root}">
-            <Border Style="{StaticResource Tile}" Visibility="{Binding ItemLevel, Converter={StaticResource VisibleIfSet}}">
-              <StackPanel><TextBlock Style="{StaticResource TileValue}" Text="{Binding ItemLevel}"/><TextBlock Style="{StaticResource Hint}" Text="Item level"/></StackPanel>
-            </Border>
-            <Border Style="{StaticResource Tile}" Visibility="{Binding Gold, Converter={StaticResource VisibleIfSet}}">
-              <StackPanel><TextBlock Style="{StaticResource TileValue}" Text="{Binding Gold}"/><TextBlock Style="{StaticResource Hint}" Text="{Binding DataContext.GoldLabel, ElementName=Root}"/></StackPanel>
-            </Border>
-            <Border Style="{StaticResource Tile}" Visibility="{Binding Played, Converter={StaticResource VisibleIfSet}}">
-              <StackPanel><TextBlock Style="{StaticResource TileValue}" Text="{Binding Played}"/><TextBlock Style="{StaticResource Hint}" Text="Played"/></StackPanel>
-            </Border>
-            <Border Style="{StaticResource Tile}" Visibility="{Binding DataContext.ShowThisLevel, ElementName=Root, Converter={StaticResource Visible}}">
-              <StackPanel><TextBlock Style="{StaticResource TileValue}" Text="{Binding DataContext.ThisLevelText, ElementName=Root}"/><TextBlock Style="{StaticResource Hint}" Text="This level"/></StackPanel>
-            </Border>
-          </UniformGrid>
 
           <TextBlock Text="{Binding Leveling.EstimateText}" Style="{StaticResource Hint}" Margin="0,12,0,0"
                      Visibility="{Binding Leveling.HasEstimate, Converter={StaticResource Visible}}"/>
@@ -392,18 +403,7 @@
                     </ControlTemplate>
                   </Button.Template>
                   <DockPanel>
-                    <Grid DockPanel.Dock="Left" Width="34" Height="34" Margin="0,0,12,0">
-                      <Ellipse Fill="{Binding ClassSoftBrush}" Stroke="{StaticResource Glint}" Visibility="{Binding PictureWhole, Converter={StaticResource Hidden}}"/>
-                      <TextBlock Text="{Binding Initial}" Visibility="{Binding PictureWhole, Converter={StaticResource Hidden}}" Foreground="{Binding ClassTextBrush}" FontSize="{StaticResource FontBody}" FontWeight="Bold" HorizontalAlignment="Center" VerticalAlignment="Center"/>
-                      <Image Source="{Binding PictureUrl, Converter={StaticResource WebImage}}" Stretch="UniformToFill" Visibility="{Binding PictureWhole, Converter={StaticResource Hidden}}">
-                        <Image.Clip>
-                          <EllipseGeometry Center="17,17" RadiusX="17" RadiusY="17"/>
-                        </Image.Clip>
-                      </Image>
-                      <Ellipse Stroke="{Binding ClassBrush}" StrokeThickness="1.5" Visibility="{Binding PictureWhole, Converter={StaticResource Hidden}}"/>
-                      <!-- A see-through picture (the character alone): whole and a bit bigger, with no ring or disc behind it. -->
-                      <Border Margin="-3,-5,-3,0" CornerRadius="{StaticResource RadiusS}" Visibility="{Binding PictureWhole, Converter={StaticResource Visible}}"><Border.Background><ImageBrush ImageSource="{Binding PictureUrl, Converter={StaticResource WebImage}}" Viewbox="{Binding PictureTrim}" ViewboxUnits="RelativeToBoundingBox" Stretch="Uniform" AlignmentX="Center" AlignmentY="Bottom"/></Border.Background></Border>
-                    </Grid>
+                    <ContentPresenter DockPanel.Dock="Left" Width="34" Height="34" Margin="0,0,12,0" Content="{Binding}" ContentTemplate="{StaticResource SmallPicture}"/>
                     <StackPanel DockPanel.Dock="Right" VerticalAlignment="Center" HorizontalAlignment="Right" Margin="8,0,0,0">
                       <TextBlock Text="{Binding FriendName}" FontSize="{StaticResource FontSmall}" Foreground="{StaticResource TextSoft}" HorizontalAlignment="Right"/>
                       <TextBlock Text="{Binding LastSeenText}" FontSize="{StaticResource FontCaption}" Foreground="{StaticResource Dim}" HorizontalAlignment="Right"/>
@@ -422,13 +422,14 @@
     </StackPanel>
     </ScrollViewer>
 
-    <!-- The feed: your moments, and under them your friends' (when they share some). The friends' part
-         grows from the bottom up to half the card, yours gets the rest. -->
+    <!-- The feed: your moments, and under them your friends' (when they share some). The line between
+         them can be dragged to give either more room (Config.FriendFeedShare, set in HomePage.xaml.cs). -->
     <Border Grid.Column="2" Style="{StaticResource CardBorder}" Padding="16,14" Visibility="{Binding HasHero, Converter={StaticResource Visible}}">
       <Grid x:Name="FeedSplit">
         <Grid.RowDefinitions>
-          <RowDefinition Height="*"/>
+          <RowDefinition x:Name="OwnFeedRow" Height="*" MinHeight="90"/>
           <RowDefinition Height="Auto"/>
+          <RowDefinition x:Name="FriendFeedRow" Height="0"/>
         </Grid.RowDefinitions>
         <DockPanel>
           <TextBlock DockPanel.Dock="Top" Style="{StaticResource FactLabel}" Text="RECENT MOMENTS" Margin="6,0,0,8"/>
@@ -436,15 +437,38 @@
                      Visibility="{Binding HasFeed, Converter={StaticResource Hidden}}"/>
           <ItemsControl ItemsSource="{Binding Feed}" Style="{StaticResource MomentList}"/>
         </DockPanel>
-        <Border Grid.Row="1" BorderBrush="{DynamicResource Line}" BorderThickness="0,1,0,0" Margin="0,10,0,0" Padding="0,12,0,0"
-                MaxHeight="{Binding ActualHeight, ElementName=FeedSplit, Converter={StaticResource Times}, ConverterParameter=0.5}"
-                Visibility="{Binding HasFriendFeed, Converter={StaticResource Visible}}">
-          <DockPanel>
-            <TextBlock DockPanel.Dock="Top" Style="{StaticResource FactLabel}" Text="FRIENDS' MOMENTS" Margin="6,0,0,8"
-                       ToolTip="Friends' updates reach the app when you /reload or log out."/>
-            <ItemsControl ItemsSource="{Binding FriendFeed}" Style="{StaticResource MomentList}"/>
-          </DockPanel>
-        </Border>
+        <!-- The line between the two lists: drag it (or focus it and use the arrow keys) to move it. -->
+        <GridSplitter Grid.Row="1" Height="23" HorizontalAlignment="Stretch" ResizeDirection="Rows" ResizeBehavior="PreviousAndNext"
+                      Cursor="SizeNS" ToolTip="Drag to give your friends' moments more or less room" AutomationProperties.Name="Resize friends' moments"
+                      DragCompleted="FeedSplit_DragCompleted" KeyUp="FeedSplit_KeyUp"
+                      Visibility="{Binding HasFriendFeed, Converter={StaticResource Visible}}">
+          <GridSplitter.Template>
+            <ControlTemplate TargetType="GridSplitter">
+              <Border Background="Transparent">
+                <Border x:Name="Rule" Height="1" VerticalAlignment="Center" Background="{DynamicResource Line}"/>
+              </Border>
+              <ControlTemplate.Triggers>
+                <Trigger Property="IsMouseOver" Value="True">
+                  <Setter TargetName="Rule" Property="Height" Value="2"/>
+                  <Setter TargetName="Rule" Property="Background" Value="{DynamicResource Line2}"/>
+                </Trigger>
+                <Trigger Property="IsDragging" Value="True">
+                  <Setter TargetName="Rule" Property="Height" Value="2"/>
+                  <Setter TargetName="Rule" Property="Background" Value="{DynamicResource Line2}"/>
+                </Trigger>
+                <Trigger Property="IsKeyboardFocused" Value="True">
+                  <Setter TargetName="Rule" Property="Height" Value="2"/>
+                  <Setter TargetName="Rule" Property="Background" Value="{DynamicResource Line2}"/>
+                </Trigger>
+              </ControlTemplate.Triggers>
+            </ControlTemplate>
+          </GridSplitter.Template>
+        </GridSplitter>
+        <DockPanel x:Name="FriendFeedPanel" Grid.Row="2" Visibility="{Binding HasFriendFeed, Converter={StaticResource Visible}}" IsVisibleChanged="FriendFeed_IsVisibleChanged">
+          <TextBlock DockPanel.Dock="Top" Style="{StaticResource FactLabel}" Text="FRIENDS' MOMENTS" Margin="6,0,0,8"
+                     ToolTip="Friends' updates reach the app when you /reload or log out."/>
+          <ItemsControl ItemsSource="{Binding FriendFeed}" Style="{StaticResource MomentList}"/>
+        </DockPanel>
       </Grid>
     </Border>
   </Grid>

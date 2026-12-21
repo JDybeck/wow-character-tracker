@@ -5,8 +5,7 @@
 local ADDON, ns = ...
 
 local TEMPLATE = "WoWCharacterTrackerFriendPinTemplate"
-local SIZE = 18
-local RING = 2    -- the class colored ring around the icon
+local SIZE = 24 -- a round picture with no ring (author, 2026-12-21: bigger, no border)
 local REFRESH = 5 -- seconds between redraws while the map is open, so pins fade and go
 local CIRCLE = "Interface\\CharacterFrame\\TempPortraitAlphaMask"
 local WHITE = "Interface\\Buttons\\WHITE8X8"
@@ -44,13 +43,10 @@ function ns.pinIcon(classFile)
   return nil
 end
 
--- A round texture inset from the pin's edges, in one color.
-local function circle(pin, layer, inset, r, g, b)
-  local t = pin:CreateTexture(nil, layer)
-  t:SetTexture(WHITE)
-  t:SetVertexColor(r, g, b)
-  t:SetPoint("TOPLEFT", inset, -inset)
-  t:SetPoint("BOTTOMRIGHT", -inset, inset)
+-- A round texture filling the pin.
+local function circle(pin)
+  local t = pin:CreateTexture(nil, "ARTWORK")
+  t:SetAllPoints()
   local mask = pin:CreateMaskTexture()
   mask:SetTexture(CIRCLE, "CLAMPTOBLACKADDITIVE", "CLAMPTOBLACKADDITIVE")
   mask:SetAllPoints(t)
@@ -183,18 +179,22 @@ local function buildPin()
     self:SetSize(SIZE, SIZE)
     self:UseFrameLevelType("PIN_FRAME_LEVEL_GROUP_MEMBER")
     self:SetScalingLimits(1, 1.0, 1.2)
-    self.ring = circle(self, "BACKGROUND", 0, 1, 1, 1)
-    self.icon = circle(self, "ARTWORK", RING, 1, 1, 1)
+    self.icon = circle(self)
   end
 
-  -- Class icon in a class colored ring (grey: another realm or layer); a class colored dot without the atlas.
+  -- Round, with no ring: the character's picture when the app sent one, else the class icon, else a
+  -- class colored dot. Another realm or layer: greyed out.
   function Pin:OnAcquired(friend, x, y)
     self.friend = friend
     self:SetPosition(x, y)
     local r, g, b = classColor(friend.classFile)
-    if friend.otherRealm then self.ring:SetVertexColor(0.5, 0.5, 0.5) else self.ring:SetVertexColor(r, g, b) end
-    local atlas = ns.pinIcon(friend.classFile)
-    if atlas then
+    local picture = ns.portraitFile(friend.guid)
+    local atlas = not picture and ns.pinIcon(friend.classFile)
+    if picture then
+      self.icon:SetTexture(picture)
+      self.icon:SetTexCoord(0, 1, 0, 1)
+      self.icon:SetVertexColor(1, 1, 1)
+    elseif atlas then
       self.icon:SetAtlas(atlas)
       self.icon:SetVertexColor(1, 1, 1)
     else
@@ -202,6 +202,7 @@ local function buildPin()
       self.icon:SetTexCoord(0, 1, 0, 1) -- a reused pin may still have the atlas's
       self.icon:SetVertexColor(r, g, b)
     end
+    if self.icon.SetDesaturated then self.icon:SetDesaturated(friend.otherRealm and true or false) end
     self:SetAlpha(friend.faded and 0.45 or 1)
   end
 

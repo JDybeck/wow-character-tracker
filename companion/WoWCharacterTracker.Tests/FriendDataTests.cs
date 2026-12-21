@@ -56,7 +56,9 @@ public class FriendDataTests
         Assert.All(EventKinds.Highlights, k => Assert.True(c.Lua($"return ns.isFriendHighlight({{ kind = '{k}', at = 1 }})").Boolean));
         c.Lua("friends = { ['Zeb#2222'] = { chars = { ['Player-1-0000000B'] = back } } }");
         var events = Assert.Single(FriendData.ReadFriends(c.Lua("return friends"))).Events;
-        Assert.Equal(10, events.Count); // the newest 10: the death is the 11th
+        Assert.Equal(11, events.Count); // the newest 10 in highlights, the death (the 11th) in moreHighlights
+        Assert.Equal("death", events[^1].Kind);
+        events = [.. events.Take(10)];
         Assert.All(events, e => Assert.Equal(("Player-1-0000000B", "Zeb"), (e.Guid, e.Char)));
         Assert.Equal(
             ["Killed Ragnaros (Molten Core)", "Timed +12 Ara-Kara (+2)", "Looted Thunderfury", "Bought Horse", "Ran from a duel with Grimtusk",
@@ -315,7 +317,7 @@ public class FriendDataTests
     {
         var zeb = Assert.Single(FriendData.ReadFriends(Lua("""
             { ['Zeb#2222'] = { chars = { a = { guid = 'Player-1-0000000B', char = 'Zeb', at = 5, highlights =
-              'death~300~42~Hogger~3600~5000~Elwynn Forest\nnope~1~1~x\nloot~-5~1~X~1~3\nloot~abc~1~X~1~3\nboss\nloot~7~60~Big~99999999999999999~4' } } } }
+              'death~300~42~Hogger~3600~5000~Elwynn Forest\nnope~1~1~x\nloot~900000000000~1~Far future~1~3\nloot~-5~1~X~1~3\nloot~abc~1~X~1~3\nboss\nloot~7~60~Big~99999999999999999~4' } } } }
             """)));
         Assert.Equal(2, zeb.Events.Count);
         var death = zeb.Events[0];
