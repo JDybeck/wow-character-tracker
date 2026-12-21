@@ -156,7 +156,7 @@ public class FilesAndProcessesTests
         try
         {
             Directory.CreateDirectory(Path.GetDirectoryName(big)!);
-            Files.WriteAtomic(big, Png(10, 400));
+            Files.WriteAtomic(big, Png(10, 600));
             Files.WriteAtomic(small, Png(10, 64));
             Assert.Equal(480, (await WoWCharacterTracker.Ui.ImageCache.PortraitAsync(big))!.PixelWidth);
             Assert.Equal(64, (await WoWCharacterTracker.Ui.ImageCache.PortraitAsync(small))!.PixelWidth);
