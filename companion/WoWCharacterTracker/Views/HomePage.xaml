@@ -427,13 +427,14 @@
     </StackPanel>
     </ScrollViewer>
 
-    <!-- The feed: your moments, and under them your friends' (when they share some). The friends' part
-         grows from the bottom up to half the card, yours gets the rest. -->
+    <!-- The feed: your moments, and under them your friends' (when they share some). The line between
+         them can be dragged to give either more room (Config.FriendFeedShare, set in HomePage.xaml.cs). -->
     <Border Grid.Column="2" Style="{StaticResource CardBorder}" Padding="16,14" Visibility="{Binding HasHero, Converter={StaticResource Visible}}">
       <Grid x:Name="FeedSplit">
         <Grid.RowDefinitions>
-          <RowDefinition Height="*"/>
+          <RowDefinition x:Name="OwnFeedRow" Height="*" MinHeight="90"/>
           <RowDefinition Height="Auto"/>
+          <RowDefinition x:Name="FriendFeedRow" Height="0"/>
         </Grid.RowDefinitions>
         <DockPanel>
           <TextBlock DockPanel.Dock="Top" Style="{StaticResource FactLabel}" Text="RECENT MOMENTS" Margin="6,0,0,8"/>
@@ -441,15 +442,38 @@
                      Visibility="{Binding HasFeed, Converter={StaticResource Hidden}}"/>
           <ItemsControl ItemsSource="{Binding Feed}" Style="{StaticResource MomentList}"/>
         </DockPanel>
-        <Border Grid.Row="1" BorderBrush="{DynamicResource Line}" BorderThickness="0,1,0,0" Margin="0,10,0,0" Padding="0,12,0,0"
-                MaxHeight="{Binding ActualHeight, ElementName=FeedSplit, Converter={StaticResource Times}, ConverterParameter=0.5}"
-                Visibility="{Binding HasFriendFeed, Converter={StaticResource Visible}}">
-          <DockPanel>
-            <TextBlock DockPanel.Dock="Top" Style="{StaticResource FactLabel}" Text="FRIENDS' MOMENTS" Margin="6,0,0,8"
-                       ToolTip="Friends' updates reach the app when you /reload or log out."/>
-            <ItemsControl ItemsSource="{Binding FriendFeed}" Style="{StaticResource MomentList}"/>
-          </DockPanel>
-        </Border>
+        <!-- The line between the two lists: drag it (or focus it and use the arrow keys) to move it. -->
+        <GridSplitter Grid.Row="1" Height="23" HorizontalAlignment="Stretch" ResizeDirection="Rows" ResizeBehavior="PreviousAndNext"
+                      Cursor="SizeNS" ToolTip="Drag to give your friends' moments more or less room" AutomationProperties.Name="Resize friends' moments"
+                      DragCompleted="FeedSplit_DragCompleted" KeyUp="FeedSplit_KeyUp"
+                      Visibility="{Binding HasFriendFeed, Converter={StaticResource Visible}}">
+          <GridSplitter.Template>
+            <ControlTemplate TargetType="GridSplitter">
+              <Border Background="Transparent">
+                <Border x:Name="Rule" Height="1" VerticalAlignment="Center" Background="{DynamicResource Line}"/>
+              </Border>
+              <ControlTemplate.Triggers>
+                <Trigger Property="IsMouseOver" Value="True">
+                  <Setter TargetName="Rule" Property="Height" Value="2"/>
+                  <Setter TargetName="Rule" Property="Background" Value="{DynamicResource Line2}"/>
+                </Trigger>
+                <Trigger Property="IsDragging" Value="True">
+                  <Setter TargetName="Rule" Property="Height" Value="2"/>
+                  <Setter TargetName="Rule" Property="Background" Value="{DynamicResource Line2}"/>
+                </Trigger>
+                <Trigger Property="IsKeyboardFocused" Value="True">
+                  <Setter TargetName="Rule" Property="Height" Value="2"/>
+                  <Setter TargetName="Rule" Property="Background" Value="{DynamicResource Line2}"/>
+                </Trigger>
+              </ControlTemplate.Triggers>
+            </ControlTemplate>
+          </GridSplitter.Template>
+        </GridSplitter>
+        <DockPanel x:Name="FriendFeedPanel" Grid.Row="2" Visibility="{Binding HasFriendFeed, Converter={StaticResource Visible}}" IsVisibleChanged="FriendFeed_IsVisibleChanged">
+          <TextBlock DockPanel.Dock="Top" Style="{StaticResource FactLabel}" Text="FRIENDS' MOMENTS" Margin="6,0,0,8"
+                     ToolTip="Friends' updates reach the app when you /reload or log out."/>
+          <ItemsControl ItemsSource="{Binding FriendFeed}" Style="{StaticResource MomentList}"/>
+        </DockPanel>
       </Grid>
     </Border>
   </Grid>
