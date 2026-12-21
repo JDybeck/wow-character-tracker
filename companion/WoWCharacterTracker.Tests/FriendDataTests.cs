@@ -56,7 +56,9 @@ public class FriendDataTests
         Assert.All(EventKinds.Highlights, k => Assert.True(c.Lua($"return ns.isFriendHighlight({{ kind = '{k}', at = 1 }})").Boolean));
         c.Lua("friends = { ['Zeb#2222'] = { chars = { ['Player-1-0000000B'] = back } } }");
         var events = Assert.Single(FriendData.ReadFriends(c.Lua("return friends"))).Events;
-        Assert.Equal(10, events.Count); // the newest 10: the death is the 11th
+        Assert.Equal(11, events.Count); // the newest 10 in highlights, the death (the 11th) in moreHighlights
+        Assert.Equal("death", events[^1].Kind);
+        events = [.. events.Take(10)];
         Assert.All(events, e => Assert.Equal(("Player-1-0000000B", "Zeb"), (e.Guid, e.Char)));
         Assert.Equal(
             ["Killed Ragnaros (Molten Core)", "Timed +12 Ara-Kara (+2)", "Looted Thunderfury", "Bought Horse", "Ran from a duel with Grimtusk",

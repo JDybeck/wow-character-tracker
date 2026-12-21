@@ -16,13 +16,13 @@ static partial class FriendData
     {
         ["char"] = 24, ["surname"] = 24, ["realm"] = 40, ["ruleset"] = 24, ["class"] = 24, ["classFile"] = 16, ["race"] = 24, ["raceFile"] = 16, ["sex"] = 6,
         ["faction"] = 10, ["spec"] = 32, ["talents"] = 1024, ["talentCalc"] = 256, ["gear"] = 512, ["enchants"] = 2048, ["zone"] = 64, ["professions"] = 256,
-        ["highlights"] = 1024, ["levels"] = 1600, ["recipes"] = 3000, ["days"] = 900, ["reputations"] = 1200,
+        ["highlights"] = 1024, ["moreHighlights"] = 2048, ["levels"] = 1600, ["recipes"] = 3000, ["days"] = 900, ["reputations"] = 1200,
     };
     // The category of each field that has one (the addon's FIELDS); the rest always go.
     static readonly Dictionary<string, string> FieldCategory = new()
     {
         ["talents"] = "talents", ["talentCalc"] = "talents", ["gear"] = "gear", ["enchants"] = "gear", ["zone"] = "location",
-        ["professions"] = "professions", ["recipes"] = "professions", ["reputations"] = "reputations", ["money"] = "gold", ["highlights"] = "highlights",
+        ["professions"] = "professions", ["recipes"] = "professions", ["reputations"] = "reputations", ["money"] = "gold", ["highlights"] = "highlights", ["moreHighlights"] = "highlights",
         ["levels"] = "leveling", ["played"] = "leveling", ["levelTime"] = "leveling", ["xp"] = "leveling", ["xpMax"] = "leveling",
         ["maxLevel"] = "leveling", ["days"] = "leveling",
     };
@@ -30,7 +30,8 @@ static partial class FriendData
     const int MaxLevels = 80;
 
     // A highlight line is "kind~at~level" and then these, in the addon's order (FriendData.lua HIGHLIGHT_FIELDS).
-    const int MaxHighlights = 10;
+    // The newest 10 come in "highlights", the next ones (newer addons) in "moreHighlights".
+    const int MaxHighlights = 30;
     internal static readonly Dictionary<string, string[]> HighlightFields = new()
     {
         ["boss"] = ["boss", "instance", "groupSize"],
@@ -116,7 +117,7 @@ static partial class FriendData
         {
             if (p.Value.Type != DataType.Table) continue;
             var t = p.Value.Table;
-            string S(string key) => Text(t.Get(key), Max[key], lines: key is "enchants" or "highlights" or "levels" or "recipes" or "days" or "reputations");
+            string S(string key) => Text(t.Get(key), Max[key], lines: key is "enchants" or "highlights" or "moreHighlights" or "levels" or "recipes" or "days" or "reputations");
             double N(string key) => Number(t.Get(key));
             var guid = Lua.Str(t, "guid") ?? "";
             var name = S("char");
@@ -127,7 +128,7 @@ static partial class FriendData
                 Xp: Whole(N("xp")), XpMax: Whole(N("xpMax")), MaxLevel: (int)Math.Min(Whole(N("maxLevel")), 200), LevelTime: Whole(N("levelTime")), Recipes: S("recipes"), Reputations: S("reputations")) { Surname = S("surname") };
             // No gear shared: no inventory, so the gear tab says it isn't shared.
             var inventory = S("gear").Length > 0 ? Inventory.Parse(guid, k => k is "gear" or "enchants" ? S(k) : "", _ => 0) : null;
-            list.Add((snapshot, inventory, [.. ReadHighlights(snapshot, S("highlights")), .. ReadLevels(snapshot, S("levels"))], [.. ReadDays(guid, S("days"))], CategoriesOf(t)));
+            list.Add((snapshot, inventory, [.. ReadHighlights(snapshot, S("highlights") + "\n" + S("moreHighlights")), .. ReadLevels(snapshot, S("levels"))], [.. ReadDays(guid, S("days"))], CategoriesOf(t)));
         }
         // At most MaxCharacters: the ones seen longest ago go.
         return [.. list.OrderByDescending(c => c.Item1.LastSeen).Take(MaxCharacters)];
@@ -137,7 +138,7 @@ static partial class FriendData
     // lines without a time are dropped, numbers must be whole and not negative.
     static IEnumerable<Entry> ReadHighlights(Snapshot c, string text)
     {
-        foreach (var line in text.Split('\n').Take(MaxHighlights))
+        foreach (var line in text.Split('\n', StringSplitOptions.RemoveEmptyEntries).Take(MaxHighlights))
         {
             var p = line.Split('~');
             if (p.Length < 3 || !HighlightFields.TryGetValue(p[0], out var keys)

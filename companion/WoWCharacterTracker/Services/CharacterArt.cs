@@ -15,8 +15,9 @@ static class CharacterArt
     // Remembers which portrait URLs exist so a new race we don't know falls back to the class icon.
     static readonly ConcurrentDictionary<string, bool> UrlExists = new();
 
-    public static string? ClassIconUrl(string classFile) =>
-        classFile.Length > 0 ? $"{IconBase}classicon_{classFile.ToLowerInvariant()}.jpg" : null;
+    // The class's own icon (the one character creation shows), Wowhead's "large" size by default.
+    public static string? ClassIconUrl(string classFile, string size = "large") =>
+        classFile.Length > 0 ? Wowhead.IconUrl($"classicon_{classFile.ToLowerInvariant()}", size) : null;
 
     // The race portrait matches the character best; the class icon is the fallback. Which picture a
     // character gets overall is CharacterPicture's call.

@@ -172,14 +172,20 @@ public class FriendsLuaTests
             all = ns.decodeFriendChar(ns.encodeFriendChar('Player-1-0000000A', char, nil, { highlights = true, gold = true, location = true }, events))
             without = ns.decodeFriendChar(ns.encodeFriendChar('Player-1-0000000A', char, nil, { gold = true }, events))
             many = {}
-            for i = 1, 30 do many[i] = { kind = 'loot', at = i, level = 42, item = 'Item ' .. i, itemId = i, quality = 3 } end
+            for i = 1, 40 do many[i] = { kind = 'loot', at = i, level = 42, item = 'Item ' .. i, itemId = i, quality = 3 } end
             capped = ns.decodeFriendChar(ns.encodeFriendChar('Player-1-0000000A', char, nil, { highlights = true }, many))
+            shown = ns.friendHighlights(capped)
             """);
         Assert.Equal("death~300~42~Hogger~3600~~\nduel~200~42~Grimtusk~1~\nboss~100~60~Ragnaros~MoltenCore~40", Str(c, "with.highlights"));
         Assert.StartsWith("death~300~42~Hogger~3600~5000~Elwynn Forest\n", Str(c, "all.highlights"));
         Assert.True(c.Lua("return without.highlights").IsNil());
+        // The newest 10 in highlights (all an older addon reads), the next 20 in moreHighlights.
         Assert.Equal(10, c.Lua("local n = 0; for _ in capped.highlights:gmatch('[^\\n]+') do n = n + 1 end; return n").Number);
-        Assert.StartsWith("loot~30~42~Item 30~30~3\n", Str(c, "capped.highlights"));
+        Assert.StartsWith("loot~40~42~Item 40~40~3\n", Str(c, "capped.highlights"));
+        Assert.StartsWith("loot~30~42~Item 30~30~3\n", Str(c, "capped.moreHighlights"));
+        Assert.True(c.Lua("return without.moreHighlights or with.moreHighlights").IsNil());
+        Assert.Equal(30, c.Lua("return #shown").Number);
+        Assert.Equal((40, 11), (c.Lua("return shown[1].at").Number, c.Lua("return shown[30].at").Number));
     }
 
     // A long Retail history (80 levels, about 21 bytes a line) is past the levels cap: whole lines go
