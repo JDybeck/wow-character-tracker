@@ -2,6 +2,29 @@
 
 The app shows the notes for a new version when it finds an update, and the newest three under **What's new**. Each release takes its notes from its section here. A section has an optional intro, then `### New` for features and `### Fixes and tweaks` for the rest, leave out the one that's empty.
 
+## v0.51.0
+
+Bigger, sharper character pictures everywhere, a new Home tab in the addon and shorter moments lists. Update the addon with the app (it does this by itself), then /reload.
+
+### New
+
+- **A new Home tab in the addon.** Closer to the app's: a big picture of the character you're playing, your moments and your friends' in the app's words, and a line between the two lists that you can drag.
+- **Moments grouped per day.** Home (app and addon) puts a character's moments of one kind on one row per day: "won Warsong Gulch 6 times", "reached levels 4 to 6", or a profession's steps with the highest picked out. Hover a row for each moment with its time. Loot, mounts, max level and deaths keep their own rows.
+- **Bigger pictures.** Your characters are shown larger on the app's Home and Characters pages and in the addon. A character's Overview has a big picture too: click it to open it in full, or use **Save picture**.
+- **Sharper friend pictures.** The app shows your friends' characters with a head-and-shoulders picture from the armory when it has one. Friends' pins on the world map show their picture, or their class icon.
+- **Countdown before a picture.** Off by default: on the Picture tab, pick 3, 5 or 10 seconds under **Countdown** to be warned before each picture, with a **Not now** button.
+- **More friend highlights.** A friend's character shows its newest 30 highlights instead of 10, once they have this version too.
+- **Collapse all on the Friends page.** Folds or opens every friend at once. The strip of friends at the top is smaller too.
+
+### Fixes and tweaks
+
+- **The interface is hidden only for the moment of the picture.** It used to be gone for up to a couple of seconds.
+- **A new style shows at your next login.** After you change the picture style, the next login or /reload takes a new picture, even when the usual one isn't due yet. "Never" still takes none.
+- **Bigger character in Discord posts.** The small picture in a post is cut closer around your character.
+- **Picture reminder in chat.** On a style other than Ultra HD or Max HD, a chat line at most once a day says sharper ones exist, with a link to the Picture tab and one that stops the reminder.
+- **Class icon without a spec.** A character whose spec isn't known shows its class icon instead of a role icon.
+- **In game commands list updated.** The list in the app's gear menu has every `/wct` command again, and long lines are no longer cut off.
+
 ## v0.50.9
 
 Weapons and many more poses for your character picture, a picture that matches the Picture tab, and dungeon runs in one post. Update the addon with the app (it does this by itself), then /reload.
