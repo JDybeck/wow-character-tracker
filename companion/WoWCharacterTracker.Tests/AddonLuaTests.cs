@@ -1228,10 +1228,10 @@ public class AddonLuaTests
         Assert.Equal(1, script.Globals.Get("shots").Number);
         Assert.Equal(1, script.Globals.Get("shotAlpha").Number); // seen in the captured frame
         Assert.True(GridShown());
-        // The interface is hidden for the see-through picture only, from one frame before the shot's.
+        // The interface is hidden for the see-through picture only, in the shot's own frame.
         var hidesUi = seeThrough && !fightStarts;
         Assert.Equal(!hidesUi, script.Globals.Get("shotUiShown").Boolean);
-        Assert.Equal(hidesUi ? 1 : 0, hiddenBefore);
+        Assert.Equal(0, hiddenBefore);
         script.DoString("frame()");
         Assert.False(GridShown()); // gone the next frame, the game hasn't even answered yet
         Assert.True(script.Globals.Get("uiShown").Boolean); // and the interface is back by then

@@ -670,8 +670,8 @@ local hiddenChat
 -- only made see-through: a 3D model ignores its parents' alpha, so another addon's 3D portrait
 -- under UIParent still landed on the picture as a dark shadow at alpha 0 (author, 2026-12-19; a
 -- quick Alt+Z before the shot gave a clean picture). The picture's own box and models have no
--- parent, so they stay up. Hidden for as short as can be: one frame before the shot's (spare, so
--- it's surely gone in the captured one) and back the frame after it, since the game has captured
+-- parent, so they stay up. Hidden for as short as can be: in the shot's own frame only (the game
+-- draws that frame, then captures it, as with the grid) and back the frame after, since it has captured
 -- by then (the grid and the models go then too), not when it says the file is written: that was up
 -- to a second or more for a PNG, plus CLEAR_SETTLE before (author, 2026-12-21: "hide JUST before,
 -- show RIGHT after"). An interface the player hid already is left alone.
@@ -927,9 +927,6 @@ ns.processShots = function()
         showClear()
         onScreen = 0
       end
-      -- The interface, so nothing of it lands on the picture's squares: one frame before the
-      -- shot's, or now should a fight have cut the frames short.
-      if clear and (onScreen >= CLEAR_ON_SCREEN - 1 or InCombatLockdown()) then hideChat(true) end
       if clear and onScreen < CLEAR_ON_SCREEN and not InCombatLockdown() then
         reframeClear() -- the game moves its camera back on show; a frame drawn later shows ours
         onScreen = onScreen + 1
@@ -948,6 +945,9 @@ ns.processShots = function()
         end
       end
       grid:SetAlpha(1)
+      -- The interface, so nothing of it lands on the picture's squares: in the shot's own frame
+      -- only, like the grid (shown in the frame it's captured in), and back the next.
+      if clear then hideChat(true) end
       takeShot(item)
     end
     local function ready(elapsed)
