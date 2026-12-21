@@ -1203,6 +1203,7 @@ local function wanted(e)
   return post[e.kind] and true or false
 end
 ns.wanted = wanted -- the app's tests check it against FlavorSettings.Wants
+function ns.heldForRun(e) return heldForRun(e, ns.postRules()) end -- Home lists those moments too
 
 -- The screenshot box an event goes by: its kind, but a PvP death has its own box ("pvpdied", the
 -- app's Moments.ShotOf). Settings from an app before that have no pvpdied: those go by "died" still.
