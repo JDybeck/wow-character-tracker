@@ -150,14 +150,12 @@
                       </ControlTemplate>
                     </Button.Template>
                     <DockPanel>
-                      <Grid DockPanel.Dock="Left" Width="20" Height="20" Margin="0,0,6,0" VerticalAlignment="Center">
-                        <!-- A friend's picture: the armory's head shot on its own, with rounded corners (PictureShape). -->
-                        <Border CornerRadius="{StaticResource RadiusS}">
-                          <Border.Background>
-                            <ImageBrush ImageSource="{Binding Current.PictureUrl, Converter={StaticResource WebImage}}" Stretch="UniformToFill"/>
-                          </Border.Background>
-                        </Border>
-                      </Grid>
+                      <!-- A friend's picture: the armory's head shot on its own, with rounded corners. -->
+                      <Border DockPanel.Dock="Left" Width="20" Height="20" Margin="0,0,6,0" VerticalAlignment="Center" CornerRadius="{StaticResource RadiusS}">
+                        <Border.Background>
+                          <ImageBrush ImageSource="{Binding Current.PictureUrl, Converter={StaticResource WebImage}}" Stretch="UniformToFill"/>
+                        </Border.Background>
+                      </Border>
                       <TextBlock DockPanel.Dock="Right" Text="{Binding LastSeenText}" FontSize="{StaticResource FontCaption}" Foreground="{StaticResource Dim}" Margin="6,1,0,0" VerticalAlignment="Center"/>
                       <TextBlock Text="{Binding Name}" FontSize="{StaticResource FontSmall}" FontWeight="SemiBold" Foreground="White" VerticalAlignment="Center" TextTrimming="CharacterEllipsis"/>
                     </DockPanel>
