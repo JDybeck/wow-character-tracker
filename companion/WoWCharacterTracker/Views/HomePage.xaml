@@ -254,10 +254,11 @@
             </Grid>
             <!-- "Playing now" over the name, so the picture gets the card's whole height beside them. -->
             <StackPanel VerticalAlignment="Center">
-              <StackPanel Orientation="Horizontal" Margin="0,0,0,8">
-                <Ellipse Width="8" Height="8" Fill="{StaticResource Green}" Margin="0,0,7,0" VerticalAlignment="Center"
+              <!-- Small and close over the name (11 px is the smallest text, so lighter instead of smaller); FactLabel's own top margin is dropped so the dot sits level with the text. -->
+              <StackPanel Orientation="Horizontal" Margin="1,0,0,1">
+                <Ellipse Width="6" Height="6" Fill="{StaticResource Green}" Margin="0,0,5,0" VerticalAlignment="Center"
                          Visibility="{Binding DataContext.Playing, ElementName=Root, Converter={StaticResource Visible}}"/>
-                <TextBlock Style="{StaticResource FactLabel}" Text="{Binding DataContext.HeroTitle, ElementName=Root}"/>
+                <TextBlock Style="{StaticResource FactLabel}" Margin="0" FontWeight="Normal" VerticalAlignment="Center" Text="{Binding DataContext.HeroTitle, ElementName=Root}"/>
               </StackPanel>
               <TextBlock Text="{Binding HeroName}" Foreground="{Binding ClassTextBrush}" FontSize="{StaticResource FontDisplay}" FontWeight="SemiBold" TextTrimming="CharacterEllipsis"/>
               <TextBlock FontSize="{StaticResource FontBody}" Foreground="{StaticResource TextSoft}" Margin="0,2,0,0" TextTrimming="CharacterEllipsis">
