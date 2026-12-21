@@ -121,11 +121,39 @@ sealed class FriendsViewModel : Observable
     // A friend's header clicked: their characters fold away or come back, remembered.
     void FoldFriend(string tag, bool open)
     {
+        if (SetFolded(tag, open)) save();
+        RaiseFolds();
+    }
+
+    // Whether that changed what's kept in the config.
+    bool SetFolded(string tag, bool open)
+    {
         // Config is shared by every game's Friends page: their rows follow it even when it already
         // held this state (another page folded the same friend), and only a change is saved.
         var changed = open ? config.FoldedFriends.Remove(tag) : config.FoldedFriends.Add(tag);
         foreach (var r in allRows.Where(r => r.FriendTag == tag)) r.SetFriendOpen(open, o => FoldFriend(tag, o));
-        if (changed) save();
+        return changed;
+    }
+
+    // Every friend listed folded away, or opened again once all of them are. Friends the list leaves
+    // out (another one is picked) keep theirs.
+    public bool AnyOpen => Characters.Any(r => r.FriendOpen);
+    public string FoldAllText => AnyOpen ? "Collapse all" : "Expand all";
+    public bool ShowsFoldAll => ShowCharacters && Characters.Count > 0;
+    public ICommand FoldAllCommand => foldAll ??= new RelayCommand(_ =>
+    {
+        var open = !AnyOpen;
+        foreach (var tag in Characters.Select(r => r.FriendTag).Distinct().ToList()) SetFolded(tag, open);
+        save();
+        RaiseFolds();
+    });
+    ICommand? foldAll;
+
+    void RaiseFolds()
+    {
+        Raise(nameof(AnyOpen));
+        Raise(nameof(FoldAllText));
+        Raise(nameof(ShowsFoldAll));
     }
 
     void ShowRows()
@@ -151,6 +179,7 @@ sealed class FriendsViewModel : Observable
         }
         Professions.Show(Characters, r => r.FriendName);
         RowsShown?.Invoke();
+        RaiseFolds();
         Listed = FriendTotals.Of(Characters.Where(r => !r.IsHiddenFriend));
         foreach (var name in new[] { nameof(Listed), nameof(ShowsTotals), nameof(TotalGoldText), nameof(TotalCoins), nameof(HasTotalGold), nameof(TotalPlayedText), nameof(NotSharedText) })
             Raise(name);
@@ -237,6 +266,7 @@ sealed class FriendsViewModel : Observable
     {
         if (p is not FriendCard card) return;
         var key = Contacts.Key == card.Tag ? "" : card.Tag;
+        if (key.Length > 0) FoldFriend(key, true); // picked to see their characters, not a folded header
         Contacts.Selected = Contacts.Chips.FirstOrDefault(c => c.Key == key);
     });
     ICommand? selectFriend;
@@ -299,6 +329,7 @@ sealed class FriendsViewModel : Observable
             ShowRows();
         }
         if (Characters.FirstOrDefault(c => c.Guid == row.Guid) is not { } shown) return;
+        FoldFriend(shown.FriendTag, true); // a folded friend's row isn't on screen to scroll to
         SelectedCharacter = shown;
         Opened?.Invoke(shown);
     }
@@ -341,6 +372,7 @@ sealed class FriendsViewModel : Observable
         if (opened == "professions") ShowSettings = false;
         if (opened == "settings") ShowProfessions = false;
         Raise(nameof(ShowCharacters));
+        Raise(nameof(ShowsFoldAll));
         Raise(nameof(View));
     }
 
@@ -584,9 +616,9 @@ sealed record FriendCard(string Tag, string Name, CharacterRow Current, int Coun
 {
     public string CountText => Format.Count(Count, "character");
     public string SeenText => Current.LastSeenText is { Length: > 0 } seen ? $"seen {seen} · {Current.FriendSyncedText}" : Current.FriendSyncedText;
-    // When they last played any of their characters (the main can be an older one): "seen 18h ago" on the card.
+    // When they last played any of their characters (the main can be an older one): "18h ago" on the card.
     public long LastSeen { get; init; }
-    public string LastSeenText => Format.Ago(LastSeen) is { Length: > 0 } s ? $"seen {s}" : "";
+    public string LastSeenText => Format.Ago(LastSeen);
     // Their gold and played added up, with their share of all friends': "12,345g (40%) · 6d 4h 12m played (25%)". Empty when they share neither.
     public string TotalsText { get; init; } = "";
 }
