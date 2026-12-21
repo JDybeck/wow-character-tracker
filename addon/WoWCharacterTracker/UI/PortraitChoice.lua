@@ -33,51 +33,75 @@ local function pick(style)
   if ns.isClearStyle(style) then ns.framingTip(true) end -- the box doesn't show the framing
 end
 
--- The framing tip: a chat line now and then, while the style is No background, on moving, zooming,
--- turning and posing the picture on the Picture tab (/wct frame). Not before 5 minutes into a
--- session, then at most once every 2 hours of play (saved, so a relog doesn't bring it back early),
--- never in a fight or Incognito. Once the framing has been changed (LiveGrid.lua charSet) it stops
--- for good. The lines take turns.
+-- Links in our own chat lines: |Haddon:WoWCharacterTracker:<what>|h, the game's link type for addons
+-- (only in lines we print, it can't be sent to others). The game passes a click on to its EventRegistry.
+local LINK_COLOR = "|cff82c5ff" -- as a friend's name (Friends.lua)
+local LINK_CLICKED = {
+  picture = function() ns.openPictureTab() end,
+  stophd = function()
+    WoWCharacterTrackerDB.hdReminderOff = true
+    ns.say("No more reminders about sharper pictures. The styles stay on the Picture tab (/wct frame).")
+  end,
+}
+local function chatLink(what, label)
+  return string.format("%s|Haddon:%s:%s|h[%s]|h|r", LINK_COLOR, ADDON, what, label)
+end
+if EventRegistry and EventRegistry.RegisterCallback then
+  EventRegistry:RegisterCallback("SetItemRef", function(_, link)
+    local kind, addon, what = strsplit(":", link)
+    if kind == "addon" and addon == ADDON and LINK_CLICKED[what] then LINK_CLICKED[what]() end
+  end, ns)
+end
+-- The command beside it, for a game where the link does nothing.
+local function pictureLink() return chatLink("picture", "Open the Picture tab") .. " (/wct frame)" end
+
+-- The picture tips in chat, only with the app, never in a fight or Incognito, and at most one line
+-- every 2 hours of play whichever it is (saved, so a relog doesn't bring one back early).
 local TIP_EVERY, TIP_CHECK = 2 * 3600, 300
+local function tipsAllowed()
+  return type(WoWCharacterTrackerDB) == "table" and ns.hasApp() and not (ns.incognitoActive and ns.incognitoActive())
+end
+local function tipDue()
+  return not (InCombatLockdown and InCombatLockdown()) and time() - (tonumber(WoWCharacterTrackerDB.framingTipAt) or 0) >= TIP_EVERY
+end
+
+-- The framing tip: while the style is No background, on moving, zooming, turning and posing the
+-- picture on the Picture tab. Not before 5 minutes into a session. Once the framing has been
+-- changed (LiveGrid.lua charSet) it stops for good. The lines take turns.
 local TIPS = {
-  "Strike a pose! Your character picture can be moved, zoomed, turned and posed. Type /wct frame.",
-  "Not happy with your close-up? Drag your character around, zoom in or pick a pose. Type /wct frame.",
-  "Want a cooler picture in the app and on Discord? Try a pose, a turn or a dance. Type /wct frame.",
+  "Strike a pose! Your character picture can be moved, zoomed, turned and posed.",
+  "Not happy with your close-up? Drag your character around, zoom in or pick a pose.",
+  "Want a cooler picture in the app and on Discord? Try a pose, a turn or a dance.",
 }
 
 function ns.framingTip(now)
+  if not tipsAllowed() or not ns.isClearStyle(ns.portraitStyle()) then return end
   local db = WoWCharacterTrackerDB
-  if type(db) ~= "table" or db.framingTipDone or not ns.hasApp() then return end
-  local style = ns.portraitStyle()
-  if not ns.isClearStyle(style) then return end
-  if ns.incognitoActive and ns.incognitoActive() then return end
-  if not now and ((InCombatLockdown and InCombatLockdown()) or time() - (tonumber(db.framingTipAt) or 0) < TIP_EVERY) then return end
+  if db.framingTipDone or not (now or tipDue()) then return end
   local n = (tonumber(db.framingTipNext) or 0) % #TIPS + 1
   db.framingTipAt, db.framingTipNext = time(), n
-  ns.say(TIPS[n])
+  ns.say(TIPS[n] .. " " .. pictureLink())
 end
 
--- Once (saved), a chat line that sharper picture styles are there: a little after login, out of a
--- fight and Incognito, with the app and an in-game picture style other than those two.
-local HD_NOTICE_AFTER = 20
-function ns.hdNotice()
-  local db = WoWCharacterTrackerDB
-  if type(db) ~= "table" or db.hdNoticeDone or not ns.hasApp() then return end
-  local style = ns.portraitStyle()
+-- The sharper picture reminder: once a week while the style is neither Ultra HD nor Max HD, a
+-- little after login. Its second link stops it for good.
+local HD_AFTER, HD_EVERY = 20, 7 * 24 * 3600
+function ns.hdReminder()
+  if not tipsAllowed() then return end
+  local db, style = WoWCharacterTrackerDB, ns.portraitStyle()
   if style == "uhd" or style == "maxhd" or style == "ask" or ns.setting("portraitStyle") == nil then return end
-  if ns.incognitoActive and ns.incognitoActive() then return end
-  if InCombatLockdown and InCombatLockdown() then C_Timer.After(60, ns.hdNotice) return end
-  db.hdNoticeDone = true
-  ns.say("New: sharper character pictures. Try Ultra HD or Max HD on the Picture tab (/wct frame), or type /wct picture help.")
+  if db.hdReminderOff or time() - (tonumber(db.hdReminderAt) or 0) < HD_EVERY or not tipDue() then return end
+  db.hdReminderAt, db.framingTipAt = time(), time()
+  ns.say("Your character picture can be sharper. Try Ultra HD or Max HD: " .. pictureLink() .. " " .. chatLink("stophd", "Don't remind me"))
 end
 
-function ns.startHdNotice()
-  if C_Timer and C_Timer.After then C_Timer.After(HD_NOTICE_AFTER, ns.hdNotice) end
-end
-
-function ns.startFramingTips()
+function ns.startPictureTips()
   if ns.framingTicker or not C_Timer.NewTicker then return end
-  ns.framingTicker = C_Timer.NewTicker(TIP_CHECK, function() ns.framingTip(false) end)
+  C_Timer.After(HD_AFTER, ns.hdReminder)
+  ns.framingTicker = C_Timer.NewTicker(TIP_CHECK, function()
+    ns.hdReminder()
+    ns.framingTip(false)
+  end)
 end
 
 local CARD_W, PREVIEW = 140, 64
