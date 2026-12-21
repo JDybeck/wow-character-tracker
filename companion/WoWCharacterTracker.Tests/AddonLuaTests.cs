@@ -1405,6 +1405,83 @@ public class AddonLuaTests
         Assert.Equal(sent, said[0].StartsWith("Taking a new picture", StringComparison.Ordinal));
     }
 
+    // With the countdown on (Picture tab), the login picture is announced first: nothing is taken until
+    // it runs out, and the check-in carries none meanwhile.
+    [Theory]
+    [InlineData("round")]
+    [InlineData("clearhd")]
+    public void With_the_countdown_the_picture_waits_for_it(string style)
+    {
+        var (script, ns) = CountdownScript(style);
+        script.Call(ns.Get("sendPortrait"), true);
+        script.DoString("snap = { kind = 'snapshot', id = 'snap', guid = 'Player-1-ABC' }");
+        script.Call(ns.Get("sendLive"), script.Globals.Get("snap"));
+        Assert.Equal("none", script.DoString("return snap.picture").String);
+        script.DoString("for i = 1, 300 do frame(0.016) end");
+        Assert.Equal(1, script.Globals.Get("counted").Number);
+        Assert.Equal(0, script.Globals.Get("shots").Number);
+
+        script.Call(ns.Get("sendPortrait"), true, DynValue.Nil, true); // it ran out
+        script.DoString("for i = 1, 300 do if shots > 0 then break end frame(0.016) end");
+        Assert.Equal(1, script.Globals.Get("shots").Number);
+        Assert.Equal(1, script.Globals.Get("counted").Number);
+    }
+
+    // Without the app there's no picture, so no countdown to one either.
+    [Fact]
+    public void No_countdown_when_no_picture_would_go()
+    {
+        var (script, ns) = CountdownScript("clearhd");
+        script.DoString("WoWCharacterTrackerDB.live = false");
+        script.Call(ns.Get("sendPortrait"), true);
+        Assert.Equal(0, script.Globals.Get("counted").Number);
+    }
+
+    // The login came in a fight: the check-in would carry the picture. With the countdown on it
+    // carries none, and the countdown starts once the fight is over.
+    [Fact]
+    public void With_the_countdown_the_check_in_takes_no_picture_unannounced()
+    {
+        var (script, ns) = CountdownScript("round");
+        script.DoString("inCombat = true");
+        script.Call(ns.Get("sendPortrait"), true);
+        script.DoString("snap = { kind = 'snapshot', id = 'snap', guid = 'Player-1-ABC' }");
+        script.Call(ns.Get("sendLive"), script.Globals.Get("snap"));
+        Assert.Equal("none", script.DoString("return snap.picture").String);
+        script.DoString("wait(4)");
+        Assert.Equal(0, script.Globals.Get("counted").Number);
+        script.DoString("inCombat = false");
+        script.Call(ns.Get("backAlive")); // PLAYER_REGEN_ENABLED
+        script.DoString("wait(4)");
+        Assert.Equal(1, script.Globals.Get("counted").Number);
+    }
+
+    // Not now: a picture the addon wanted is due at the next login even within its interval; one the
+    // player asked for is only called off.
+    [Theory]
+    [InlineData(false)]
+    [InlineData(true)]
+    public void Not_now_leaves_the_login_picture_due(bool asked)
+    {
+        var (script, ns) = CountdownScript("clearhd");
+        script.DoString("WoWCharacterTrackerDB.portraitEvery = { ['Player-1-ABC'] = 7 } WoWCharacterTrackerDB.portraitAt = { ['Player-1-ABC'] = time() - 86400 } WoWCharacterTrackerDB.portraitStyleAt = { ['Player-1-ABC'] = 'clearhd' }");
+        script.Call(ns.Get("pictureNotNow"), asked);
+        script.Call(ns.Get("loginPortrait"));
+        Assert.Equal(asked ? 0 : 1, script.Globals.Get("counted").Number);
+    }
+
+    static (Script Script, Table Ns) CountdownScript(string style)
+    {
+        var (script, ns) = LiveScript();
+        ns["say"] = (Action<string>)(_ => { });
+        script.DoString($"WoWCharacterTrackerSettings.portraitStyle = '{style}' function UnitGUID() return 'Player-1-ABC' end counted = 0");
+        ns["characterInfo"] = script.DoString("return function() return { guid = 'Player-1-ABC', level = 12 } end");
+        ns["playedNow"] = script.DoString("return function() return 5000 end");
+        ns["pictureCountdown"] = script.DoString("return function() return 5 end");
+        ns["countDownToPicture"] = script.DoString("return function() counted = counted + 1 end");
+        return (script, ns);
+    }
+
     // Dead or a ghost, the game draws the spirit (a night elf's wisp), not the character: no picture
     // is taken then, the check-in carries none, and the one that was due goes once alive again.
     [Fact]
