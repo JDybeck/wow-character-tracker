@@ -27,10 +27,11 @@ local FRIEND_ROW = 42
 local ROW_FACE = 36   -- the picture on a friend's and a moment's row
 local ROW_TEXT = ROW_FACE + 10 -- where its text starts
 -- The card's picture: two sizes (the live model reads its camera per size), the big one from
--- HERO_WIDE of room in the card. Round pictures (no ns.portraitWhole) are smaller, with their ring.
-local HERO, HERO_NARROW, HERO_WIDE = 150, 104, 370
+-- HERO_WIDE of room in the card. It fills the card's colored top from edge to edge. Round pictures
+-- (no ns.portraitWhole) are smaller, with their ring.
+local HERO, HERO_NARROW, HERO_WIDE = 170, 120, 370
 local HERO_ROUND = 0.8
-local HERO_GAP = 14   -- between the picture and the text
+local HERO_GAP = 10   -- between the picture and the text
 local STAT_ROW = 20
 local CIRCLE = "Interface\\CharacterFrame\\TempPortraitAlphaMask"
 local GOLD = "|cffffd100"
@@ -1027,7 +1028,7 @@ function ns.buildHomeTab(p)
     friendsCard:SetWidth(left)
     feed.card:SetWidth(w - left - GAP)
     feed.width = w - left - GAP - 2 * PAD
-    headerWidth = inner - heroSize - HERO_GAP
+    headerWidth = left - PAD - 1 - heroSize - HERO_GAP
     fitHeader()
     xpBar:SetWidth(math.min(200, headerWidth - 44)) -- its percent beside it
     for _, fs in ipairs({ pace, estimate, factLines[1], factLines[2] }) do fs:SetWidth(inner) end
@@ -1062,8 +1063,8 @@ function ns.buildHomeTab(p)
     feed.card:ClearAllPoints()
     feed.card:SetPoint("TOPLEFT", p, "TOPLEFT", 16 + left + GAP, -top)
 
-    -- Beside the picture: the name and numbers, the shorter of the two in the middle of the other.
-    local textX = PAD + heroSize + HERO_GAP
+    -- Beside the picture: the name and numbers, in the middle of its height.
+    local textX = 1 + heroSize + HERO_GAP
     local hasXp = xpBar:IsShown()
     local lines, x = {}, 0 -- the numbers, as many to a line as fit
     for _, fs in ipairs(stats) do
@@ -1078,10 +1079,10 @@ function ns.buildHomeTab(p)
       end
     end
     local textHeight = 78 + (hasXp and 16 or 0) + (#lines > 0 and 6 or 0) + #lines * STAT_ROW
-    local tallest = math.max(heroSize, textHeight)
+    local band = math.max(heroSize, textHeight + 10) -- the colored top's height
     ring:ClearAllPoints()
-    ring:SetPoint("CENTER", card, "TOPLEFT", PAD + heroSize / 2, -(PAD + math.floor(tallest / 2)))
-    local y = PAD + math.floor((tallest - textHeight) / 2)
+    ring:SetPoint("CENTER", card, "TOPLEFT", 1 + heroSize / 2, -(1 + band - heroSize / 2)) -- on its bottom edge
+    local y = 1 + math.floor((band - textHeight) / 2)
     local function beside(w, dy)
       w:ClearAllPoints()
       w:SetPoint("TOPLEFT", card, "TOPLEFT", textX, -(y + dy))
@@ -1103,7 +1104,7 @@ function ns.buildHomeTab(p)
       end
       y = y + STAT_ROW
     end
-    y = PAD + tallest + 8
+    y = band
     tint:SetHeight(y) -- the class glow, behind the picture and what's beside it
 
     y = y + 3
