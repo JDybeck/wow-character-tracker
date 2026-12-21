@@ -1261,12 +1261,13 @@ public class AddonLuaTests
     }
 
     // A picture that hid the interface says why in chat, and how to keep it up, once a session; not
-    // when the interface wasn't hidden (switch off), and not for one taken from the Picture tab's button.
+    // when the interface wasn't hidden (switch off), and not for one the player asked for (/wct picture,
+    // the Picture tab's button): only for one taken automatically.
     [Theory]
     [InlineData(true, false, 1)]
     [InlineData(false, false, 0)]
     [InlineData(true, true, 0)]
-    public void A_picture_that_hid_the_interface_says_why_once(bool hidden, bool fromTab, int lines)
+    public void A_picture_that_hid_the_interface_says_why_once(bool hidden, bool asked, int lines)
     {
         var (script, ns) = LiveScript();
         var said = new List<string>();
@@ -1274,7 +1275,7 @@ public class AddonLuaTests
         for (var i = 0; i < 2; i++)
         {
             ns["uiHiddenForPicture"] = hidden ? DynValue.True : DynValue.Nil;
-            ns["pictureFromTab"] = fromTab ? DynValue.True : DynValue.Nil;
+            ns["pictureAsked"] = asked ? DynValue.True : DynValue.Nil;
             script.Call(ns.Get("explainHiddenInterface"));
             Assert.True(ns.Get("uiHiddenForPicture").IsNil()); // used up by each picture
         }

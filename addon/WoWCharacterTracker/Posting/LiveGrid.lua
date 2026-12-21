@@ -699,14 +699,15 @@ end
 
 -- After a picture that hid the interface, a chat line once a session saying why and how to keep it
 -- up (author, 2026-12-21: a player sees the interface blink away and back with no reason given).
--- Not when the picture was taken from the Picture tab's button, where the switch is right there.
+-- Only for a picture the addon took on its own (at login, by the interval): never for one the
+-- player asked for (/wct picture, the Picture tab's button), who knows why (author, 2026-12-21).
 local saidWhyHidden
 function ns.explainHiddenInterface()
   if not ns.uiHiddenForPicture then return end
   ns.uiHiddenForPicture = nil
-  if saidWhyHidden or ns.pictureFromTab then return end
+  if saidWhyHidden or ns.pictureAsked then return end
   saidWhyHidden = true
-  ns.say("The interface was hidden for a split second to take your character picture, so nothing lands on it. "
+  ns.say("Your character picture was taken automatically, so the interface was hidden for a split second to keep it off the picture. "
     .. "To keep it up, turn off \"Hide the interface while your picture is taken\" on the Picture tab (/wct frame).")
 end
 local function showInterface()
@@ -816,7 +817,7 @@ function ns.shotDone(ok)
     hideGrid()
     showChat() -- the interface, if it was hidden for the character picture
     if item.portrait and ns.explainHiddenInterface then ns.explainHiddenInterface() end
-    if item and item.portrait then ns.pictureFromTab = nil end
+    if item and item.portrait then ns.pictureFromTab, ns.pictureAsked = nil, nil end
     -- A fight can start between the shot and the game's answer: no CVar changes in combat, so
     -- the player's settings come back once it's over (processShots on PLAYER_REGEN_ENABLED).
     if not InCombatLockdown() then restoreShotSettings() end
@@ -1303,6 +1304,7 @@ function ns.takePortraitNow(fromTab)
     ns.say("Not while dead: the picture is taken once you're alive again.")
   elseif ns.sendPortrait() then
     ns.pictureFromTab = fromTab == true or nil
+    ns.pictureAsked = true -- no "why was the interface hidden" line for it (explainHiddenInterface)
     -- How long it took and where the model was, in chat: only with /wct picture debug on (testing).
     ns.timeNextPicture = type(WoWCharacterTrackerDB) == "table" and WoWCharacterTrackerDB.pictureDebug == true or nil
     ns.say("Taking a new picture of this character. The app shows it in a moment.")

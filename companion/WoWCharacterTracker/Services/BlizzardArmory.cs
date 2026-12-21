@@ -17,7 +17,7 @@ static class BlizzardArmory
     }
 
     // The armory's whole-body render with a see-through background (1600x1200, new models only; the
-    // old models have none), marked "#crop3-" so ImageCache keeps only the head and shoulders of it
+    // old models have none), marked "#crop4-" so ImageCache keeps only the head and shoulders of it
     // (CharacterArt.HeadShot). The fragment never goes to the server. Checked on Forever 2026-12-10.
     // The mark carries how much of the body's height the square takes for the race (HeadShare): a
     // gnome's head is a far bigger part of it than a human's (2026-12-21: gnomes showed only the eyes).
@@ -26,8 +26,8 @@ static class BlizzardArmory
         if (game.Length == 0 || region.Length == 0 || CharacterId(guid) is not { } id) return null;
         return $"https://render.worldofwarcraft.com/{game}-{region}/character/{id % 256}/{id}-main-raw.png{HeadMark}{(int)Math.Round(HeadShare(raceFile) * 100)}{(HeadDrop(raceFile) > 0 ? $"d{(int)Math.Round(HeadDrop(raceFile) * 100)}" : "")}";
     }
-    // Renamed (#head, #face, #look, #crop, #crop2-, now #crop3-) whenever the crop changes, so crops cached under an old address aren't reused.
-    const string HeadMark = "#crop3-";
+    // Renamed (#head, #face, #look, #crop, #crop2-, #crop3-, now #crop4-) whenever the crop changes, so crops cached under an old address aren't reused.
+    const string HeadMark = "#crop4-";
     public static bool IsHeadShot(string url) => url.Contains(HeadMark, StringComparison.Ordinal);
     // The share a head-shot address carries (0.34 when it says none).
     public static double HeadShareOf(string url)
@@ -54,7 +54,7 @@ static class BlizzardArmory
     }
 
     // Tauren: the hump and mane are the top of the body, well above the face, so the square starts lower.
-    public static double HeadDrop(string raceFile) => raceFile is "Tauren" or "HighmountainTauren" ? 0.05 : 0;
+    public static double HeadDrop(string raceFile) => raceFile is "Tauren" or "HighmountainTauren" ? 0.03 : 0;
 
     // The head and shoulders' share of a render's drawn height, by race (UnitRace's file name):
     // small races have big heads, tauren a hump and horns over theirs. By eye on Forever's renders.
