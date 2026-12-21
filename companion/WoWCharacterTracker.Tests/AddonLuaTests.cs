@@ -1260,6 +1260,27 @@ public class AddonLuaTests
         Assert.Equal(sent ? "none" : style, script.DoString("return snap.picture").String);
     }
 
+    // A picture that hid the interface says why in chat, and how to keep it up, once a session; not
+    // when the interface wasn't hidden (switch off), and not for one taken from the Picture tab's button.
+    [Theory]
+    [InlineData(true, false, 1)]
+    [InlineData(false, false, 0)]
+    [InlineData(true, true, 0)]
+    public void A_picture_that_hid_the_interface_says_why_once(bool hidden, bool fromTab, int lines)
+    {
+        var (script, ns) = LiveScript();
+        var said = new List<string>();
+        ns["say"] = (Action<string>)(line => said.Add(line));
+        for (var i = 0; i < 2; i++)
+        {
+            ns["uiHiddenForPicture"] = hidden ? DynValue.True : DynValue.Nil;
+            ns["pictureFromTab"] = fromTab ? DynValue.True : DynValue.Nil;
+            script.Call(ns.Get("explainHiddenInterface"));
+            Assert.True(ns.Get("uiHiddenForPicture").IsNil()); // used up by each picture
+        }
+        Assert.Equal(lines, said.Count(l => l.Contains("Hide the interface while your picture is taken", StringComparison.Ordinal)));
+    }
+
     // The picture's shot right after login failed (or the game never answered): the check-in
     // carries the picture again, so the session still gets one.
     [Theory]

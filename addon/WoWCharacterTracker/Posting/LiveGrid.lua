@@ -693,8 +693,21 @@ local function hideInterface()
   local ok = type(SetUIVisibility) == "function" and pcall(SetUIVisibility, false)
   if not ok and not InCombatLockdown() and UIParent.Hide then ok = pcall(UIParent.Hide, UIParent) end
   uiHidden = ok and true or nil
-  if uiHidden then reopen = open end
+  if uiHidden then reopen, ns.uiHiddenForPicture = open, true end
   return uiHidden
+end
+
+-- After a picture that hid the interface, a chat line once a session saying why and how to keep it
+-- up (author, 2026-12-21: a player sees the interface blink away and back with no reason given).
+-- Not when the picture was taken from the Picture tab's button, where the switch is right there.
+local saidWhyHidden
+function ns.explainHiddenInterface()
+  if not ns.uiHiddenForPicture then return end
+  ns.uiHiddenForPicture = nil
+  if saidWhyHidden or ns.pictureFromTab then return end
+  saidWhyHidden = true
+  ns.say("The interface was hidden for a split second to take your character picture, so nothing lands on it. "
+    .. "To keep it up, turn off \"Hide the interface while your picture is taken\" on the Picture tab (/wct frame).")
 end
 local function showInterface()
   if not uiHidden then return end
@@ -802,6 +815,7 @@ function ns.shotDone(ok)
   if item and item.bits then
     hideGrid()
     showChat() -- the interface, if it was hidden for the character picture
+    if item.portrait and ns.explainHiddenInterface then ns.explainHiddenInterface() end
     if item and item.portrait then ns.pictureFromTab = nil end
     -- A fight can start between the shot and the game's answer: no CVar changes in combat, so
     -- the player's settings come back once it's over (processShots on PLAYER_REGEN_ENABLED).
