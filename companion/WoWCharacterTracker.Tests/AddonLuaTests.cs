@@ -1245,6 +1245,34 @@ public class AddonLuaTests
         Assert.Equal(round ? 1 : 0, script.Globals.Get("portraitTex").Number);
     }
 
+    // A scaled-up picture model (Ultra HD, Max HD) has the game's camera further off by its scale,
+    // so the framing's move goes as much further: the Max HD picture had the character near the
+    // middle while the preview, dragged, had it at the side (2026-12-21).
+    [Theory]
+    [InlineData(null, 0.1)]
+    [InlineData(3.0, 0.3)]
+    public void A_scaled_up_picture_model_moves_as_far_as_the_preview(double? grow, double expected)
+    {
+        var (script, ns) = LiveScript();
+        ns["portraitMove"] = script.DoString("return function() return 0.1, 0 end");
+        ns["portraitZoom"] = script.DoString("return function() return 0.5 end");
+        script.DoString($$"""
+            m = { cam = { 0, 0, 0, 1, 0, 0 }, moveScale = {{(grow is { } g ? g.ToString(System.Globalization.CultureInfo.InvariantCulture) : "nil")}} }
+            function m:SetPortraitZoom(z) self.cam = { 5 - z, 0, 1, 0, 0, 1 } end
+            function m:GetCameraPosition() return self.cam[1], self.cam[2], self.cam[3] end
+            function m:GetCameraTarget() return self.cam[4], self.cam[5], self.cam[6] end
+            function m:SetCameraPosition(x, y, z) self.cam[1], self.cam[2], self.cam[3] = x, y, z end
+            function m:SetCameraTarget(x, y, z) self.cam[4], self.cam[5], self.cam[6] = x, y, z end
+            function m:SetPosition() end
+            """);
+        var ns2 = ns;
+        Assert.True(script.Call(ns2.Get("learnCamera"), script.Globals.Get("m")).Boolean);
+        Assert.True(script.Call(ns2.Get("ownCamera"), script.Globals.Get("m")).Boolean);
+        // The camera goes the other way of the move, position and target alike.
+        Assert.Equal(-expected, script.DoString("return m.cam[2]").Number, 6);
+        Assert.Equal(-expected, script.DoString("return m.cam[5]").Number, 6);
+    }
+
     // The picture goes right after the loading screen, on its own and right away (not after the
     // usual few seconds of batching), and the check-in 15 s later then carries none. With no style
     // picked yet, or Armory, nothing is sent.

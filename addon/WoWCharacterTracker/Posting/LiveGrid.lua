@@ -375,6 +375,12 @@ local function ownCamera(m)
   local i = math.min(ZOOM_STEPS - 1, math.floor(zoom))
   local f, a, b = zoom - i, steps[i], steps[i + 1]
   local y, z = ns.portraitMove()
+  -- A scaled-up picture model (Ultra HD, Max HD) has the game's camera that much further off (its
+  -- distance follows the model's scale), so the move goes that much further too, or the character
+  -- moved only a fraction of the drag: the picture sat near the middle while the preview had it at
+  -- the side (author, Max HD, 2026-12-21).
+  local grow = m.moveScale or 1
+  y, z = y * grow, z * grow
   local c = {}
   for k = 1, 6 do c[k] = a[k] + (b[k] - a[k]) * f end
   -- The camera goes the other way, so the character looks moved as before.
@@ -455,6 +461,7 @@ local function layoutClear(size, wide)
       -- scale isn't known.
       if m.SetScale then m:SetScale(previewScale() / pixelScale() * size / ns.clearSize()) end
       m.cameraTag = size > ns.clearSize() and ("hd" .. size) or nil
+      m.moveScale = size / ns.clearSize() -- the scale-up over the preview's model (ownCamera)
       m:SetAllPoints(clearBacks[i])
     end
   end
@@ -859,6 +866,10 @@ local function takeShot(item)
     item.modelInfo = ok and info or nil
   end
   item.shotAt = GetTime and GetTime()
+  -- The last picture's model and the preview's (when open), kept for checking a framing mismatch.
+  if item.modelInfo and type(WoWCharacterTrackerDB) == "table" then
+    WoWCharacterTrackerDB.lastPictureModel = date("%Y-%m-%d %H:%M:%S") .. " " .. ns.portraitStyle() .. ": " .. item.modelInfo
+  end
   if not item.bits then lastEventShot = time() end
   Screenshot()
   -- The game captures at the end of this frame, so the next frame's start says how long it held.
@@ -1493,7 +1504,8 @@ function ns.movePortrait(m)
   local key = lookKey(m)
   if canOwnCamera(m) and not cameraBases[key] and not cameraFailed[key] then m:SetPosition(0, 0, 0) return end
   local y, z = ns.portraitMove()
-  m:SetPosition(0, y, z)
+  local grow = m.moveScale or 1 -- as in ownCamera
+  m:SetPosition(0, y * grow, z * grow)
 end
 
 -- Home's live model in the standard close-up (the game's portrait, facing you), not this
