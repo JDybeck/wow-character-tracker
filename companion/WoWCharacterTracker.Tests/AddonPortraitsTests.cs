@@ -133,6 +133,38 @@ public class AddonPortraitsTests
         Assert.False(CharacterArt.IsSeeThrough(sliver.ToArray()));
     }
 
+    // A Discord thumbnail is tiny, so a see-through picture goes cut to a square around the character
+    // (with a little room), not with the clear room around it. A round portrait goes as it is.
+    [Fact]
+    public void A_see_through_thumbnail_is_cut_to_the_character()
+    {
+        const int n = 130;
+        var px = new byte[n * n * 4];
+        for (var y = 30; y < 115; y++) // a character 40 wide and 85 tall, low in the picture
+            for (var x = 45; x < 85; x++)
+                (px[(y * n + x) * 4 + 2], px[(y * n + x) * 4 + 3]) = (200, 255);
+        Assert.Equal((19, 26, 92), CharacterArt.ThumbnailSquare(px, n, n));
+        Assert.Null(CharacterArt.ThumbnailSquare(new byte[n * n * 4], n, n));
+
+        var enc = new PngBitmapEncoder();
+        enc.Frames.Add(BitmapFrame.Create(BitmapSource.Create(n, n, 96, 96, PixelFormats.Bgra32, null, px, n * 4)));
+        using var ms = new MemoryStream();
+        enc.Save(ms);
+        var cut = BitmapDecoder.Create(new MemoryStream(CharacterArt.ForThumbnail(ms.ToArray())), BitmapCreateOptions.None, BitmapCacheOption.OnLoad).Frames[0];
+        Assert.Equal(92, cut.PixelWidth);
+        Assert.Equal(92, cut.PixelHeight);
+
+        var round = new byte[64 * 64 * 4];
+        Array.Fill(round, (byte)255);
+        AddonPortraits.RoundOff(round, 64);
+        var enc2 = new PngBitmapEncoder();
+        enc2.Frames.Add(BitmapFrame.Create(BitmapSource.Create(64, 64, 96, 96, PixelFormats.Bgra32, null, round, 64 * 4)));
+        using var ms2 = new MemoryStream();
+        enc2.Save(ms2);
+        Assert.Equal(ms2.ToArray(), CharacterArt.ForThumbnail(ms2.ToArray()));
+        Assert.Equal(new byte[] { 1, 2, 3 }, CharacterArt.ForThumbnail([1, 2, 3]));
+    }
+
     // Plain 32-bit TGA, rows from the bottom; round, so the corners are see-through and the middle isn't.
     [Fact]
     public void A_portrait_is_a_round_tga()
