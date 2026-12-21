@@ -411,7 +411,7 @@ end
 -- A click on a friend's card opens that character's details beside the window.
 local C = ui.COLOR
 local DAY = 86400
-local CARD = 40     -- a friend or character card
+local CARD = 52     -- a friend's character row
 local REQUEST = 34  -- a request banner
 local drawFriends
 local openSharing -- opens what you share with one contact beside the window (set further down)
@@ -1530,10 +1530,10 @@ end
 -- level and item level in pills, and when it was last seen. Clicking it opens the details.
 local function newCharRow(p, width)
   local row = newCard(p, width)
-  row.portrait = ui.portrait(row, 28)
+  row.portrait = ui.portrait(row, 44)
   row.portrait:SetPoint("LEFT", row, "LEFT", 16, 0)
-  row.nameText:SetPoint("TOPLEFT", row, "TOPLEFT", 18 + ui.ROW_PORTRAIT, -6)
-  row.infoText:SetPoint("TOPLEFT", row, "TOPLEFT", 18 + ui.ROW_PORTRAIT, -23)
+  row.nameText:SetPoint("TOPLEFT", row, "TOPLEFT", 18 + ui.ROW_PORTRAIT, -12)
+  row.infoText:SetPoint("TOPLEFT", row, "TOPLEFT", 18 + ui.ROW_PORTRAIT, -29)
   row.infoText:SetWidth(width - 380 - ui.ROW_PORTRAIT)
   row.classText = ui.text(row, "GameFontHighlightSmall")
   row.classText:SetPoint("LEFT", row, "RIGHT", -360, 0)
@@ -1574,7 +1574,7 @@ end
 -- The Friends tab: a grid of friends (as many columns as the window's width fits) in the order you drag them into (shared with
 -- the app through ns.setFriendOrder), each showing the character they play or played last. A click
 -- opens the friend's section under their row: nickname, state and buttons, and their characters.
-local GRID_MIN_CARD, GRID_GAP, GRID_CARD = 210, 8, 64
+local GRID_MIN_CARD, GRID_GAP, GRID_CARD = 220, 8, 72
 local SECTION_TOP = 90 -- the friend section's header, above their characters
 
 local function buildFriends(p)
@@ -1729,18 +1729,18 @@ local function buildFriends(p)
     card.dot:SetPoint("TOPRIGHT", card, "TOPRIGHT", -9, -10)
     -- The portrait of the character they play, then who (nickname and BattleTag, beside the online
     -- dot) and that character.
-    card.portrait = ui.portrait(card, 40)
+    card.portrait = ui.portrait(card, 50)
     card.portrait:SetPoint("LEFT", card, "LEFT", 16, 0)
     card.whoText = ui.text(card, "GameFontNormalSmall")
-    card.whoText:SetPoint("TOPLEFT", card, "TOPLEFT", 16 + ui.CARD_PORTRAIT, -9)
+    card.whoText:SetPoint("TOPLEFT", card, "TOPLEFT", 16 + ui.CARD_PORTRAIT, -13)
     card.whoText:SetWidth(cardWidth - 40 - ui.CARD_PORTRAIT)
     card.whoText:SetWordWrap(false)
     card.nameText = ui.text(card, "GameFontHighlight")
-    card.nameText:SetPoint("TOPLEFT", card, "TOPLEFT", 16 + ui.CARD_PORTRAIT, -24)
+    card.nameText:SetPoint("TOPLEFT", card, "TOPLEFT", 16 + ui.CARD_PORTRAIT, -28)
     card.nameText:SetWidth(cardWidth - 24 - ui.CARD_PORTRAIT)
     card.nameText:SetWordWrap(false)
     card.infoText = ui.text(card, "GameFontDisableSmall")
-    card.infoText:SetPoint("TOPLEFT", card, "TOPLEFT", 16 + ui.CARD_PORTRAIT, -43)
+    card.infoText:SetPoint("TOPLEFT", card, "TOPLEFT", 16 + ui.CARD_PORTRAIT, -47)
     card.infoText:SetWidth(cardWidth - 24 - ui.CARD_PORTRAIT)
     card.infoText:SetWordWrap(false)
     card:SetScript("OnEnter", showHover)

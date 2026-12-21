@@ -812,7 +812,7 @@ function ns.portraitWhole(guid)
 end
 
 -- The room a portrait and its gap take before the text: on a character row, on a friend's card.
-ui.ROW_PORTRAIT, ui.CARD_PORTRAIT = 36, 48
+ui.ROW_PORTRAIT, ui.CARD_PORTRAIT = 54, 58
 
 -- One round picture: the character's face, or their class icon in its place when we have no face.
 function ui.portrait(parent, size)
@@ -861,21 +861,22 @@ function ui.gradient(texture, r, g, b, from, to)
   end
 end
 
--- Your characters' rows on the Characters tab: compact (46 high) when the list fills the page,
+-- Your characters' rows on the Characters tab: compact (54 high) when the list fills the page,
 -- roomy when there's space to spare: a bigger portrait and pills, and a third line with what else we
 -- know (guild, gold, played). Only what has a value shows. Returns the row's height. The pictures
--- are bigger than a friend's row's (28): the app's 128 px files have the pixels (2026-12-21).
-ui.CHAR_ROW, ui.CHAR_ROW_ROOMY = 46, 66
+-- are bigger than a friend's row's (44): the app's 128 px files have the pixels (2026-12-21).
+ui.CHAR_ROW, ui.CHAR_ROW_ROOMY = 54, 70
 function ui.sizeCharRow(row, roomy, c)
   local h = roomy and ui.CHAR_ROW_ROOMY or ui.CHAR_ROW
-  local face = roomy and 56 or 40
+  local face = roomy and 62 or 48
   local textX = 16 + face + (roomy and 12 or 10)
   row:SetHeight(h)
   if row.stripe then row.stripe:SetHeight(h - 14) end
   row.portrait:SetWidth(face)
   row.portrait:SetHeight(face)
-  row.nameText:SetPoint("TOPLEFT", row, "TOPLEFT", textX, roomy and -11 or -8)
-  row.infoText:SetPoint("TOPLEFT", row, "TOPLEFT", textX, roomy and -29 or -26)
+  row.nameText:SetPoint("TOPLEFT", row, "TOPLEFT", textX, -12)
+  row.infoText:SetPoint("TOPLEFT", row, "TOPLEFT", textX, -30)
+  row.infoText:SetWidth(math.max(50, (row:GetWidth() or 600) - 366 - textX)) -- up to the class
   local pill = roomy and 42 or 36
   row.level:SetSize(pill, roomy and 24 or 20)
   row.ilvl:SetSize(pill, roomy and 24 or 20)
@@ -885,8 +886,8 @@ function ui.sizeCharRow(row, roomy, c)
     row.extra = ui.text(row, "GameFontDisableSmall")
     row.extra:SetWordWrap(false)
   end
-  row.extra:SetPoint("TOPLEFT", row, "TOPLEFT", textX, -46)
-  row.extra:SetWidth(math.max(50, (row:GetWidth() or 600) - 380 - face))
+  row.extra:SetPoint("TOPLEFT", row, "TOPLEFT", textX, -47)
+  row.extra:SetWidth(math.max(50, (row:GetWidth() or 600) - 366 - textX))
   local parts = {}
   if roomy and c then
     if type(c.guild) == "string" and c.guild ~= "" then parts[#parts + 1] = "<" .. c.guild .. ">" end
