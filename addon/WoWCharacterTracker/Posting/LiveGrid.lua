@@ -208,7 +208,7 @@ ns.uhdSize = function()
 end
 -- A model isn't cut off at its frame's sides: side by side, each one drew into the other's square
 -- (seen in game 2026-12-18, the shoulder ~40% of the square past its edge, holes in the picture).
--- So the squares are WIDE_GAP of a square apart, the gap magenta like the rest of the box.
+-- So the squares are WIDE_GAP of a square apart, the gap left empty (only the box's frame is magenta).
 local WIDE_GAP = 0.75
 function ns.wideGap(size) return math.floor(size * WIDE_GAP + 0.5) end
 ns.maxhdSize = function()
@@ -396,9 +396,17 @@ local function clearFrame()
   clearBox:SetFrameStrata("TOOLTIP")
   clearBox:SetFrameLevel(10000)
   clearBox:EnableMouse(false)
-  local backing = clearBox:CreateTexture(nil, "BACKGROUND", nil, -8)
-  backing:SetColorTexture(1, 0, 1, 1)
-  backing:SetAllPoints()
+  -- A thin magenta frame around the two squares, CLEAR_PAD wide, for the app to find them by
+  -- (GridDecoder.FindClearBox reads only its outer edges). Not a filled box: Max HD's gap between
+  -- the squares showed as a third, pink picture (author, 2026-12-21); the game shows through it now.
+  for _, edge in ipairs({ { "TOPLEFT", "TOPRIGHT", "y" }, { "BOTTOMLEFT", "BOTTOMRIGHT", "y" },
+    { "TOPLEFT", "BOTTOMLEFT", "x" }, { "TOPRIGHT", "BOTTOMRIGHT", "x" } }) do
+    local strip = clearBox:CreateTexture(nil, "BACKGROUND", nil, -8)
+    strip:SetColorTexture(1, 0, 1, 1)
+    strip:SetPoint(edge[1])
+    strip:SetPoint(edge[2])
+    if edge[3] == "y" then strip:SetHeight(CLEAR_PAD) else strip:SetWidth(CLEAR_PAD) end
+  end
   clearModels, clearBacks = {}, {}
   for i, shade in ipairs({ 0, 1 }) do
     local bg = clearBox:CreateTexture(nil, "BACKGROUND", nil, 0)
