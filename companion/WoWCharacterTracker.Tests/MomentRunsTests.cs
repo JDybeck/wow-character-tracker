@@ -101,6 +101,7 @@ public class MomentRunsTests
     {
         Assert.Equal("killed Lucifron, Magmadar and Gehennas in Molten Core",
             Line([Boss("p", "Gehennas"), Boss("p", "Magmadar"), Boss("p", "Lucifron")]));
+        Assert.Equal("killed Garr in Molten Core 3 times", Line([Boss("p", "Garr"), Boss("p", "Garr"), Boss("p", "Garr")]));
         Assert.Equal("killed 4 bosses in Molten Core",
             Line([Boss("p", "Garr"), Boss("p", "Gehennas"), Boss("p", "Magmadar"), Boss("p", "Lucifron")]));
         Assert.Equal([2, 1], Of(Boss("p", "Garr"), Boss("p", "Hakkar", "Zul'Gurub"), Boss("p", "Gehennas")).Select(r => r.Count));

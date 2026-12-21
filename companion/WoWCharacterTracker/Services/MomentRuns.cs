@@ -76,7 +76,9 @@ static class MomentRuns
             case "duel" or "makgora":
                 return new(Versus(latest.Kind, won, lost), "", latest.Opponent, "");
             case "boss":
-                return new("killed ", "", Few(run.Select(e => e.Boss), "bosses"), latest.Instance.Length > 0 ? $" in {latest.Instance}" : "");
+                // One boss again and again: how many times, like the addon's runLine.
+                return new("killed ", "", Few(run.Select(e => e.Boss), "bosses"),
+                    (latest.Instance.Length > 0 ? $" in {latest.Instance}" : "") + (run.All(e => e.Boss == latest.Boss) ? times : ""));
             case "achievement":
                 return new("earned ", "", Few(run.Select(e => e.Achievement), "achievements"), "");
             default:
@@ -101,7 +103,7 @@ static class MomentRuns
     {
         var names = newestFirst.Reverse().Distinct().ToList();
         if (names.Count > 3 || names.Any(n => n.Length == 0)) return $"{names.Count} {plural}";
-        return names.Count == 1 ? names[0] : string.Join(", ", names.SkipLast(1)) + " and " + names[^1];
+        return Format.AndList(names);
     }
 
     // One line per moment of a run, newest first: "Level 6  ·  took 38m  ·  12h ago",

@@ -52,9 +52,9 @@
       <Setter Property="ItemTemplate">
         <Setter.Value>
           <DataTemplate DataType="{x:Type vm:MomentRow}">
-            <!-- A run of level-ups lists each level with its time on hover (LevelsTip; none on other rows). -->
+            <!-- A run lists each of its moments with when on hover (MomentsTip; none on other rows). -->
             <Border x:Name="Box" CornerRadius="{StaticResource RadiusL}" Padding="10,8" Margin="0,0,6,4" BorderThickness="1" BorderBrush="Transparent" Background="Transparent"
-                    ToolTip="{Binding LevelsTip}">
+                    ToolTip="{Binding MomentsTip}">
               <DockPanel>
                 <Grid DockPanel.Dock="Left" Width="34" Height="34" Margin="0,0,12,0">
                   <!-- A moment without an item (level-up, boss kill, battleground...): the character's portrait. -->
@@ -90,29 +90,32 @@
                   <Grid x:Name="Shares" Opacity="0" IsHitTestVisible="False" Visibility="{Binding Posted, Converter={StaticResource Hidden}}">
                     <Button x:Name="Share" Style="{StaticResource ChipButton}" Content="Share" ToolTip="Post this moment to Discord"
                             Command="{Binding DataContext.PostHighlightCommand, RelativeSource={RelativeSource AncestorType=Window}}" CommandParameter="{Binding}"/>
-                    <Button x:Name="ShareLevels" Style="{StaticResource ChipButton}" Content="Share" ToolTip="Pick a moment to post to Discord"
-                            Visibility="Collapsed" Click="OpenLevels" IsHitTestVisible="{Binding IsOpen, ElementName=LevelsMenu, Converter={StaticResource Not}}"/>
-                    <Popup x:Name="LevelsMenu" IsOpen="{Binding ShowLevels}" StaysOpen="False" PlacementTarget="{Binding ElementName=ShareLevels}"
+                    <Button x:Name="ShareMoments" Style="{StaticResource ChipButton}" Content="Share" ToolTip="Pick a moment to post to Discord"
+                            Visibility="Collapsed" Click="OpenMoments" IsHitTestVisible="{Binding IsOpen, ElementName=MomentsMenu, Converter={StaticResource Not}}"/>
+                    <Popup x:Name="MomentsMenu" IsOpen="{Binding ShowMoments}" StaysOpen="False" PlacementTarget="{Binding ElementName=ShareMoments}"
                            Placement="Bottom" HorizontalOffset="-180" VerticalOffset="4" AllowsTransparency="True" PopupAnimation="Fade">
                       <Border Width="250" Padding="10,8" Background="{DynamicResource Card}" BorderBrush="{DynamicResource Line}" BorderThickness="1" CornerRadius="{StaticResource RadiusL}">
-                        <ItemsControl ItemsSource="{Binding Levels}" Focusable="False">
-                          <ItemsControl.ItemTemplate>
-                            <DataTemplate DataType="{x:Type vm:MomentRow}">
-                              <DockPanel Margin="0,3">
-                                <Grid DockPanel.Dock="Right" VerticalAlignment="Center" Margin="8,0,0,0">
-                                  <TextBlock Text="&#x2713; Posted" FontSize="{StaticResource FontCaption}" Foreground="{StaticResource Green}" VerticalAlignment="Center"
-                                             Visibility="{Binding Posted, Converter={StaticResource Visible}}"/>
-                                  <Button Style="{StaticResource ChipButton}" Content="Share" Margin="0,6,0,0" ToolTip="Post this moment to Discord" Click="PostLevel"
-                                          Visibility="{Binding Posted, Converter={StaticResource Hidden}}"/>
-                                </Grid>
-                                <StackPanel VerticalAlignment="Center">
-                                  <TextBlock FontSize="{StaticResource FontBody}" FontWeight="SemiBold" Foreground="{StaticResource Text}" Text="{Binding LevelName}"/>
-                                  <TextBlock FontSize="{StaticResource FontCaption}" Foreground="{StaticResource Dim}" Text="{Binding LevelDetail}"/>
-                                </StackPanel>
-                              </DockPanel>
-                            </DataTemplate>
-                          </ItemsControl.ItemTemplate>
-                        </ItemsControl>
+                        <!-- A busy day can have dozens: the list scrolls instead of leaving the screen. -->
+                        <ScrollViewer MaxHeight="360" VerticalScrollBarVisibility="Auto">
+                          <ItemsControl ItemsSource="{Binding Moments}" Focusable="False">
+                            <ItemsControl.ItemTemplate>
+                              <DataTemplate DataType="{x:Type vm:MomentRow}">
+                                <DockPanel Margin="0,3">
+                                  <Grid DockPanel.Dock="Right" VerticalAlignment="Center" Margin="8,0,0,0">
+                                    <TextBlock Text="&#x2713; Posted" FontSize="{StaticResource FontCaption}" Foreground="{StaticResource Green}" VerticalAlignment="Center"
+                                               Visibility="{Binding Posted, Converter={StaticResource Visible}}"/>
+                                    <Button Style="{StaticResource ChipButton}" Content="Share" Margin="0,6,0,0" ToolTip="Post this moment to Discord" Click="PostRunMoment"
+                                            Visibility="{Binding Posted, Converter={StaticResource Hidden}}"/>
+                                  </Grid>
+                                  <StackPanel VerticalAlignment="Center">
+                                    <TextBlock FontSize="{StaticResource FontBody}" FontWeight="SemiBold" Foreground="{StaticResource Text}" Text="{Binding MomentName}"/>
+                                    <TextBlock FontSize="{StaticResource FontCaption}" Foreground="{StaticResource Dim}" Text="{Binding MomentDetail}"/>
+                                  </StackPanel>
+                                </DockPanel>
+                              </DataTemplate>
+                            </ItemsControl.ItemTemplate>
+                          </ItemsControl>
+                        </ScrollViewer>
                       </Border>
                     </Popup>
                   </Grid>
@@ -148,9 +151,9 @@
                 <Setter TargetName="Shares" Property="Opacity" Value="1"/>
                 <Setter TargetName="Shares" Property="IsHitTestVisible" Value="True"/>
               </DataTrigger>
-              <DataTrigger Binding="{Binding HasLevels}" Value="True">
+              <DataTrigger Binding="{Binding HasMoments}" Value="True">
                 <Setter TargetName="Share" Property="Visibility" Value="Collapsed"/>
-                <Setter TargetName="ShareLevels" Property="Visibility" Value="Visible"/>
+                <Setter TargetName="ShareMoments" Property="Visibility" Value="Visible"/>
               </DataTrigger>
               <Trigger SourceName="Box" Property="IsMouseOver" Value="True">
                 <Setter TargetName="Shares" Property="Opacity" Value="1"/>
@@ -167,7 +170,7 @@
                 <Setter TargetName="Shares" Property="IsHitTestVisible" Value="True"/>
               </Trigger>
               <!-- While the list is open the row keeps its Share, so the list stays put by it. -->
-              <Trigger SourceName="LevelsMenu" Property="IsOpen" Value="True">
+              <Trigger SourceName="MomentsMenu" Property="IsOpen" Value="True">
                 <Setter TargetName="Shares" Property="Opacity" Value="1"/>
                 <Setter TargetName="Shares" Property="IsHitTestVisible" Value="True"/>
               </Trigger>

@@ -151,10 +151,10 @@ sealed class HomeViewModel(Flavor flavor, GameLookup lookup) : Observable
             row.Info = row.ItemId > 0 ? lookup.For("item", row.ItemId) : null;
             var who = byGuid[e.Guid];
             // Your own run: each moment, to share one of them.
-            var levels = who.IsOwn && run.Count > 1
+            var moments = who.IsOwn && run.Count > 1
                 ? run.Select(l => new MomentRow(HighlightRow.From(l), who, sent.Contains(l.Id))).ToList()
                 : null;
-            feed.Add(new MomentRow(row, who, who.IsOwn && run.All(m => sent.Contains(m.Id)), run, levels));
+            feed.Add(new MomentRow(row, who, who.IsOwn && run.All(m => sent.Contains(m.Id)), run, moments));
             if (row.ItemId > 0) _ = row.LoadIconAsync(flavor);
             else if (portraits.Add(who)) _ = who.LoadPictureAsync(flavor); // once per character
         }
@@ -172,10 +172,10 @@ sealed class HomeViewModel(Flavor flavor, GameLookup lookup) : Observable
     {
         foreach (var m in Feed)
         {
-            if (m.Row.Source?.Id == id && m.Levels is null) m.Posted = true;
-            if (m.Levels is not { } levels) continue;
-            foreach (var l in levels.Where(l => l.Row.Source?.Id == id)) l.Posted = true;
-            m.Posted = levels.All(l => l.Posted);
+            if (m.Row.Source?.Id == id && m.Moments is null) m.Posted = true;
+            if (m.Moments is not { } moments) continue;
+            foreach (var one in moments.Where(o => o.Row.Source?.Id == id)) one.Posted = true;
+            m.Posted = moments.All(o => o.Posted);
         }
     }
 
@@ -199,9 +199,9 @@ sealed record OtherToday(CharacterRow Character, IReadOnlyList<TodayCount> Count
 
 // A moment in Home's feed: who did what ("Kitty Pryde looted Felvine Seed"), when, and whether it went to Discord.
 // run: the moments this row stands for, newest first (a friend's "won 3, lost 2 in Warsong Gulch"); the row's is the first.
-// levels: your own run, a row per moment, each shared on its own from the row's list.
+// moments: your own run, a row per moment, each shared on its own from the row's list.
 sealed class MomentRow(HighlightRow row, CharacterRow character, bool posted, IReadOnlyList<Entry>? run = null,
-    IReadOnlyList<MomentRow>? levels = null) : Observable
+    IReadOnlyList<MomentRow>? moments = null) : Observable
 {
     public HighlightRow Row { get; } = row;
     public CharacterRow Character { get; } = character;
@@ -226,17 +226,17 @@ sealed class MomentRow(HighlightRow row, CharacterRow character, bool posted, IR
     bool isPosted = posted;
     public bool Posted { get => isPosted; set => Set(ref isPosted, value); }
 
-    public IReadOnlyList<MomentRow>? Levels { get; } = levels;
-    public bool HasLevels => Levels is not null;
+    public IReadOnlyList<MomentRow>? Moments { get; } = moments;
+    public bool HasMoments => Moments is not null;
     // On hover, a run lists each of its moments with when (a level with its time); else no tooltip.
-    public string? LevelsTip { get; } = run is { Count: > 1 } ? string.Join("\n", MomentRuns.Lines(run)) : null;
+    public string? MomentsTip { get; } = run is { Count: > 1 } ? string.Join("\n", MomentRuns.Lines(run)) : null;
     // A moment in the list: "Level 6" or "Reached 225 Alchemy", and its time and when under it.
-    public string LevelName => Row.Source is { } e ? MomentRuns.Name(e) : "";
-    public string LevelDetail => Row.Source is { } e ? MomentRuns.Detail(e) : "";
+    public string MomentName => Row.Source is { } e ? MomentRuns.Name(e) : "";
+    public string MomentDetail => Row.Source is { } e ? MomentRuns.Detail(e) : "";
 
     // The list of moments to share (Share on your own run opens it).
-    bool showLevels;
-    public bool ShowLevels { get => showLevels; set => Set(ref showLevels, value); }
+    bool showMoments;
+    public bool ShowMoments { get => showMoments; set => Set(ref showMoments, value); }
 
     // Loot, mounts and the weekly satchel show the item's icon; every other moment (a level-up, a boss
     // kill, a battleground) the character's portrait, like the addon's Home.
