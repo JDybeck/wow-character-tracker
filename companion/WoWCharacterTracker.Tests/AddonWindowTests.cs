@@ -237,10 +237,10 @@ public class AddonWindowTests
         Assert.Equal("Zeb: Killed Archaedas in Uldaman!", c.Lua("return GameTooltip.text").String);
     }
 
-    // Level-ups one after another are one row in Latest moments, each level with its time on hover; a
-    // break in the levels or any other moment in between (another character's too) starts a new row.
+    // A character's level-ups of one day are one row in Latest moments, whatever came in between, each
+    // level with its time on hover; another day or another character is its own row.
     [Fact]
-    public void Home_groups_level_ups_one_after_another()
+    public void Home_groups_a_days_level_ups()
     {
         var c = Load("""
             { chars = {}, items = {}, events = {
@@ -256,6 +256,46 @@ public class AddonWindowTests
             function UnitName() return 'Aria' end
             function UnitLevel() return 7 end
             function UnitClass() return 'Warrior', 'WARRIOR' end
+            -- Before 8 seconds is the day before.
+            function date(f, t) return { year = 2026, month = 11, day = f == '*t' and (t or 99) < 8 and 8 or 9 } end
+            ns.playedNow = function() return 100000 end
+            ns.levelTimeNow = function() return 1200 end
+            """);
+        c.Lua(TooltipStub);
+        c.Script.Call(c.Script.LoadString(File.ReadAllText(AddonLuaTests.AddonFile("Announce.lua"))), "WoWCharacterTracker", c.Ns);
+        c.Lua("SlashCmdList.CHARACTERTRACKER('')");
+
+        Assert.True(Bool(c, "shownText('Ding! Levels 4 to 7.') ~= nil")); // Bram's in between doesn't split it
+        Assert.True(Bool(c, "find('Ding! Level 5. 4 to 5 took 15m 0s.') == nil"));
+        Assert.True(Bool(c, "shownText('Ding! Level 9.') ~= nil"));
+        Assert.True(Bool(c, "shownText('Ding! Level 2. 1 to 2 took 5m 0s.') ~= nil")); // the day before
+        c.Lua("r = shownText('Ding! Levels 4 to 7.').owner; r.scripts.OnEnter(r)");
+        Assert.Equal("Aria: Ding! Levels 4 to 7.", c.Lua("return GameTooltip.text").String);
+        Assert.Equal(4, Num(c, "#GameTooltip.lines"));
+        Assert.StartsWith("Level 7 | ", c.Lua("return GameTooltip.lines[1]").String, StringComparison.Ordinal);
+        Assert.DoesNotContain("took", c.Lua("return GameTooltip.lines[1]").String, StringComparison.Ordinal); // not timed
+        Assert.StartsWith("Level 5 | took 15m 0s  ·  ", c.Lua("return GameTooltip.lines[3]").String, StringComparison.Ordinal);
+    }
+
+    // A day's profession steps are one row, lowest to highest with the highest picked out; a day's
+    // kills in one instance name the bosses.
+    [Fact]
+    public void Home_groups_a_days_profession_steps_and_bosses()
+    {
+        var c = Load("""
+            { chars = {}, items = {}, events = {
+              { kind = 'profession', guid = 'Player-1-0000000A', char = 'Aria', step = 75, profession = 'Tailoring', at = 5 },
+              { kind = 'profession', guid = 'Player-1-0000000A', char = 'Aria', step = 75, profession = 'Alchemy', at = 10 },
+              { kind = 'boss', guid = 'Player-1-0000000A', char = 'Aria', boss = 'Lucifron', instance = 'Molten Core', at = 12 },
+              { kind = 'profession', guid = 'Player-1-0000000A', char = 'Aria', step = 150, profession = 'Alchemy', at = 20 },
+              { kind = 'boss', guid = 'Player-1-0000000A', char = 'Aria', boss = 'Magmadar', instance = 'Molten Core', at = 22 },
+              { kind = 'profession', guid = 'Player-1-0000000A', char = 'Aria', step = 150, profession = 'Tailoring', at = 25 },
+              { kind = 'profession', guid = 'Player-1-0000000A', char = 'Aria', step = 225, profession = 'Alchemy', at = 30 } } }
+            """);
+        c.Lua("""
+            function UnitName() return 'Aria' end
+            function UnitLevel() return 60 end
+            function UnitClass() return 'Warrior', 'WARRIOR' end
             function date() return { year = 2026, month = 11, day = 9 } end
             ns.playedNow = function() return 100000 end
             ns.levelTimeNow = function() return 1200 end
@@ -264,17 +304,12 @@ public class AddonWindowTests
         c.Script.Call(c.Script.LoadString(File.ReadAllText(AddonLuaTests.AddonFile("Announce.lua"))), "WoWCharacterTracker", c.Ns);
         c.Lua("SlashCmdList.CHARACTERTRACKER('')");
 
-        Assert.True(Bool(c, "shownText('Ding! Levels 4 to 6.') ~= nil"));
-        Assert.True(Bool(c, "find('Ding! Level 5. 4 to 5 took 15m 0s.') == nil"));
-        Assert.True(Bool(c, "shownText('Ding! Level 9.') ~= nil"));
-        Assert.True(Bool(c, "shownText('Ding! Level 7.') ~= nil")); // another character's in between breaks it
-        Assert.True(Bool(c, "shownText('Ding! Level 2. 1 to 2 took 5m 0s.') ~= nil")); // the boss after it does
-        c.Lua("r = shownText('Ding! Levels 4 to 6.').owner; r.scripts.OnEnter(r)");
-        Assert.Equal("Aria: Ding! Levels 4 to 6.", c.Lua("return GameTooltip.text").String);
+        Assert.True(Bool(c, "shownText('Reached 75, 150, |cffffd100225|r Alchemy!') ~= nil"));
+        Assert.True(Bool(c, "shownText('Reached 75, |cffffd100150|r Tailoring!') ~= nil"));
+        Assert.True(Bool(c, "shownText('Killed Lucifron and Magmadar in Molten Core!') ~= nil"));
+        c.Lua("r = shownText('Reached 75, 150, |cffffd100225|r Alchemy!').owner; r.scripts.OnEnter(r)");
         Assert.Equal(3, Num(c, "#GameTooltip.lines"));
-        Assert.StartsWith("Level 6 | ", c.Lua("return GameTooltip.lines[1]").String, StringComparison.Ordinal);
-        Assert.DoesNotContain("took", c.Lua("return GameTooltip.lines[1]").String, StringComparison.Ordinal); // not timed
-        Assert.StartsWith("Level 5 | took 15m 0s  ·  ", c.Lua("return GameTooltip.lines[2]").String, StringComparison.Ordinal);
+        Assert.StartsWith("Reached 225 Alchemy! | ", c.Lua("return GameTooltip.lines[1]").String, StringComparison.Ordinal);
     }
 
     // Item links in chat show their tooltip on hover (the game only does it on a click), hooked once.
@@ -1887,12 +1922,13 @@ public class AddonWindowTests
         Assert.True(Bool(c, "shownText('Got a new mount: |cffffffff|Hitem:19872::::::::|h[Swift Razzashi Raptor]|h|r!').owner.itemId == 19872")); // its game tooltip on hover
     }
 
-    // Home keeps more moments than it shows: the wheel scrolls the column under the cursor.
+    // Home keeps more moments than it shows: the wheel scrolls the column under the cursor. (Each boss
+    // in its own dungeon, so a day's kills don't make one row.)
     [Fact]
     public void Home_moments_scroll_with_the_wheel()
     {
         var events = string.Join(",\n", Enumerable.Range(1, 8).Select(i =>
-            $"{{ kind = 'boss', guid = 'Player-1-0000000A', char = 'Zeb', level = 45, boss = 'Boss {i}', instance = 'Uldaman', at = {i} }}"));
+            $"{{ kind = 'boss', guid = 'Player-1-0000000A', char = 'Zeb', level = 45, boss = 'Boss {i}', instance = 'Dungeon {i}', at = {i} }}"));
         var c = Load("{ chars = {}, items = {}, events = {\n" + events + " } }");
         c.Lua("""
             function UnitClass() return 'Warrior', 'WARRIOR' end
@@ -1905,7 +1941,7 @@ public class AddonWindowTests
         c.Script.Call(c.Script.LoadString(File.ReadAllText(AddonLuaTests.AddonFile("Announce.lua"))), "WoWCharacterTracker", c.Ns);
         c.Call("openWindow", "home");
         Assert.True(Bool(c, "shownText('1-6 of 8') ~= nil"));
-        Assert.True(Bool(c, "shownText('Killed Boss 8 in Uldaman!') ~= nil and shownText('Killed Boss 2 in Uldaman!') == nil"));
+        Assert.True(Bool(c, "shownText('Killed Boss 8 in Dungeon 8!') ~= nil and shownText('Killed Boss 2 in Dungeon 2!') == nil"));
         c.Lua("""
             for _, f in ipairs(frames) do if f.scripts.OnMouseWheel then moments = f end end
             moments.GetLeft = function() return 0 end
@@ -1914,12 +1950,12 @@ public class AddonWindowTests
             moments.scripts.OnMouseWheel(moments, -1) -- past the end: stays
             """);
         Assert.True(Bool(c, "shownText('3-8 of 8') ~= nil"));
-        Assert.True(Bool(c, "shownText('Killed Boss 1 in Uldaman!') ~= nil and shownText('Killed Boss 8 in Uldaman!') == nil"));
+        Assert.True(Bool(c, "shownText('Killed Boss 1 in Dungeon 1!') ~= nil and shownText('Killed Boss 8 in Dungeon 8!') == nil"));
 
         // A taller window fills its bottom with more moments: all eight fit, nothing left to scroll.
         c.Lua("named('WoWCharacterTrackerWindow').GetHeight = function() return 1400 end");
         c.Call("openWindow", "home");
-        Assert.True(Bool(c, "shownText('Killed Boss 8 in Uldaman!') ~= nil and shownText('Killed Boss 1 in Uldaman!') ~= nil"));
+        Assert.True(Bool(c, "shownText('Killed Boss 8 in Dungeon 8!') ~= nil and shownText('Killed Boss 1 in Dungeon 1!') ~= nil"));
         Assert.True(Bool(c, "shownText('1-8 of 8') == nil and shownText('3-8 of 8') == nil"));
     }
 

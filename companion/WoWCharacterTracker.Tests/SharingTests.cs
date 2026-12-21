@@ -72,11 +72,11 @@ public class HomeFeedTests
         home.Feed.Add(new MomentRow(HighlightRow.From(run[0]), aria, false, run, levels));
 
         var row = home.Feed[0];
-        Assert.True(row.HasLevels);
+        Assert.True(row.HasMoments);
         Assert.Equal("reached levels ", row.Verb.TrimStart());
         Assert.Equal("5 to 6", row.Subject);
-        Assert.StartsWith("Level 6  ·  took 10m", row.LevelsTip, StringComparison.Ordinal);
-        Assert.Equal("Level 5", levels[1].LevelName);
+        Assert.StartsWith("Level 6  ·  took 10m", row.MomentsTip, StringComparison.Ordinal);
+        Assert.Equal("Level 5", levels[1].MomentName);
 
         home.MarkPosted("Player-1-A:5");
         Assert.True(levels[1].Posted);
