@@ -5,7 +5,17 @@
              xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
              PreviewMouseLeftButtonDown="Row_MouseDown">
               <Grid>
-              <Grid Margin="24,12" Background="Transparent">
+              <Grid Background="Transparent">
+                <Grid.Style>
+                  <Style TargetType="Grid">
+                    <Setter Property="Margin" Value="24,12"/>
+                    <Style.Triggers>
+                      <DataTrigger Binding="{Binding IsFriend}" Value="True">
+                        <Setter Property="Margin" Value="24,9"/>
+                      </DataTrigger>
+                    </Style.Triggers>
+                  </Style>
+                </Grid.Style>
                 <Grid.ColumnDefinitions>
                   <ColumnDefinition Width="*"/>
                   <ColumnDefinition Width="{StaticResource ColClass}"/>
@@ -17,7 +27,7 @@
 
                 <!-- Portrait, then the name (trimmed when long) over realm and tag. -->
                 <DockPanel>
-                  <!-- Your own characters' pictures are bigger (the row has the room); a friend's (the armory's) stays 42. -->
+                  <!-- Your own characters' pictures are bigger (the row has the room); a friend's row is slightly smaller. -->
                   <Grid DockPanel.Dock="Left">
                     <Grid.Style>
                       <Style TargetType="Grid">
@@ -26,8 +36,8 @@
                         <Setter Property="Margin" Value="0,0,14,0"/>
                         <Style.Triggers>
                           <DataTrigger Binding="{Binding IsFriend}" Value="True">
-                            <Setter Property="Width" Value="42"/>
-                            <Setter Property="Height" Value="42"/>
+                            <Setter Property="Width" Value="48"/>
+                            <Setter Property="Height" Value="48"/>
                             <Setter Property="Margin" Value="0,0,12,0"/>
                           </DataTrigger>
                         </Style.Triggers>

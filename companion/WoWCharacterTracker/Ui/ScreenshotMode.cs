@@ -77,7 +77,7 @@ static class ScreenshotMode
                 ps.Query = Environment.GetEnvironmentVariable("CHARACTERTRACKER_SCREENSHOT_SEARCH") ?? "copper";
                 await Task.Delay(4000);
             }
-            if (Part(3) == "closed" && vm.SelectedFlavor is { } cf) cf.SelectedCharacter = null; // every row closed
+            if (Part(3) == "closed" && vm.SelectedFlavor is { } cf) cf.SelectedCharacter = cf.Friends.SelectedCharacter = null; // every row closed, a friend's too
             if (Part(3) is "gear" or "leveling" or "notes" or "highlights" && vm.SelectedFlavor?.SelectedCharacter is { } dc) dc.DetailTab = Part(3);
             if (Part(3) == "gearset" && vm.SelectedFlavor?.SelectedCharacter is { } gc) // the gear tab showing the last Equipment Manager set
             {
