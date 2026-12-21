@@ -24,9 +24,10 @@ static class BlizzardArmory
     public static string? HeadUrl(string game, string region, string guid, string raceFile = "")
     {
         if (game.Length == 0 || region.Length == 0 || CharacterId(guid) is not { } id) return null;
-        return $"https://render.worldofwarcraft.com/{game}-{region}/character/{id % 256}/{id}-main-raw.png{HeadMark}{(int)Math.Round(HeadShare(raceFile) * 100)}{(HeadDrop(raceFile) > 0 ? $"d{(int)Math.Round(HeadDrop(raceFile) * 100)}" : "")}";
+        int share = (int)Math.Round(HeadShare(raceFile) * 100), drop = (int)Math.Round(HeadDrop(raceFile) * 100);
+        return $"https://render.worldofwarcraft.com/{game}-{region}/character/{id % 256}/{id}-main-raw.png{HeadMark}{share}{(drop > 0 ? $"d{drop}" : "")}";
     }
-    // Renamed (#head, #face, #look, #crop, #crop2-, #crop3-, now #crop4-) whenever the crop changes, so crops cached under an old address aren't reused.
+    // Count it up whenever the crop changes, so crops kept under the old address aren't reused.
     const string HeadMark = "#crop4-";
     public static bool IsHeadShot(string url) => url.Contains(HeadMark, StringComparison.Ordinal);
     // The share a head-shot address carries (0.34 when it says none).
@@ -67,11 +68,10 @@ static class BlizzardArmory
         "Dwarf" or "DarkIronDwarf" => 0.42,
         "Tauren" or "HighmountainTauren" => 0.52, // horns out to the sides; HeadDrop starts it below the hump
         "Pandaren" or "KulTiran" or "ZandalariTroll" => 0.38,
-
         _ => 0.34,
     };
 
-    // "Name" "Surname" -> .../armory/character/zeb-drygbeck. Without a surname there's no address to make.
+    // "Name" "Surname" -> .../armory/character/name-surname. Without a surname there's no address to make.
     public static string? ProfileUrl(string game, string region, string name, string surname)
     {
         if (game.Length == 0 || region.Length == 0 || name.Length == 0 || surname.Length == 0) return null;

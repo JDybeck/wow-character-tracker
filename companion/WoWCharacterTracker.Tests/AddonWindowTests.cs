@@ -1780,6 +1780,10 @@ public class AddonWindowTests
         Assert.Equal(@"Interface\TargetingFrame\UI-Classes-Circles", c.Lua("return icon('Alt').texture").String); // no portrait: the class icon in its place
         Assert.True(Bool(c, "icon('Alt').shown"));
         Assert.Equal("live:player", c.Lua("return icon('Zeb').texture").String); // the one being played
+        // The same file for a friend's map pin (MapPins.lua); nil sends the pin to the class icon.
+        Assert.Equal(@"Interface\AddOns\WoWCharacterTracker\Portraits\7", c.Lua("return ns.portraitFile('Player-1-0000000B')").String);
+        Assert.True(c.Lua("return ns.portraitFile('Player-1-0000000C')").IsNil());
+        Assert.True(c.Lua("return ns.portraitFile(nil)").IsNil());
     }
 
     // Home: friends' moments beside yours, and a friend's row opens their details like the Friends tab.

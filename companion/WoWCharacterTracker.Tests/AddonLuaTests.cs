@@ -1397,6 +1397,7 @@ public class AddonLuaTests
         script.Call(ns.Get("backAlive")); // PLAYER_UNGHOST
         script.DoString("wait(4) for i = 1, 150 do if shots > 0 then break end frame(0.016) end");
         Assert.Equal(1, script.Globals.Get("shots").Number);
+        Assert.True(ns.Get("pictureAsked").Boolean); // still the one asked for, so chat doesn't say it was automatic
     }
 
     // A grid that carries the picture and is due while dead (the check-in waited out a fight that

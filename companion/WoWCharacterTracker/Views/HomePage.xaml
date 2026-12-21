@@ -7,20 +7,6 @@
              xmlns:ui="clr-namespace:WoWCharacterTracker.Ui"
              xmlns:vm="clr-namespace:WoWCharacterTracker.ViewModels">
   <UserControl.Resources>
-    <Style x:Key="Tile" TargetType="Border">
-      <Setter Property="Background" Value="{DynamicResource Hover}"/>
-      <Setter Property="BorderBrush" Value="{DynamicResource Line}"/>
-      <Setter Property="BorderThickness" Value="1"/>
-      <Setter Property="CornerRadius" Value="{StaticResource RadiusL}"/>
-      <Setter Property="Padding" Value="12,9"/>
-      <Setter Property="Margin" Value="0,0,8,0"/>
-    </Style>
-    <Style x:Key="TileValue" TargetType="TextBlock">
-      <Setter Property="FontSize" Value="{StaticResource FontTitle}"/>
-      <Setter Property="FontWeight" Value="SemiBold"/>
-      <Setter Property="Foreground" Value="White"/>
-      <Setter Property="TextTrimming" Value="CharacterEllipsis"/>
-    </Style>
     <!-- A moment's character name (DataContext MomentRow): class colored, underlined on hover, opens the
          character on Characters, or a friend's on the Friends page. -->
     <Style x:Key="CharacterLink" TargetType="Hyperlink">
@@ -58,20 +44,7 @@
               <DockPanel>
                 <Grid DockPanel.Dock="Left" Width="34" Height="34" Margin="0,0,12,0">
                   <!-- A moment without an item (level-up, boss kill, battleground...): the character's portrait. -->
-                  <Grid DataContext="{Binding Character}" Visibility="{Binding DataContext.ShowsPortrait, RelativeSource={RelativeSource AncestorType=DockPanel}, Converter={StaticResource Visible}}">
-                    <Border Style="{StaticResource PictureDisc}"
-                            Visibility="{Binding PictureWhole, Converter={StaticResource Hidden}}"/>
-                    <TextBlock Style="{StaticResource PictureInitial}" Text="{Binding Initial}" Visibility="{Binding PictureWhole, Converter={StaticResource Hidden}}" Foreground="{Binding ClassTextBrush}" FontSize="{StaticResource FontBody}" FontWeight="Bold" HorizontalAlignment="Center" VerticalAlignment="Center"/>
-                    <Border Style="{StaticResource PictureShape}" Visibility="{Binding PictureWhole, Converter={StaticResource Hidden}}">
-                      <Border.Background>
-                        <ImageBrush ImageSource="{Binding PictureUrl, Converter={StaticResource WebImage}}" Stretch="UniformToFill"/>
-                      </Border.Background>
-                    </Border>
-                    <Border Style="{StaticResource PictureRing}"
-                            Visibility="{Binding PictureWhole, Converter={StaticResource Hidden}}"/>
-                    <!-- A see-through picture (the character alone): whole and a bit bigger, with no ring or disc behind it. -->
-                    <Border Margin="-3,-5,-3,0" CornerRadius="{StaticResource RadiusS}" Visibility="{Binding PictureWhole, Converter={StaticResource Visible}}"><Border.Background><ImageBrush ImageSource="{Binding PictureUrl, Converter={StaticResource WebImage}}" Viewbox="{Binding PictureTrim}" ViewboxUnits="RelativeToBoundingBox" Stretch="Uniform" AlignmentX="Center" AlignmentY="Bottom"/></Border.Background></Border>
-                  </Grid>
+                  <ContentPresenter Content="{Binding Character}" ContentTemplate="{StaticResource SmallPicture}" Visibility="{Binding ShowsPortrait, Converter={StaticResource Visible}}"/>
                   <!-- Loot, mounts, the weekly satchel: the item's icon, else the kind's glyph. -->
                   <Grid DataContext="{Binding Row}" ui:ItemTip.Info="{Binding Info}"
                         Visibility="{Binding DataContext.ShowsPortrait, RelativeSource={RelativeSource AncestorType=DockPanel}, Converter={StaticResource Hidden}}">
@@ -247,7 +220,7 @@
                 </Style>
               </Grid.Style>
               <Ellipse Fill="{Binding ClassSoftBrush}" Stroke="{StaticResource Glint}" Visibility="{Binding PictureWhole, Converter={StaticResource Hidden}}"/>
-              <TextBlock Style="{StaticResource PictureInitial}" Text="{Binding Initial}" Visibility="{Binding PictureWhole, Converter={StaticResource Hidden}}" Foreground="{Binding ClassTextBrush}" FontSize="{StaticResource FontDisplay}" FontWeight="Bold" HorizontalAlignment="Center" VerticalAlignment="Center"/>
+              <TextBlock Text="{Binding Initial}" Visibility="{Binding PictureWhole, Converter={StaticResource Hidden}}" Foreground="{Binding ClassTextBrush}" FontSize="{StaticResource FontDisplay}" FontWeight="Bold" HorizontalAlignment="Center" VerticalAlignment="Center"/>
               <Ellipse Visibility="{Binding PictureWhole, Converter={StaticResource Hidden}}">
                 <Ellipse.Fill>
                   <ImageBrush ImageSource="{Binding PictureUrl, Converter={StaticResource WebImage}}" Stretch="UniformToFill"/>
@@ -426,20 +399,7 @@
                     </ControlTemplate>
                   </Button.Template>
                   <DockPanel>
-                    <Grid DockPanel.Dock="Left" Width="34" Height="34" Margin="0,0,12,0">
-                      <Border Style="{StaticResource PictureDisc}"
-                              Visibility="{Binding PictureWhole, Converter={StaticResource Hidden}}"/>
-                      <TextBlock Style="{StaticResource PictureInitial}" Text="{Binding Initial}" Visibility="{Binding PictureWhole, Converter={StaticResource Hidden}}" Foreground="{Binding ClassTextBrush}" FontSize="{StaticResource FontBody}" FontWeight="Bold" HorizontalAlignment="Center" VerticalAlignment="Center"/>
-                      <Border Style="{StaticResource PictureShape}" Visibility="{Binding PictureWhole, Converter={StaticResource Hidden}}">
-                        <Border.Background>
-                          <ImageBrush ImageSource="{Binding PictureUrl, Converter={StaticResource WebImage}}" Stretch="UniformToFill"/>
-                        </Border.Background>
-                      </Border>
-                      <Border Style="{StaticResource PictureRing}"
-                              Visibility="{Binding PictureWhole, Converter={StaticResource Hidden}}"/>
-                      <!-- A see-through picture (the character alone): whole and a bit bigger, with no ring or disc behind it. -->
-                      <Border Margin="-3,-5,-3,0" CornerRadius="{StaticResource RadiusS}" Visibility="{Binding PictureWhole, Converter={StaticResource Visible}}"><Border.Background><ImageBrush ImageSource="{Binding PictureUrl, Converter={StaticResource WebImage}}" Viewbox="{Binding PictureTrim}" ViewboxUnits="RelativeToBoundingBox" Stretch="Uniform" AlignmentX="Center" AlignmentY="Bottom"/></Border.Background></Border>
-                    </Grid>
+                    <ContentPresenter DockPanel.Dock="Left" Width="34" Height="34" Margin="0,0,12,0" Content="{Binding}" ContentTemplate="{StaticResource SmallPicture}"/>
                     <StackPanel DockPanel.Dock="Right" VerticalAlignment="Center" HorizontalAlignment="Right" Margin="8,0,0,0">
                       <TextBlock Text="{Binding FriendName}" FontSize="{StaticResource FontSmall}" Foreground="{StaticResource TextSoft}" HorizontalAlignment="Right"/>
                       <TextBlock Text="{Binding LastSeenText}" FontSize="{StaticResource FontCaption}" Foreground="{StaticResource Dim}" HorizontalAlignment="Right"/>

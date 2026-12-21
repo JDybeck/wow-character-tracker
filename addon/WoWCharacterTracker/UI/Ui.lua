@@ -795,13 +795,18 @@ end
 -- when a slot file came after the game started (the game only reads it after a restart, and until
 -- then it draws nothing). Your current character without one gets its live portrait.
 local PORTRAITS = "Interface\\AddOns\\WoWCharacterTracker\\Portraits\\"
-ns.PORTRAITS = PORTRAITS -- the friends' map pins (MapPins.lua) show the same files
 local CLASS_CIRCLES = "Interface\\TargetingFrame\\UI-Classes-Circles"
 
 function ns.portraitSlot(guid)
   local index = WoWCharacterTrackerPortraits
   local slot = type(index) == "table" and guid and index[guid]
   return type(slot) == "number" and slot or nil
+end
+
+-- A character's picture as a texture path, or nil without one (their map pins show it too, MapPins.lua).
+function ns.portraitFile(guid)
+  local slot = ns.portraitSlot(guid)
+  return slot and (PORTRAITS .. slot) or nil
 end
 
 -- Whether a character's picture is see-through (the character alone, trimmed): shown whole, with
@@ -824,10 +829,10 @@ function ui.portrait(parent, size)
 end
 
 function ui.setPortrait(f, c)
-  local t, slot = f.icon, c and ns.portraitSlot(c.guid)
+  local t, file = f.icon, c and ns.portraitFile(c.guid)
   t:SetTexCoord(0, 1, 0, 1)
-  if slot then
-    t:SetTexture(PORTRAITS .. slot)
+  if file then
+    t:SetTexture(file)
     t:Show()
   elseif c and c.guid and UnitGUID and c.guid == UnitGUID("player") and SetPortraitTexture and pcall(SetPortraitTexture, t, "player") then
     t:Show()

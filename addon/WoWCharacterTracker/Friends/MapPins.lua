@@ -35,12 +35,6 @@ local function classColor(file)
   return 0.8, 0.8, 0.8
 end
 
--- The friend character's picture as a texture path (the app's slot file, Portraits.lua), or nil.
-function ns.pinPicture(guid)
-  local slot = ns.portraitSlot and ns.portraitSlot(guid)
-  return slot and (ns.PORTRAITS .. slot) or nil
-end
-
 -- The game's round class icon ("classicon-warrior"), or nil on a client without that atlas.
 function ns.pinIcon(classFile)
   if type(classFile) ~= "string" or not (GetClassAtlas and C_Texture and C_Texture.GetAtlasInfo) then return nil end
@@ -49,13 +43,10 @@ function ns.pinIcon(classFile)
   return nil
 end
 
--- A round texture inset from the pin's edges, in one color.
-local function circle(pin, layer, inset, r, g, b)
-  local t = pin:CreateTexture(nil, layer)
-  t:SetTexture(WHITE)
-  t:SetVertexColor(r, g, b)
-  t:SetPoint("TOPLEFT", inset, -inset)
-  t:SetPoint("BOTTOMRIGHT", -inset, inset)
+-- A round texture filling the pin.
+local function circle(pin)
+  local t = pin:CreateTexture(nil, "ARTWORK")
+  t:SetAllPoints()
   local mask = pin:CreateMaskTexture()
   mask:SetTexture(CIRCLE, "CLAMPTOBLACKADDITIVE", "CLAMPTOBLACKADDITIVE")
   mask:SetAllPoints(t)
@@ -188,7 +179,7 @@ local function buildPin()
     self:SetSize(SIZE, SIZE)
     self:UseFrameLevelType("PIN_FRAME_LEVEL_GROUP_MEMBER")
     self:SetScalingLimits(1, 1.0, 1.2)
-    self.icon = circle(self, "ARTWORK", 0, 1, 1, 1)
+    self.icon = circle(self)
   end
 
   -- Round, with no ring: the character's picture when the app sent one, else the class icon, else a
@@ -197,7 +188,7 @@ local function buildPin()
     self.friend = friend
     self:SetPosition(x, y)
     local r, g, b = classColor(friend.classFile)
-    local picture = ns.pinPicture(friend.guid)
+    local picture = ns.portraitFile(friend.guid)
     local atlas = not picture and ns.pinIcon(friend.classFile)
     if picture then
       self.icon:SetTexture(picture)
