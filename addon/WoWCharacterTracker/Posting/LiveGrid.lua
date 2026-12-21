@@ -670,9 +670,11 @@ local hiddenChat
 -- only made see-through: a 3D model ignores its parents' alpha, so another addon's 3D portrait
 -- under UIParent still landed on the picture as a dark shadow at alpha 0 (author, 2026-12-19; a
 -- quick Alt+Z before the shot gave a clean picture). The picture's own box and models have no
--- parent, so they stay up. Hidden from when the models stand still (CLEAR_SETTLE before the shot)
--- until the game says the file is written (ns.shotDone). An interface the player hid already is
--- left alone.
+-- parent, so they stay up. Hidden for as short as can be: one frame before the shot's (spare, so
+-- it's surely gone in the captured one) and back the frame after it, since the game has captured
+-- by then (the grid and the models go then too), not when it says the file is written: that was up
+-- to a second or more for a PNG, plus CLEAR_SETTLE before (author, 2026-12-21: "hide JUST before,
+-- show RIGHT after"). An interface the player hid already is left alone.
 -- Hiding the interface closes the open windows (Esc-closable ones), ours too. A friend request or a
 -- "Post to Discord?" box that was open comes back once the picture is taken, still waiting for its
 -- answer. The addon window only comes back, on the Picture tab, when the picture was taken from
@@ -752,7 +754,7 @@ end
 -- the screenshot took: that's the hitch a player feels), for /wct debug.
 local function logShot(item, ok)
   WoWCharacterTrackerDB.shotLog = ns.appendCapped(WoWCharacterTrackerDB.shotLog or {},
-    string.format("%s %s %s%s%s%s", date("%H:%M:%S"), item.bits and ("grid " .. (item.kinds or "")):gsub(" $", "") or (item.kind or "event"),
+    string.format("%s %s %s%s%s%s%s", date("%H:%M:%S"), item.bits and ("grid " .. (item.kinds or "")):gsub(" $", "") or (item.kind or "event"),
       ok and "ok" or "FAILED", item.inCombat and " in combat" or "", item.retried and " (retry)" or "",
       item.frameMs and string.format(" frame %dms", item.frameMs) or "", item.timing or ""), 20)
 end
@@ -852,8 +854,10 @@ local function takeShot(item)
   if not item.bits then lastEventShot = time() end
   Screenshot()
   -- The game captures at the end of this frame, so the next frame's start says how long it held.
+  -- The interface (or chat) comes back then too, without waiting for the file to be written.
   onNextFrame(function(elapsed)
     if item.bits then hideGrid() end
+    showChat()
     item.frameMs = math.floor((elapsed or 0) * 1000 + 0.5)
     if item.logWhenTimed ~= nil then logShot(item, item.logWhenTimed) end -- the game answered first
   end)
@@ -921,9 +925,11 @@ ns.processShots = function()
     local function shoot()
       if clear and not onScreen then
         showClear()
-        hideChat(true) -- the interface, so nothing of it lands on the picture's squares
         onScreen = 0
       end
+      -- The interface, so nothing of it lands on the picture's squares: one frame before the
+      -- shot's, or now should a fight have cut the frames short.
+      if clear and (onScreen >= CLEAR_ON_SCREEN - 1 or InCombatLockdown()) then hideChat(true) end
       if clear and onScreen < CLEAR_ON_SCREEN and not InCombatLockdown() then
         reframeClear() -- the game moves its camera back on show; a frame drawn later shows ours
         onScreen = onScreen + 1
@@ -954,7 +960,6 @@ ns.processShots = function()
       if clear and clearLoaded() and not clearModels[1].dressUp and isMoving() and moved < STILL_WAIT
         and not InCombatLockdown() then
         moved = moved + (elapsed or 0)
-        if item.reposed then showChat() end -- moving again: the interface back while it waits
         settled, item.reposed, item.reposedRanged = 0, nil, nil
         onNextFrame(ready)
         return
@@ -971,8 +976,6 @@ ns.processShots = function()
         -- come: set on every frame, the models drew nothing (seen: empty squares, shots in a row).
         if not item.reposed then
           item.reposed = true
-          -- The interface goes now, the settle time before the shot, so it's surely gone by then.
-          hideChat(true)
           reframeClear(true)
           for _, m in ipairs(clearModels) do pcall(ns.posePortrait, m) end
         elseif ranged and not item.reposedRanged and settled >= CLEAR_SETTLE then

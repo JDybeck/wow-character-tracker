@@ -1191,9 +1191,13 @@ public class AddonLuaTests
               end })
             end
             function SetPortraitTexture() portraitTex = portraitTex + 1 return true end
+            uiShown = true
+            UIParent = { IsShown = function() return uiShown end }
+            function SetUIVisibility(shown) uiShown = shown end
             function Screenshot()
               shots = shots + 1 shotAlpha = frames[1] and frames[1].alpha
               shotClearX = clearBox and clearBox.x
+              shotUiShown = uiShown
             end
             """);
         SendLive(script, ns, "snapshot");
@@ -1214,16 +1218,23 @@ public class AddonLuaTests
         }
         // A few frames; a see-through shot waits CLEAR_SETTLE (0.5 s) after the models say loaded.
         var seenBefore = 0; // frames the grid was on screen before the shot's
+        var hiddenBefore = 0; // frames the interface was hidden before the shot's
         for (var i = 0; i < 60 && script.Globals.Get("shots").Number == 0; i++)
         {
             script.DoString("frame()");
             if (script.Globals.Get("shots").Number == 0 && GridShown()) seenBefore++;
+            if (script.Globals.Get("shots").Number == 0 && !script.Globals.Get("uiShown").Boolean) hiddenBefore++;
         }
         Assert.Equal(1, script.Globals.Get("shots").Number);
         Assert.Equal(1, script.Globals.Get("shotAlpha").Number); // seen in the captured frame
         Assert.True(GridShown());
+        // The interface is hidden for the see-through picture only, from one frame before the shot's.
+        var hidesUi = seeThrough && !fightStarts;
+        Assert.Equal(!hidesUi, script.Globals.Get("shotUiShown").Boolean);
+        Assert.Equal(hidesUi ? 1 : 0, hiddenBefore);
         script.DoString("frame()");
         Assert.False(GridShown()); // gone the next frame, the game hasn't even answered yet
+        Assert.True(script.Globals.Get("uiShown").Boolean); // and the interface is back by then
         var round = style == "round" || (seeThrough && fightStarts);
         // The round portrait is on screen a couple of frames first, or the game hasn't drawn it yet
         // and the shot has whatever was behind it; a grid with no picture still goes in one frame.
