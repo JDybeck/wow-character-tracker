@@ -820,7 +820,7 @@ function ns.shotDone(ok)
       end
     end
     -- A picture that went: the login one waits for its character's interval from now (ns.loginPortrait).
-    if ok ~= false and item.bits and item.portrait and not item.fellBack and ns.portraitTaken then ns.portraitTaken() end
+    if ok ~= false and item.bits and item.portrait and not item.fellBack and ns.portraitTaken then ns.portraitTaken(item.style) end
     if item.taken and not item.frameMs then item.logWhenTimed = ok ~= false else logShot(item, ok ~= false) end
     -- A grid that carried this session's picture and failed: the check-in carries it again.
     if ok == false and item.bits and item.portrait and ns.portraitShotFailed then ns.portraitShotFailed() end
@@ -906,6 +906,7 @@ ns.processShots = function()
     ns.doing("data grid screenshot")
     drawGrid(item.bits)
     local style = item.portrait and ns.portraitStyle() or "none"
+    item.style = style
     local clear = CLEAR_SIZES[style] and loadClear(ns.pictureSize(style), ns.pictureWide(style))
     local round = style == "round" or (CLEAR_SIZES[style] and not clear)
     local roundShown = showPortrait(round)
@@ -1333,8 +1334,9 @@ end
 -- How often the No background picture is taken again at login, in days (0: every login, -1: never,
 -- only on request), and when it last went, in the saved file (portraitEvery, portraitAt by GUID).
 -- Per character, or one setting for all of them (portraitEveryShared, portraitEveryAll). The Round
--- one is small and goes every login. Picking a style takes it whatever the interval; a character
--- without one, and a new look, too, unless it's Never (then a chat line says how, ns.lookChanged).
+-- one is small and goes every login. A character whose picture is in another style (portraitStyleAt)
+-- takes it at the next login whatever the interval; a character without one, and a new look, too,
+-- unless it's Never (then a chat line says how, ns.lookChanged).
 ns.PORTRAIT_EVERY = { { 0, "Every login" }, { 1, "Daily" }, { 7, "Weekly" }, { 30, "Monthly" }, { -1, "Never" } }
 
 local function portraitTable(key)
@@ -1660,9 +1662,11 @@ function ns.lookChanged()
   ns.say("Your look changed. Type /wct picture for a new character picture in the app.")
 end
 
-function ns.portraitTaken()
-  local at, guid = portraitTable("portraitAt"), myGuid()
+-- When, and in which style (portraitStyleAt by GUID), this character's picture was last taken.
+function ns.portraitTaken(style)
+  local at, styles, guid = portraitTable("portraitAt"), portraitTable("portraitStyleAt"), myGuid()
   if at and guid then at[guid] = time() end
+  if styles and guid then styles[guid] = style end
 end
 
 -- Right after the loading screen at login or /reload: the picture, unless this character's was taken
@@ -1675,8 +1679,13 @@ function ns.loginPortrait()
   end
   local at = days > 0 and portraitTable("portraitAt")
   local last = at and at[myGuid() or ""]
+  -- A picture taken in another style (picked since, here or in the app; or kept from before styles
+  -- were remembered) is taken again whatever the interval: picking Max HD didn't change a character's
+  -- picture until its interval ran out (2026-12-21).
+  local styles = days > 0 and portraitTable("portraitStyleAt")
+  local sameStyle = styles and styles[myGuid() or ""] == ns.portraitStyle()
   -- A character the app has no picture of (a new PC, a cleared folder) takes it whatever the interval.
-  if last and time() - last < days * 86400 and (not ns.portraitSlot or ns.portraitSlot(myGuid())) then
+  if last and sameStyle and time() - last < days * 86400 and (not ns.portraitSlot or ns.portraitSlot(myGuid())) then
     portraitSent = true
     return
   end

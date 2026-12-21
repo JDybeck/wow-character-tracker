@@ -1408,7 +1408,7 @@ public class AddonLuaTests
         script.DoString("WoWCharacterTrackerSettings.portraitStyle = 'clearhd' function UnitGUID() return 'Player-1-ABC' end");
         ns["characterInfo"] = script.DoString("return function() return { guid = 'Player-1-ABC', level = 12 } end");
         ns["playedNow"] = script.DoString("return function() return 5000 end");
-        script.DoString("WoWCharacterTrackerDB.portraitEvery = { ['Player-1-ABC'] = 7 } WoWCharacterTrackerDB.portraitAt = { ['Player-1-ABC'] = time() - 86400 }");
+        script.DoString("WoWCharacterTrackerDB.portraitEvery = { ['Player-1-ABC'] = 7 } WoWCharacterTrackerDB.portraitAt = { ['Player-1-ABC'] = time() - 86400 } WoWCharacterTrackerDB.portraitStyleAt = { ['Player-1-ABC'] = 'clearhd' }");
         script.Call(ns.Get("loginPortrait"));
         script.DoString("for i = 1, 300 do if shots > 0 then break end frame(0.016) end");
         Assert.Equal(0, script.Globals.Get("shots").Number);
@@ -1422,6 +1422,30 @@ public class AddonLuaTests
         Assert.Equal(1, script.Globals.Get("shots").Number);
     }
 
+    // Within the interval, a picture kept from another style (Max HD picked since, or one from before
+    // styles were remembered) is taken again at login; then it waits for the interval again.
+    [Theory]
+    [InlineData("'clearhd'")]
+    [InlineData("nil")]
+    public void The_login_picture_goes_within_the_interval_when_the_style_changed(string kept)
+    {
+        var (script, ns) = LiveScript();
+        script.DoString("WoWCharacterTrackerSettings.portraitStyle = 'maxhd' function UnitGUID() return 'Player-1-ABC' end");
+        ns["characterInfo"] = script.DoString("return function() return { guid = 'Player-1-ABC', level = 12 } end");
+        ns["playedNow"] = script.DoString("return function() return 5000 end");
+        script.DoString($"WoWCharacterTrackerDB.portraitEvery = {{ ['Player-1-ABC'] = 7 }} WoWCharacterTrackerDB.portraitAt = {{ ['Player-1-ABC'] = time() - 86400 }} WoWCharacterTrackerDB.portraitStyleAt = {{ ['Player-1-ABC'] = {kept} }}");
+        script.Call(ns.Get("loginPortrait"));
+        script.DoString("for i = 1, 300 do if shots > 0 then break end frame(0.016) end");
+        Assert.Equal(1, script.Globals.Get("shots").Number);
+
+        script.Call(ns.Get("portraitTaken"), "maxhd");
+        Assert.Equal("maxhd", script.DoString("return WoWCharacterTrackerDB.portraitStyleAt['Player-1-ABC']").String);
+        script.DoString("shots = 0");
+        script.Call(ns.Get("loginPortrait"));
+        script.DoString("for i = 1, 300 do if shots > 0 then break end frame(0.016) end");
+        Assert.Equal(0, script.Globals.Get("shots").Number);
+    }
+
     // Within the interval, a character the app has no picture of (a new PC, a cleared folder)
     // still takes it at login.
     [Fact]
@@ -1432,7 +1456,7 @@ public class AddonLuaTests
         ns["characterInfo"] = script.DoString("return function() return { guid = 'Player-1-ABC', level = 12 } end");
         ns["playedNow"] = script.DoString("return function() return 5000 end");
         ns["portraitSlot"] = script.DoString("return function() return nil end");
-        script.DoString("WoWCharacterTrackerDB.portraitEvery = { ['Player-1-ABC'] = 7 } WoWCharacterTrackerDB.portraitAt = { ['Player-1-ABC'] = time() - 86400 }");
+        script.DoString("WoWCharacterTrackerDB.portraitEvery = { ['Player-1-ABC'] = 7 } WoWCharacterTrackerDB.portraitAt = { ['Player-1-ABC'] = time() - 86400 } WoWCharacterTrackerDB.portraitStyleAt = { ['Player-1-ABC'] = 'clearhd' }");
         script.Call(ns.Get("loginPortrait"));
         script.DoString("for i = 1, 300 do if shots > 0 then break end frame(0.016) end");
         Assert.Equal(1, script.Globals.Get("shots").Number);
