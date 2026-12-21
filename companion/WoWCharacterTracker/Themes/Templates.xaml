@@ -22,6 +22,37 @@
       </DataTrigger>
     </Style.Triggers>
   </Style>
+  <!-- What's behind a picture (the class tint, and the initial before one loads) and its class ring.
+       A friend's has neither: the armory's head shot shows on its own, cut out, with rounded corners. -->
+  <Style x:Key="PictureDisc" TargetType="Border" BasedOn="{StaticResource PictureShape}">
+    <Setter Property="Background" Value="{Binding ClassSoftBrush}"/>
+    <Setter Property="BorderBrush" Value="{StaticResource Glint}"/>
+    <Setter Property="BorderThickness" Value="1"/>
+    <Style.Triggers>
+      <DataTrigger Binding="{Binding IsFriend}" Value="True">
+        <Setter Property="CornerRadius" Value="{StaticResource RadiusM}"/>
+        <Setter Property="Background" Value="Transparent"/>
+        <Setter Property="BorderThickness" Value="0"/>
+      </DataTrigger>
+    </Style.Triggers>
+  </Style>
+  <Style x:Key="PictureInitial" TargetType="TextBlock" BasedOn="{StaticResource {x:Type TextBlock}}">
+    <Style.Triggers>
+      <DataTrigger Binding="{Binding IsFriend}" Value="True">
+        <Setter Property="Opacity" Value="0"/>
+      </DataTrigger>
+    </Style.Triggers>
+  </Style>
+  <Style x:Key="PictureRing" TargetType="Border" BasedOn="{StaticResource PictureShape}">
+    <Setter Property="BorderBrush" Value="{Binding ClassBrush}"/>
+    <Setter Property="BorderThickness" Value="1.5"/>
+    <Style.Triggers>
+      <DataTrigger Binding="{Binding IsFriend}" Value="True">
+        <Setter Property="CornerRadius" Value="{StaticResource RadiusM}"/>
+        <Setter Property="BorderThickness" Value="0"/>
+      </DataTrigger>
+    </Style.Triggers>
+  </Style>
 
   <!-- A coin: a small colored dot (gold, silver, copper) after the amount, like the game. -->
   <DataTemplate x:Key="CoinTemplate" DataType="{x:Type vm:Coin}">
