@@ -55,6 +55,13 @@ public class AddonWindowTests
           return f
         end
         UIParent = widget()
+        -- A click on a chat link: linkClicked(owner, link, text, button), as the game's EventRegistry calls it.
+        EventRegistry = { RegisterCallback = function(_, event, f) if event == "SetItemRef" then linkClicked = f end end }
+        function strsplit(sep, s)
+          local out = {}
+          for part in (s .. sep):gmatch("(.-)" .. sep) do out[#out + 1] = part end
+          return unpack(out)
+        end
         function named(name)
           for _, f in ipairs(frames) do
             if f.name == name then return f end
@@ -1109,23 +1116,49 @@ public class AddonWindowTests
         Assert.Equal("none", c.Lua("return style").String);
     }
 
-    // Once, a chat line that the sharper styles are there; not to someone already on one, and not
-    // again after it was said.
+    // Once a day, a chat line that the picture can be sharper, for anyone not on Ultra HD or Max HD,
+    // and never right after a framing tip (or the other way round).
     [Fact]
-    public void A_chat_line_tells_once_about_the_sharper_picture_styles()
+    public void A_chat_line_reminds_daily_about_the_sharper_picture_styles()
     {
         var c = Load(settings: "{ post = {}, portraitStyle = 'clearhd' }");
+        c.Lua(PictureStubs);
         c.Lua("""
-            said = {}
+            said, now, style = {}, 1e9, 'uhd'
+            time = function() return now end
             ns.say = function(line) table.insert(said, line) end
-            ns.portraitStyle = function() return 'uhd' end
-            ns.hdNotice()
+            ns.portraitStyle = function() return style end
+            ns.hdReminder() style = 'maxhd' ns.hdReminder() style = 'ask' ns.hdReminder()
             """);
-        Assert.Equal(0, c.Lua("return #said").Number); // already on Ultra HD
-        c.Lua("ns.portraitStyle = function() return 'clearhd' end ns.hdNotice() ns.hdNotice()");
+        Assert.Equal(0, c.Lua("return #said").Number);
+        c.Lua("style = 'clearhd' ns.hdReminder() ns.hdReminder() ns.framingTip(false)");
         Assert.Equal(1, c.Lua("return #said").Number);
-        Assert.Contains("/wct picture help", c.Lua("return said[1]").String, StringComparison.Ordinal);
-        Assert.True(Bool(c, "WoWCharacterTrackerDB.hdNoticeDone == true"));
+        Assert.Contains("|Haddon:WoWCharacterTracker:picture|h[Open the Picture tab]|h|r (/wct frame)", c.Lua("return said[1]").String, StringComparison.Ordinal);
+        c.Lua("now = now + 2 * 3600 ns.hdReminder() ns.framingTip(false)"); // the framing tip's turn
+        Assert.Equal(2, c.Lua("return #said").Number);
+        Assert.DoesNotContain("sharper", c.Lua("return said[2]").String, StringComparison.Ordinal);
+        c.Lua("now = now + 24 * 3600 style = 'round' ns.hdReminder()"); // Round could be sharper too
+        Assert.Contains("sharper", c.Lua("return said[3]").String, StringComparison.Ordinal);
+    }
+
+    // The links in those lines: one opens the Picture tab, one stops the reminder for good. Another
+    // addon's link does nothing here.
+    [Fact]
+    public void The_reminders_links_open_the_picture_tab_and_stop_it()
+    {
+        var c = Load(settings: "{ post = {}, portraitStyle = 'clearhd' }");
+        c.Lua(PictureStubs);
+        c.Lua("said, now = {}, 1e9 time = function() return now end ns.say = function(line) table.insert(said, line) end");
+        c.Lua("linkClicked(ns, 'addon:OtherAddon:picture', '', 'LeftButton') linkClicked(ns, 'item:19019', '', 'LeftButton')");
+        Assert.True(Bool(c, "not ns.windowShown()"));
+        c.Lua("linkClicked(ns, 'addon:WoWCharacterTracker:picture', '', 'LeftButton')");
+        Assert.True(Bool(c, "ns.windowShown()"));
+        Assert.Equal("picture", c.Lua("return WoWCharacterTrackerDB.window.tab").String);
+
+        c.Lua("linkClicked(ns, 'addon:WoWCharacterTracker:stophd', '', 'LeftButton')");
+        Assert.Equal(1, c.Lua("return #said").Number); // says it stopped
+        c.Lua("ns.hdReminder()");
+        Assert.Equal(1, c.Lua("return #said").Number);
     }
 
     // Without the app the Picture tab stays in the bar and says what the app adds, with its link;
