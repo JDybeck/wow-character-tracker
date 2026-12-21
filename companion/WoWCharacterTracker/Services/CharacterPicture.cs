@@ -56,10 +56,13 @@ static class CharacterPicture
 
     // The armory picture (a friend's, or yours before an in-game portrait; sd: old models, Config.ArmorySd) when the armory has one, else null.
     // New models: the head and shoulders cut from the armory's big render (BlizzardArmory.HeadUrl),
-    // else its small avatar; old models: the avatar, the only picture the armory has of them.
+    // else (no render, or none that could be loaded and cut) its small avatar; old models: the avatar,
+    // the only picture the armory has of them. The render is loaded here, so its address is only
+    // handed out with a picture behind it (ImageCache keeps it for whoever shows it).
     public static async Task<string?> ArmoryAsync(Flavor flavor, PictureSubject who, bool sd)
     {
-        if (!sd && BlizzardArmory.HeadUrl(flavor.ArmoryGame, who.Region, who.Guid, who.RaceFile) is { } head && await CharacterArt.ExistsAsync(head)) return head;
+        if (!sd && BlizzardArmory.HeadUrl(flavor.ArmoryGame, who.Region, who.Guid, who.RaceFile) is { } head
+            && await CharacterArt.ExistsAsync(head) && await ImageCache.LoadAsync(head) is not null) return head;
         return BlizzardArmory.AvatarUrl(flavor.ArmoryGame, who.Region, who.Guid, sd) is { } url && await CharacterArt.ExistsAsync(url) ? url : null;
     }
 }

@@ -700,7 +700,8 @@ end
 -- After a picture that hid the interface, a chat line once a session saying why and how to keep it
 -- up (author, 2026-12-21: a player sees the interface blink away and back with no reason given).
 -- Only for a picture the addon took on its own (at login, by the interval): never for one the
--- player asked for (/wct picture, the Picture tab's button), who knows why (author, 2026-12-21).
+-- player asked for (/wct picture, the Picture tab's button, picking a style; ns.pictureAsked), who
+-- knows why (author, 2026-12-21).
 local saidWhyHidden
 function ns.explainHiddenInterface()
   if not ns.uiHiddenForPicture then return end
@@ -816,8 +817,10 @@ function ns.shotDone(ok)
   if item and item.bits then
     hideGrid()
     showChat() -- the interface, if it was hidden for the character picture
-    if item.portrait and ns.explainHiddenInterface then ns.explainHiddenInterface() end
-    if item and item.portrait then ns.pictureFromTab, ns.pictureAsked = nil, nil end
+    if item.portrait then
+      ns.explainHiddenInterface()
+      ns.pictureFromTab, ns.pictureAsked = nil, nil
+    end
     -- A fight can start between the shot and the game's answer: no CVar changes in combat, so
     -- the player's settings come back once it's over (processShots on PLAYER_REGEN_ENABLED).
     if not InCombatLockdown() then restoreShotSettings() end
@@ -1074,7 +1077,8 @@ end
 -- the check-in 15 s later then carries none, so nothing big shows on screen then.
 local portraitSent, snapshotSent, portraitRetried = false, false, false
 -- A picture was due while dead or a ghost: it's taken once the character is alive (ns.backAlive).
-local portraitWaiting = false
+-- waitingAsked: the player asked for that one.
+local portraitWaiting, waitingAsked = false, nil
 -- A grid that carried this session's picture failed. Before the check-in, the check-in carries it
 -- again. After it (the grid waited out a fight), the picture is sent once more on its own.
 function ns.portraitShotFailed()
@@ -1272,18 +1276,22 @@ end
 -- be taken, and not in a fight (then the check-in carries it). At login (atLogin) not without the
 -- portraitStyle setting either (Retail, or an older app): the check-in carries the picture as
 -- before, so no extra grid shot is taken. A new look still goes: the check-in has been already.
-function ns.sendPortrait(atLogin)
+-- asked: the player asked for this one (ns.pictureAsked until it's taken, kept while it waits for
+-- the character to be alive).
+function ns.sendPortrait(atLogin, asked)
   local style = ns.portraitStyle()
   if ns.loggingOut or style == "none" or style == "ask" or InCombatLockdown() then return end
   if atLogin == true and ns.setting("portraitStyle") == nil then return end
   if ns.isGhostly() then
     portraitWaiting = true -- the spirit isn't the character: once alive (ns.backAlive)
+    waitingAsked = asked or waitingAsked
     return
   end
   local ok, e = pcall(ns.liveEvent, "portrait")
   if not ok or not e or not e.guid then return end
   e.played = ns.playedNow()
   portraitSent = true
+  ns.pictureAsked = asked or ns.pictureAsked
   ns.sendLive(e, true)
   return true
 end
@@ -1300,11 +1308,10 @@ function ns.takePortraitNow(fromTab)
   elseif InCombatLockdown() then
     ns.say("Not in combat. Try again once the fight is over.")
   elseif ns.isGhostly() then
-    ns.sendPortrait()
+    ns.sendPortrait(false, true)
     ns.say("Not while dead: the picture is taken once you're alive again.")
-  elseif ns.sendPortrait() then
+  elseif ns.sendPortrait(false, true) then
     ns.pictureFromTab = fromTab == true or nil
-    ns.pictureAsked = true -- no "why was the interface hidden" line for it (explainHiddenInterface)
     -- How long it took and where the model was, in chat: only with /wct picture debug on (testing).
     ns.timeNextPicture = type(WoWCharacterTrackerDB) == "table" and WoWCharacterTrackerDB.pictureDebug == true or nil
     ns.say("Taking a new picture of this character. The app shows it in a moment.")
@@ -1321,10 +1328,11 @@ local clearRetries = 0
 function ns.clearFellBack()
   if clearRetries >= 2 then return end
   clearRetries = clearRetries + 1
+  local asked = ns.pictureAsked -- the retry is still the one the player asked for
   local function retry()
     if ns.loggingOut or not CLEAR_SIZES[ns.portraitStyle()] then return end
     if InCombatLockdown() then C_Timer.After(5, retry) return end
-    ns.sendPortrait()
+    ns.sendPortrait(false, asked)
   end
   C_Timer.After(15 * clearRetries, retry)
 end
@@ -1342,8 +1350,9 @@ function ns.backAlive()
   C_Timer.After(3, function()
     if mine ~= aliveTimer or not portraitWaiting or ns.loggingOut then return end
     if InCombatLockdown() or ns.isGhostly() then return end -- the next PLAYER_REGEN_ENABLED or resurrection tries again
-    portraitWaiting = false
-    ns.sendPortrait()
+    local asked = waitingAsked
+    portraitWaiting, waitingAsked = false, nil
+    ns.sendPortrait(false, asked)
   end)
 end
 
