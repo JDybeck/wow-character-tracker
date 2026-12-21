@@ -795,6 +795,7 @@ end
 -- when a slot file came after the game started (the game only reads it after a restart, and until
 -- then it draws nothing). Your current character without one gets its live portrait.
 local PORTRAITS = "Interface\\AddOns\\WoWCharacterTracker\\Portraits\\"
+ns.PORTRAITS = PORTRAITS -- the friends' map pins (MapPins.lua) show the same files
 local CLASS_CIRCLES = "Interface\\TargetingFrame\\UI-Classes-Circles"
 
 function ns.portraitSlot(guid)

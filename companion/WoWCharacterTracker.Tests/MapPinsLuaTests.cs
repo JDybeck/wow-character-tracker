@@ -116,6 +116,20 @@ public class MapPinsLuaTests
         script.DoString("WoWCharacterTrackerFriendPinMixin.CheckMouseButtonPassthrough({}, 'RightButton')");
     }
 
+    // The friend's own picture (the app's slot file) when it sent one; nil sends the pin to the class icon.
+    [Fact]
+    public void A_pin_shows_the_friends_picture_when_the_app_has_one()
+    {
+        var script = Load();
+        script.DoString("""
+            ns.PORTRAITS = 'Interface\\AddOns\\WoWCharacterTracker\\Portraits\\'
+            ns.portraitSlot = function(guid) if guid == 'Player-1-00000001' then return 7 end end
+            """);
+        Assert.Equal(@"Interface\AddOns\WoWCharacterTracker\Portraits\7", script.DoString("return ns.pinPicture('Player-1-00000001')").String);
+        Assert.True(script.DoString("return ns.pinPicture('Player-1-00000002')").IsNil());
+        Assert.True(script.DoString("return ns.pinPicture(nil)").IsNil());
+    }
+
     [Fact]
     public void A_pin_shows_the_class_icon_where_the_game_has_it()
     {
