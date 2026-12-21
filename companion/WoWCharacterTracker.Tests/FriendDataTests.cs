@@ -317,7 +317,7 @@ public class FriendDataTests
     {
         var zeb = Assert.Single(FriendData.ReadFriends(Lua("""
             { ['Zeb#2222'] = { chars = { a = { guid = 'Player-1-0000000B', char = 'Zeb', at = 5, highlights =
-              'death~300~42~Hogger~3600~5000~Elwynn Forest\nnope~1~1~x\nloot~-5~1~X~1~3\nloot~abc~1~X~1~3\nboss\nloot~7~60~Big~99999999999999999~4' } } } }
+              'death~300~42~Hogger~3600~5000~Elwynn Forest\nnope~1~1~x\nloot~900000000000~1~Far future~1~3\nloot~-5~1~X~1~3\nloot~abc~1~X~1~3\nboss\nloot~7~60~Big~99999999999999999~4' } } } }
             """)));
         Assert.Equal(2, zeb.Events.Count);
         var death = zeb.Events[0];

@@ -411,12 +411,11 @@ sealed class CharacterRow : Observable
     // Tank, healer, or melee/ranged/caster damage (Roles), as a small WoW icon with its name as the tooltip.
     public bool IsRetail { get; init; }
     public string RoleKind => Roles.Of(Role, ClassFile, Spec, IsRetail);
-    public string? RoleIconUrl => Roles.Icon(RoleKind) is { } icon ? Wowhead.IconUrl(icon, "small") : null;
     public string RoleName => Roles.Name(RoleKind);
     // Next to the class: the spec's own icon, or the class's own (the character creation icon) when
-    // the spec isn't known (SpecIcons), and the role's only when the class isn't known either.
+    // the spec isn't known (SpecIcons).
     public string? SpecIconUrl => SpecIcons.Of(ClassFile, Spec) is { } icon ? Wowhead.IconUrl(icon, "medium")
-        : CharacterArt.ClassIconUrl(ClassFile, "medium") ?? RoleIconUrl;
+        : CharacterArt.ClassIconUrl(ClassFile, "medium");
     public string SpecIconTip => (Spec.Length > 0 ? Spec : ClassName) is { Length: > 0 } what
         ? RoleName.Length > 0 ? $"{what} ({RoleName})" : what
         : RoleName;

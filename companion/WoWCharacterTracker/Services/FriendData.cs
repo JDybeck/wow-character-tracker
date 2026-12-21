@@ -134,6 +134,10 @@ static partial class FriendData
         return [.. list.OrderByDescending(c => c.Item1.LastSeen).Take(MaxCharacters)];
     }
 
+    // The latest time a line can have: now and a day, for a PC whose clock is off. Anything later is
+    // dropped: a far future one isn't a date (DateTimeOffset throws) and would stop the page's refresh.
+    static long LatestTime() => DateTimeOffset.UtcNow.ToUnixTimeSeconds() + 86_400;
+
     // The character's highlights, one per line, as events of that character. Unknown kinds and
     // lines without a time are dropped, numbers must be whole and not negative.
     static IEnumerable<Entry> ReadHighlights(Snapshot c, string text)
@@ -142,7 +146,7 @@ static partial class FriendData
         {
             var p = line.Split('~');
             if (p.Length < 3 || !HighlightFields.TryGetValue(p[0], out var keys)
-                || !long.TryParse(p[1], NumberStyles.None, CultureInfo.InvariantCulture, out var at) || at <= 0) continue;
+                || !long.TryParse(p[1], NumberStyles.None, CultureInfo.InvariantCulture, out var at) || at <= 0 || at > LatestTime()) continue;
             var values = new Dictionary<string, string>
             {
                 ["id"] = $"{c.Guid}:{p[0]}:{at}", ["kind"] = p[0], ["at"] = p[1], ["level"] = p[2], ["guid"] = c.Guid, ["char"] = c.Char, ["realm"] = c.Realm,
@@ -163,7 +167,7 @@ static partial class FriendData
             var p = line.Split('~');
             if (p.Length != 3 || !int.TryParse(p[0], NumberStyles.None, CultureInfo.InvariantCulture, out var level) || level is < 2 or > 200
                 || !long.TryParse(p[1], NumberStyles.None, CultureInfo.InvariantCulture, out var seconds) || seconds <= 0 || seconds > 100_000_000
-                || !long.TryParse(p[2], NumberStyles.None, CultureInfo.InvariantCulture, out var at) || at >= 1_000_000_000_000 || !seen.Add(level)) continue;
+                || !long.TryParse(p[2], NumberStyles.None, CultureInfo.InvariantCulture, out var at) || at > LatestTime() || !seen.Add(level)) continue;
             var values = new Dictionary<string, string>
             {
                 ["id"] = $"{c.Guid}:{level}", ["kind"] = "level", ["guid"] = c.Guid, ["char"] = c.Char, ["realm"] = c.Realm,
