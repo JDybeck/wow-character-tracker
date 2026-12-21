@@ -210,16 +210,75 @@ end
 local ITEM_KINDS = { loot = true, mount = true }
 local function momentItem(e) return ITEM_KINDS[e.kind] and tonumber(e.itemId) or nil end
 
--- A run of level-ups (newest first): "Ding! Levels 4 to 6." and on hover each level with its time
--- and when, the newest on top (only a timed level says how long it took).
-local function levelRunLine(levels)
-  return string.format("Ding! Levels %d to %d.", levels[#levels].level, levels[1].level)
+-- A run's line (newest first, oldest shown first): "Ding! Levels 4 to 6.", "Reached 75, 150, 225,
+-- 300 Alchemy!" with the highest in gold (a font string can't be bold), "Killed Lucifron, Magmadar and
+-- Gehennas in Molten Core!", else the newest's line with how many: "Won Warsong Gulch!  (6 times)".
+local HIGHEST = "|cffffd100%s|r"
+local function joinNames(names)
+  if #names == 1 then return names[1] end
+  return table.concat(names, ", ", 1, #names - 1) .. " and " .. names[#names]
 end
-local function levelLines(levels)
+-- Each value once, oldest first (run is newest first).
+local function oldestFirst(run, value)
+  local out, seen = {}, {}
+  for i = #run, 1, -1 do
+    local v = value(run[i])
+    if v ~= nil and not seen[v] then seen[v], out[#out + 1] = true, v end
+  end
+  return out
+end
+local function stepText(e)
+  if e.kind == "reputation" then return e.renown and ("Renown " .. e.renown) or ns.standingName(e.step or 8) end
+  return tostring(e.step or 0)
+end
+local function runLine(run)
+  local e = run[1]
+  local k = e.kind
+  if k == "level" then
+    local levels = oldestFirst(run, function(x) return x.level end)
+    table.sort(levels)
+    if #levels == 1 then return ns.momentLine(e) end
+    if levels[#levels] - levels[1] == #levels - 1 then
+      return string.format("Ding! Levels %d to %d.", levels[1], levels[#levels])
+    end
+    return "Ding! Levels " .. joinNames(levels) .. "."
+  end
+  if k == "profession" or k == "reputation" or k == "mplus" or k == "pvp" then
+    local steps = oldestFirst(run, stepText)
+    if #steps > 1 then
+      local before = table.concat(steps, ", ", 1, #steps - 1) .. ", "
+      local top = string.format(HIGHEST, steps[#steps])
+      if k == "profession" then return string.format("Reached %s%s %s!", before, top, e.profession or "in a profession") end
+      if k == "reputation" then return string.format("Reached %s%s with %s!", before, top, e.reputation or "a faction") end
+      if k == "mplus" then return string.format("Reached %s%s Mythic+ rating!", before, top) end
+      return string.format("Reached %s%s rating in %s!", before, top, e.bracket or "PvP")
+    end
+  end
+  if k == "boss" then
+    local names = oldestFirst(run, function(x) return x.boss end)
+    local where = (e.instance and e.instance ~= "") and (" in " .. e.instance) or ""
+    if #names > 1 then
+      return string.format("Killed %s%s!", #names > 3 and (#names .. " bosses") or joinNames(names), where)
+    end
+  end
+  if k == "achievement" and #run > 1 then
+    local names = oldestFirst(run, function(x) return x.achievement end)
+    if #names > 1 and #names <= 3 then return "Earned the legacy achievements " .. joinNames(names) .. "!" end
+    return string.format("Earned %d legacy achievements!", #run)
+  end
+  local line = ns.momentLine(e)
+  return #run > 1 and string.format("%s  (%d times)", line, #run) or line
+end
+-- A run's hover: each moment with when, the newest on top (a timed level says how long it took).
+local function runLines(run)
   local out = {}
-  for i, e in ipairs(levels) do
-    local took = type(e.seconds) == "number" and e.seconds > 0 and ("took " .. ns.formatDuration(e.seconds) .. "  ·  ") or ""
-    out[i] = { "Level " .. e.level, took .. ns.ago(e.at) }
+  for i, e in ipairs(run) do
+    if e.kind == "level" then
+      local took = type(e.seconds) == "number" and e.seconds > 0 and ("took " .. ns.formatDuration(e.seconds) .. "  ·  ") or ""
+      out[i] = { "Level " .. e.level, took .. ns.ago(e.at) }
+    else
+      out[i] = { ns.momentLine(e), ns.ago(e.at) }
+    end
   end
   return out
 end
@@ -235,11 +294,7 @@ local function showColumn(col)
       local e = item.e
       local open = item.c and function() ns.toggleFriendDetails(item.c, item.label) end or nil
       local what, lines = ns.momentLine(e), nil
-      if item.levels then
-        what, lines = levelRunLine(item.levels), levelLines(item.levels)
-      elseif (item.count or 1) > 1 then
-        what = string.format("%s  (%d times)", what, item.count)
-      end
+      if item.run and #item.run > 1 then what, lines = runLine(item.run), runLines(item.run) end
       setMomentRow(row, ns.fullName(e), e.classFile, what, e.at, open, momentItem(e), item.label, e.guid, lines)
     else
       row:Hide()
@@ -250,40 +305,46 @@ local function showColumn(col)
   col.more:SetText(string.format("%d-%d of %d", col.offset + 1, math.min(col.offset + size, #list), #list))
 end
 
--- A list of moments from list ({ e, c, label, count }: c and label for a friend's, whose click opens
--- it; count: a run of the same moment shown once, as runs() makes them).
+-- A list of moments from list ({ e, c, label, run }: c and label for a friend's, whose click opens
+-- it; run: the moments an item stands for, as runs() makes them).
 local function fillColumn(col, list)
   col.list = list
   showColumn(col)
 end
 
--- Friends' moments come in bursts (a battleground won ten times in an evening): a character's run of
--- the same line, with nothing else in between (theirs or anyone's), is one item at its newest, with how many it
--- stands for (the app's MomentRuns). Level-ups one after another (6, 5, 4) are one item too, its
--- levels in item.levels; a max-level ding and deaths are each their own. list: newest first.
--- levelsOnly: only level-ups group (your own moments).
-local function runKey(e, levelsOnly)
-  if e.kind == "level" then return not e.maxLevel and type(e.level) == "number" and "level" or nil end
-  if levelsOnly or e.kind == "death" then return nil end
+-- Moments come in bursts (a battleground won ten times in an evening, a profession from 75 to 300): a
+-- character's moments of one kind on one day (the PC's calendar day) are one item at its newest,
+-- whatever came in between, its moments in item.run, newest first (the app's MomentRuns). Items
+-- (loot, mounts, the weekly satchel), a max-level ding and deaths are each their own. list: newest first.
+local function runKey(e)
+  local k = e.kind
+  if k == "level" then return not e.maxLevel and type(e.level) == "number" and "level" or nil end
+  if k == "death" or k == "loot" or k == "mount" or k == "weekly" then return nil end
+  if k == "bg" or k == "boss" then return k .. "\0" .. tostring(e.instance) end
+  if k == "duel" or k == "makgora" then return k .. "\0" .. tostring(e.opponent) end
+  if k == "profession" then return k .. "\0" .. tostring(e.profession) end
+  if k == "reputation" then return k .. "\0" .. tostring(e.reputation) end
+  if k == "pvp" then return k .. "\0" .. tostring(e.bracket) end
+  if k == "mplus" or k == "achievement" then return k end
   return ns.momentLine(e)
 end
-local function runs(list, levelsOnly)
-  local out, last = {}, nil
+local function dayOf(at)
+  local t = type(at) == "number" and date("*t", at)
+  return type(t) == "table" and ((t.year or 0) * 10000 + (t.month or 0) * 100 + (t.day or 0)) or 0
+end
+local function runs(list)
+  local out, open = {}, {}
   for _, item in ipairs(list) do
     local e = item.e
-    local key = runKey(e, levelsOnly)
-    if last and last.guid ~= (e.guid or "") then last = nil end
-    local levels = last and last.item.levels or (last and { last.item.e })
-    if key and last and last.key == key and (key ~= "level" or levels[#levels].level == e.level + 1) then
-      last.item.count = last.item.count + 1
-      if key == "level" then
-        levels[#levels + 1] = e
-        last.item.levels = levels
-      end
+    local key = runKey(e)
+    key = key and (tostring(e.guid) .. "\0" .. dayOf(e.at) .. "\0" .. key)
+    local into = key and open[key]
+    if into then
+      into.run[#into.run + 1] = e
     else
-      item.count = 1
+      item.run = { e }
       out[#out + 1] = item
-      last = { key = key, item = item, guid = e.guid or "" }
+      if key then open[key] = item end
     end
   end
   return out
@@ -1144,14 +1205,14 @@ function ns.buildHomeTab(p)
       ns.formatDuration(summary.slowest.seconds), summary.slowest.level - 1, summary.slowest.level) or "")
 
     -- Your newest moments that go to Discord, with a line (ns.momentLine), any of your characters.
-    -- Level-ups one after another are one item (runs), so a few more are read than are shown.
+    -- A day's moments of one kind are one item (runs), so more are read than are shown.
     local list, repeats = {}, repeatKills(events)
     for i = #events, 1, -1 do
-      if #list >= FEED_MAX * 2 then break end
+      if #list >= FEED_MAX * 5 then break end
       local e = type(events[i]) == "table" and postedMoment(events, i, repeats)
       if e and ns.momentLine and ns.momentLine(e) then list[#list + 1] = { e = e } end
     end
-    list = runs(list, true)
+    list = runs(list)
     for i = #list, FEED_MAX + 1, -1 do list[i] = nil end
     fillColumn(mine, list)
   end

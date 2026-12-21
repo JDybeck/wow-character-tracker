@@ -8,13 +8,13 @@ public partial class HomePage : UserControl
 {
     public HomePage() => InitializeComponent();
 
-    // Share on your own run of level-ups: the list of its levels.
+    // Share on your own run: the list of its moments.
     void OpenLevels(object sender, RoutedEventArgs e)
     {
         if ((sender as FrameworkElement)?.DataContext is MomentRow run) run.ShowLevels = true;
     }
 
-    // Share on one level in that list. The list is a popup, outside the window, so the window's
+    // Share on one moment in that list. The list is a popup, outside the window, so the window's
     // command is reached from here rather than by a binding.
     void PostLevel(object sender, RoutedEventArgs e)
     {

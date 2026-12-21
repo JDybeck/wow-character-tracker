@@ -96,13 +96,13 @@ sealed class HomeViewModel(Flavor flavor, GameLookup lookup) : Observable
 
         ShowToday(rows, events, days, sent, DateTime.Now);
 
-        Fill(Feed, rows.ToDictionary(r => r.Guid), events, sent, group: false);
+        Fill(Feed, rows.ToDictionary(r => r.Guid), events, sent);
         Raise(nameof(HasFeed));
 
         // Friends' moments come with their rows (the highlights and level times they share).
         var friendRows = friends.GroupBy(f => f.Guid).ToDictionary(g => g.Key, g => g.First());
-        // A friend's run of the same moment (a battleground again and again) shows once (MomentRuns).
-        Fill(FriendFeed, friendRows, friendRows.Values.SelectMany(f => f.Events), sent, group: true);
+        // A friend's moments of the same kind on one day (a battleground again and again) show once (MomentRuns).
+        Fill(FriendFeed, friendRows, friendRows.Values.SelectMany(f => f.Events), sent);
         Raise(nameof(HasFriendFeed));
     }
 
@@ -132,16 +132,16 @@ sealed class HomeViewModel(Flavor flavor, GameLookup lookup) : Observable
             .OrderByDescending(r => r.LastSeen)
             .Select(r => new OtherToday(r, done[r.Guid]));
 
-    // The newest level-ups and highlights of these characters, newest first. Level-ups one after
-    // another are one row ("reached levels 4 to 6"); your own row lists each level to share on its own.
-    // group: a friend's run of the same moment is one row too (your other moments stay one each).
-    void Fill(ObservableCollection<MomentRow> feed, Dictionary<string, CharacterRow> byGuid, IEnumerable<Entry> events, IReadOnlySet<string> sent, bool group)
+    // The newest level-ups and highlights of these characters, newest first. A character's moments of
+    // the same kind on one day are one row ("reached levels 4 to 6", MomentRuns); your own row lists
+    // each moment to share on its own.
+    void Fill(ObservableCollection<MomentRow> feed, Dictionary<string, CharacterRow> byGuid, IEnumerable<Entry> events, IReadOnlySet<string> sent)
     {
         var newest = events
             .Where(e => byGuid.ContainsKey(e.Guid) && (e.Kind == "level" || EventKinds.Highlights.Contains(e.Kind)))
             .Where(e => HighlightText.Of(e) is var (verb, subject) && verb.Length + subject.Length > 0)
             .OrderByDescending(e => e.At);
-        var runs = MomentRuns.Of(newest, levelsOnly: !group);
+        var runs = MomentRuns.Of(newest);
         feed.Clear();
         var portraits = new HashSet<CharacterRow>();
         foreach (var run in runs.Take(FeedSize))
@@ -150,7 +150,7 @@ sealed class HomeViewModel(Flavor flavor, GameLookup lookup) : Observable
             var row = HighlightRow.From(e);
             row.Info = row.ItemId > 0 ? lookup.For("item", row.ItemId) : null;
             var who = byGuid[e.Guid];
-            // Your own run of level-ups: each level, to share one of them.
+            // Your own run: each moment, to share one of them.
             var levels = who.IsOwn && run.Count > 1
                 ? run.Select(l => new MomentRow(HighlightRow.From(l), who, sent.Contains(l.Id))).ToList()
                 : null;
@@ -199,20 +199,23 @@ sealed record OtherToday(CharacterRow Character, IReadOnlyList<TodayCount> Count
 
 // A moment in Home's feed: who did what ("Kitty Pryde looted Felvine Seed"), when, and whether it went to Discord.
 // run: the moments this row stands for, newest first (a friend's "won 3, lost 2 in Warsong Gulch"); the row's is the first.
-// levels: your own run of level-ups, a row per level, each shared on its own from the row's list.
+// levels: your own run, a row per moment, each shared on its own from the row's list.
 sealed class MomentRow(HighlightRow row, CharacterRow character, bool posted, IReadOnlyList<Entry>? run = null,
     IReadOnlyList<MomentRow>? levels = null) : Observable
 {
     public HighlightRow Row { get; } = row;
     public CharacterRow Character { get; } = character;
-    readonly (string Verb, string Subject, string Tail) line = run is { Count: > 1 } ? MomentRuns.Line(run) : One(row);
-    static (string, string, string) One(HighlightRow row)
+    readonly RunLine line = run is { Count: > 1 } ? MomentRuns.Line(run) : One(row);
+    static RunLine One(HighlightRow row)
     {
         var (verb, subject) = HighlightText.AfterName(row.Verb, row.Subject);
-        return (verb, subject, "");
+        return new(verb, "", subject, "");
     }
     public string Verb => " " + line.Verb;
+    // The steps reached before the highest that day ("150, 225, "), then the highest in bold ("300 Alchemy").
+    public string Steps => line.Steps;
     public string Subject => line.Subject;
+    public bool SubjectBold => line.Steps.Length > 0;
     // After the subject, in the text's color: " 3 times".
     public string Tail => line.Tail;
     // "Rasmus · 1h ago" for a friend's (whose friend it is), "1h ago" for yours.
@@ -225,13 +228,13 @@ sealed class MomentRow(HighlightRow row, CharacterRow character, bool posted, IR
 
     public IReadOnlyList<MomentRow>? Levels { get; } = levels;
     public bool HasLevels => Levels is not null;
-    // On hover, a run of level-ups lists each level with its time; else no tooltip.
-    public string? LevelsTip { get; } = run is { Count: > 1 } && run[0].Kind == "level" ? string.Join("\n", MomentRuns.LevelLines(run)) : null;
-    // A level in the list: "Level 6", and its time and when under it.
-    public string LevelName => $"Level {Row.Source?.Level}";
-    public string LevelDetail => Row.Source is { } e ? MomentRuns.LevelDetail(e) : "";
+    // On hover, a run lists each of its moments with when (a level with its time); else no tooltip.
+    public string? LevelsTip { get; } = run is { Count: > 1 } ? string.Join("\n", MomentRuns.Lines(run)) : null;
+    // A moment in the list: "Level 6" or "Reached 225 Alchemy", and its time and when under it.
+    public string LevelName => Row.Source is { } e ? MomentRuns.Name(e) : "";
+    public string LevelDetail => Row.Source is { } e ? MomentRuns.Detail(e) : "";
 
-    // The list of levels to share (Share on your own run of level-ups opens it).
+    // The list of moments to share (Share on your own run opens it).
     bool showLevels;
     public bool ShowLevels { get => showLevels; set => Set(ref showLevels, value); }
 

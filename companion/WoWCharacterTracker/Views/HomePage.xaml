@@ -82,7 +82,7 @@
                 </Grid>
                 <!-- Posted, or a Share button (your own moments only). Share shows on hover or keyboard
                      focus, and always on a big moment, so the feed reads as a story, not a column of buttons.
-                     On a run of level-ups, Share opens the levels, each with its own Share. -->
+                     On a run, Share opens its moments, each with its own Share. -->
                 <Grid DockPanel.Dock="Right" VerticalAlignment="Center" Margin="8,0,0,0"
                       Visibility="{Binding Character.IsOwn, Converter={StaticResource Visible}}">
                   <TextBlock Text="&#x2713; Posted" FontSize="{StaticResource FontCaption}" Foreground="{StaticResource Green}" VerticalAlignment="Center"
@@ -90,7 +90,7 @@
                   <Grid x:Name="Shares" Opacity="0" IsHitTestVisible="False" Visibility="{Binding Posted, Converter={StaticResource Hidden}}">
                     <Button x:Name="Share" Style="{StaticResource ChipButton}" Content="Share" ToolTip="Post this moment to Discord"
                             Command="{Binding DataContext.PostHighlightCommand, RelativeSource={RelativeSource AncestorType=Window}}" CommandParameter="{Binding}"/>
-                    <Button x:Name="ShareLevels" Style="{StaticResource ChipButton}" Content="Share" ToolTip="Pick a level to post to Discord"
+                    <Button x:Name="ShareLevels" Style="{StaticResource ChipButton}" Content="Share" ToolTip="Pick a moment to post to Discord"
                             Visibility="Collapsed" Click="OpenLevels" IsHitTestVisible="{Binding IsOpen, ElementName=LevelsMenu, Converter={StaticResource Not}}"/>
                     <Popup x:Name="LevelsMenu" IsOpen="{Binding ShowLevels}" StaysOpen="False" PlacementTarget="{Binding ElementName=ShareLevels}"
                            Placement="Bottom" HorizontalOffset="-180" VerticalOffset="4" AllowsTransparency="True" PopupAnimation="Fade">
@@ -102,7 +102,7 @@
                                 <Grid DockPanel.Dock="Right" VerticalAlignment="Center" Margin="8,0,0,0">
                                   <TextBlock Text="&#x2713; Posted" FontSize="{StaticResource FontCaption}" Foreground="{StaticResource Green}" VerticalAlignment="Center"
                                              Visibility="{Binding Posted, Converter={StaticResource Visible}}"/>
-                                  <Button Style="{StaticResource ChipButton}" Content="Share" Margin="0,6,0,0" ToolTip="Post this level-up to Discord" Click="PostLevel"
+                                  <Button Style="{StaticResource ChipButton}" Content="Share" Margin="0,6,0,0" ToolTip="Post this moment to Discord" Click="PostLevel"
                                           Visibility="{Binding Posted, Converter={StaticResource Hidden}}"/>
                                 </Grid>
                                 <StackPanel VerticalAlignment="Center">
@@ -132,9 +132,10 @@
                       </Hyperlink>
                     </TextBlock>
                     <TextBlock DockPanel.Dock="Left" FontSize="{StaticResource FontBody}" FontWeight="SemiBold" Foreground="{StaticResource Text}" Text="{Binding Verb}"/>
-                    <!-- A friend's run of the same moment ends "3 times" (MomentRuns), in the text's color. -->
+                    <!-- A run of the same moment (MomentRuns) ends "3 times" in the text's color, or lists the steps
+                         reached that day before the highest, which is bold: "150, 225, 300 Alchemy". -->
                     <TextBlock FontSize="{StaticResource FontBody}" FontWeight="SemiBold" TextTrimming="CharacterEllipsis" Foreground="{Binding Row.TextBrush}"
-                               HorizontalAlignment="Left" ui:ItemTip.Info="{Binding Row.Info}"><Run Text="{Binding Subject, Mode=OneWay}"/><Run Text="{Binding Tail, Mode=OneWay}" Foreground="{StaticResource Text}"/></TextBlock>
+                               HorizontalAlignment="Left" ui:ItemTip.Info="{Binding Row.Info}"><Run Text="{Binding Steps, Mode=OneWay}"/><Run Text="{Binding Subject, Mode=OneWay}"><Run.Style><Style TargetType="Run"><Style.Triggers><DataTrigger Binding="{Binding SubjectBold}" Value="True"><Setter Property="FontWeight" Value="Bold"/></DataTrigger></Style.Triggers></Style></Run.Style></Run><Run Text="{Binding Tail, Mode=OneWay}" Foreground="{StaticResource Text}"/></TextBlock>
                   </DockPanel>
                   <TextBlock FontSize="{StaticResource FontCaption}" Foreground="{StaticResource Dim}" TextTrimming="CharacterEllipsis" Text="{Binding When}"/>
                 </StackPanel>
@@ -165,7 +166,7 @@
                 <Setter TargetName="Shares" Property="Opacity" Value="1"/>
                 <Setter TargetName="Shares" Property="IsHitTestVisible" Value="True"/>
               </Trigger>
-              <!-- While the levels are open the row keeps its Share, so the list stays put by it. -->
+              <!-- While the list is open the row keeps its Share, so the list stays put by it. -->
               <Trigger SourceName="LevelsMenu" Property="IsOpen" Value="True">
                 <Setter TargetName="Shares" Property="Opacity" Value="1"/>
                 <Setter TargetName="Shares" Property="IsHitTestVisible" Value="True"/>
