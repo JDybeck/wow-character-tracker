@@ -52,9 +52,10 @@ static class ImageCache
     static readonly string[] RefreshedHosts = ["render.worldofwarcraft.com"];
     static readonly TimeSpan RefreshAfter = TimeSpan.FromDays(2);
     static readonly TimeSpan Timeout = TimeSpan.FromSeconds(15);
-    // Portraits are shown 110 px wide at most (a see-through one on the Home card): decoded at most this
-    // wide, enough for 200% display scaling, so a big one doesn't sit in memory at full size.
-    const int PortraitPixels = 240;
+    // Portraits are shown 150 px wide at most (your own picture on its Overview): decoded at most this
+    // wide, enough for 200% display scaling, so a big one doesn't sit in memory at full size. The
+    // full picture opens in Windows' viewer.
+    const int PortraitPixels = 320;
 
     static bool IsWeb(string source) => source.StartsWith("http", StringComparison.OrdinalIgnoreCase);
 

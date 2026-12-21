@@ -8,7 +8,7 @@ namespace WoWCharacterTracker.Services;
 
 // The characters' pictures for the addon window (your characters and your friends'): the app can't
 // send the game a picture, but an addon can show a texture file from its own folder. So the app
-// keeps round 64x64 TGA files in the addon's Portraits folder and an index (Portraits.lua, by GUID)
+// keeps round 128x128 TGA files in the addon's Portraits folder and an index (Portraits.lua, by GUID)
 // that the addon reads when it loads (ui.setPortrait in Ui.lua).
 // The game only finds files that were there when it started: a file added while it runs stays
 // blank until a restart, while a changed one loads on /reload. So the folder holds a fixed set of
@@ -16,7 +16,7 @@ namespace WoWCharacterTracker.Services;
 // slot while it has a picture. New faces then only need a /reload.
 static partial class AddonPortraits
 {
-    public const int Size = 64;      // a power of two, as the game wants
+    public const int Size = 128;     // a power of two, as the game wants; 128 for the addon's bigger pictures (Characters rows and details, 2026-12-21)
     public const int SlotCount = 128; // 16 KB each
     public const string IndexFile = "Portraits.lua";
 

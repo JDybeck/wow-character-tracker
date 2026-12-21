@@ -900,6 +900,7 @@ end
 -- The unfolded info under a row: the facts on the left, the level times and their chart on the
 -- right. One per tab page, placed under whichever row is open.
 local EXPAND_CHART = 40
+local EXPAND_PICTURE = 112
 local function newExpansion(p, width)
   local ex = CreateFrame("Frame", nil, p)
   ui.box(ex, C.bar, C.border)
@@ -950,18 +951,29 @@ local function drawExpansion(ex, c, friend)
     place(ex.notShared, ex, 12, top)
     top = top + 22
   end
+  -- Your own character's picture, big, left of its facts (the app's 128 px file); a friend's
+  -- character keeps the row's small one.
+  local pic = friend == nil and c.guid and ns.portraitSlot and ns.portraitSlot(c.guid) and EXPAND_PICTURE or nil
+  ex.picture = ex.picture or ui.portrait(ex, EXPAND_PICTURE)
+  ex.picture:SetShown(pic ~= nil)
+  if pic then
+    ui.setPortrait(ex.picture, c)
+    place(ex.picture, ex, 12, top)
+  end
+  local lx = pic and (12 + pic + 12) or 12
+  local lw = pic and (ex.half - pic - 12) or ex.half
   -- The item level, big, opening the gear beside the window (one panel at a time).
   local gearCount = c.notShared and 0 or #ns.friendGear(c)
   ex.gear = ex.gear or ui.gearTile(ex)
-  ex.gear:SetWidth(ex.half)
+  ex.gear:SetWidth(lw)
   if ui.drawGearTile(ex.gear, not c.notShared and c.ilvl or nil, gearCount, function()
     if not details then buildDetails() end
     if details:IsShown() and detailsKey == charKey(c) then details:Hide() else drawDetails(c, friend) end
   end) then
-    place(ex.gear, ex, 12, top)
+    place(ex.gear, ex, lx, top)
   end
   local leftTop = ex.gear:IsShown() and (top + ui.GEAR_TILE + ui.FACT_GAP) or top
-  local left = ui.factTiles(ex, ex.left, facts(c), 12, leftTop, ex.half, 2)
+  local left = ui.factTiles(ex, ex.left, facts(c), lx, leftTop, lw, 2)
   if left == leftTop and leftTop > top then left = leftTop - ui.FACT_GAP end -- the tile alone: its bottom
   -- A profession meter with known recipes opens them (RecipeWindow.lua); the rest get a button below.
   local profs = ui.parseProfessions(c.professions)
@@ -970,8 +982,9 @@ local function drawExpansion(ex, c, friend)
   for _, prof in ipairs(recipeProfs) do recipeCounts[prof.name] = prof.count end
   for _, prof in ipairs(profs) do metered[prof.name] = true end
   local openRecipes = function(name) ns.openRecipes(c, name, friend) end
-  if #profs > 0 then left = ui.professionRows(ex, ex.profs, profs, 12, left > leftTop and (left + ui.FACT_GAP) or leftTop, ex.half, recipeCounts, openRecipes) - ui.FACT_GAP
-  else ui.professionRows(ex, ex.profs, profs, 12, left, ex.half) end
+  if #profs > 0 then left = ui.professionRows(ex, ex.profs, profs, lx, left > leftTop and (left + ui.FACT_GAP) or leftTop, lw, recipeCounts, openRecipes) - ui.FACT_GAP
+  else ui.professionRows(ex, ex.profs, profs, lx, left, lw) end
+  if pic then left = math.max(left, top + pic) end
   local x = 24 + ex.half
   local levels = levelsOf(c)
   local right = ui.factTiles(ex, ex.right, ns.levelingFacts(levels, c), x, top, ex.half, 2)

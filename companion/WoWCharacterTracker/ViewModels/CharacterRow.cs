@@ -428,6 +428,12 @@ sealed class CharacterRow : Observable
     System.Windows.Rect pictureTrim = new(0, 0, 1, 1);
     public System.Windows.Rect PictureTrim { get => pictureTrim; private set => Set(ref pictureTrim, value); }
 
+    // Your character's in-game picture file while it's the one shown (null otherwise, and for a
+    // friend's): its Overview shows it big, opens it full size and saves it under the character's name.
+    string? gamePictureFile;
+    public string? GamePictureFile { get => gamePictureFile; private set { if (Set(ref gamePictureFile, value)) Raise(nameof(ShowsBigPicture)); } }
+    public bool ShowsBigPicture => GamePictureFile is not null;
+
     public PictureSubject Picture => new(Guid, Region, Realm, Name, RaceFile, Sex, ClassFile);
 
     // The picture by the one rule (CharacterPicture); the class icon while the rest is looked up.
@@ -456,9 +462,11 @@ sealed class CharacterRow : Observable
                 PictureUrl = own;
                 PictureTrim = trim;
                 PictureWhole = whole;
+                GamePictureFile = own;
                 return;
             }
             PictureWhole = false;
+            GamePictureFile = null;
             PictureUrl ??= CharacterArt.ClassIconUrl(ClassFile);
             // None captured yet: the armory picture, when it has one.
             var armory = inGame ? null : await CharacterPicture.ArmoryAsync(flavor, Picture, ArmorySd);
