@@ -134,10 +134,9 @@ public sealed class ScreenshotChannelTests : IDisposable
     // The picture as the game's TGA: 32 bits, rows top down.
     static byte[] Tga(byte[] image)
     {
-        var frame = new System.Windows.Media.Imaging.FormatConvertedBitmap(GridDecoder.Load(image)!, System.Windows.Media.PixelFormats.Bgra32, null, 0);
+        var frame = ScreenPicture.Open(image)!;
         int w = frame.PixelWidth, h = frame.PixelHeight;
-        var px = new byte[w * h * 4];
-        frame.CopyPixels(px, w * 4, 0);
+        var px = frame.Area(new(0, 0, w, h));
         return [0, 0, 2, 0, 0, 0, 0, 0, 0, 0, 0, 0, (byte)w, (byte)(w >> 8), (byte)h, (byte)(h >> 8), 32, 0x28, .. px];
     }
 

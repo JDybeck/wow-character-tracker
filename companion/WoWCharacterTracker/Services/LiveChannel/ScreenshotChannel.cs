@@ -262,7 +262,7 @@ sealed class ScreenshotChannel(string flavorDir, Func<string> corner, Func<bool>
         if (!TryRead(file, out var bytes)) return false;
 
         var preferred = corner();
-        var frame = GridDecoder.Load(bytes);
+        var frame = ScreenPicture.Open(bytes);
         string? payload = null;
         double cellSize = 0;
         var where = preferred;

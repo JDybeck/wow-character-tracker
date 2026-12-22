@@ -114,12 +114,11 @@ public class LiveGridTests(ITestOutputHelper output)
                     px[i] = px[i + 1] = px[i + 2] = (byte)(y < 32 ? 20 : 220);
                 }
         }
-        var frame = GridDecoder.Load(Shot(Level, "TOPLEFT", 95, width, height, draw: Draw))!;
+        var frame = ScreenPicture.Open(Shot(Level, "TOPLEFT", 95, width, height, draw: Draw))!;
         Assert.Equal(GridResult.Ok, GridDecoder.Decode(frame, out _, out var cell, out _, "TOPLEFT"));
-        var pic = GridDecoder.Load(GridDecoder.CropPortrait(frame, cell)!)!;
+        var pic = ScreenPicture.Open(GridDecoder.CropPortrait(frame, cell)!)!;
         Assert.Equal(64, pic.PixelWidth);
-        var px = new byte[64 * 64 * 4];
-        new FormatConvertedBitmap(pic, PixelFormats.Bgra32, null, 0).CopyPixels(px, 64 * 4, 0);
+        var px = pic.Area(new(0, 0, 64, 64));
         Assert.Equal(0, px[3]);
         Assert.Equal(255, px[(32 * 64 + 32) * 4 + 3]);
     }
@@ -175,22 +174,21 @@ public class LiveGridTests(ITestOutputHelper output)
                     px[i + 2] = (byte)Math.Round(fg.R * a + shade * (1 - a));
                 }
         }
-        var frame = GridDecoder.Load(Shot(Level, corner, 95, width, height, png: asPng, draw: Draw))!;
+        var frame = ScreenPicture.Open(Shot(Level, corner, 95, width, height, png: asPng, draw: Draw))!;
         Assert.Equal(GridResult.Ok, GridDecoder.Decode(frame, out _, out var cell, out var found, corner));
         var cut = GridDecoder.CropPortrait(frame, cell, found, crop);
         Assert.NotNull(cut);
         if (crop != "") // taken as drawn: the whole square, with room around it
         {
-            Assert.InRange(GridDecoder.Load(cut!)!.PixelWidth, face * 1.3 - 6, face * 1.3 + 6);
+            Assert.InRange(ScreenPicture.Open(cut!)!.PixelWidth, face * 1.3 - 6, face * 1.3 + 6);
             return;
         }
 
-        var pic = GridDecoder.Load(cut!)!;
+        var pic = ScreenPicture.Open(cut!)!;
         Assert.InRange(pic.PixelWidth, face * 1.3 - 6, face * 1.3 + 6); // framed with room around it
         Assert.Equal(pic.PixelWidth, pic.PixelHeight);
         var n = pic.PixelWidth;
-        var px = new byte[n * n * 4];
-        new FormatConvertedBitmap(pic, PixelFormats.Bgra32, null, 0).CopyPixels(px, n * 4, 0);
+        var px = pic.Area(new(0, 0, n, n));
         int At(int x, int y) => (y * n + x) * 4;
         // The disc (radius 30), centered across and moved so its top is 12% down.
         int cy = (int)Math.Round(n * 0.12) + 30;
@@ -206,6 +204,16 @@ public class LiveGridTests(ITestOutputHelper output)
         Assert.InRange(px[At(n / 2 + 28, cy) + 3], 90, 165); // the soft edge stays soft
         for (var i = 0; i < px.Length; i += 4)
             if (px[i + 3] > 60) Assert.False(px[i + 2] > 150 && px[i] > 150 && px[i + 1] < 110, "magenta left in the portrait");
+    }
+
+    // Only the grid's corner is unpacked, so a shot the game is still writing has to be told by its end.
+    [Theory]
+    [InlineData(true)]
+    [InlineData(false)]
+    public void A_shot_cut_short_isnt_read(bool png)
+    {
+        var shot = Shot(Level, "TOPLEFT", png: png);
+        Assert.NotEqual(GridResult.Ok, GridDecoder.Decode(shot[..(shot.Length * 3 / 4)], out _));
     }
 
     // A check-in says which picture its shot carries: with none picked yet ("ask") or "none", the app
