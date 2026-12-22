@@ -2,6 +2,31 @@
 
 The app shows the notes for a new version when it finds an update, and the newest three under **What's new**. Each release takes its notes from its section here. A section has an optional intro, then `### New` for features and `### Fixes and tweaks` for the rest, leave out the one that's empty.
 
+## v0.52.0
+
+Class colors in the app and the addon, one shared Discord setup for your guild or friends, and a search that finds every setting. Update the addon with the app (it does this by itself), then **fully restart WoW once**. The addon has new files, and the game only sees them after a restart, a /reload isn't enough.
+
+**Groups are still being tested.** Sharing a setup with a group, and posting for guild members without the app, might not work fully as intended yet. Feedback is much appreciated: use **Give feedback** where you share or join a group.
+
+### New
+
+- **Class colors.** Buttons, tabs and highlights take the class color of the character on Home, in the app and the addon. Each character on Characters and Friends has its own class's color, with its race's crest faintly behind. When you open one, its picture and crest grow with it. On by default and works with every look: the switch is under the looks in Settings.
+- **Set up a group with one code (in testing).** **Share as a group**, in a webhook's options under Sharing, makes a code that sets your guild or friends up to post to the same Discord channel. **Join a group** shows what a code does before anything changes, and your own webhooks keep posting what they did. The webhook's link is in the code, so only give it to people you trust.
+- **Ask for your guild's setup in game (in testing).** Click **Offer in game** under Share as a group, then /reload. Guild members can now ask for the setup in the addon, under Sharing > **Guild**, and join in the app after a /reload of their own. Any guild member can ask while you're online.
+- **Post for guild members without the app (in testing).** A guild's webhook can also post for members who only have the addon, without a screenshot. Both sides turn it on themselves: the one with the app in the webhook's options, the member under Sharing > **Guild** in the addon.
+- **Search finds every setting.** The search box at the top of the app opens the right page, scrolls to the setting and marks it.
+- **Hide friends on the world map.** A round button on the game's world map hides your friends' pins, and shows them again. The same switch is on the addon's Sharing tab. Friends you share your position with still see you.
+- **Easier to read Characters and Friends in the addon.** The columns have names, and an opened character shows its gear as icons and its three newest highlights.
+- **More looks in the addon.** Midnight, Void arcane and Silvermoon are now there too.
+- **Sort old screenshots.** Have event screenshots from before 0.46.0 loose in your Screenshots folder? Settings > Manage data can move them into the character folders, with an **Undo** until you close the app. It only shows when there's something to sort.
+- **New guide and setup wizard.** The guide covers every page of the app and every tab of the addon, with new pictures. **Help me set it up** has a new step about what to do in the game.
+
+### Fixes and tweaks
+
+- **The app gives memory back while it runs.** It now cleans up after each busy moment, not only right after starting.
+- **Paste settings keeps every row.** Pasting a code used to reset legacy achievements, reputations, the weekly satchel, deaths and PvP deaths to their defaults.
+- **No "Playing now" on the addon's Home.** The text over your character starts higher instead.
+
 ## v0.51.1
 
 A lighter app and addon: less disk space and a smoother app while you play. Update the addon with the app (it does this by itself), then **fully restart WoW once**. The addon has a new file, and the game only sees that after a restart, a /reload isn't enough.
