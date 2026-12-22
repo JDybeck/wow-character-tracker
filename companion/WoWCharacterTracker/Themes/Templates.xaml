@@ -354,6 +354,20 @@
     </DataTemplate.Triggers>
   </DataTemplate>
 
+  <!-- An open character's tabs, over a line: right of its picture when that has grown (CharacterRowView),
+       which then stands on the line. -->
+  <Style x:Key="DetailTabStrip" TargetType="Border">
+    <Setter Property="Margin" Value="0,0,0,2"/>
+    <Setter Property="BorderBrush" Value="{DynamicResource Line}"/>
+    <Setter Property="BorderThickness" Value="0,0,0,1"/>
+    <Style.Triggers>
+      <DataTrigger Binding="{Binding GrowsPicture}" Value="True">
+        <Setter Property="Padding" Value="126,0,0,0"/>
+        <Setter Property="MinHeight" Value="54"/>
+      </DataTrigger>
+    </Style.Triggers>
+  </Style>
+
   <Style x:Key="DetailTab" TargetType="RadioButton">
     <Setter Property="Cursor" Value="Hand"/>
     <Setter Property="Foreground" Value="{StaticResource Muted}"/>
@@ -413,16 +427,20 @@
                a soft shade of the card colors. The inner border is the hover/open tint. -->
           <Grid Margin="10,4">
             <Border x:Name="Frame" CornerRadius="{StaticResource RadiusL}" BorderThickness="1" Background="{DynamicResource RowBg}" BorderBrush="{DynamicResource Frame}">
-              <Border x:Name="Bd" CornerRadius="{StaticResource RadiusM}" Background="Transparent">
-                <ContentPresenter/>
-              </Border>
+              <Grid>
+                <Border x:Name="Glow" CornerRadius="{StaticResource RadiusM}" Opacity="0.6" IsHitTestVisible="False"/>
+                <Border x:Name="Bd" CornerRadius="{StaticResource RadiusM}" Background="Transparent">
+                  <ContentPresenter/>
+                </Border>
+              </Grid>
             </Border>
             <Border x:Name="Ring" Style="{StaticResource FocusRingBorder}" CornerRadius="{StaticResource RadiusL}"/>
           </Grid>
           <ControlTemplate.Triggers>
             <!-- The Class colors look: the character's own class color instead of the theme's accent
-                 (also under hover and when open, below). -->
+                 (also under hover and when open, below), and its glow from the left. -->
             <DataTrigger Binding="{Binding On, Source={x:Static ui:ClassLook.Current}}" Value="True">
+              <Setter TargetName="Glow" Property="Background" Value="{Binding ClassGlowBrush}"/>
               <Setter TargetName="Frame" Property="BorderBrush" Value="{Binding ClassFrameBrush}"/>
             </DataTrigger>
             <Trigger Property="IsMouseOver" Value="True">

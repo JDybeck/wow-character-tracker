@@ -228,7 +228,7 @@ public class AddonPortraitsTests
             var crest = AddonPortraits.Tga(new byte[16 * 4], 4);
             Assert.True(AddonPortraits.Write(dir, [], crests: new Dictionary<string, byte[]> { ["NightElf"] = crest }));
             var folder = AddonPortraits.CrestsDir(dir);
-            Assert.Equal(RaceCrests.Races.Count, Directory.GetFiles(folder, "*.tga").Length);
+            Assert.Equal(RaceCrests.All.Count, Directory.GetFiles(folder, "*.tga").Length);
             Assert.Equal(crest, File.ReadAllBytes(Path.Combine(folder, "NightElf.tga")));
             Assert.Equal(AddonPortraits.Blank, File.ReadAllBytes(Path.Combine(folder, "Orc.tga")));
             var index = File.ReadAllText(Path.Combine(AddonInstaller.TargetDir(dir), AddonPortraits.IndexFile));

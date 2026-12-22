@@ -899,10 +899,9 @@ function ns.unfoldFriendPlaying(c)
   closeOthers(expandedKey)
 end
 
--- The unfolded info under a row: the facts on the left, the level times and their chart on the
--- right. One per tab page, placed under whichever row is open.
+-- The unfolded info of the open row: the facts on the left, the level times and their chart on the
+-- right. One per tab page. It starts at the row's top, behind it, so both are in one frame.
 local EXPAND_CHART = 40
-local EXPAND_PICTURE = 112
 local function newExpansion(p, width)
   local ex = CreateFrame("Frame", nil, p)
   ex.left, ex.right, ex.profs = {}, {}, {}
@@ -912,7 +911,7 @@ local function newExpansion(p, width)
   function ex.resize(w)
     ex:SetWidth(w)
     ex.width = w
-    ex.half = math.floor((w - 36) / 2)
+    ex.half = math.floor((w - 44) / 2)
     ex.chart.fit(ex.half, 24)
   end
   ex.resize(width)
@@ -940,43 +939,46 @@ local function hiddenLink(p, count)
   return count > 0 and p.hiddenLink or nil
 end
 
--- Fills the info for c and returns its height.
-local function drawExpansion(ex, c, friend)
+-- The facts without the ones the row says itself (a roomy row's gold and played time, ui.sizeCharRow).
+local function unsaid(list, row)
+  local out = {}
+  for _, fact in ipairs(list) do
+    if not (row.says and row.says[fact[1]]) then out[#out + 1] = fact end
+  end
+  return out
+end
+
+-- Fills the info for c, whose row is `head` high, and returns its height (the row's part with it).
+local function drawExpansion(ex, c, friend, row, head)
   -- Both columns start at the same line and step in the same rhythm (Ui.lua FACT_TILE, FACT_GAP).
-  local top = 12
-  local colors = ui.classPanel(ex, c.classFile, C.bar)
+  local top = head + 6
+  local colors = ui.colorsOf(c.classFile)
   ex.chart.colors = colors
   -- What Battle.net alone tells about the character a friend plays: say why there's so little.
   ex.notShared = ex.notShared or ui.text(ex, "GameFontDisableSmall", "Not shared with you. Ask them to see their gear and more.")
   ex.notShared:SetShown(c.notShared == true)
   if c.notShared then
-    ex.notShared:SetWidth(ex.width - 24)
-    place(ex.notShared, ex, 12, top)
+    ex.notShared:SetWidth(ex.width - 32)
+    place(ex.notShared, ex, 16, top)
     top = top + 22
   end
-  -- Your own character's picture, big, left of its facts (the app's 128 px file); a friend's
-  -- character keeps the row's small one.
-  local pic = friend == nil and c.guid and ns.portraitSlot and ns.portraitSlot(c.guid) and EXPAND_PICTURE or nil
-  ex.picture = ex.picture or ui.portrait(ex, EXPAND_PICTURE)
-  ex.picture:SetShown(pic ~= nil)
-  if pic then
-    ui.setPortrait(ex.picture, c)
-    place(ex.picture, ex, 12, top)
-  end
-  local lx = pic and (12 + pic + 12) or 12
-  local lw = pic and (ex.half - pic - 12) or ex.half
+  -- The row's picture hangs down into the info (ui.sizeFace): the item level goes beside it, the facts under both.
+  local face = not c.notShared and ui.openFace(c) or nil
+  local lx = 16
+  local gx = face and (lx + face + 12) or lx
   -- The item level, big, opening the gear beside the window (one panel at a time).
   local gearCount = c.notShared and 0 or #ns.friendGear(c)
   ex.gear = ex.gear or ui.gearTile(ex)
-  ex.gear:SetWidth(lw)
+  ex.gear:SetWidth(ex.half - (gx - lx))
   if ui.drawGearTile(ex.gear, not c.notShared and c.ilvl or nil, gearCount, function()
     if not details then buildDetails() end
     if details:IsShown() and detailsKey == charKey(c) then details:Hide() else drawDetails(c, friend) end
   end, colors) then
-    place(ex.gear, ex, lx, top)
+    place(ex.gear, ex, gx, top)
   end
   local leftTop = ex.gear:IsShown() and (top + ui.GEAR_TILE + ui.FACT_GAP) or top
-  local left = ui.factTiles(ex, ex.left, facts(c), lx, leftTop, lw, 2)
+  if face then leftTop = math.max(leftTop, row.faceTop + face + ui.FACT_GAP) end
+  local left = ui.factTiles(ex, ex.left, unsaid(facts(c), row), lx, leftTop, ex.half, 2)
   if left == leftTop and leftTop > top then left = leftTop - ui.FACT_GAP end -- the tile alone: its bottom
   -- A profession meter with known recipes opens them (RecipeWindow.lua); the rest get a button below.
   local profs = ui.parseProfessions(c.professions)
@@ -985,12 +987,11 @@ local function drawExpansion(ex, c, friend)
   for _, prof in ipairs(recipeProfs) do recipeCounts[prof.name] = prof.count end
   for _, prof in ipairs(profs) do metered[prof.name] = true end
   local openRecipes = function(name) ns.openRecipes(c, name, friend) end
-  if #profs > 0 then left = ui.professionRows(ex, ex.profs, profs, lx, left > leftTop and (left + ui.FACT_GAP) or leftTop, lw, colors, recipeCounts, openRecipes) - ui.FACT_GAP
-  else ui.professionRows(ex, ex.profs, profs, lx, left, lw, colors) end
-  if pic then left = math.max(left, top + pic) end
-  local x = 24 + ex.half
+  if #profs > 0 then left = ui.professionRows(ex, ex.profs, profs, lx, left > leftTop and (left + ui.FACT_GAP) or leftTop, ex.half, colors, recipeCounts, openRecipes) - ui.FACT_GAP
+  else ui.professionRows(ex, ex.profs, profs, lx, left, ex.half, colors) end
+  local x = lx + ex.half + 12
   local levels = levelsOf(c)
-  local right = ui.factTiles(ex, ex.right, ns.levelingFacts(levels, c), x, top, ex.half, 2)
+  local right = ui.factTiles(ex, ex.right, unsaid(ns.levelingFacts(levels, c), row), x, top, ex.half, 2)
   ex.chart:SetShown(#levels > 0)
   if #levels > 0 then
     place(ex.chart, ex, x, right + ui.FACT_GAP)
@@ -1010,7 +1011,7 @@ local function drawExpansion(ex, c, friend)
     redrawTab()
   end)
   local h = math.max(left, right) + 14
-  place(ex.hide, ex, ex.width - 102, h)
+  place(ex.hide, ex, ex.width - 106, h)
   -- Highlights (the panel beside the window; the gear opens from the item level tile), your own character's reputations
   -- (ReputationWindow.lua), then a button per profession with known recipes but no meter above (First
   -- Aid, Cooking), which opens them in the recipe window (RecipeWindow.lua). Each only when there's something in it.
@@ -1043,21 +1044,25 @@ local function drawExpansion(ex, c, friend)
   -- An even grid of small buttons (the icon says which recipes), clear of Hide on the right: as many
   -- columns as fit at about 140 wide, every button the same width, so the rows line up.
   ex.recipes = ex.recipes or {}
-  local room = ex.width - 12 - 112
+  local room = ex.width - lx - 116
   local cols = math.max(1, math.min(#actions, math.floor((room + 6) / 146)))
   local bw = math.floor((room - (cols - 1) * 6) / cols)
   if #actions < cols then bw = 140 end
   for i, action in ipairs(actions) do
-    local col, row = (i - 1) % cols, math.floor((i - 1) / cols)
+    local col, line = (i - 1) % cols, math.floor((i - 1) / cols)
     local b = pooled(ex.recipes, i, function() return cardButton(ex, 140) end)
     b:SetSize(bw, 20)
     setButton(b, action[1], action[2])
     ui.buttonIcon(b, ui.PROFESSION_ICONS[action[3] or ""])
-    place(b, ex, 12 + col * (bw + 6), h + row * 26)
+    place(b, ex, lx + col * (bw + 6), h + line * 26)
   end
   hideFrom(ex.recipes, #actions + 1)
   h = h + math.max(1, math.ceil(#actions / cols)) * 26 + 4
   ex:SetHeight(h)
+  -- Behind its row, in front of the page (or the friend's section).
+  local level = row:GetFrameLevel() or 1
+  ex:SetFrameLevel(math.max(0, level - 1))
+  ui.rowLook(row, c, h, ex)
   ex:Show()
   return h
 end
@@ -1534,10 +1539,6 @@ end
 local function newCharRow(p, width)
   local row = newCard(p, width)
   row.portrait = ui.portrait(row, 44)
-  row.portrait:SetPoint("LEFT", row, "LEFT", 16, 0)
-  row.nameText:SetPoint("TOPLEFT", row, "TOPLEFT", 18 + ui.ROW_PORTRAIT, -12)
-  row.infoText:SetPoint("TOPLEFT", row, "TOPLEFT", 18 + ui.ROW_PORTRAIT, -29)
-  row.infoText:SetWidth(width - 380 - ui.ROW_PORTRAIT)
   row.classText = ui.text(row, "GameFontHighlightSmall")
   row.classText:SetPoint("LEFT", row, "RIGHT", -360, 0)
   row.classText:SetWidth(150)
@@ -1909,15 +1910,18 @@ local function buildFriends(p)
     return list, y
   end
 
-  -- The open character's info goes under its row, once.
-  local function unfold(c, friend, y)
-    if st.unfolded or expandedKey ~= charKey(c) then return y end
+  -- c's row at y, with its info when it's the open one (once). Returns the height.
+  local function unfold(row, c, friend, y)
+    local isOpen = not st.unfolded and expandedKey == charKey(c)
+    row.faceGap, row.infoY = 12, 29
+    ui.sizeFace(row, c, CARD, 44, isOpen and not c.notShared)
+    ui.rowLook(row, c, CARD)
+    if not isOpen then return CARD end
     st.unfolded = true
     expansion = expansion or newExpansion(p, width - 24)
     expansion.resize(width - 24)
-    local h = drawExpansion(expansion, c, friend)
-    place(expansion, p, 28, y - 2)
-    return y - 2 + h + 8
+    place(expansion, p, 28, y)
+    return drawExpansion(expansion, c, friend, row, CARD)
   end
 
   -- A friend's characters from y: the one being played first when it isn't shared, then what
@@ -1941,12 +1945,10 @@ local function buildFriends(p)
         row:SetWidth(width - 24)
         setCharRow(row, ch, person.main ~= nil and ch.guid == person.main)
         if ch.notShared then row.when:SetText("not shared") end
-        ui.rowLook(row, ch, CARD)
         row:SetAlpha(hidden and 0.5 or 1)
-        row:SetFrameLevel((section:GetFrameLevel() or 1) + 2)
+        row:SetFrameLevel((section:GetFrameLevel() or 1) + 3)
         place(row, p, 28, y)
-        y = y + CARD + 4
-        y = unfold(ch, label, y)
+        y = y + unfold(row, ch, label, y) + 4
       end
     end
     return y
@@ -2220,14 +2222,17 @@ local function buildCharacters(p)
         setCharRow(row, c, c.isMain, c.isPinned)
         row:SetAlpha(hidden and 0.5 or 1)
         place(row, p, 16, y)
-        y = y + ui.sizeCharRow(row, roomy, c) + 4
-        if expandedKey == charKey(c) then
+        row:SetFrameLevel((p:GetFrameLevel() or 1) + 2)
+        local isOpen = expandedKey == charKey(c)
+        local h = ui.sizeCharRow(row, roomy, c, isOpen)
+        if isOpen then
           unfolded = true
-          expansion = expansion or newExpansion(p, width - 12)
-          expansion.resize(width - 12)
-          place(expansion, p, 28, y - 2)
-          y = y - 2 + drawExpansion(expansion, c) + 8
+          expansion = expansion or newExpansion(p, width)
+          expansion.resize(width)
+          place(expansion, p, 16, y)
+          h = drawExpansion(expansion, c, nil, row, h)
         end
+        y = y + h + 4
       end
     end
     if expansion and not unfolded then expansion:Hide() end

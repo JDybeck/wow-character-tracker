@@ -114,7 +114,11 @@ public class ThemeTests
     public void A_races_crest_is_found_in_any_letter_case_and_unknown_races_have_none()
     {
         Assert.Equal("NightElf", RaceCrests.Known("NIGHTELF"));
-        Assert.All(RaceCrests.Races, r => Assert.StartsWith("https://warcraft.wiki.gg/images/", RaceCrests.Url(r)));
+        Assert.All(RaceCrests.All, r => Assert.StartsWith("https://warcraft.wiki.gg/images/", RaceCrests.Url(r)));
+        // Skyborne have no crest of their own: their side's, or none while that isn't known.
+        Assert.Equal("Alliance", RaceCrests.Known("Skyborne", Factions.Of("", "Skyborne", "High Order Skyborne")));
+        Assert.Equal("Horde", RaceCrests.Known("Skyborne", "Horde"));
+        Assert.Equal("Tauren", RaceCrests.Known("Tauren", "Horde"));
         Assert.Null(RaceCrests.Known("Skyborne"));
         Assert.Null(RaceCrests.Url(""));
     }

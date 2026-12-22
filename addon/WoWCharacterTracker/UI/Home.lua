@@ -75,6 +75,7 @@ local function playing()
     level = UnitLevel("player"),
     race = UnitRace and UnitRace("player") or snap.race,
     raceFile = UnitRace and select(2, UnitRace("player")) or snap.raceFile,
+    faction = UnitFactionGroup and UnitFactionGroup("player") or snap.faction,
     class = className or snap.class,
     classFile = classFile or snap.classFile,
     zone = (GetRealZoneText and GetRealZoneText()) or snap.zone,
@@ -1229,7 +1230,7 @@ function ns.buildHomeTab(p)
     headerKey = key
     local r, g, b = ui.classRgb(me.classFile)
     ui.gradient(tint, r, g, b, 0.28, 0.02)
-    ui.setCrest(crest, me.raceFile, size, size, 0.18)
+    ui.setCrest(crest, me, size, size, 0.18)
     local xp = ui.classColors() and C.accent or XP_COLOR
     xpBar:SetStatusBarColor(xp[1], xp[2], xp[3])
     ring:SetVertexColor(r, g, b)

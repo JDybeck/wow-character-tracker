@@ -10,26 +10,12 @@
   <UserControl.Resources>
     <!-- The open character's details: the tab strip, then only the open tab's view. -->
     <DataTemplate x:Key="CharacterDetails" DataType="{x:Type vm:CharacterRow}">
-      <Border Margin="24,0,24,16" Padding="18,2,18,16" CornerRadius="{StaticResource RadiusL}" Background="{DynamicResource HeaderSoft}" BorderBrush="{DynamicResource Line}" BorderThickness="1" ui:Motion.Reveal="True"
-              ui:ClassLook.Of="{Binding ClassFile}">
-        <Grid>
-        <!-- A faint glow along the top, out to the frame (the negative margin undoes the padding): the class's with
-             Class colors on, else the faction's. -->
-        <Border Height="70" Margin="-18,-2,-18,0" VerticalAlignment="Top" CornerRadius="10,10,0,0" IsHitTestVisible="False">
-          <Border.Style>
-            <Style TargetType="Border">
-              <Setter Property="Background" Value="{Binding FactionGlow}"/>
-              <Style.Triggers>
-                <DataTrigger Binding="{Binding On, Source={x:Static ui:ClassLook.Current}}" Value="True">
-                  <Setter Property="Background" Value="{Binding ClassTopGlowBrush}"/>
-                </DataTrigger>
-              </Style.Triggers>
-            </Style>
-          </Border.Style>
-        </Border>
+      <!-- No frame of its own: it's the rest of the open row. The tabs sit beside the grown picture
+           (CharacterRowView), which stands on the line under them. -->
+      <Border Padding="24,0,24,16" ui:Motion.Reveal="True" ui:ClassLook.Of="{Binding ClassFile}">
         <StackPanel>
-          <Border Margin="0,2,0,2">
-            <StackPanel Orientation="Horizontal">
+          <Border Style="{StaticResource DetailTabStrip}">
+            <WrapPanel VerticalAlignment="Bottom">
               <RadioButton Style="{StaticResource DetailTab}" Content="Overview" ToolTip="Who the character is, tags, posting and highlights" IsChecked="{Binding IsOverviewTab}" GroupName="{Binding Guid}"/>
               <RadioButton Style="{StaticResource DetailTab}" Content="Gear and bags" ToolTip="Equipped gear, bags and bank" IsChecked="{Binding IsGearTab}" GroupName="{Binding Guid}"/>
               <RadioButton Style="{StaticResource DetailTab}" Content="Leveling" ToolTip="Level times, the chart and the level history" IsChecked="{Binding IsLevelingTab}" GroupName="{Binding Guid}"/>
@@ -37,7 +23,7 @@
               <RadioButton Style="{StaticResource DetailTab}" Content="Recipes" ToolTip="Recipes per profession, like the profession window in game" IsChecked="{Binding IsRecipesTab}" GroupName="{Binding Guid}"
                            Visibility="{Binding ShowsProfessions, Converter={StaticResource Visible}}"/>
               <RadioButton Style="{StaticResource DetailTab}" Content="Notes" ToolTip="Your own notes for this character" IsChecked="{Binding IsNotesTab}" GroupName="{Binding Guid}"/>
-            </StackPanel>
+            </WrapPanel>
           </Border>
           <ContentControl Content="{Binding}" Focusable="False">
             <ContentControl.Style>
@@ -88,7 +74,6 @@
             </ContentControl.Style>
           </ContentControl>
         </StackPanel>
-        </Grid>
       </Border>
     </DataTemplate>
   </UserControl.Resources>

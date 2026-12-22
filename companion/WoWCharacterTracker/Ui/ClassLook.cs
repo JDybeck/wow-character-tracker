@@ -14,24 +14,19 @@ sealed class ClassLook : Observable
     bool on;
     public bool On { get => on; private set => Set(ref on, value); }
 
-    static readonly ConcurrentDictionary<string, Brush> Glows = new(StringComparer.OrdinalIgnoreCase), TopGlows = new(StringComparer.OrdinalIgnoreCase);
+    static readonly ConcurrentDictionary<string, Brush> Glows = new(StringComparer.OrdinalIgnoreCase);
 
     // The class's color fading out from the left edge; frozen and shared, one per class.
-    public static Brush Glow(string classFile) => Glows.GetOrAdd(classFile, c => Fade(c, new Point(0.55, 0)));
-
-    // The same from the top edge down, for the opened details.
-    public static Brush TopGlow(string classFile) => TopGlows.GetOrAdd(classFile, c => Fade(c, new Point(0, 1)));
-
-    static LinearGradientBrush Fade(string classFile, Point end)
+    public static Brush Glow(string classFile) => Glows.GetOrAdd(classFile, c =>
     {
-        var color = ClassColors.For(classFile);
+        var color = ClassColors.For(c);
         color.A = 0x2E;
         var clear = color;
         clear.A = 0;
-        var brush = new LinearGradientBrush(color, clear, new Point(0, 0), end);
+        var brush = new LinearGradientBrush(color, clear, new Point(0, 0), new Point(0.55, 0));
         brush.Freeze();
         return brush;
-    }
+    });
 
     // The look under the class colors (null: they're off), and each class's brushes on it, made when
     // first needed. Theme.Apply sets it; the elements with an Of then take their new brushes.

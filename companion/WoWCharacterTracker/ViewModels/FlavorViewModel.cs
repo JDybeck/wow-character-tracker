@@ -143,7 +143,7 @@ sealed class FlavorViewModel : Observable
             var who = allRows.Where(r => !r.IsTest).OrderByDescending(r => r.LastSeen)
                 .Concat(Friends.Shown.OrderByDescending(r => r.LastSeen))
                 .Take(AddonPortraits.SlotCount)
-                .Select(r => (r.Picture, r.IsFriend, Standard: standard.Contains(r.Guid), r.ArmorySd, Crest: RaceCrests.Known(r.RaceFile)))
+                .Select(r => (r.Picture, r.IsFriend, Standard: standard.Contains(r.Guid), r.ArmorySd, Crest: RaceCrests.Known(r.RaceFile, r.Faction)))
                 .ToList();
             var sources = new List<(string Guid, string Source, long Stamp)>();
             foreach (var c in who)

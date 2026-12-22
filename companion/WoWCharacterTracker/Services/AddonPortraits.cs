@@ -59,7 +59,7 @@ static partial class AddonPortraits
     private static partial Regex IndexLine();
 
     // Race crests (RaceCrests) for the addon's Class colors look, by race: Crests\NightElf.tga. Like the
-    // slots they're all made once, blank until a character of that race is shown, so a running game
+    // slots they're all made once, blank until a character of that race (or side, for a race without its own) is shown, so a running game
     // finds a new one on /reload.
     public const int CrestSize = 256;
     public static string CrestsDir(string flavorDir) => Path.Combine(Dir(flavorDir), "Crests");
@@ -91,7 +91,7 @@ static partial class AddonPortraits
     {
         var made = false;
         Directory.CreateDirectory(CrestsDir(flavorDir));
-        foreach (var race in RaceCrests.Races)
+        foreach (var race in RaceCrests.All)
         {
             var file = new FileInfo(Path.Combine(CrestsDir(flavorDir), race + ".tga"));
             var bytes = crests.GetValueOrDefault(race) ?? Blank;

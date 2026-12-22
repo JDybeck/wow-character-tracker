@@ -8,7 +8,7 @@ static class RaceCrests
 
     // By the race's file name (UnitRace's second value). Big originals (up to 2400 px, 3 MB) are taken
     // as the wiki's 280 px thumbnail; the others are about that size already.
-    // Forever's Skyborne have no crest.
+    // Forever's Skyborne have none of their own, so they get their side's (Alliance or Horde, below).
     static readonly Dictionary<string, (string File, bool Big)> Files = new(StringComparer.OrdinalIgnoreCase)
     {
         ["Human"] = ("Human_Crest.png", true),
@@ -37,14 +37,19 @@ static class RaceCrests
         ["Dracthyr"] = ("Dracthyr_Crest.png", false),
         ["EarthenDwarf"] = ("Earthen_Crest.png", false),
         ["Harronir"] = ("Haranir_Crest.png", false), // the game's own spelling
+        [Factions.Alliance] = ("Alliance_Crest.png", false),
+        [Factions.Horde] = ("Horde_Crest.png", false),
     };
 
-    public static IReadOnlyCollection<string> Races => Files.Keys;
+    // Every crest there is, by race file name, and the two sides'.
+    public static IReadOnlyCollection<string> All => Files.Keys;
 
-    // The race's file name as this table spells it (a friend's could differ in case), or null without a crest.
-    public static string? Known(string raceFile) => Files.Keys.FirstOrDefault(k => k.Equals(raceFile, StringComparison.OrdinalIgnoreCase));
+    // Whose crest a character gets: its race's, as this table spells it (a friend's could differ in case),
+    // else its side's (Factions.Of), or null when that isn't known either.
+    public static string? Known(string raceFile, string faction = "") =>
+        Files.Keys.FirstOrDefault(k => k.Equals(raceFile, StringComparison.OrdinalIgnoreCase)) ?? (faction is Factions.Alliance or Factions.Horde ? faction : null);
 
-    // Where the crest is, or null for a race without one.
-    public static string? Url(string raceFile) =>
-        !Files.TryGetValue(raceFile, out var f) ? null : f.Big ? $"{Images}thumb/{f.File}/280px-{f.File}" : Images + f.File;
+    // Where a crest (a Known one) is.
+    public static string? Url(string? crest) =>
+        crest is null || !Files.TryGetValue(crest, out var f) ? null : f.Big ? $"{Images}thumb/{f.File}/280px-{f.File}" : Images + f.File;
 }
