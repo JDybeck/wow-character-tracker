@@ -1272,6 +1272,42 @@ public class AddonLuaTests
         Assert.Equal(-expected, script.DoString("return m.cam[5]").Number, 6);
     }
 
+    // Right after login a model's first load often never said it was done: the shot waited the
+    // whole CLEAR_WAIT and fell back to the round portrait. A model not loaded yet is loaded again
+    // every CLEAR_RELOAD, and the see-through picture goes as soon as that load says so.
+    [Fact]
+    public void A_model_that_doesnt_load_is_loaded_again()
+    {
+        var (script, ns) = LiveScript();
+        script.DoString("""
+            WoWCharacterTrackerSettings.portraitStyle = 'clearhd'
+            models, units, frames, portraitTex = {}, 0, {}, 0
+            local function any() return setmetatable({}, { __index = function() return function() return any() end end }) end
+            CreateFrame = function(kind, _, parent)
+              local f = { shown = false, alpha = 1 }
+              if kind == 'PlayerModel' or kind == 'DressUpModel' then table.insert(models, f) end
+              if kind == 'Frame' and parent == nil then table.insert(frames, f) end
+              return setmetatable(f, { __index = function(_, k)
+                if k == 'SetScript' then return function(self, name, fn) if name == 'OnUpdate' then scripts.OnUpdate = fn else rawset(self, name, fn) end end end
+                if k == 'SetUnit' then return function() units = units + 1 end end
+                if k == 'GetWidth' then return function() return 100 end end
+                if k == 'loaded' or k == 'OnModelLoaded' or k == 'reloaded' then return nil end
+                return function() return any() end
+              end })
+            end
+            function SetPortraitTexture() portraitTex = portraitTex + 1 return true end
+            """);
+        SendLive(script, ns, "snapshot");
+        script.DoString("wait(3.5) frame()");
+        Assert.Equal(2, script.DoString("return units").Number); // the first load of the two models
+        script.DoString("for i = 1, 50 do frame(0.016) end"); // 0.8 s: no load said done
+        Assert.Equal(4, script.DoString("return units").Number); // both loaded again
+        script.DoString("for _, m in ipairs(models) do m.OnModelLoaded(m) end");
+        script.DoString("for i = 1, 60 do if shots > 0 then break end frame(0.016) end");
+        Assert.Equal(1, script.Globals.Get("shots").Number);
+        Assert.Equal(0, script.Globals.Get("portraitTex").Number); // the see-through picture, no round fallback
+    }
+
     // The picture goes right after the loading screen, on its own and right away (not after the
     // usual few seconds of batching), and the check-in 15 s later then carries none. With no style
     // picked yet, or Armory, nothing is sent.

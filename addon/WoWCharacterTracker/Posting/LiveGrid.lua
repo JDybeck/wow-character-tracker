@@ -228,6 +228,11 @@ end
 
 local CLEAR_PAD, CLEAR_WAIT = 4, 4 -- unseen while loading, so a slow load right after the loading screen can take its time
 local CLEAR_SETTLE = 0.5 -- after the models say loaded, before the shot
+-- A model still not loaded is loaded again this often (at most CLEAR_WAIT). Right after login the
+-- first load often never said it was done: the shot waited the whole CLEAR_WAIT, fell back to the
+-- round portrait and took the real one 15 s later, so the login picture came ~20 s in (shot log,
+-- 2026-12-22: loaded 4.0-5.1 s with the retry right after). The preview loads again the same way.
+local CLEAR_RELOAD = 0.75
 local STILL_WAIT = 15 -- at most, for the character to stop moving before the shot
 -- Frames on screen before the shot's. Since the models load with a pixel column on screen their
 -- camera has settled by then, but a model is drawn where it was the frame before: shot in the frame
@@ -505,15 +510,16 @@ local function loadClear(size, wide)
   else
     box:SetPoint(side, nil, side, (side == "LEFT" and -1 or 1) * (size + CLEAR_PAD - 1), 0)
   end
+  -- Shown (its edge only) before the models load, so they load as drawn models.
+  box:SetAlpha(0)
+  box:Show()
   for _, m in ipairs(clearModels) do
     m.loaded, m.reloaded = false, nil
     -- Your current look (forms too), close up like a portrait, held still on the same frame so
     -- the two pictures match pixel for pixel.
     local ok = pcall(ns.loadPlayer, m)
-    if not ok then return false end
+    if not ok then box:Hide() return false end
   end
-  box:SetAlpha(0)
-  box:Show()
   return true
 end
 
@@ -954,7 +960,7 @@ ns.processShots = function()
     grid:Show()
     -- settled: time since both models said loaded. At the first login of a game session a model
     -- can say so before it has drawn, and the shot then has an empty box: CLEAR_SETTLE more first.
-    local waited, settled, moved = 0, 0, 0
+    local waited, settled, moved, reloadAt = 0, 0, 0, CLEAR_RELOAD
     local onScreen
     local function shoot()
       if clear and not onScreen then
@@ -986,7 +992,16 @@ ns.processShots = function()
     end
     local function ready(elapsed)
       waited = waited + (elapsed or 0)
-      if clear and not clearLoaded() and waited < CLEAR_WAIT and not InCombatLockdown() then onNextFrame(ready) return end
+      if clear and not clearLoaded() and waited < CLEAR_WAIT and not InCombatLockdown() then
+        if waited >= reloadAt then -- loaded again, the one that hasn't said so (CLEAR_RELOAD)
+          reloadAt = reloadAt + CLEAR_RELOAD
+          for _, m in ipairs(clearModels) do
+            if not m.loaded then m.reloaded = nil pcall(ns.loadPlayer, m) end
+          end
+        end
+        onNextFrame(ready)
+        return
+      end
       if clear and not item.loadedAt and GetTime then item.loadedAt = GetTime() end
       -- The game puts what the character is doing (running, jumping) on the model over the held
       -- pose, so the shot waits until it stands still (STILL_WAIT at most), and settles again after.
@@ -1394,7 +1409,7 @@ function ns.clearFellBack()
     if InCombatLockdown() then C_Timer.After(5, retry) return end
     ns.sendPortrait(false, asked)
   end
-  C_Timer.After(15 * clearRetries, retry)
+  C_Timer.After(5 * clearRetries, retry) -- soon: a login picture that fell back had waited ~5 s already
 end
 
 -- Alive again (PLAYER_ALIVE: resurrected before releasing; PLAYER_UNGHOST: back from the spirit).
