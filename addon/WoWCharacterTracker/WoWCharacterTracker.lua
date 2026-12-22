@@ -266,17 +266,20 @@ function on.UNIT_SPELLCAST_SUCCEEDED(unit, castGUID, spellID) ns.onSpellcast(uni
 function on.BARBER_SHOP_APPEARANCE_APPLIED() C_Timer.After(2, function() ns.refreshPortrait(true) end) end
 function on.UNIT_PORTRAIT_UPDATE(unit) if unit == "player" then ns.refreshPortrait(false) end end
 function on.LOOT_OPENED()
-  ns.onLootOpened()
+  ns.onGatherLoot()
   ns.onWeeklyLootOpened()
 end
 -- Before auto-loot addons empty the window (they loot on LOOT_READY too).
-function on.LOOT_READY() ns.onWeeklyLootOpened() end
+on.LOOT_READY = on.LOOT_OPENED
 
 function on.CALENDAR_UPDATE_EVENT_LIST() ns.onCalendarUpdate() end
 
--- The weekly satchel (Weekly.lua): the reward panel, and the loot window closing.
+-- The weekly satchel (Weekly.lua): the reward panel, and the loot window closing (gathering too).
 function on.QUEST_COMPLETE() ns.onQuestComplete() end
-function on.LOOT_CLOSED() C_Timer.After(1, ns.checkWeeklySatchel) end
+function on.LOOT_CLOSED()
+  ns.onGatherLootClosed()
+  C_Timer.After(1, ns.checkWeeklySatchel)
+end
 
 -- Which layer we're on, from the creatures around us (Layer.lua).
 function on.NAME_PLATE_UNIT_ADDED(unit) ns.observeLayer(unit) end
