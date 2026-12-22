@@ -59,6 +59,7 @@ sealed class GroupShareForm : Observable
     void StopOffer()
     {
         webhook.Offer = null;
+        webhook.HelpsGuild = false; // nothing says which guild any more
         OfferChanged("No longer offered after your next /reload. Who joined already stays in.");
     }
 

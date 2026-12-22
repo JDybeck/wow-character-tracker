@@ -48,7 +48,8 @@ sealed class WebhookRow(WebhookInfo info, bool isActive, bool isExpanded,
             if (Info.Group?.Guild is { } guild) tagged.Add($"<{guild}>");
             return (IsGroup ? "Group. " : "") + "Posts for " + string.Join(", ", on) + (tagged.Count > 0 ? $", only {string.Join(", ", tagged)}" : "")
                 + (IsGroup && picked.Count == 0 ? ". No moments picked" : picked.Count > 0 ? $". Only {(picked.Count <= 3 ? string.Join(", ", picked) : $"{picked.Count} moments")}" : "")
-                + (Info.Offer is { } offer ? $". Offered to <{offer.Guild}> in game" : "");
+                + (Info.Offer is { } offer ? $". Offered to <{offer.Guild}> in game" : "")
+                + (Info.HelpsGuild && CanHelpGuild ? ". Also posts for members without the app" : "");
         }
     }
 
@@ -59,7 +60,27 @@ sealed class WebhookRow(WebhookInfo info, bool isActive, bool isExpanded,
     public string EditName { get => editName; set => Set(ref editName, value); }
 
     public void NameChanged() => Raise(nameof(Name));
-    public void OfferChanged() => Raise(nameof(Summary));
+    public void OfferChanged()
+    {
+        Raise(nameof(Summary));
+        Raise(nameof(CanHelpGuild));
+        Raise(nameof(HelpsGuild));
+    }
+
+    // Posting for guild members without the app (GuildPosts), for a group that has a guild.
+    public Action? HelpChanged { get; init; }
+    public bool CanHelpGuild => Info.HelpedGuild is not null;
+    public bool HelpsGuild
+    {
+        get => Info.HelpsGuild;
+        set
+        {
+            if (Info.HelpsGuild == value) return;
+            Info.HelpsGuild = value;
+            Raise(nameof(HelpsGuild));
+            HelpChanged?.Invoke();
+        }
+    }
 
     // The trash button asks first, right in the row.
     bool confirmRemove;

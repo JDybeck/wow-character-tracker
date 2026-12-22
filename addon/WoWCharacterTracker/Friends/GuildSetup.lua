@@ -15,6 +15,7 @@ local MAX_PARTS = 40
 local MAX_OFFERS = 4       -- shown at once
 local MAX_QUEUE = 200
 local SPACING, RETRY, MAX_TRIES = 0.3, 5, 6
+local OFFLINE = 12         -- the game's answer when who it's for has logged out: no use trying again
 local LOOK_EVERY = 30      -- seconds between two questions to the guild from here
 local LOOK_WAIT = 20       -- after that long without an answer, nobody offers one
 local ANSWER_EVERY = 15    -- seconds between two answers to the guild from here
@@ -40,6 +41,8 @@ local function myGuild()
   return type(name) == "string" and name ~= "" and name or nil
 end
 
+setup.myGuild = myGuild
+
 local function changed() if setup.onChange then setup.onChange() end end
 
 -- "Aria-Firemaw" -> "Aria"
@@ -50,6 +53,7 @@ local function samePlayer(a, b)
   if a:find("-", 1, true) and b:find("-", 1, true) then return a == b end
   return short(a) == short(b)
 end
+setup.short, setup.samePlayer = short, samePlayer
 
 -- What I offer the guild I'm in now: the app wrote it for that guild only.
 function setup.mine()
@@ -76,7 +80,7 @@ local function flush()
       wait = SPACING
     else
       item.tries = item.tries + 1
-      if item.tries >= MAX_TRIES then table.remove(queue, 1) end
+      if item.tries >= MAX_TRIES or result == OFFLINE then table.remove(queue, 1) end
     end
   end
   if #queue == 0 then return end
@@ -92,6 +96,7 @@ local function send(kind, body, to)
   queue[#queue + 1] = { text = PROTOCOL .. ":" .. kind .. ":" .. body, channel = to and "WHISPER" or "GUILD", to = to, tries = 0 }
   flush()
 end
+setup.send = send -- GuildPosts.lua's messages go the same way
 
 -- Looking and asking -------------------------------------------------------------------------------
 
@@ -163,6 +168,7 @@ end
 -- Receiving ----------------------------------------------------------------------------------------
 
 local on = {}
+setup.on = on
 
 -- Answers go to the whole guild, so one is enough for everyone who looked in the meantime.
 function on.LOOK(channel)

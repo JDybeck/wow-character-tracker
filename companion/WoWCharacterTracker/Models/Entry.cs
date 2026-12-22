@@ -117,6 +117,9 @@ record Entry
     public string Bosses { get; init; } = "";    // "Name^Name"
     public string Drops { get; init; } = "";     // "who~itemId~quality~name^...", who "" = this character
     public bool Cleared { get; init; }
+    // Without the app: this moment was meant for a guild member's app to post (GuildPosts.lua), so it's never
+    // posted from here, whether that happened or not. The other app may have it.
+    public string Relay { get; init; } = "";
     public bool Raid { get; init; }              // run: a raid's summary (posted under Boss kills), not a dungeon run
     public IReadOnlyList<string> BossList => Bosses.Length == 0 ? [] : Bosses.Split('^');
     public IReadOnlyList<RunDrop> DropList => Drops.Length == 0 ? [] : [.. Drops.Split('^')
@@ -223,6 +226,7 @@ record Entry
             Drops = s("drops"),
             Cleared = s("cleared") is "true" or "1",
             Raid = s("raid") is "true" or "1",
+            Relay = s("relay"),
         };
     }
 

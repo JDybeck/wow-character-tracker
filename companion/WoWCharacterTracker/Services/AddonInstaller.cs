@@ -308,7 +308,9 @@ static partial class AddonInstaller
         var offers = webhooks.Where(w => w.Offer is { } o && o.Code.Game == flavor?.Key).Select(w =>
             $"{{ id = {LuaString(w.Id)}, name = {LuaString(w.Offer!.Code.Name)}, guild = {LuaString(w.Offer.Guild)}, code = {LuaString(w.Offer.Code.Export())} }}, ");
         var groups = webhooks.Where(w => w.Group is not null).Select(w => $"[{LuaString(w.Group!.Id)}] = true, ");
-        return $"  offers = {{ {string.Concat(offers)}}},\n  groups = {{ {string.Concat(groups)}}},\n  groupCodeAt = {groupCodeAt},\n";
+        // The guilds this player posts for: members without the app hand theirs over (GuildPosts.lua).
+        var helps = flavor is null ? [] : webhooks.Where(w => w.HelpsIn(flavor)).Select(w => w.HelpedGuild!).Distinct().Select(g => $"[{LuaString(g)}] = true, ");
+        return $"  offers = {{ {string.Concat(offers)}}},\n  helps = {{ {string.Concat(helps)}}},\n  groups = {{ {string.Concat(groups)}}},\n  groupCodeAt = {groupCodeAt},\n";
     }
 
     static string CleanupLua(IReadOnlyList<CleanupOrder> orders)

@@ -3,6 +3,7 @@ using System.Collections.Concurrent;
 namespace WoWCharacterTracker.Tests;
 
 // Tracker: posting runs apart from reading, so a slow webhook never holds back what the app shows.
+[Collection("Tracker state")]
 public sealed class TrackerPostingTests : IDisposable
 {
     readonly string dir = Path.Combine(Path.GetTempPath(), "wct-tracker-" + Guid.NewGuid().ToString("N"));

@@ -85,6 +85,7 @@ record TrackerData(List<Entry> Events, List<Snapshot> Characters)
     public GameFriendOrder? FriendOrder { get; init; } // the Friends tab's order, dragged in game
     public GameOwnPicks? OwnPicks { get; init; } // your main and pinned characters, picked in game
     public GameGroupCode? GroupCode { get; init; } // a group's code asked for in game (GuildSetup.lua)
+    public List<Entry> GuildPosts { get; init; } = []; // moments of guild members without the app, to post for them (GuildPosts.lua)
     public InGameSettings? InGame { get; init; } // In game page settings changed in game (Shared.lua)
     public List<FriendContact> Friends { get; init; } = []; // what Battle.net friends shared (Friends.lua), never your own characters
     public ShareSettings? Share { get; init; } // sharing settings as changed in game

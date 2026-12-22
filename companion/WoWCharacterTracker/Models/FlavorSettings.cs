@@ -57,6 +57,18 @@ class FlavorSettings
         return own;
     }
 
+    // These settings for a guild member's moments (GuildPosts): the group's own list decides which, by the
+    // rules set here (which levels, Bind on Equip...). Not the player's own followed items and skipped names.
+    public FlavorSettings ForGuild(IReadOnlyCollection<string> moments)
+    {
+        var guild = (FlavorSettings)MemberwiseClone();
+        guild.GroupOnly = null;
+        foreach (var m in Moments.All) m.SetPost(guild, moments.Contains(m.Key));
+        guild.PostFollowed = false;
+        guild.SkipBossGroupRegex = "";
+        return guild;
+    }
+
     // Level-ups: up to LevelSplit, post every LevelEveryBefore levels; after that every LevelEveryAfter.
     public bool PostLevels { get; set; } = true;
     public int LevelSplit { get; set; } = 30;

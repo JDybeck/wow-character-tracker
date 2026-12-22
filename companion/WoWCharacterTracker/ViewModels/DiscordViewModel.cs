@@ -90,7 +90,7 @@ sealed class DiscordViewModel : Observable
         GroupCodeText = sent.Code;
     }
 
-    // Offered in the game, or not any more: the addon hears it on the next /reload.
+    // Offered in the game or posting for members, or not any more: the addon hears it on the next /reload.
     void Offered(WebhookRow row)
     {
         main.SaveConfig();
@@ -176,7 +176,9 @@ sealed class DiscordViewModel : Observable
                 OptionsChanged();
             }), p.Keys is null ? w.Moments is not { Count: > 0 } : w.Moments is { } m && m.ToHashSet().SetEquals(p.Keys.Where(offered.Contains)))).ToList();
             var active = main.SelectedFlavor is { } tab && Config.IsActive(tab.Flavor, w);
-            Webhooks.Add(new WebhookRow(w, active, expanded.Contains(w.Id), games, rulesets, tags, moments, presets));
+            WebhookRow row = null!;
+            row = new WebhookRow(w, active, expanded.Contains(w.Id), games, rulesets, tags, moments, presets) { HelpChanged = () => Offered(row) };
+            Webhooks.Add(row);
         }
         Raise(nameof(HasWebhooks));
         Raise(nameof(ShowWebhookHelp));

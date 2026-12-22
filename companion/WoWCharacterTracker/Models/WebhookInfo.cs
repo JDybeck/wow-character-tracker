@@ -31,6 +31,18 @@ class WebhookInfo
     [JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)]
     public GroupOffer? Offer { get; set; }
 
+    // Also posts for the guild's members who don't have the app (GuildPosts). Only for a group with a
+    // guild: one offered in the game, or one joined that is for a guild's characters.
+    [JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingDefault)]
+    public bool HelpsGuild { get; set; }
+
+    [JsonIgnore]
+    public string? HelpedGuild => (Offer?.Guild ?? Group?.Guild) is { Length: > 0 } guild ? guild : null;
+    // What the group posts: the offer's list for its maker, whose own posts there may be more.
+    [JsonIgnore]
+    public IReadOnlyList<string> HelpedMoments => Offer?.Code.Moments ?? Moments ?? [];
+    public bool HelpsIn(Flavor flavor) => HelpsGuild && HelpedGuild is not null && (Offer?.Code.Game ?? Group?.Game) == flavor.Key;
+
     public bool AcceptsMoment(string? key) => key is null || (Moments is not { Count: > 0 } ? Group is null : Moments.Contains(key));
 
     // A group can be for one guild's characters only. A guild that isn't known yet isn't that one.

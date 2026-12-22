@@ -2894,6 +2894,45 @@ public class AddonWindowTests
         Assert.True(Bool(c, "shownText('Reload now')") || Bool(c, "onScreen(find('Reload now'))"));
     }
 
+    // Without the app the Guild view is about one thing: letting a guild member's app post for you.
+    [Fact]
+    public void Without_the_app_the_guild_view_lets_the_guild_post()
+    {
+        var c = Load();
+        c.Lua("""
+            function IsInGuild() return true end
+            function GetGuildInfo() return 'Night Watch' end
+            function GetTime() return clock end
+            """);
+        foreach (var file in new[] { "GuildSetup.lua", "GuildPosts.lua" })
+            c.Script.Call(c.Script.LoadString(File.ReadAllText(AddonLuaTests.AddonFile(file))), "WoWCharacterTracker", c.Ns);
+        c.Call("openWindow", "sharing");
+        c.Lua("find('Guild').scripts.OnClick(find('Guild'))");
+        Assert.False(Bool(c, "find('Look again')"));
+        Assert.True(Bool(c, "shownText('Let my guild post my highlights')"));
+        Assert.False(Bool(c, "ns.guildPosts.on()"));
+        c.Lua("ns.guildPosts.set(true)");
+        Assert.True(Bool(c, "shownText('Nothing waiting. Your next moment goes out by itself.')"));
+    }
+
+    [Fact]
+    public void A_helper_sees_who_they_post_for_and_can_block_them()
+    {
+        var c = Load(settings: "{ post = {}, helps = { ['Night Watch'] = true } }");
+        c.Lua("""
+            function IsInGuild() return true end
+            function GetGuildInfo() return 'Night Watch' end
+            function GetTime() return clock end
+            WoWCharacterTrackerDB.guildPosts = { { id = 'x', from = 'Bram', got = time() } }
+            """);
+        foreach (var file in new[] { "GuildSetup.lua", "GuildPosts.lua" })
+            c.Script.Call(c.Script.LoadString(File.ReadAllText(AddonLuaTests.AddonFile(file))), "WoWCharacterTracker", c.Ns);
+        c.Call("openWindow", "sharing");
+        c.Lua("find('Guild').scripts.OnClick(find('Guild'))");
+        c.Lua("clickIn('Bram, 1 moment in the last two weeks', 'Block')");
+        Assert.True(Bool(c, "shownText('Bram. Blocked, nothing is taken from them.')"));
+    }
+
     [Fact]
     public void Without_a_guild_there_is_no_guild_view()
     {
