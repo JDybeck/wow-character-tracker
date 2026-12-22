@@ -93,6 +93,25 @@ public class FriendsLuaTests
         Assert.Equal(2, c.Lua("return shown[2].data.n").Number);
     }
 
+    // The game's friends list is a table per friend to read, and it changes all the time.
+    [Fact]
+    public void Without_anyone_to_share_with_the_friends_list_is_not_read()
+    {
+        const string friends = "{ { tag = 'Zeb#2222', account = 2, guid = 'Player-1-0000000B' } }";
+        const string count = "reads = 0; local all = BNGetNumFriends; BNGetNumFriends = function() reads = reads + 1 return all() end";
+        const string moment = "ns.friendMoment({ kind = 'level', level = 5, seconds = 60, at = 900, guid = MY_GUID })";
+        var alone = new Client("Player-1-0000000A", friends, "{ chars = {}, items = {}, share = { enabled = true } }");
+        alone.Lua(count);
+        alone.Call("friendsTick");
+        alone.Lua(moment);
+        Assert.Equal(0, alone.Lua("return reads").Number);
+
+        var sharing = new Client("Player-1-0000000A", friends, "{ chars = {}, items = {}, share = { enabled = true, contacts = { ['Zeb#2222'] = { share = true } } } }");
+        sharing.Lua(count);
+        sharing.Call("friendsTick");
+        Assert.NotEqual(0, sharing.Lua("return reads").Number);
+    }
+
     // Ignore tracking (Settings.lua ignored, an In game setting): nothing recorded, never shared.
     [Fact]
     public void An_ignored_character_records_nothing_and_is_never_shared()

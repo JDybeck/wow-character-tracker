@@ -467,6 +467,7 @@ sealed class CharacterRow : Observable
             {
                 (HasGamePortrait, FromArmory) = (true, false);
                 var (whole, trim) = await Task.Run(() => CharacterArt.SeeThroughFile(own));
+                if (load != pictureLoad) return;
                 PictureUrl = own;
                 PictureTrim = trim;
                 PictureWhole = whole;

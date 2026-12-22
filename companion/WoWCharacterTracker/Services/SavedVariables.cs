@@ -14,10 +14,7 @@ static class SavedVariables
             text = sr.ReadToEnd();
         }
 
-        var script = new Script(CoreModules.Preset_SoftSandbox);
-        script.DoString(text);
-
-        var db = script.Globals.Get("WoWCharacterTrackerDB");
+        var db = (SavedLua.TryRead(text) ?? Run(text)).Get("WoWCharacterTrackerDB");
         if (db.Type != DataType.Table) return TrackerData.Empty;
 
         return new TrackerData(ReadEvents(db.Table.Get("events")), ReadCharacters(db.Table.Get("chars")))
@@ -38,6 +35,15 @@ static class SavedVariables
             Calendar = ReadCalendar(db.Table.Get("calendar")),
             CleanedAt = db.Table.Get("cleanedAt") is { Type: DataType.Number } cleaned ? (long)cleaned.Number : 0,
         };
+    }
+
+    // The file run as Lua, for one that isn't only plain data (SavedLua). Throws when it isn't Lua either
+    // (the game was still writing it): the tracker tries again on the next change.
+    internal static Table Run(string text)
+    {
+        var script = new Script(CoreModules.Preset_SoftSandbox);
+        script.DoString(text);
+        return script.Globals;
     }
 
     // today[guid] = { day, ilvlStart, ilvl, moneyStart, money, quests, herbs, ore, skins, fish } (Today.lua).

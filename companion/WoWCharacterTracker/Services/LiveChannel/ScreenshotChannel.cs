@@ -69,11 +69,35 @@ sealed class ScreenshotChannel(string flavorDir, Func<string> corner, Func<bool>
                     if (written < recent) seen[file] = true;
             since = recent;
         }
+        if (seen.Keys.Where(IsTga).Take(LeftoversPerStart).ToList() is { Count: > 0 } old) _ = Task.Run(() => RemoveLeftovers(old));
         retry = new Timer(_ => Poll());
         timer = new Timer(_ => { Watch(); Poll(); });
         running = gameRunning();
         Watch();
         Soon(); // one look now, for a picture written between the listing above and the watcher
+    }
+
+    // The addon's picture shots taken while the app was closed, which nothing would ever delete: TGA
+    // files, so 10 to 30 MB each. Only one with a whole, readable grid goes; a TGA screenshot
+    // of the player's own stays. (JPEG data shots are small and among all the normal ones, so they aren't
+    // looked for.) A few per start: each is a full screen to read and decode.
+    const int LeftoversPerStart = 20;
+
+    void RemoveLeftovers(IReadOnlyList<string> files)
+    {
+        var removed = 0;
+        foreach (var file in files)
+        {
+            if (disposed) return;
+            try
+            {
+                if (!TryRead(file, out var bytes) || GridDecoder.Decode(bytes, out _, out _, out _, corner()) != GridResult.Ok) continue;
+                Forget(file);
+                if (!File.Exists(file)) removed++;
+            }
+            catch (Exception ex) { Log.Warn($"Couldn't check the old screenshot {Path.GetFileName(file)}: {ex.Message}"); }
+        }
+        if (removed > 0) Log.Info($"Removed {Format.Count(removed, "old data screenshot")} the addon took while the app was closed.");
     }
 
     // GameWatcher saw a game start or end (any game: Retail and Forever both run Wow.exe, so each
@@ -238,7 +262,7 @@ sealed class ScreenshotChannel(string flavorDir, Func<string> corner, Func<bool>
 
     static readonly EnumerationOptions AllFiles = new() { AttributesToSkip = 0 }; // hidden ones too, as before
 
-    // The folder's pictures (.jpg, .jpeg, .png) written at or after since, with their write time, from
+    // The folder's pictures (.jpg, .jpeg, .png, .tga) written at or after since, with their write time, from
     // one listing. Name and time come with the listing itself (no call per file) and are compared
     // in place, so only the few matches become strings.
     internal static IEnumerable<(string File, DateTime Written)> Pictures(string dir, DateTime since) =>
@@ -251,7 +275,10 @@ sealed class ScreenshotChannel(string flavorDir, Func<string> corner, Func<bool>
         name.EndsWith(".jpg", StringComparison.OrdinalIgnoreCase)
         || name.EndsWith(".jpeg", StringComparison.OrdinalIgnoreCase)
         || name.EndsWith(".png", StringComparison.OrdinalIgnoreCase)
-        || name.EndsWith(".tga", StringComparison.OrdinalIgnoreCase);
+        || IsTga(name);
+
+    static bool IsTga(string file) => IsTga(file.AsSpan());
+    static bool IsTga(ReadOnlySpan<char> name) => name.EndsWith(".tga", StringComparison.OrdinalIgnoreCase);
 
     static DateTime SafeWriteTime(string file)
     {

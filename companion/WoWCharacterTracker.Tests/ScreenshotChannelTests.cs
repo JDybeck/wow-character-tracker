@@ -90,6 +90,40 @@ public sealed class ScreenshotChannelTests : IDisposable
         Assert.True(File.Exists(file));
     }
 
+    // The addon's picture shots are TGA, 10 to 30 MB each: one left from when the app was closed goes,
+    // unread. A TGA screenshot of the player's own stays.
+    [WindowsFact]
+    public async Task An_old_tga_data_shot_is_removed_at_start_and_a_normal_one_stays()
+    {
+        string Old(string name, byte[] png)
+        {
+            var file = Path.Combine(Shots, name);
+            File.WriteAllBytes(file, Tga(png));
+            File.SetLastWriteTimeUtc(file, DateTime.UtcNow - ScreenshotChannel.AtStart - TimeSpan.FromMinutes(1));
+            return file;
+        }
+        var shot = LiveGridTests.Shot(Level, "TOPLEFT", png: true);
+        var data = Old("WoWScrnShot_120826_195950.tga", shot);
+        var own = Old("WoWScrnShot_120826_195951.tga", LiveGridTests.Shot(Level, "TOPLEFT", png: true, draw: (px, _, _) => Array.Fill(px, (byte)90)));
+        using var channel = new ScreenshotChannel(game, () => "TOPLEFT", isRunning: () => true);
+        var got = Collect(channel);
+        channel.Start();
+        Assert.True(await Within(TimeSpan.FromSeconds(5), () => !File.Exists(data)));
+        await Task.Delay(500);
+        Assert.True(File.Exists(own));
+        Assert.Empty(got);
+    }
+
+    // The picture as the game's TGA: 32 bits, rows top down.
+    static byte[] Tga(byte[] image)
+    {
+        var frame = new System.Windows.Media.Imaging.FormatConvertedBitmap(GridDecoder.Load(image)!, System.Windows.Media.PixelFormats.Bgra32, null, 0);
+        int w = frame.PixelWidth, h = frame.PixelHeight;
+        var px = new byte[w * h * 4];
+        frame.CopyPixels(px, w * 4, 0);
+        return [0, 0, 2, 0, 0, 0, 0, 0, 0, 0, 0, 0, (byte)w, (byte)(w >> 8), (byte)h, (byte)(h >> 8), 32, 0x28, .. px];
+    }
+
     // One written just before the app started (it was starting or restarting while the game took
     // the shot) is still read: otherwise its events would wait for the next /reload.
     [WindowsFact]
