@@ -25,28 +25,14 @@ static class GridDecoder
 
     public static GridResult Decode(byte[] image, out string? payload, out double cellSize, out string corner, string preferred = "TOPLEFT")
     {
-        if (Load(image) is { } frame) return Decode(frame, out payload, out cellSize, out corner, preferred);
+        if (ScreenPicture.Open(image) is { } frame) return Decode(frame, out payload, out cellSize, out corner, preferred);
         (payload, cellSize, corner) = (null, 0, preferred);
         return GridResult.NotAGrid;
     }
 
-    // The picture, decoded once for both the grid and the portrait (a screenshot is a full screen of pixels).
-    public static BitmapSource? Load(byte[] image)
-    {
-        if (Tga.Decode(image) is { } tga) return tga;
-        try
-        {
-            using var ms = new MemoryStream(image);
-            var frame = BitmapDecoder.Create(ms, BitmapCreateOptions.PreservePixelFormat, BitmapCacheOption.OnLoad).Frames[0];
-            frame.Freeze();
-            return frame;
-        }
-        catch (Exception) { return null; }
-    }
-
     // Finds the grid in one of the corners (the preferred one first) and reads its bytes.
     // cellSize: one grid cell in the picture's pixels (2 on screen, less if the picture is scaled).
-    public static GridResult Decode(BitmapSource frame, out string? payload, out double cellSize, out string corner, string preferred = "TOPLEFT")
+    public static GridResult Decode(ScreenPicture frame, out string? payload, out double cellSize, out string corner, string preferred = "TOPLEFT")
     {
         payload = null;
         cellSize = 0;
@@ -56,14 +42,18 @@ static class GridDecoder
         var result = GridResult.NotAGrid;
         foreach (var c in Corners.OrderBy(c => c == preferred ? 0 : 1))
         {
-            var r = DecodeCorner(frame, c, out var p, out var size);
+            GridResult r;
+            string? p;
+            double size;
+            try { r = DecodeCorner(frame, c, out p, out size); }
+            catch (Exception) { return GridResult.NotAGrid; } // broken inside (it's unpacked part by part, so that shows here)
             if (r == GridResult.Ok) { payload = p; cellSize = size; corner = c; return r; }
             if (r == GridResult.Damaged) result = r; // a grid was there but didn't check out
         }
         return result;
     }
 
-    static GridResult DecodeCorner(BitmapSource frame, string corner, out string? payload, out double cellSize)
+    static GridResult DecodeCorner(ScreenPicture frame, string corner, out string? payload, out double cellSize)
     {
         payload = null;
         cellSize = 0;
@@ -72,9 +62,7 @@ static class GridDecoder
         var h = Math.Min(frame.PixelHeight, AreaH);
         var x0 = right ? frame.PixelWidth - w : 0;
         var y0 = bottom ? frame.PixelHeight - h : 0;
-        var bgra = new FormatConvertedBitmap(new CroppedBitmap(frame, new System.Windows.Int32Rect(x0, y0, w, h)), PixelFormats.Bgra32, null, 0);
-        var px = new byte[w * h * 4];
-        bgra.CopyPixels(px, w * 4, 0);
+        var px = frame.Area(new System.Windows.Int32Rect(x0, y0, w, h));
 
         // x and y count from the screen corner the grid is in.
         int Lum(int x, int y)
@@ -153,15 +141,14 @@ static class GridDecoder
     // the game world behind it comes along. Returns it as a PNG, or null when the spot is empty (an
     // older addon, or the portrait didn't draw).
     const int PortraitX = 160 * 2 + 4 + 230 + 4, PortraitSize = 64;
-    public static byte[]? CropPortrait(BitmapSource frame, double cellSize, string corner = "TOPLEFT", string crop = "")
+    public static byte[]? CropPortrait(ScreenPicture frame, double cellSize, string corner = "TOPLEFT", string crop = "")
     {
         try
         {
             if (ClearPortrait(frame, cellSize / 2, corner, crop) is { } clear) return clear;
             if (PortraitSpot(frame, cellSize / 2, corner) is not { } r) return null;
             var size = r.Width;
-            var px = new byte[size * size * 4];
-            new FormatConvertedBitmap(new CroppedBitmap(frame, r), PixelFormats.Bgra32, null, 0).CopyPixels(px, size * 4, 0);
+            var px = frame.Area(r);
 
             // Something drawn there has some variety; a blank spot is one flat color.
             var lums = Enumerable.Range(0, size * size).Select(i => Luminance(px, i)).ToList();
@@ -188,7 +175,7 @@ static class GridDecoder
     static readonly int[] ClearSizes = [192];
     const int ClearPad = 4;
     internal const double MinDrawn = 0.03; // a real character is 25-50%, the barbershop sliver 0.1%
-    static byte[]? ClearPortrait(BitmapSource frame, double scale, string corner, string crop = "")
+    static byte[]? ClearPortrait(ScreenPicture frame, double scale, string corner, string crop = "")
     {
         var wide = WideGap(crop);
         foreach (var clearSize in BoxSize(crop) is { } said ? [said] : ClearSizes)
@@ -196,15 +183,15 @@ static class GridDecoder
         return null;
     }
 
-    static byte[]? LiftBox(BitmapSource frame, System.Windows.Int32Rect box, int clearSize, string crop = "", int? wide = null)
+    static byte[]? LiftBox(ScreenPicture frame, System.Windows.Int32Rect box, int clearSize, string crop = "", int? wide = null)
     {
         var s = box.Width / (double)(wide is { } g ? 2 * clearSize + g + 2 * ClearPad : clearSize + 2 * ClearPad);
         int size = (int)Math.Round(clearSize * s), pad = (int)Math.Round(ClearPad * s), second = (int)Math.Round((ClearPad + (wide ?? ClearPad) + clearSize) * s);
         // Black above white, or side by side (wide, black on the left, the gap between: Max HD).
         var white = wide is not null ? new System.Windows.Int32Rect(box.X + second, box.Y + pad, size, size) : new System.Windows.Int32Rect(box.X + pad, box.Y + second, size, size);
         if (size < 16 || white.Y + size > frame.PixelHeight || white.X + size > frame.PixelWidth) return null;
-        var onBlack = Pixels(frame, new System.Windows.Int32Rect(box.X + pad, box.Y + pad, size, size));
-        var onWhite = Pixels(frame, white);
+        var onBlack = frame.Area(new System.Windows.Int32Rect(box.X + pad, box.Y + pad, size, size));
+        var onWhite = frame.Area(white);
         var px = Lift(onBlack, onWhite);
         // The model didn't draw, or only a sliver of it did (seen after the barbershop): no picture, so
         // the one kept stays. A drawn character covers a good part of its square.
@@ -324,13 +311,6 @@ static class GridDecoder
         return (outPx, n);
     }
 
-    static byte[] Pixels(BitmapSource frame, System.Windows.Int32Rect r)
-    {
-        var px = new byte[r.Width * r.Height * 4];
-        new FormatConvertedBitmap(new CroppedBitmap(frame, r), PixelFormats.Bgra32, null, 0).CopyPixels(px, r.Width * 4, 0);
-        return px;
-    }
-
     // The same picture drawn on black and on white gives it alone: where they differ the background
     // shows through (on black a pixel is color x alpha, on white the same plus 255 x (1 - alpha)).
     // Faint differences (a little compression or the odd light) count as solid or as nothing.
@@ -353,7 +333,7 @@ static class GridDecoder
     // edge around its middle. Its top and bottom are long runs across, its sides and middle long
     // runs down; the world has the odd magenta-ish pixel, never that many in a row. Null when it
     // isn't there or isn't the shape it should be.
-    static System.Windows.Int32Rect? FindClearBox(BitmapSource frame, double scale, string corner, int clearSize, int? wide = null)
+    static System.Windows.Int32Rect? FindClearBox(ScreenPicture frame, double scale, string corner, int clearSize, int? wide = null)
     {
         double expectedW = (clearSize + 2 * ClearPad) * scale, expectedH = (2 * clearSize + 3 * ClearPad) * scale;
         if (wide is { } gap) (expectedW, expectedH) = ((2 * clearSize + gap + 2 * ClearPad) * scale, (clearSize + 2 * ClearPad) * scale);
@@ -367,7 +347,7 @@ static class GridDecoder
         w = Math.Min(w, frame.PixelWidth - x); h = Math.Min(h, frame.PixelHeight - y);
         if (w < 16 || h < 16) return null;
 
-        var px = Pixels(frame, new System.Windows.Int32Rect(x, y, w, h));
+        var px = frame.Area(new System.Windows.Int32Rect(x, y, w, h));
         var key = new bool[w * h];
         for (var k = 0; k < key.Length; k++) key[k] = IsBacking(px[k * 4 + 2], px[k * 4 + 1], px[k * 4]);
         var rows = new int[h];
@@ -397,7 +377,7 @@ static class GridDecoder
     static bool IsBacking(byte r, byte g, byte b) => r > 150 && b > 150 && g < 110 && Math.Abs(r - b) < 90;
 
     // Where the addon draws the portrait, or null when that's off the picture.
-    static System.Windows.Int32Rect? PortraitSpot(BitmapSource frame, double scale, string corner)
+    static System.Windows.Int32Rect? PortraitSpot(ScreenPicture frame, double scale, string corner)
     {
         int x = (int)Math.Round(PortraitX * scale), size = (int)Math.Round(PortraitSize * scale);
         if (corner.Contains("RIGHT")) x = frame.PixelWidth - x - size;

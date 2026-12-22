@@ -14,6 +14,7 @@ Core\Shared.lua
 Tracking\Leveling.lua
 Friends\FriendData.lua
 Core\Cleanup.lua
+Core\EventSets.lua
 Core\Core.lua
 Core\Character.lua
 Tracking\Recipes.lua

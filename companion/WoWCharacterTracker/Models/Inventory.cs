@@ -33,6 +33,18 @@ record Inventory(string Guid, IReadOnlyList<ItemSlot> Gear, IReadOnlyList<ItemSl
 {
     public const int Equipped = -100;
 
+    // Whether another read has the same in it (a record compares its lists by reference).
+    public bool SameAs(Inventory other) =>
+        (Guid, ScannedAt, BankAt, SavedAt, SavedZone, HasGearScan) == (other.Guid, other.ScannedAt, other.BankAt, other.SavedAt, other.SavedZone, other.HasGearScan)
+        && Gear.SequenceEqual(other.Gear) && Bags.SequenceEqual(other.Bags) && Bank.SequenceEqual(other.Bank)
+        && BagSizes.SequenceEqual(other.BagSizes) && BankSizes.SequenceEqual(other.BankSizes)
+        && Effects.SequenceEqual(other.Effects) && Enchants.SequenceEqual(other.Enchants)
+        && Sets.SequenceEqual(other.Sets, SetComparer) && EquipmentSets.SequenceEqual(other.EquipmentSets, EquipmentSetComparer);
+    static readonly IEqualityComparer<GearSet> SetComparer = EqualityComparer<GearSet>.Create(
+        (a, b) => a!.Name == b!.Name && a.Have == b.Have && a.Max == b.Max && a.Bonuses.SequenceEqual(b.Bonuses), s => s.Name.GetHashCode(StringComparison.Ordinal));
+    static readonly IEqualityComparer<EquipmentSet> EquipmentSetComparer = EqualityComparer<EquipmentSet>.Create(
+        (a, b) => a!.Name == b!.Name && a.Icon == b.Icon && a.IsEquipped == b.IsEquipped && a.Items.SequenceEqual(b.Items), s => s.Name.GetHashCode(StringComparison.Ordinal));
+
     public IReadOnlyList<GearSet> Sets { get; init; } = [];
     public IReadOnlyList<GearEffect> Effects { get; init; } = [];
     public IReadOnlyList<GearEnchant> Enchants { get; init; } = [];

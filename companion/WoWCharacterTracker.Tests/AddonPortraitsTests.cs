@@ -183,7 +183,7 @@ public class AddonPortraitsTests
         Assert.Equal(8, tga[17]);
         Assert.Equal(3, tga[18]); // the first stored row is the bottom one
         Assert.Equal(0, tga[18 + 3 * size * 4]);
-        Assert.Equal(AddonPortraits.Size * AddonPortraits.Size * 4 + 18, AddonPortraits.Blank.Length);
+        Assert.True(AddonPortraits.Blank.Length < 1000, "unused slots take next to no space");
     }
 
     // Every slot is there from the first write (a running game only finds files it saw at start),

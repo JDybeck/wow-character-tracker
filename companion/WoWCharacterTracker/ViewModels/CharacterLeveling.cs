@@ -2,7 +2,7 @@ namespace WoWCharacterTracker.ViewModels;
 
 // The Leveling tab of the character details: average and slowest level (the fastest is nearly always 1 to 2), a chart of level
 // times, the time-to-max estimate (Forever), how gear and professions grew, and the duel record.
-sealed class CharacterLeveling
+sealed class CharacterLeveling : Observable
 {
     const double ChartHeight = 70;
     const int HomeBars = 40;
@@ -69,12 +69,19 @@ sealed class CharacterLeveling
     const int MaxOthers = 8;
 
     // Each finished level's tooltip also lists the other characters' times on it (yours and friends'),
-    // fastest first. Before the rows are shown: the bars aren't watched for changes.
+    // fastest first. The same board again changes nothing.
     public void AddOthers(string guid, IReadOnlyDictionary<int, List<LevelRace.Time>> board)
     {
-        Bars = WithOthers(Bars, guid, board);
-        RecentBars = WithOthers(RecentBars, guid, board);
+        if (ReferenceEquals(others, board)) return;
+        others = board;
+        var (all, recent) = bare ??= (Bars, RecentBars);
+        Bars = WithOthers(all, guid, board);
+        RecentBars = WithOthers(recent, guid, board);
+        Raise(nameof(Bars));
+        Raise(nameof(RecentBars));
     }
+    IReadOnlyDictionary<int, List<LevelRace.Time>>? others;
+    (IReadOnlyList<LevelBar> All, IReadOnlyList<LevelBar> Recent)? bare; // without the others' times
 
     static List<LevelBar> WithOthers(IReadOnlyList<LevelBar> bars, string guid, IReadOnlyDictionary<int, List<LevelRace.Time>> board)
     {

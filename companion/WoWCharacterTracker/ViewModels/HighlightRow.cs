@@ -32,6 +32,14 @@ sealed class HighlightRow(string glyph, SolidColorBrush brush, string verb, stri
         }
     }
     public bool HasShot => Shot is not null;
+    // The screenshot can be filed after the row first showed.
+    public void LookForShotAgain()
+    {
+        if (!shotLooked || shot is not null) return;
+        shotLooked = false;
+        Raise(nameof(Shot));
+        Raise(nameof(HasShot));
+    }
 
     // A second, smaller line: what a death cost, who you dueled.
     public string Detail { get; set; } = "";

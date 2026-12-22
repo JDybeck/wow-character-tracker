@@ -83,7 +83,10 @@ sealed class Tracker : IDisposable
         firstRun = !File.Exists(statePath);
 
         EventShots.Register(flavorDir);
-        shots = new ScreenshotChannel(flavorDir, () => settings().GridCorner);
+        shots = new ScreenshotChannel(flavorDir, () => settings().GridCorner)
+        {
+            LeftoversFile = Path.Combine(ConfigStore.Dir, $"old-shots-{flavor.Key}.txt"),
+        };
         shots.EntryReceived += OnLiveEntry;
         shots.Unreadable += file => Log.Warn($"{Tag}A live event screenshot couldn't be read ({Path.GetFileName(file)}). It gets posted on your next /reload or logout instead.");
     }

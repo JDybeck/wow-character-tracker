@@ -17,7 +17,7 @@ namespace WoWCharacterTracker.Services;
 static partial class AddonPortraits
 {
     public const int Size = 128;     // a power of two, as the game wants; 128 for the addon's bigger pictures (Characters rows and details, 2026-12-21)
-    public const int SlotCount = 128; // 16 KB each
+    public const int SlotCount = 128; // 64 KB each with a picture, 0.3 KB without
     public const string IndexFile = "Portraits.lua";
 
     public static string Dir(string flavorDir) => Path.Combine(AddonInstaller.TargetDir(flavorDir), "Portraits");
@@ -89,7 +89,10 @@ static partial class AddonPortraits
     public static bool OpaqueCorners(byte[] bgra, int size) =>
         new[] { 0, size - 1, size * (size - 1), size * size - 1 }.All(i => bgra[i * 4 + 3] == 255);
 
-    public static byte[] Blank { get; } = Tga(new byte[Size * Size * 4], Size);
+    // An unused slot: only there so the game knows the file, never shown, so as small as a texture gets
+    // (128 full-size ones were 8 MB in each game's folder).
+    const int BlankSize = 8;
+    public static byte[] Blank { get; } = Tga(new byte[BlankSize * BlankSize * 4], BlankSize);
 
     // A picture as the addon's TGA: the middle square, scaled, and cut round like the game's
     // portraits. A see-through picture (the character alone, CharacterArt.IsSeeThrough) is shown
@@ -148,7 +151,7 @@ static partial class AddonPortraits
 
     // Converted pictures by source (a file or an address), with the file's write time, so a sync that
     // changes nothing reads and converts nothing. One per source: a portrait file rewritten at every
-    // check-in replaces its old conversion instead of adding one (16 KB each) for the whole session.
+    // check-in replaces its old conversion instead of adding one (64 KB each) for the whole session.
     static readonly ConcurrentDictionary<string, (long Stamp, byte[] Tga)> Converted = new();
     // Bumped by Sync now, so addresses are converted again (their pictures may be new).
     static long ArmoryStamp;
@@ -182,7 +185,7 @@ static partial class AddonPortraits
     // version; the same again means nothing to do at all (Unchanged), as long as the index the run
     // wrote is still there as it left it (not removed with the addon). Slots: the bytes each slot file
     // holds, so a run with a change writes only the slots that differ without reading all 128 files
-    // to compare (about 2 MB per sync before). They're the arrays Converted keeps anyway, and Blank,
+    // to compare (some MB per sync before). They're the arrays Converted keeps anyway, and Blank,
     // so remembering them costs no extra memory. One run per game at a time (FlavorViewModel).
     sealed class LastRun
     {

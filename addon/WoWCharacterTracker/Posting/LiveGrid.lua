@@ -633,7 +633,7 @@ local setCVar = (C_CVar and C_CVar.SetCVar) or SetCVar
 -- JPEG while the grid is captured: much faster for the game to write than PNG. screenshotQuality
 -- 10 is the game's best quality (about JPEG 100, ~4 MB at 2568x1360); 3 is its default (about
 -- JPEG 81, ~0.7 MB), and the black and white 2 px cells read back cleanly far below that (tested
--- down to JPEG 20). TGA can't be read by the app. The player's own settings come back right after.
+-- down to JPEG 20). The player's own settings come back right after.
 -- A shot with the portrait (once per login, and after a new look) is a PNG, since the app keeps
 -- that picture: a JPEG smears its colors into blocks.
 local function useGridShotSettings(portrait)

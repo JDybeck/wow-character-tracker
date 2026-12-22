@@ -41,6 +41,9 @@ public sealed class ScreenshotChannelTests : IDisposable
     [WindowsFact]
     public async Task A_data_shot_comes_out_once_through_the_watcher()
     {
+        // Read one first: loading Windows' picture code isn't part of the time measured below, and
+        // which test runs first (and so pays for it) changes from run to run.
+        Assert.Equal(GridResult.Ok, GridDecoder.Decode(LiveGridTests.Shot(Level, "TOPLEFT", png: true), out _));
         using var channel = new ScreenshotChannel(game, () => "TOPLEFT", isRunning: () => true);
         var got = Collect(channel);
         channel.Start();
@@ -88,6 +91,53 @@ public sealed class ScreenshotChannelTests : IDisposable
         await Task.Delay(2500);
         Assert.Empty(got);
         Assert.True(File.Exists(file));
+    }
+
+    // Data shots taken while the app was closed go, unread, whatever their format. Everything without the
+    // addon's grid stays, and so do kept pictures in the folder below. Each is looked at once ever.
+    [WindowsFact]
+    public async Task Old_data_shots_are_removed_once_and_other_pictures_stay()
+    {
+        string Old(string name, byte[] picture, int minutes = 10)
+        {
+            var file = Path.Combine(Shots, name);
+            Directory.CreateDirectory(Path.GetDirectoryName(file)!);
+            File.WriteAllBytes(file, picture);
+            File.SetLastWriteTimeUtc(file, DateTime.UtcNow - ScreenshotChannel.AtStart - TimeSpan.FromMinutes(minutes));
+            return file;
+        }
+        byte[] Shot(bool png) => LiveGridTests.Shot(Level, "TOPLEFT", png: png);
+        byte[] Own(bool png) => LiveGridTests.Shot(Level, "TOPLEFT", png: png, draw: (px, _, _) => Array.Fill(px, (byte)90));
+        string[] data = [Old("1.jpg", Shot(png: false)), Old("2.tga", Tga(Shot(png: true))), Old("3.png", Shot(png: true))];
+        string[] stay = [Old("4.jpg", Own(png: false)), Old("5.tga", Tga(Own(png: true))), Old(Path.Combine(EventShots.FolderName, "Character A", "6.jpg"), Shot(png: false))];
+        var done = Path.Combine(game, "old-shots.txt");
+
+        async Task<int> Start()
+        {
+            var before = File.Exists(done) ? File.GetLastWriteTimeUtc(done) : DateTime.MinValue;
+            using var channel = new ScreenshotChannel(game, () => "TOPLEFT", isRunning: () => true) { LeftoversFile = done, LeftoversAfter = TimeSpan.Zero };
+            var got = Collect(channel);
+            channel.Start();
+            Assert.True(await Within(TimeSpan.FromSeconds(20), () => File.Exists(done) && File.GetLastWriteTimeUtc(done) > before));
+            return got.Count;
+        }
+
+        Assert.Equal(0, await Start());
+        Assert.All(data, f => Assert.False(File.Exists(f), f));
+        Assert.All(stay, f => Assert.True(File.Exists(f), f));
+
+        var checkedBefore = Old("7.jpg", Shot(png: false), minutes: 60); // from before the last look: not looked at again
+        Assert.Equal(0, await Start());
+        Assert.True(File.Exists(checkedBefore));
+    }
+
+    // The picture as the game's TGA: 32 bits, rows top down.
+    static byte[] Tga(byte[] image)
+    {
+        var frame = ScreenPicture.Open(image)!;
+        int w = frame.PixelWidth, h = frame.PixelHeight;
+        var px = frame.Area(new(0, 0, w, h));
+        return [0, 0, 2, 0, 0, 0, 0, 0, 0, 0, 0, 0, (byte)w, (byte)(w >> 8), (byte)h, (byte)(h >> 8), 32, 0x28, .. px];
     }
 
     // One written just before the app started (it was starting or restarting while the game took

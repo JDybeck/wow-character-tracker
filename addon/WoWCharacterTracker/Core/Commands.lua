@@ -203,6 +203,11 @@ SlashCmdList["CHARACTERTRACKER"] = function(msg)
     guildTest(msg == "guildtest now")
   elseif msg == "debug" then
     saveDebug()
+  elseif msg == "savefull" then
+    -- For going back to an addon and app from 0.51.0 or older, which can't read events saved the smaller way (EventSets.lua).
+    WoWCharacterTrackerDB.saveFull = not WoWCharacterTrackerDB.saveFull or nil
+    ns.say(WoWCharacterTrackerDB.saveFull and "The next /reload saves every moment in full, for going back to an older version."
+      or "Moments are saved the smaller way again.")
   elseif msg == "gather" then
     -- The last gathering casts and loot windows, to see why a node did or didn't count.
     local lines = ns.gatherTrace()

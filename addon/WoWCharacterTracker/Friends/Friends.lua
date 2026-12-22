@@ -346,7 +346,7 @@ end
 function ns.friendsTick()
   tagByAccount = {}
   local s = ns.shareSettings()
-  if not s.enabled then return end
+  if not s.enabled or next(s.contacts) == nil then return end -- nobody to send to: don't read the friends list
   local group = ns.groupGuids()
   textMemo = { at = time() }
   for _, f in ipairs(online()) do
@@ -416,7 +416,7 @@ function ns.friendMoment(e)
   if not isMoment(e) or e.guid ~= UnitGUID("player") then return end
   if ns.inIncognito and ns.inIncognito(e.at, true) then return end -- friends paused: never shared
   local s = ns.shareSettings()
-  if not s.enabled then return end
+  if not s.enabled or next(s.contacts) == nil then return end
   for _, f in ipairs(online()) do momentDue[f.account] = true end
   scheduleMoments(MOMENT_WAIT)
 end

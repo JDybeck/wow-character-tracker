@@ -206,6 +206,8 @@ static partial class AddonInstaller
                   + (flavor is { HasInGamePortraits: true } ? $"  portraitStyle = \"{FlavorSettings.PortraitStyleOrNull(s.PortraitStyle) ?? FlavorSettings.DefaultPortraitStyle}\",\n" : "")
                   // The app reads TGA screenshots (Tga.cs): the addon takes pictures as TGA, much quicker for the game to write.
                   + "  readsTga = true,\n"
+                  // The app reads events whose character details are saved once for many (SavedVariables.ReadEvents, EventSets.lua).
+                  + "  readsEventSets = true,\n"
                   + $"  keepAllHistory = {B(s.KeepAllHistory)},\n"
                   + $"  announce = {{ guild = {B(s.AnnounceGuild)}, party = {B(s.AnnounceParty)}, kinds = {{ {LuaSet(s.AnnounceKinds)} }}, "
                   + $"partyKinds = {{ {LuaSet(s.AnnouncePartyKinds ?? s.AnnounceKinds)} }} }},\n"

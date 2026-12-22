@@ -60,6 +60,7 @@ public partial class App : Application
             }
         };
         window.Closed += (_, _) => Quit();
+        window.IsVisibleChanged += (_, _) => { if (!window.IsVisible && !quitting) MemoryCleanup.Soon(MemoryCleanup.AfterHiding); };
 
         tray = new TrayIcon(ShowWindow, Quit);
 
@@ -86,6 +87,7 @@ public partial class App : Application
         }
         else UpdateStartMenu(refreshIcon); // nothing to paint
         _ = vm.StartAsync();
+        MemoryCleanup.Soon(MemoryCleanup.AfterStart);
 
         // Open the window when WoW starts, put it back in the tray when the last WoW closes.
         // changed comes first, so the tabs know before the window shows.

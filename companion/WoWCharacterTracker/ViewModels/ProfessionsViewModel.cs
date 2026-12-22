@@ -44,10 +44,15 @@ sealed class ProfessionsViewModel : Observable
         ClearSearchCommand = new RelayCommand(_ => Query = "");
     }
 
+    List<(CharacterRow Row, int Version, string Owner)>? shownFrom;
     public void Show(IEnumerable<CharacterRow> rows, Func<CharacterRow, string>? ownerOf = null)
     {
+        // The same characters with nothing new (a filter clicked, someone else's level-up): nothing to rebuild.
+        List<(CharacterRow Row, int Version, string Owner)> from = [.. rows.Select(r => (r, r.Version, ownerOf?.Invoke(r) ?? ""))];
+        if (shownFrom is not null && from.SequenceEqual(shownFrom)) return;
+        shownFrom = from;
         // One line per character and profession it has.
-        allLines = [.. rows.SelectMany(r => ProfessionSkills.Parse(r.Professions).Select(s => ProfessionCharacter.Of(r, s, ownerOf?.Invoke(r) ?? "")))];
+        allLines = [.. from.SelectMany(f => ProfessionSkills.Parse(f.Row.Professions).Select(s => ProfessionCharacter.Of(f.Row, s, f.Owner)))];
         HasBoth = allLines.Any(l => !l.Row.IsFriend) && allLines.Any(l => l.Row.IsFriend);
         Raise(nameof(HasBoth));
         // Only one side left: the switch hides, so the page goes back to everyone's.

@@ -14,13 +14,10 @@ static class SavedVariables
             text = sr.ReadToEnd();
         }
 
-        var script = new Script(CoreModules.Preset_SoftSandbox);
-        script.DoString(text);
-
-        var db = script.Globals.Get("WoWCharacterTrackerDB");
+        var db = (SavedLua.TryRead(text) ?? Run(text)).Get("WoWCharacterTrackerDB");
         if (db.Type != DataType.Table) return TrackerData.Empty;
 
-        return new TrackerData(ReadEvents(db.Table.Get("events")), ReadCharacters(db.Table.Get("chars")))
+        return new TrackerData(ReadEvents(db.Table.Get("events"), db.Table.Get("eventSets")), ReadCharacters(db.Table.Get("chars")))
         {
             Inventories = ReadInventories(db.Table.Get("items")),
             XpTable = ReadXpTable(db.Table.Get("xpTable")),
@@ -38,6 +35,15 @@ static class SavedVariables
             Calendar = ReadCalendar(db.Table.Get("calendar")),
             CleanedAt = db.Table.Get("cleanedAt") is { Type: DataType.Number } cleaned ? (long)cleaned.Number : 0,
         };
+    }
+
+    // The file run as Lua, for one that isn't only plain data (SavedLua). Throws when it isn't Lua either
+    // (the game was still writing it): the tracker tries again on the next change.
+    internal static Table Run(string text)
+    {
+        var script = new Script(CoreModules.Preset_SoftSandbox);
+        script.DoString(text);
+        return script.Globals;
     }
 
     // today[guid] = { day, ilvlStart, ilvl, moneyStart, money, quests, herbs, ore, skins, fish } (Today.lua).
@@ -163,8 +169,14 @@ static class SavedVariables
         return classes;
     }
 
-    static List<Entry> ReadEvents(DynValue events)
+    // What many events share is saved once, and an event says which it goes by (EventSets.lua):
+    // eventSets = { whoSet = { { guid, char, realm... }, ... }, buildSet = { { talents, professions... }, ... } }.
+    // An event's own field wins. Events from before, or saved whole, have all their own.
+    static List<Entry> ReadEvents(DynValue events, DynValue sets)
     {
+        Table? Set(Table e, string name) => sets.Type == DataType.Table && sets.Table.Get(name) is { Type: DataType.Table } all
+            && e.Get(name) is { Type: DataType.Number } n && all.Table.Get(n) is { Type: DataType.Table } set ? set.Table : null;
+
         var list = new List<Entry>();
         if (events.Type != DataType.Table) return list;
 
@@ -172,7 +184,9 @@ static class SavedVariables
         {
             if (v.Type != DataType.Table) continue;
             var t = v.Table;
-            list.Add(Entry.From(k => S(t, k), k => N(t, k)));
+            Table? who = Set(t, "whoSet"), build = Set(t, "buildSet");
+            Table Has(string k) => !t.Get(k).IsNil() ? t : who is not null && !who.Get(k).IsNil() ? who : build ?? t;
+            list.Add(Entry.From(k => S(Has(k), k), k => N(Has(k), k)));
         }
 
         return list.Where(x => x.Id.Length > 0).ToList();
