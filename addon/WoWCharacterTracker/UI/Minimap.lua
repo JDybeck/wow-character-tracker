@@ -36,24 +36,29 @@ local function followCursor()
   place()
 end
 
-function ns.createMinimapButton()
-  if button then return button end
-  button = CreateFrame("Button", "WoWCharacterTrackerMinimapButton", Minimap)
-  button:SetSize(31, 31)
-  button:SetFrameStrata("MEDIUM")
-  button:SetFrameLevel(8)
-  button:RegisterForClicks("LeftButtonUp")
-  button:RegisterForDrag("LeftButton")
-  button:SetHighlightTexture(HIGHLIGHT)
-
-  local icon = button:CreateTexture(nil, "BACKGROUND")
-  icon:SetSize(20, 20)
-  icon:SetPoint("TOPLEFT", 6, -6)
-  icon:SetTexture(ICON)
-  local border = button:CreateTexture(nil, "OVERLAY")
+-- A round button in the game's own ring, for the minimap and the world map (MapPins.lua).
+function ns.roundButton(name, parent, texture)
+  local b = CreateFrame("Button", name, parent)
+  b:SetSize(31, 31)
+  b:RegisterForClicks("LeftButtonUp")
+  b:SetHighlightTexture(HIGHLIGHT)
+  b.icon = b:CreateTexture(nil, "BACKGROUND")
+  b.icon:SetSize(20, 20)
+  b.icon:SetPoint("TOPLEFT", 6, -6)
+  b.icon:SetTexture(texture)
+  local border = b:CreateTexture(nil, "OVERLAY")
   border:SetSize(53, 53)
   border:SetPoint("TOPLEFT")
   border:SetTexture(BORDER)
+  return b
+end
+
+function ns.createMinimapButton()
+  if button then return button end
+  button = ns.roundButton("WoWCharacterTrackerMinimapButton", Minimap, ICON)
+  button:SetFrameStrata("MEDIUM")
+  button:SetFrameLevel(8)
+  button:RegisterForDrag("LeftButton")
 
   button:SetScript("OnClick", function()
     if ns.toggleWindow then ns.toggleWindow() end

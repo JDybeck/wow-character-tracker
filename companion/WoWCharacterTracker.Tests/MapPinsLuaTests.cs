@@ -30,7 +30,24 @@ public class MapPinsLuaTests
           GetMapID = function(self) return self.mapID end,
           RemoveAllPinsByTemplate = function() acquired = {} end,
           AcquirePin = function(self, template, friend, x, y) acquired[#acquired + 1] = { template = template, friend = friend, x = x, y = y } end,
+          children = {},
+          GetChildren = function(self) return table.unpack(self.children) end,
+          ScrollContainer = { GetScaledRect = function() return 100, 100, 1000, 600 end }, -- right edge 1100, top 700
         }
+        -- A frame on the map; the filter button's place is right -4, top -2.
+        function onMap(right, top, width, height, shown)
+          return { IsShown = function() return shown ~= false end, GetEffectiveScale = function() return 1 end,
+            GetScaledRect = function() return right - width, top - height, width, height end }
+        end
+        button = { scripts = {}, icon = {}, shown = true }
+        function button:SetFrameLevel() end
+        function button:SetScript(event, fn) self.scripts[event] = fn end
+        function button:SetShown(v) self.shown = v end
+        function button:GetEffectiveScale() return 1 end
+        function button:ClearAllPoints() end
+        function button:SetPoint(...) self.point = { ... } end
+        function button.icon:SetDesaturated(v) self.grey = v end
+        function button.icon:SetAlpha(v) self.alpha = v end
         """;
 
     static Script Load()
@@ -45,6 +62,11 @@ public class MapPinsLuaTests
         script.DoString("""
             opened = nil
             ns.setMapOpen = function(open) opened = open end
+            ns.roundButton = function() return button end
+            shows, canBeOnMap = true, true
+            ns.mapShows = function() return shows end
+            ns.setMapShows = function(who, on) set = who; shows = on; ns.friendPinsChanged() end
+            ns.friendsCanBeOnMap = function() return canBeOnMap end
             ns.friendPins = function() return { { label = 'Zeb#2222', mapID = 1433, x = 0.5, y = 0.5, age = 3 } } end
             """);
         return script;
@@ -84,6 +106,48 @@ public class MapPinsLuaTests
         Assert.Equal(0, script.DoString("return #acquired").Number);
         script.DoString("WorldMapFrame.hooks.OnHide()");
         Assert.False(script.DoString("return opened").Boolean);
+    }
+
+    [Fact]
+    public void The_button_on_the_map_hides_friends_and_shows_them_again()
+    {
+        var script = Load();
+        script.DoString("ns.attachMapPins(); WorldMapFrame.shown = true; WorldMapFrame.hooks.OnShow(); ns.friendPinsChanged()");
+        Assert.Equal(1, script.DoString("return #acquired").Number);
+        Assert.False(script.DoString("return button.icon.grey").Boolean);
+        script.DoString("button.scripts.OnClick()");
+        Assert.Equal("friends", script.DoString("return set").String);
+        Assert.Equal(0, script.DoString("return #acquired").Number);
+        Assert.True(script.DoString("return button.icon.grey and button.shown").Boolean); // grey, still there to click
+        script.DoString("button.scripts.OnClick()");
+        Assert.Equal(1, script.DoString("return #acquired").Number);
+        Assert.False(script.DoString("return button.icon.grey").Boolean);
+    }
+
+    [Fact]
+    public void The_button_stays_away_when_no_friend_could_be_on_the_map()
+    {
+        var script = Load();
+        script.DoString("canBeOnMap = false; ns.attachMapPins(); WorldMapFrame.shown = true; WorldMapFrame.hooks.OnShow()");
+        Assert.False(script.DoString("return button.shown").Boolean);
+        script.DoString("canBeOnMap = true; ns.friendPinsChanged()");
+        Assert.True(script.DoString("return button.shown").Boolean);
+    }
+
+    // The game's own buttons (32 wide, from the right edge) and other addons' keep their places.
+    [Theory]
+    [InlineData("", -4)]                                                   // nothing there, like Classic's map
+    [InlineData("onMap(1096, 698, 32, 32), onMap(1064, 698, 32, 32)", -68)] // Retail's filter and pin buttons
+    [InlineData("onMap(1064, 698, 32, 32)", -4)]                           // a gap at the edge
+    [InlineData("onMap(1096, 698, 32, 32, false)", -4)]                    // hidden
+    [InlineData("onMap(1100, 700, 1000, 600)", -4)]                        // the map's own big frames don't count
+    [InlineData("onMap(1096, 140, 32, 32)", -4)]                           // the bottom corner
+    public void The_button_takes_the_first_free_place_in_the_corner(string others, double x)
+    {
+        var script = Load();
+        script.DoString($"WorldMapFrame.children = {{ button{(others == "" ? "" : ", " + others)} }}; ns.attachMapPins(); WorldMapFrame.shown = true; WorldMapFrame.hooks.OnShow()");
+        Assert.Equal("TOPRIGHT", script.DoString("return button.point[1]").String);
+        Assert.Equal(x, script.DoString("return button.point[4]").Number);
     }
 
     [Fact]
