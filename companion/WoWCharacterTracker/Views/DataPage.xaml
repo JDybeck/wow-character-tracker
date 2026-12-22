@@ -55,6 +55,25 @@
           </StackPanel>
         </Border>
 
+        <!-- Old screenshots: only there with some to sort, or some just sorted (OldShots) -->
+        <Border Style="{StaticResource Section}" Visibility="{Binding ShowOldShots, Converter={StaticResource Visible}}">
+          <StackPanel>
+            <TextBlock Style="{StaticResource SectionTitle}" Text="Old screenshots"/>
+            <StackPanel Visibility="{Binding HasOldShots, Converter={StaticResource Visible}}">
+              <TextBlock Style="{StaticResource Hint}" TextWrapping="Wrap" Margin="0,0,0,10" Text="{Binding OldShotsText}"/>
+              <TextBlock Text="{Binding OldShotsWarning}" FontSize="{StaticResource FontSmall}" Foreground="{StaticResource Amber}" TextWrapping="Wrap" Margin="0,0,0,10"
+                         Visibility="{Binding HasOldShotsWarning, Converter={StaticResource Visible}}"/>
+              <Button Style="{StaticResource ButtonBase}" Padding="12,5" HorizontalAlignment="Left" Content="Sort old screenshots" Command="{Binding SortShotsCommand}"
+                      IsEnabled="{Binding CanSortShots}" ToolTip="Moves them, nothing is deleted. You can undo it."/>
+            </StackPanel>
+            <DockPanel Margin="0,6,0,0" Visibility="{Binding HasSortedShots, Converter={StaticResource Visible}}">
+              <Button DockPanel.Dock="Right" Style="{StaticResource ButtonBase}" Padding="12,5" Margin="12,0,0,0" VerticalAlignment="Center" Content="Undo" Command="{Binding UndoSortShotsCommand}"
+                      IsEnabled="{Binding CanUndoShots}" ToolTip="Puts them back where they were" AutomationProperties.Name="Undo sorting old screenshots"/>
+              <TextBlock Style="{StaticResource Hint}" VerticalAlignment="Center" TextWrapping="Wrap" Text="{Binding SortedShotsText}"/>
+            </DockPanel>
+          </StackPanel>
+        </Border>
+
         <!-- Characters -->
         <Border Style="{StaticResource Section}">
           <StackPanel>

@@ -453,6 +453,7 @@ sealed class FlavorViewModel : Observable
             }))];
 
     // "Kept so far: 1.2 GB in 340 screenshots." Read when the page shows it.
+    public (int Days, int Gb) KeptShotsLimit => (Settings.KeepShotsDays, Settings.KeepShotsGb);
     public string KeptShotsText => flavorDir is null ? "" : EventShots.Summary(flavorDir) is { Length: > 0 } s ? $"Kept so far: {s}." : "None kept yet.";
 
     // The table's screenshot box takes and attaches; off here keeps them in the Screenshots folder only.
