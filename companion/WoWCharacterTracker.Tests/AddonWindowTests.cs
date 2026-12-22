@@ -1712,7 +1712,7 @@ public class AddonWindowTests
         Assert.True(Bool(c, "friendCard('Cidrin Frostmane') == nil")); // Online is picked first
         c.Lua("local b = find('Offline (1)'); b.scripts.OnClick(b)");
         Assert.True(Bool(c, "friendCard('Cidrin Frostmane') ~= nil and friendCard('Bobo') == nil"));
-        Assert.True(Bool(c, "shownText('Level 60 Frost  ·  Ironforge  ·  last seen 2h ago') ~= nil"));
+        Assert.True(Bool(c, "shownText('Level 60  ·  last seen 2h ago') ~= nil"));
         Assert.Equal("offline", c.Lua("return WoWCharacterTrackerDB.window.friendsView").String);
     }
 
@@ -2013,7 +2013,7 @@ public class AddonWindowTests
     }
 
     // An opened character's info, its gear panel and its recipes take that character's class color,
-    // not yours: the edge, the glow, the gear tile and the profession bars. Off, they're the look's.
+    // not yours: the edge, the glow and the profession bars. Off, they're the look's.
     [Fact]
     public void An_opened_character_takes_its_own_class_color()
     {
@@ -2045,7 +2045,7 @@ public class AddonWindowTests
         Assert.True(Bool(c, "row.boxBg.shown and row.stripe.shown and row.portrait.width < 70"));
         c.Lua("row.scripts.OnMouseUp(row)");
         // One frame around the row and its info (the row shows none itself), and one picture, grown.
-        Assert.True(Bool(c, "opened ~= row and opened.glow.shown and openedHeight > 150"));
+        Assert.True(Bool(c, "opened ~= row and opened.glow.shown and openedHeight > 120"));
         Assert.True(Bool(c, "not row.boxBg.shown and not row.boxEdges[1].shown and not row.stripe.shown and not row.glow.shown"));
         Assert.True(Bool(c, "row.portrait.width == ui.OPEN_FACE and opened.picture == nil"));
         // The Druid's orange, while the window's own accent is your Mage's blue.
@@ -2115,6 +2115,7 @@ public class AddonWindowTests
         c.Call("openWindow", "characters");
         Assert.True(Bool(c, "shownText('Zeb') ~= nil"));
         Assert.True(Bool(c, "shownText('Alt') == nil")); // ignored
+        Assert.True(Bool(c, "shownText('CLASS') ~= nil and shownText('LEVEL') ~= nil and shownText('ITEM LEVEL') ~= nil and shownText('LAST SEEN') ~= nil"));
         c.Lua("local r = shownText('Zeb').owner; r.scripts.OnMouseUp(r)");
         Assert.True(Bool(c, "onScreen(named('WoWCharacterTrackerDetailsPanel'))"));
         Assert.True(Bool(c, "shownText('44 to 45 took 2h 54m') ~= nil")); // its level times
@@ -2236,11 +2237,14 @@ public class AddonWindowTests
         c.Script.Call(c.Script.LoadString(File.ReadAllText(AddonLuaTests.AddonFile("Announce.lua"))), "WoWCharacterTracker", c.Ns);
         c.Call("openWindow", "characters");
         c.Lua("local r = shownText('Zeb').owner; r.scripts.OnMouseUp(r)");
+        // The newest show in its info already, each with an icon for its kind.
+        Assert.True(Bool(c, "shownText('Lost a duel to Bob.') ~= nil and shownText('Killed Archaedas in Uldaman!').owner.icon.texture:find('HumanSkull') ~= nil"));
         c.Lua("local b = find('Highlights (2)'); b.scripts.OnClick(b)");
         Assert.True(Bool(c, "onScreen(named('WoWCharacterTrackerHighlightsPanel'))"));
         Assert.True(Bool(c, "named('WoWCharacterTrackerDetailsPanel') == nil")); // no gear panel with it
         Assert.True(Bool(c, "shownText('2 highlights, newest first') ~= nil"));
-        Assert.True(Bool(c, "shownText('Lost a duel to Bob.').owner.point[5] == 0")); // newest on top
+        c.Lua("tops = {}; for _, fs in ipairs(strings) do if onScreen(fs) and fs.text == 'Lost a duel to Bob.' then tops[#tops + 1] = fs.owner.point[5] end end");
+        Assert.True(Bool(c, "#tops == 2 and tops[2] == 0")); // in the panel too, newest on top
         Assert.True(Bool(c, "shownText('Killed Archaedas in Uldaman!') ~= nil"));
         Assert.True(Bool(c, "shownText('Killed Mutanus in Wailing Caverns!') == nil")); // another character's
         c.Lua("local b = find('Highlights (2)'); b.scripts.OnClick(b)");
@@ -2534,21 +2538,18 @@ public class AddonWindowTests
         end
         function title() return titleText().text end
         function clickChar(name) local l = charRow(name); l.scripts.OnMouseUp(l, 'LeftButton') end
-        -- The unfolded character's item level tile when it opens the panel; nil when it has no gear.
+        -- The unfolded character's gear icons, each opening the panel; nil when it has no gear.
         function gearButton()
           for _, f in ipairs(frames) do
-            if f.kind == 'Button' and onScreen(f) and f.value and f.hint and f.open then return f end
+            if f.kind == 'Button' and onScreen(f) and f.edge and f.itemId and f.open then return f end
           end
         end
-        -- The shown item level tile, opening or not.
-        function gearTile()
+        function gearIcons()
+          local out = {}
           for _, f in ipairs(frames) do
-            if f.kind == 'Button' and onScreen(f) and f.value and f.hint then return f end
+            if f.kind == 'Button' and onScreen(f) and f.edge and f.itemId then out[#out + 1] = f.itemId end
           end
-        end
-        function gearTileText()
-          local b = gearTile()
-          return b.value.text .. ' / ' .. b.label.text .. ' / ' .. b.hint.text
+          return table.concat(out, ',')
         end
         function openGear() local b = gearButton(); b.scripts.OnClick(b) end
         function clickGear(name) clickChar(name); openGear() end
@@ -2575,7 +2576,7 @@ public class AddonWindowTests
         var c = GearTab();
         c.Lua("clickChar('Cidrin Frostmane')");
         Assert.True(Bool(c, "panel() == nil")); // built on the first open, not by the unfold
-        Assert.Equal("112 / Item level / See 3 items", c.Lua("return gearTileText()").String);
+        Assert.Equal("100,200,300", c.Lua("return gearIcons()").String);
         c.Lua("openGear()");
         Assert.True(Bool(c, "onScreen(panel())"));
         Assert.True(Bool(c, "title() == 'Cidrin Frostmane'"));
@@ -2670,7 +2671,7 @@ public class AddonWindowTests
             local b = findFriendsButton(); b.scripts.OnClick(b)
             """);
         Assert.True(Bool(c, "friendCard('Cidrin Frostmane') ~= nil")); // the shared one, by its name
-        Assert.True(Bool(c, "shownText('Level 60 Frost  ·  Ironforge  ·  online, updated 2h ago') ~= nil")); // when it last arrived
+        Assert.True(Bool(c, "shownText('Level 60  ·  Ironforge') ~= nil")); // short enough for the card
         Assert.True(Bool(c, "charRow('Cidro') == nil")); // shared, so no Battle.net row
         c.Lua("clickGear('Cidrin Frostmane')");
         Assert.True(Bool(c, "title() == 'Cidrin Frostmane'"));
@@ -2954,17 +2955,17 @@ public class AddonWindowTests
         c.Lua("clickChar('Cidra')");
         Assert.True(Bool(c, "gearButton() == nil")); // nothing to show, so no button saying so
         c.Lua("clickChar('Cidrin Frostmane')");
-        Assert.Equal("112 / Item level / See 3 items", c.Lua("return gearTileText()").String);
+        Assert.Equal("100,200,300", c.Lua("return gearIcons()").String);
 
         c.Lua("openGear(); shared[1].chars[1].gear = nil"); // they stop sharing it while it's open
         c.Call("friendsChanged");
         Assert.False(Bool(c, "onScreen(panel())")); // no empty panel
-        // Its item level still shows (rounded like the app), it just opens nothing.
+        // Its item level still shows on the row (rounded like the app).
         Assert.True(Bool(c, "gearButton() == nil"));
-        Assert.Equal("112 / Item level / ", c.Lua("return gearTileText()").String);
+        Assert.Equal("112", c.Lua("return charRow('Cidrin Frostmane').ilvl.text.text").String);
         c.Lua("shared[1].chars[1].ilvl = 110.5");
         c.Call("friendsChanged");
-        Assert.Equal("111 / Item level / ", c.Lua("return gearTileText()").String);
+        Assert.Equal("111", c.Lua("return charRow('Cidrin Frostmane').ilvl.text.text").String);
     }
 
     [Fact]
