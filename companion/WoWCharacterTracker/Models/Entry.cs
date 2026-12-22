@@ -140,7 +140,8 @@ record Entry
         .ToList();
 
     // Builds an entry from the addon's key/value data, wherever it came from.
-    public static Entry From(Func<string, string> s, Func<string, double> n)
+    // own: false for another player's, whose realm name isn't remembered for the player's own characters.
+    public static Entry From(Func<string, string> s, Func<string, double> n, bool own = true)
     {
         var id = s("id");
         var guid = s("guid");
@@ -150,7 +151,7 @@ record Entry
             Kind = s("kind") is { Length: > 0 } k ? k : "level",
             Guid = guid.Length > 0 ? guid : GuidFromId(id),
             Char = s("char") is { Length: > 0 } c ? c : "?",
-            Realm = Realms.Of(guid.Length > 0 ? guid : GuidFromId(id), s("realm")),
+            Realm = !own && s("realm") is { Length: > 0 } realm ? realm : Realms.Of(guid.Length > 0 ? guid : GuidFromId(id), s("realm")),
             Level = (int)n("level"),
             At = (long)n("at"),
             Zone = s("zone"),

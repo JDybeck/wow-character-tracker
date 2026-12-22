@@ -108,12 +108,37 @@ public class GuildSetupTests
         leader.Run(30);
         Assert.Empty(leader.Sent());
         Receive(leader, $"1:ASK:{token}", "GUILD", "Bram-Realm");
-        leader.Run(30);
+        leader.Run(10);
         var once = leader.Sent().Count;
         Assert.True(once > 0);
         Receive(leader, $"1:ASK:{token}", "GUILD", "Bram-Realm"); // again right away
         leader.Run(20);
         Assert.Equal(once, leader.Sent().Count);
+    }
+
+    // Two groups from one leader, one right after the other, and asking again after no answer.
+    [Fact]
+    public void Each_offer_can_be_asked_for_and_asked_again()
+    {
+        var second = Offered();
+        (second.Id, second.Offer) = ("def456", new GroupOffer(Code with { Id = "def456" }, "Night Watch"));
+        var leader = Client(Settings(Offered(), second));
+        Receive(leader, "1:LOOK:", "GUILD", "Bram-Realm");
+        leader.Run(5);
+        var token = leader.Sent()[0].Get("text").String.Split(':')[2][..6];
+        int Ask(int offer)
+        {
+            leader.Lua("sent = {}");
+            Receive(leader, $"1:ASK:{token}{offer}", "GUILD", "Bram-Realm");
+            leader.Run(10);
+            return leader.Sent().Count;
+        }
+        Assert.True(Ask(1) > 0);
+        Assert.True(Ask(2) > 0);
+        Assert.Equal(0, Ask(1));
+        leader.Run(20);
+        Assert.True(Ask(1) > 0);
+        Assert.Equal("Bram", leader.Lua("return ns.guildSetup.gaveTo()").String);
     }
 
     // A code nobody asked for, or from someone else, isn't kept.
@@ -191,6 +216,16 @@ public class GuildSetupTests
         Assert.True(c.Lua("return ns.guildSetup.joined('theirs')").Boolean);
         Assert.False(c.Lua("return ns.guildSetup.joined('abc123')").Boolean);
         Assert.DoesNotContain("WCTG1:", Settings(other, joined));
+    }
+
+    // Joining another's group with the webhook you offered yourself ends your offer: a group's row can't.
+    [Fact]
+    public void Joining_a_group_ends_your_own_offer_of_that_webhook()
+    {
+        var config = new Config { Webhooks = [Offered()] };
+        var w = config.JoinGroup(Code with { Id = "theirs" }, Flavors.Forever, ["boss"]);
+        Assert.Same(w, Assert.Single(config.Webhooks));
+        Assert.Null(w.Offer);
     }
 
     [Fact]

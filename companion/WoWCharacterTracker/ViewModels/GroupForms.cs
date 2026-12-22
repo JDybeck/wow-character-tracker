@@ -12,8 +12,11 @@ sealed class GroupShareForm : Observable
     public GroupShareForm(WebhookInfo webhook, FlavorViewModel tab, Action offered)
     {
         (this.webhook, this.tab, this.offered) = (webhook, tab, offered);
-        name = webhook.Name;
-        Moments = Chips([.. Models.Moments.For(tab.Flavor)], m => m.GetPost(tab.Settings) && webhook.AcceptsMoment(m.Key));
+        // Offered already: what was picked then, so updating it changes only what's changed here.
+        var offer = webhook.Offer?.Code is { } code && code.Game == tab.Flavor.Key ? code : null;
+        name = offer?.Name ?? webhook.Name;
+        onlyGuild = offer is null || offer.Guild is not null;
+        Moments = Chips([.. Models.Moments.For(tab.Flavor)], m => offer?.Moments.Contains(m.Key) ?? (m.GetPost(tab.Settings) && webhook.AcceptsMoment(m.Key)));
         Guild = tab.OwnCharacters.FirstOrDefault(c => c.HasGuild)?.Guild;
         CopyCommand = new RelayCommand(_ => Copy());
         OfferCommand = new RelayCommand(_ => Offer());

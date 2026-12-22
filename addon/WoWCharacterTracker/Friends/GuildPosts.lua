@@ -120,10 +120,13 @@ local lastHelper
 
 local function dueNow()
   local list, guild = {}, setup.myGuild()
+  local count = {} -- by helper, so the ones for a helper who is away don't hold up the rest
   for _, e in ipairs(pending) do
-    if #list >= ROUND then break end
     if not e.relayDone and e.relay ~= "none" and (e.relay ~= "wait" or fresh[e] or settled) and (tries[e.id] or 0) < MAX_TRIES
-      and time() - e.at < MEMBER_KEEP and (e.guild == nil or e.guild == guild) then list[#list + 1] = e end
+      and time() - e.at < MEMBER_KEEP and (e.guild == nil or e.guild == guild) and (count[e.relay] or 0) < ROUND then
+      count[e.relay] = (count[e.relay] or 0) + 1
+      list[#list + 1] = e
+    end
   end
   return list
 end
@@ -148,8 +151,11 @@ function round()
   if needAt and GetTime() - needAt < NEED_EVERY then return schedule(needAt + NEED_EVERY - GetTime()) end
   local ids, seen = {}, {}
   for _, e in ipairs(due) do
-    local id = e.relay == "wait" and "-" or e.relay
-    if not seen[id] and #ids < NEED_IDS then seen[id], ids[#ids + 1] = true, id end
+    if e.relay == "wait" and not seen["-"] then seen["-"], ids[1] = true, "-" end
+  end
+  for _, e in ipairs(due) do
+    local id = e.relay
+    if id ~= "wait" and not seen[id] and #ids < NEED_IDS then seen[id], ids[#ids + 1] = true, id end
   end
   asking, needAt = true, GetTime()
   setup.send("NEED", token .. ":" .. table.concat(ids, ","))
@@ -230,6 +236,17 @@ function posts.lastHelper() return lastHelper end
 
 -- At login, before Events.lua's onLogin uses up logoutPlayed.
 local savedPlayed, loginAt
+local decided = false -- whether the saved file is known to be the latest, or taken not to be
+
+local function giveUpWaiting()
+  for i = #pending, 1, -1 do
+    if pending[i].relay == "wait" and not fresh[pending[i]] then
+      pending[i].relay = "none"
+      table.remove(pending, i)
+    end
+  end
+end
+
 function posts.start()
   local d, guid = db(), UnitGUID("player")
   savedPlayed, loginAt = d.logoutPlayed and d.logoutPlayed[guid], GetTime()
@@ -242,7 +259,16 @@ function posts.start()
       end
     end
   end
-  if #pending > 0 then schedule(30) end -- the guild's name can take a while
+  if #pending > 0 then
+    schedule(30) -- the guild's name can take a while
+    -- Some clients (Forever) may not answer the addon's /played: then nothing shows there was no crash.
+    C_Timer.After(SETTLE + 30, function()
+      if decided then return end
+      decided = true
+      giveUpWaiting()
+      changed()
+    end)
+  end
   -- The helper's side: what's old enough that nobody sends it again.
   local kept = {}
   for _, e in ipairs(type(d.guildPosts) == "table" and d.guildPosts or {}) do
@@ -251,19 +277,18 @@ function posts.start()
   d.guildPosts = #kept > 0 and kept or nil
 end
 
--- The game's own played time. Much more than what was saved at the last logout or /reload: the game was
--- closed without saving, and what waits here may have been handed over since.
+-- The first loading screen. After a /reload the saved file is from just now, so there's nothing to check.
+function posts.entered(reloading)
+  if decided or not reloading then return end
+  decided, settled = true, true
+end
+
+-- The game's own played time. Much more than what was saved at the last logout: the game was closed
+-- without saving, and what waits here may have been handed over since.
 function posts.played(total)
-  if settled or not loginAt or #pending == 0 then return end
-  local clean = savedPlayed and total - savedPlayed <= PLAYED_SLACK + (GetTime() - loginAt)
-  if not clean then
-    for i = #pending, 1, -1 do
-      if pending[i].relay == "wait" and not fresh[pending[i]] then
-        pending[i].relay = "none"
-        table.remove(pending, i)
-      end
-    end
-  end
+  if decided or not loginAt then return end
+  decided = true
+  if not savedPlayed or total - savedPlayed > PLAYED_SLACK + (GetTime() - loginAt) then return giveUpWaiting() end
   C_Timer.After(math.max(0, loginAt + SETTLE - GetTime()), function()
     settled = true
     if #dueNow() > 0 then schedule(5) end
@@ -276,10 +301,20 @@ local heard = {}      -- [name] = heard on the guild's channel this session: a m
 local answers = {}    -- [token] = "any" while an answer to anyone's call waits
 local partial = {}    -- [name] = { key, parts, got }
 
--- The app posts for this guild's members (its `helps`), while I'm in it.
-function posts.helping()
+-- What the app posts for this guild's members (its `helps`: { [moment] = true }), while I'm in it.
+local function takes()
   local guild, helps = setup.myGuild(), ns.setting("helps")
-  return guild ~= nil and type(helps) == "table" and helps[guild] == true and ns.hasApp()
+  local list = guild and type(helps) == "table" and helps[guild]
+  return type(list) == "table" and ns.hasApp() and list or nil
+end
+function posts.helping() return takes() ~= nil end
+
+-- The group's moment it counts as (the app's GuildPosts.KeyOf).
+local function keyOf(e)
+  if e.kind == "level" then return e.maxLevel and "maxlevel" or "level" end
+  if e.kind == "loot" then return (e.quality or 0) >= 4 and "epic" or "rare" end
+  if e.kind == "run" and e.raid then return "boss" end
+  return e.kind
 end
 
 -- What this account goes by, on whichever character: a retry finds it again.
@@ -291,11 +326,21 @@ end
 
 local function blocked(name) return db().guildPostsBlocked and db().guildPostsBlocked[setup.short(name)] == true end
 
+-- No room for more from them: then no answer either, so another helper gets the moment.
+local function full(from)
+  local kept, today = db().guildPosts or {}, 0
+  for _, had in ipairs(kept) do
+    if had.from == setup.short(from) and time() - (had.got or 0) < 86400 then today = today + 1 end
+  end
+  return #kept >= MAX_KEPT or today >= MAX_PER_DAY
+end
+
 function setup.on.NEED(channel, from, body)
   local tok, ids = body:match("^(%d+):([%w,%-]+)$")
   if channel ~= "GUILD" or not tok or tok == token then return end
   if not posts.helping() or blocked(from) or answers[tok] then return end
   heard[from] = true
+  if full(from) then return end
   local mine = ("," .. ids .. ","):find("," .. helperId() .. ",", 1, true) ~= nil
   if not mine and not ("," .. ids .. ","):find(",-,", 1, true) then return end
   answers[tok] = mine and "mine" or "any"
@@ -314,17 +359,18 @@ function setup.on.HELP(channel, from, body)
   memberHelp(channel, from, body)
 end
 
+-- True when it's taken care of: kept for the app, or nothing the group posts.
 local function keep(e, from)
   local d = db()
-  d.guildPosts = d.guildPosts or {}
-  local today = 0
-  for _, had in ipairs(d.guildPosts) do
-    if had.id == e.id then return true end -- sent again, the answer got lost
-    if had.from == setup.short(from) and time() - (had.got or 0) < 86400 then today = today + 1 end
-  end
-  if #d.guildPosts >= MAX_KEPT or today >= MAX_PER_DAY then return false end
   -- Their own character, in this guild (the channel showed that), and not one of mine.
-  if from:sub(1, #e.char) ~= e.char or (d.chars and d.chars[e.guid]) or time() - e.at > HELPER_KEEP or e.at - time() > 3600 then return false end
+  if setup.short(from) ~= e.char and setup.short(from) ~= e.char .. " " .. (e.surname or "") then return false end
+  if (d.chars and d.chars[e.guid]) or time() - e.at > HELPER_KEEP or e.at - time() > 3600 then return false end
+  if not takes()[keyOf(e)] then return true end
+  for _, had in ipairs(d.guildPosts or {}) do
+    if had.id == e.id then return true end -- sent again, the answer got lost
+  end
+  if full(from) then return false end
+  d.guildPosts = d.guildPosts or {}
   e.guild, e.from, e.got = setup.myGuild(), setup.short(from), time()
   d.guildPosts[#d.guildPosts + 1] = e
   return true
@@ -352,7 +398,7 @@ function setup.on.POST(channel, from, body)
   end
 end
 
--- Who sent some lately, newest first: { name, count, blocked }.
+-- Who sent some lately, the blocked first and then the newest: { name, count, blocked }.
 function posts.people()
   local list, byName = {}, {}
   local kept = db().guildPosts or {}
@@ -367,6 +413,11 @@ function posts.people()
   for name in pairs(db().guildPostsBlocked or {}) do
     if not byName[name] then list[#list + 1] = { name = name, count = 0, blocked = true } end
   end
+  for i, who in ipairs(list) do who.order = i end
+  table.sort(list, function(x, y)
+    if x.blocked ~= y.blocked then return x.blocked end
+    return x.order < y.order
+  end)
   return list
 end
 

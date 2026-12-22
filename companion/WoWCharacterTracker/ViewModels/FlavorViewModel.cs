@@ -476,6 +476,7 @@ sealed class FlavorViewModel : Observable
             Settings.DiscordPaused = !value;
             main.SaveConfig();
             Raise(nameof(DiscordOn));
+            NotesChanged(hint: false); // Settings.lua says whether guild members' moments are taken
             Log.Info(value ? $"[{Name}] Posting to Discord again." : $"[{Name}] Discord posts paused. What happens meanwhile won't be posted later.");
         }
     }

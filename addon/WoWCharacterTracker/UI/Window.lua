@@ -396,14 +396,19 @@ local function buildGuildPeople(p, anchor)
     row.text:SetPoint("LEFT", row.button, "RIGHT", 10, 0)
     rows[i] = row
   end
+  local first = 0 -- how many are before the first one shown
+  local more = ui.button(p, "Show more", 100, function() first = first + PEOPLE_ROWS ui.refresh(p) end)
+  more:SetPoint("TOPLEFT", rows[PEOPLE_ROWS], "BOTTOMLEFT", 0, -8)
   return function()
     local helping, people = posts.helping(), posts.people()
+    if first >= #people then first = 0 end -- past the end: from the start again
+    more:SetShown(helping and #people > PEOPLE_ROWS)
     title:SetShown(helping)
     hint:SetShown(helping)
     hint:SetText(#people == 0 and "Nobody yet. Members without the app tick Let my guild post my highlights in this view."
       or "Your app posts these after your next /reload or logout.")
     for i, row in ipairs(rows) do
-      local who = helping and people[i] or nil
+      local who = helping and people[first + i] or nil
       row.who = who
       row:SetShown(who ~= nil)
       if who then

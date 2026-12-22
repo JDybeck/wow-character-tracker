@@ -28,6 +28,7 @@ sealed class Tracker : IDisposable
     readonly ConcurrentDictionary<string, Entry> presence = new();
     // When each live event's data screenshot was taken, for the timing on its post line.
     readonly ConcurrentDictionary<string, DateTime> sentAt = new();
+    readonly Dictionary<string, int> guildFails = []; // guild members' moments Discord turned down, and how often (PostForGuildAsync)
     HashSet<string>? posted; // event ids handled, and "<id>@<webhook>" per webhook it went to
     FileSystemWatcher? watcher;
     CancellationTokenSource? debounce;
@@ -417,24 +418,31 @@ sealed class Tracker : IDisposable
 
     // Moments of guild members without the app (GuildPosts), each at most once per webhook. The list of what
     // was posted is saved after every one: closing the app halfway mustn't post any of them again.
+    // One that fails doesn't hold up the others, since Discord may turn down just that one: it goes last
+    // from then on. After a few fails in a row Discord is taken to be down, until the next sync.
     async Task<int> PostForGuildAsync(List<Entry> all, FlavorSettings s)
     {
         var sent = 0;
-        var failed = new HashSet<string>();
-        foreach (var e in all.Where(e => !posted!.Contains(e.Id)).OrderBy(e => e.At).ToList())
+        var fails = new Dictionary<string, int>(); // by webhook, since the last one that got through
+        foreach (var e in all.Where(e => !posted!.Contains(e.Id)).OrderBy(e => guildFails.GetValueOrDefault(e.Id)).ThenBy(e => e.At).ToList())
         {
             if (disposed) break;
-            var takers = GuildPosts.TooOld(e) ? [] : webhooks().Where(w => GuildPosts.Takes(w, flavor, s, e, all)).ToList();
+            if (GuildPosts.TooOld(e)) { posted!.Add(e.Id); continue; }
+            var active = webhooks();
+            if (GuildPosts.Waits(active, flavor, s, e)) continue;
             var allSent = true;
-            foreach (var w in takers.Where(w => !posted!.Contains($"{e.Id}@{w.Id}")))
+            foreach (var w in active.Where(w => GuildPosts.Takes(w, flavor, s, e, all) && !posted!.Contains($"{e.Id}@{w.Id}")))
             {
-                if (failed.Contains(w.Id) || !await post(w, e, null))
+                if (fails.GetValueOrDefault(w.Id) >= 3) { allSent = false; continue; }
+                if (!await post(w, e, null))
                 {
                     allSent = false;
-                    failed.Add(w.Id);
+                    fails[w.Id] = fails.GetValueOrDefault(w.Id) + 1;
+                    guildFails[e.Id] = guildFails.GetValueOrDefault(e.Id) + 1;
                     continue;
                 }
                 posted!.Add($"{e.Id}@{w.Id}");
+                fails[w.Id] = 0;
                 Files.WriteAtomic(statePath, JsonSerializer.Serialize(posted));
                 sent++;
                 Log.Success($"{Tag}Posted to \"{w.Name}\" for a guild member: {Describe(e)}.");

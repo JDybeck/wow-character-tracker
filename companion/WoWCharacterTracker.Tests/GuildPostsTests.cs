@@ -16,7 +16,7 @@ public sealed class GuildPostsTests : IDisposable
         Offer = new GroupOffer(new GroupCode("abc123", Guild, "forever", Url, [.. moments.Length > 0 ? moments : ["boss", "level", "epic"]], Guild), Guild),
     };
 
-    static string App(params WebhookInfo[] webhooks) => AddonInstaller.SettingsLua(new FlavorSettings(), flavor: Flavors.Forever, webhooks: webhooks);
+    static string App(params WebhookInfo[] webhooks) => AddonInstaller.SettingsLua(new FlavorSettings { ActiveWebhookIds = [.. webhooks.Select(w => w.Id)] }, flavor: Flavors.Forever, webhooks: webhooks);
 
     // A player in the guild. settings null: only the addon. db: their saved file. Login has been.
     static FriendsLuaTests.Client Client(string letter, string? settings = null, int seed = 1, string db = "{ chars = {}, events = {} }", string guild = Guild)
@@ -231,6 +231,72 @@ public sealed class GuildPostsTests : IDisposable
         Assert.Equal(1, Kept(yes));
     }
 
+    // A helper with no room doesn't answer, so the one who has gets it.
+    [Fact]
+    public void A_full_helper_leaves_it_to_another()
+    {
+        var (member, full, other) = (Member(), Client("A", App(Helping())), Client("C", App(Helping()), 9));
+        full.Lua("WoWCharacterTrackerDB.guildPosts = {}; for i = 1, 300 do WoWCharacterTrackerDB.guildPosts[i] = { id = 'x' .. i, from = 'Dain', got = time() } end");
+        Moment(member, "boss:1");
+        Play(120, null, ("Bram-Realm", member), ("Aria-Realm", full), ("Cora-Realm", other));
+        Assert.Equal((300, 1), (Kept(full), Kept(other)));
+    }
+
+    [Fact]
+    public void What_the_group_doesnt_post_isnt_kept()
+    {
+        var (member, helper) = (Member(), Client("A", App(Helping("boss"))));
+        Moment(member, "loot:1", "kind = 'loot', item = 'Axe', quality = 5");
+        Moment(member, "boss:1");
+        Play(120, null, ("Bram-Realm", member), ("Aria-Realm", helper));
+        Assert.Equal(1, Kept(helper));
+        Assert.True(Done(member, 1) && Done(member, 2)); // not asked about again
+    }
+
+    // A helper who left with many of them doesn't hold up the newer ones.
+    [Fact]
+    public void Moments_for_a_helper_who_left_dont_block_the_rest()
+    {
+        var (member, first, second) = (Member(), Client("A", App(Helping())), Client("C", App(Helping()), 9));
+        for (var i = 1; i <= 12; i++) Moment(member, $"boss:{i}");
+        Play(30, (_, text) => text.Contains(":POST:"), ("Bram-Realm", member), ("Aria-Realm", first)); // ten are Aria's, none arrived
+        Moment(member, "boss:13");
+        Play(400, null, ("Bram-Realm", member), ("Cora-Realm", second));
+        Assert.Equal(3, Kept(second));
+        Play(1000, null, ("Bram-Realm", member), ("Aria-Realm", first), ("Cora-Realm", second));
+        Assert.Equal((10, 3), (Kept(first), Kept(second)));
+    }
+
+    [Fact]
+    public void Another_members_name_isnt_taken()
+    {
+        var helper = Client("A", App(Helping()));
+        void Send(string text, string channel) => helper.Script.Call(helper.Ns.Get("guildSetup").Table.Get("receive"), "WCTG", text, channel, "Bramble-Realm");
+        string Post(string who) => $"1:POST:1234561:1:1:id=Player-1-0000000E:boss:1;kind=boss;guid=Player-1-0000000E;char={who};at={(long)helper.Lua("return time()").Number};boss=Hogger";
+        Send("1:NEED:123456:-", "GUILD");
+        Send(Post("Bram"), "WHISPER");
+        Assert.Equal(0, Kept(helper));
+        Send(Post("Bramble"), "WHISPER");
+        Assert.Equal(1, Kept(helper));
+    }
+
+    // Without the game's played time nothing shows that there was no crash, except right after a /reload.
+    [Theory]
+    [InlineData(true, 1)]
+    [InlineData(false, 0)]
+    public void Without_a_played_answer_only_a_reload_keeps_what_waited(bool reload, int kept)
+    {
+        var member = Client("B", seed: 8, db: $$"""
+            { chars = {}, guildPostsOn = { ['{{Guild}}'] = true },
+              events = { { id = 'Player-1-0000000B:boss:1', guid = 'Player-1-0000000B', char = 'Bram', at = time() - 60, relay = 'wait', {{Boss}} } } }
+            """);
+        member.Lua($"ns.guildPosts.entered({(reload ? "true" : "false")})");
+        var helper = Client("A", App(Helping()));
+        Play(400, null, ("Bram-Realm", member), ("Aria-Realm", helper));
+        Assert.Equal(kept, Kept(helper));
+        Assert.Equal(0, member.Lua("return ns.guildPosts.waiting()").Number);
+    }
+
     // --- the app ---
 
     readonly string dir = Path.Combine(Path.GetTempPath(), "wct-guildposts-" + Guid.NewGuid().ToString("N"));
@@ -290,6 +356,45 @@ public sealed class GuildPostsTests : IDisposable
         Assert.Equal(("abc123", "Player-1-0000000B:boss:1"), (got.Webhook, got.E.Id));
     }
 
+    [Fact]
+    public async Task A_legendary_doesnt_go_to_a_group_without_loot()
+    {
+        Save("ACCOUNT", $"guildPosts = {{ {Lua("loot:1", "loot", "item = 'Axe', quality = 5")} }}");
+        Assert.Empty(await Run(_ => true, Helping("boss")));
+        File.Delete(Posted);
+        Assert.Single(await Run(_ => true, Helping("epic")));
+    }
+
+    // The webhook is off for a while: what was taken for the guild waits for it.
+    [Fact]
+    public async Task With_the_webhook_off_it_waits()
+    {
+        Save("ACCOUNT", $"guildPosts = {{ {Lua("boss:1")} }}");
+        Assert.Empty(await Run(_ => true));
+        Assert.Single(await Run(_ => true, Helping()));
+    }
+
+    [Fact]
+    public async Task One_that_discord_turns_down_doesnt_hold_up_the_rest()
+    {
+        Save("ACCOUNT", $"guildPosts = {{ {string.Join(", ", Enumerable.Range(1, 8).Select(i => Lua($"boss:{i}")))} }}");
+        var got = new List<string>();
+        using var tracker = new Tracker(Flavors.Forever, dir, () => [Helping()], () => new FlavorSettings(), _ => [],
+            (_, e, _) => { var ok = !(e.Id[^1] is '1' or '2' or '3' or '4'); if (ok) got.Add(e.Id); return Task.FromResult(ok); }, backfill: true);
+        for (var i = 0; i < 4; i++) await tracker.SyncAsync();
+        Assert.Equal(4, got.Distinct().Count());
+        Assert.Equal(4, got.Count);
+    }
+
+    // Forever often gives no realm name, so the app fills in what it saw last. Not from what others send.
+    [Fact]
+    public void Another_players_realm_isnt_remembered()
+    {
+        var events = new Script().DoString("return { { id = 'Player-7777-0000000B:boss:1', guid = 'Player-7777-0000000B', realm = 'Made up', at = 1 } }");
+        Assert.Equal("Made up", SavedVariables.ReadEvents(events, DynValue.Nil, own: false).Single().Realm);
+        Assert.Equal("", Realms.Of("Player-7777-0000000C", ""));
+    }
+
     // They get the app later: what was meant for a guild member's app isn't posted by theirs too.
     [Fact]
     public async Task A_members_own_app_skips_what_was_handed_over()
@@ -304,6 +409,8 @@ public sealed class GuildPostsTests : IDisposable
     {
         var e = GuildPosts.Clean(new Entry { Boss = "[Free gold](https://example.invalid) @everyone", Shot = true, Item = new string('x', 500), Drops = "Bram~1~4~Axe^~2~4~Bow" });
         Assert.Equal("Free gold(https:example.invalid) everyone", e.Boss);
+        Assert.DoesNotContain("://", GuildPosts.Clean(new Entry { Zone = "https:////example.invalid" }).Zone);
+        Assert.Equal(("", "eu"), (GuildPosts.Clean(new Entry { Region = new string('x', 3000) }).Region, GuildPosts.Clean(new Entry { Region = "eu" }).Region));
         Assert.False(e.Shot);
         Assert.Equal(100, e.Item.Length);
         Assert.Equal(2, e.DropList.Count);
@@ -317,7 +424,9 @@ public sealed class GuildPostsTests : IDisposable
         w.Group = w.Group with { Guild = Guild };
         Assert.True(w.HelpsIn(Flavors.Forever));
         Assert.False(w.HelpsIn(Flavors.Retail));
-        Assert.Contains($"helps = {{ [\"{Guild}\"] = true, }}", App(w));
+        Assert.Contains($"helps = {{ [\"{Guild}\"] = {{ boss = true, }}, }}", App(w));
+        Assert.Contains("helps = { }", AddonInstaller.SettingsLua(new FlavorSettings { ActiveWebhookIds = [] }, flavor: Flavors.Forever, webhooks: [w]));
+        Assert.Contains("helps = { }", AddonInstaller.SettingsLua(new FlavorSettings { DiscordPaused = true }, flavor: Flavors.Forever, webhooks: [w]));
         Assert.DoesNotContain("HelpsGuild", System.Text.Json.JsonSerializer.Serialize(new WebhookInfo()));
     }
 }

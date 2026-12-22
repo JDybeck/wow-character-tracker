@@ -76,7 +76,8 @@ local function snapshotTick()
 end
 
 local enteredWorld = false
-function on.PLAYER_ENTERING_WORLD(isInitialLogin)
+function on.PLAYER_ENTERING_WORLD(isInitialLogin, isReloadingUi)
+  if ns.guildPosts and not enteredWorld then ns.guildPosts.entered(isReloadingUi) end
   local inInstance = IsInInstance and IsInInstance() or false
   ns.forgetLayer()
   ns.watchLayer(not inInstance) -- the layer's events, only out in the world (Layer.lua)

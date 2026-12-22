@@ -27,7 +27,7 @@ static class SavedVariables
             FriendOrder = ReadFriendOrder(db.Table.Get("friendOrder")),
             OwnPicks = ReadOwnPicks(db.Table.Get("ownPicks")),
             GroupCode = ReadGroupCode(db.Table.Get("groupCode")),
-            GuildPosts = [.. ReadEvents(db.Table.Get("guildPosts"), DynValue.Nil).Select(GuildPosts.Clean)],
+            GuildPosts = [.. ReadEvents(db.Table.Get("guildPosts"), DynValue.Nil, own: false).Select(GuildPosts.Clean)],
             InGame = ReadInGame(db.Table.Get("gameSettings")),
             Friends = FriendData.ReadFriends(db.Table.Get("friends")),
             Share = FriendData.ReadShare(db.Table.Get("share")),
@@ -183,7 +183,7 @@ static class SavedVariables
     // What many events share is saved once, and an event says which it goes by (EventSets.lua):
     // eventSets = { whoSet = { { guid, char, realm... }, ... }, buildSet = { { talents, professions... }, ... } }.
     // An event's own field wins. Events from before, or saved whole, have all their own.
-    internal static List<Entry> ReadEvents(DynValue events, DynValue sets)
+    internal static List<Entry> ReadEvents(DynValue events, DynValue sets, bool own = true)
     {
         Table? Set(Table e, string name) => sets.Type == DataType.Table && sets.Table.Get(name) is { Type: DataType.Table } all
             && e.Get(name) is { Type: DataType.Number } n && all.Table.Get(n) is { Type: DataType.Table } set ? set.Table : null;
@@ -197,7 +197,7 @@ static class SavedVariables
             var t = v.Table;
             Table? who = Set(t, "whoSet"), build = Set(t, "buildSet");
             Table Has(string k) => !t.Get(k).IsNil() ? t : who is not null && !who.Get(k).IsNil() ? who : build ?? t;
-            list.Add(Entry.From(k => S(Has(k), k), k => N(Has(k), k)));
+            list.Add(Entry.From(k => S(Has(k), k), k => N(Has(k), k), own));
         }
 
         return list.Where(x => x.Id.Length > 0).ToList();

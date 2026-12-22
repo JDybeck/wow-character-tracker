@@ -11,6 +11,9 @@ class FlavorSettings
     // An empty list means the user turned them all off. Replaced, never changed in place (Config.Webhooks).
     public IReadOnlyList<string>? ActiveWebhookIds { get; set; }
 
+    public bool IsActive(WebhookInfo w, IReadOnlyList<WebhookInfo> all) =>
+        ActiveWebhookIds is { } ids ? ids.Contains(w.Id) : all.Count > 0 && all[0] == w;
+
     // From before several webhooks could be active. Moved into ActiveWebhookIds on load.
     [JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)]
     public string? ActiveWebhookId { get; set; }

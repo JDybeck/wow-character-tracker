@@ -2920,7 +2920,7 @@ public class AddonWindowTests
     [Fact]
     public void A_helper_sees_who_they_post_for_and_can_block_them()
     {
-        var c = Load(settings: "{ post = {}, helps = { ['Night Watch'] = true } }");
+        var c = Load(settings: "{ post = {}, helps = { ['Night Watch'] = { boss = true } } }");
         c.Lua("""
             function IsInGuild() return true end
             function GetGuildInfo() return 'Night Watch' end
@@ -2933,6 +2933,13 @@ public class AddonWindowTests
         c.Lua("find('Guild').scripts.OnClick(find('Guild'))");
         c.Lua("clickIn('Bram, 1 moment in the last two weeks', 'Block')");
         Assert.True(Bool(c, "shownText('Bram. Blocked, nothing is taken from them.')"));
+
+        // More than fit: the blocked first, the rest behind Show more.
+        c.Lua("for i = 1, 6 do table.insert(WoWCharacterTrackerDB.guildPosts, { id = 'y' .. i, from = 'Cora' .. i, got = time() }) end; ns.guildSetup.onChange()");
+        Assert.True(Bool(c, "shownText('Bram. Blocked, nothing is taken from them.')"));
+        Assert.False(Bool(c, "shownText('Cora1, 1 moment in the last two weeks')"));
+        c.Lua("find('Show more').scripts.OnClick(find('Show more'))");
+        Assert.True(Bool(c, "shownText('Cora1, 1 moment in the last two weeks')"));
     }
 
     [Fact]

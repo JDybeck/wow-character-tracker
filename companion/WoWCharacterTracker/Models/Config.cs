@@ -204,9 +204,8 @@ class Config
 
     public List<WebhookInfo> ActiveWebhooks(Flavor f)
     {
-        var ids = For(f).ActiveWebhookIds;
-        if (ids is null) return Webhooks.Take(1).ToList();
-        return Webhooks.Where(w => ids.Contains(w.Id)).ToList();
+        var (s, all) = (For(f), Webhooks);
+        return all.Where(w => s.IsActive(w, all)).ToList();
     }
 
     // The tab's webhooks that take this character: only those for its ruleset (games with rulesets),
@@ -262,6 +261,7 @@ class Config
         if (w is null) AddWebhook(w = new WebhookInfo { Name = code.Name });
         w.Url = code.Url;
         w.Group = new GroupInfo(code.Id, code.Name, code.Game, code.Guild);
+        w.Offer = null; // one of your own with the same link: it's theirs to offer now, and a group's row can't stop an offer
         w.ForeverRulesets = code.Rulesets;
         w.Moments = [.. moments];
 

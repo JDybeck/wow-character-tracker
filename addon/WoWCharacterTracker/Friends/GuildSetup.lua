@@ -19,8 +19,8 @@ local OFFLINE = 12         -- the game's answer when who it's for has logged out
 local LOOK_EVERY = 30      -- seconds between two questions to the guild from here
 local LOOK_WAIT = 20       -- after that long without an answer, nobody offers one
 local ANSWER_EVERY = 15    -- seconds between two answers to the guild from here
-local GIVE_EVERY = 60      -- seconds between two codes to the same player
 local ASK_WAIT = 40        -- how long an asked code may take
+local GIVE_EVERY = 30      -- seconds between two sends of one code to the same player; under ASK_WAIT, so asking again works
 
 if C_ChatInfo and C_ChatInfo.RegisterAddonMessagePrefix then
   pcall(C_ChatInfo.RegisterAddonMessagePrefix, setup.PREFIX)
@@ -33,7 +33,7 @@ local offers = {}   -- [token] = { token, id, name, from, at }: what others offe
 local asked         -- { token, from, name, at, parts, got, total }: the code on its way
 local problem       -- why the last ask came to nothing
 local lookedAt, answeredAt, answering
-local gave, gaveNames = {}, {} -- [player] = when they got the code, and their names in order
+local gave, gaveNames = {}, {} -- [player] = true, [player#offer] = when they got its code; and their names in order
 
 local function myGuild()
   if not (IsInGuild and IsInGuild()) then return nil end
@@ -200,11 +200,12 @@ end
 function on.ASK(channel, from, body)
   local index = channel == "GUILD" and body:sub(1, 6) == token and tonumber(body:sub(7))
   local o = index and setup.mine()[index]
-  if not o or (gave[from] and GetTime() - gave[from] < GIVE_EVERY) then return end
+  local key = from .. "#" .. tostring(index)
+  if not o or (gave[key] and GetTime() - gave[key] < GIVE_EVERY) then return end
   local total = math.ceil(#o.code / CHUNK)
   if total > MAX_PARTS or #queue + total > MAX_QUEUE then return end
   if not gave[from] then gaveNames[#gaveNames + 1] = short(from) end
-  gave[from] = GetTime()
+  gave[from], gave[key] = true, GetTime()
   for part = 1, total do
     send("CODE", string.format("%s:%d:%d:%s", body, part, total, o.code:sub((part - 1) * CHUNK + 1, part * CHUNK)), from)
   end
