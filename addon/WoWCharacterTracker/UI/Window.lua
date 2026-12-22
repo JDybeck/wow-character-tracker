@@ -839,16 +839,18 @@ local function whenLoaded(id)
     C_Timer.After(0.2, function()
       redrawSoon = false
       if details and details:IsShown() and detailsChar then drawDetails(detailsChar, detailsFriend) end
+      ns.refreshWindow() -- the opened character's icons
     end)
   end)
 end
 
--- c: a character with gear (the item level tile opens it only then).
+-- c: a character with gear (its gear icons open it).
 drawDetails = function(c, friend)
   detailsChar, detailsFriend = c, friend
   detailsKey = charKey(c)
   detailsTitle:SetText(fullName(c))
   classColor(detailsTitle, c.classFile)
+  ui.tint(gearTitle, ui.classPanel(details, c.classFile, C.window).accent)
   local y = 14 + textHeight(detailsTitle, 16) + 4
   local sub = headline(c)
   detailsSub:SetText(sub)
@@ -899,7 +901,7 @@ end
 -- The highlights panel: one character's highlights beside the window, newest first, scrolling.
 -- Yours come from the saved events, a friend's from what they share (their newest few). Its parts
 -- live in HL (the file is near Lua 5.1's 200 locals).
-local HL = { WIDTH = 380, MAX = 480, ROW = 22, OWN = 200, rows = {},
+local HL = { WIDTH = 380, MAX = 480, ROW = 22, LATEST = 3, OWN = 200, rows = {},
   LOSSES = { duel = "Lost a duel to %s.", makgora = "Lost a Mak'gora to %s." } }
 
 -- The chat line for a highlight (Announce.lua's), and the losses it leaves out; nil: nothing to show.
@@ -932,16 +934,14 @@ end
 
 -- A row: the item's icon, the line and when. Hover: the item's game tooltip for loot and mounts,
 -- else the whole line (a long one is cut short).
-local function newHighlightRow()
-  local r = CreateFrame("Frame", nil, HL.list)
-  r:SetSize(HL.WIDTH - 52, HL.ROW)
+local function newHighlightRow(parent)
+  local r = CreateFrame("Frame", nil, parent)
   r:EnableMouse(true)
   r.icon = r:CreateTexture(nil, "ARTWORK")
   r.icon:SetSize(18, 18)
   r.icon:SetPoint("LEFT", r, "LEFT", 0, 0)
   r.lineText = ui.text(r, "GameFontHighlightSmall")
   r.lineText:SetPoint("LEFT", r, "LEFT", 24, 0)
-  r.lineText:SetWidth(HL.WIDTH - 52 - 24 - 62)
   r.lineText:SetWordWrap(false)
   r.when = ui.text(r, "GameFontDisableSmall")
   r.when:SetPoint("RIGHT", r, "RIGHT", 0, 0)
@@ -956,22 +956,30 @@ local function newHighlightRow()
   return r
 end
 
+-- Fills row r, width wide, with h (highlightsOf's).
+function HL.setRow(r, h, width)
+  local e = h.e
+  r:SetSize(width, HL.ROW)
+  r.lineText:SetWidth(width - 24 - 62)
+  r.itemId = (e.kind == "loot" or e.kind == "mount") and type(e.itemId) == "number" and e.itemId or nil
+  r.icon:SetTexture(r.itemId and itemIcon(r.itemId) or ui.highlightIcon(e.kind))
+  r.lineText:SetText(h.line)
+  r.when:SetText(e.at and ago(e.at) or "")
+  r.full = h.line
+end
+
 local function drawHighlights(c, friend)
   HL.key = charKey(c)
   HL.title:SetText(fullName(c))
   classColor(HL.title, c.classFile)
+  ui.classPanel(highlights, c.classFile, C.window)
   local list = highlightsOf(c, friend)
   HL.sub:SetText(#list == 1 and "1 highlight, newest first" or string.format("%d highlights, newest first", #list))
   HL.none:SetText(friend and "No highlights shared yet." or "None yet. Boss kills, loot, mounts, duels and the like show up here.")
   HL.none:SetShown(#list == 0)
   for i, h in ipairs(list) do
-    local r = pooled(HL.rows, i, newHighlightRow)
-    local e = h.e
-    r.itemId = (e.kind == "loot" or e.kind == "mount") and type(e.itemId) == "number" and e.itemId or nil
-    r.icon:SetTexture(r.itemId and itemIcon(r.itemId) or nil)
-    r.lineText:SetText(h.line)
-    r.when:SetText(e.at and ago(e.at) or "")
-    r.full = h.line
+    local r = pooled(HL.rows, i, function() return newHighlightRow(HL.list) end)
+    HL.setRow(r, h, HL.WIDTH - 52)
     place(r, HL.list, 0, (i - 1) * HL.ROW)
   end
   hideFrom(HL.rows, #list + 1)
@@ -1058,21 +1066,19 @@ function ns.unfoldFriendPlaying(c)
   closeOthers(expandedKey)
 end
 
--- The unfolded info under a row: the facts on the left, the level times and their chart on the
--- right. One per tab page, placed under whichever row is open.
+-- The unfolded info of the open row: the facts on the left, the level times and their chart on the
+-- right. One per tab page. It starts at the row's top, behind it, so both are in one frame.
 local EXPAND_CHART = 40
-local EXPAND_PICTURE = 112
 local function newExpansion(p, width)
   local ex = CreateFrame("Frame", nil, p)
-  ui.box(ex, C.bar, C.border)
-  ex.left, ex.right, ex.profs = {}, {}, {}
+  ex.left, ex.right, ex.profs, ex.gear, ex.latest = {}, {}, {}, {}, {}
   ex.chart = ui.levelChart(ex, 30, EXPAND_CHART, 10)
   -- The window can be resized: each draw passes the width the rows have now, and both columns,
   -- the chart and the buttons (Hide on the right) follow it.
   function ex.resize(w)
     ex:SetWidth(w)
     ex.width = w
-    ex.half = math.floor((w - 36) / 2)
+    ex.half = math.floor((w - 44) / 2)
     ex.chart.fit(ex.half, 24)
   end
   ex.resize(width)
@@ -1100,42 +1106,46 @@ local function hiddenLink(p, count)
   return count > 0 and p.hiddenLink or nil
 end
 
--- Fills the info for c and returns its height.
-local function drawExpansion(ex, c, friend)
+-- The facts without the ones the row says itself (a roomy row's gold and played time, ui.sizeCharRow).
+local function unsaid(list, row)
+  local out = {}
+  for _, fact in ipairs(list) do
+    if not (row.says and row.says[fact[1]]) then out[#out + 1] = fact end
+  end
+  return out
+end
+
+-- Fills the info for c, whose row is `head` high, and returns its height (the row's part with it).
+local function drawExpansion(ex, c, friend, row, head)
   -- Both columns start at the same line and step in the same rhythm (Ui.lua FACT_TILE, FACT_GAP).
-  local top = 12
+  local top = head + 6
+  local colors = ui.colorsOf(c.classFile)
+  ex.chart.colors = colors
   -- What Battle.net alone tells about the character a friend plays: say why there's so little.
   ex.notShared = ex.notShared or ui.text(ex, "GameFontDisableSmall", "Not shared with you. Ask them to see their gear and more.")
   ex.notShared:SetShown(c.notShared == true)
   if c.notShared then
-    ex.notShared:SetWidth(ex.width - 24)
-    place(ex.notShared, ex, 12, top)
+    ex.notShared:SetWidth(ex.width - 32)
+    place(ex.notShared, ex, 16, top)
     top = top + 22
   end
-  -- Your own character's picture, big, left of its facts (the app's 128 px file); a friend's
-  -- character keeps the row's small one.
-  local pic = friend == nil and c.guid and ns.portraitSlot and ns.portraitSlot(c.guid) and EXPAND_PICTURE or nil
-  ex.picture = ex.picture or ui.portrait(ex, EXPAND_PICTURE)
-  ex.picture:SetShown(pic ~= nil)
-  if pic then
-    ui.setPortrait(ex.picture, c)
-    place(ex.picture, ex, 12, top)
+  -- The row's picture hangs down into the info (ui.sizeFace): what's worn goes beside it, a click on it
+  -- opening the gear beside the window (one panel at a time), and the facts under both.
+  local face = not c.notShared and ui.openFace(c) or nil
+  local lx = 16
+  local gx = face and (lx + face + 12) or lx
+  local gear = c.notShared and {} or ns.friendGear(c)
+  for _, item in ipairs(gear) do
+    if not ns.itemInfo(item.id) then whenLoaded(item.id) end -- its quality's color
   end
-  local lx = pic and (12 + pic + 12) or 12
-  local lw = pic and (ex.half - pic - 12) or ex.half
-  -- The item level, big, opening the gear beside the window (one panel at a time).
-  local gearCount = c.notShared and 0 or #ns.friendGear(c)
-  ex.gear = ex.gear or ui.gearTile(ex)
-  ex.gear:SetWidth(lw)
-  if ui.drawGearTile(ex.gear, not c.notShared and c.ilvl or nil, gearCount, function()
+  local leftTop = ui.gearIcons(ex, ex.gear, gear, gx, top, ex.width - gx - lx, function()
     if not details then buildDetails() end
     if details:IsShown() and detailsKey == charKey(c) then details:Hide() else drawDetails(c, friend) end
-  end) then
-    place(ex.gear, ex, lx, top)
-  end
-  local leftTop = ex.gear:IsShown() and (top + ui.GEAR_TILE + ui.FACT_GAP) or top
-  local left = ui.factTiles(ex, ex.left, facts(c), lx, leftTop, lw, 2)
-  if left == leftTop and leftTop > top then left = leftTop - ui.FACT_GAP end -- the tile alone: its bottom
+  end, function(id) return select(2, itemName(id)) end)
+  if leftTop > top then leftTop = leftTop + ui.FACT_GAP + 4 end
+  if face then leftTop = math.max(leftTop, row.faceTop + face + ui.FACT_GAP + 4) end
+  top = leftTop
+  local left = ui.factTiles(ex, ex.left, unsaid(facts(c), row), lx, leftTop, ex.half, 2)
   -- A profession meter with known recipes opens them (RecipeWindow.lua); the rest get a button below.
   local profs = ui.parseProfessions(c.professions)
   local recipeProfs = ns.recipeProfessions and ns.recipeProfessions(c) or {}
@@ -1143,12 +1153,11 @@ local function drawExpansion(ex, c, friend)
   for _, prof in ipairs(recipeProfs) do recipeCounts[prof.name] = prof.count end
   for _, prof in ipairs(profs) do metered[prof.name] = true end
   local openRecipes = function(name) ns.openRecipes(c, name, friend) end
-  if #profs > 0 then left = ui.professionRows(ex, ex.profs, profs, lx, left > leftTop and (left + ui.FACT_GAP) or leftTop, lw, recipeCounts, openRecipes) - ui.FACT_GAP
-  else ui.professionRows(ex, ex.profs, profs, lx, left, lw) end
-  if pic then left = math.max(left, top + pic) end
-  local x = 24 + ex.half
+  if #profs > 0 then left = ui.professionRows(ex, ex.profs, profs, lx, left > leftTop and (left + ui.FACT_GAP) or leftTop, ex.half, colors, recipeCounts, openRecipes) - ui.FACT_GAP
+  else ui.professionRows(ex, ex.profs, profs, lx, left, ex.half, colors) end
+  local x = lx + ex.half + 12
   local levels = levelsOf(c)
-  local right = ui.factTiles(ex, ex.right, ns.levelingFacts(levels, c), x, top, ex.half, 2)
+  local right = ui.factTiles(ex, ex.right, unsaid(ns.levelingFacts(levels, c), row), x, top, ex.half, 2)
   ex.chart:SetShown(#levels > 0)
   if #levels > 0 then
     place(ex.chart, ex, x, right + ui.FACT_GAP)
@@ -1156,6 +1165,17 @@ local function drawExpansion(ex, c, friend)
     ex.chart.draw(levels, playing and { level = c.level + 1, seconds = c.levelTime } or nil)
     right = right + ui.FACT_GAP + EXPAND_CHART
   end
+  -- Its newest highlights under them, the rest behind the Highlights button.
+  local lines = highlightsOf(c, friend)
+  local latest = math.min(#lines, HL.LATEST)
+  if latest > 0 then right = right + (right > top and ui.FACT_GAP or 0) end
+  for i = 1, latest do
+    local r = pooled(ex.latest, i, function() return newHighlightRow(ex) end)
+    HL.setRow(r, lines[i], ex.half)
+    place(r, ex, x, right)
+    right = right + HL.ROW
+  end
+  hideFrom(ex.latest, latest + 1)
   -- Hide (or show again): out of the list, and the info folds away.
   ex.hide = ex.hide or cardButton(ex, 90)
   ex.hide:SetHeight(20)
@@ -1168,14 +1188,14 @@ local function drawExpansion(ex, c, friend)
     redrawTab()
   end)
   local h = math.max(left, right) + 14
-  place(ex.hide, ex, ex.width - 102, h)
-  -- Highlights (the panel beside the window; the gear opens from the item level tile), your own character's reputations
+  local hideX = ex.width - 16 - ui.fitButton(ex.hide)
+  place(ex.hide, ex, hideX, h)
+  -- Highlights (the panel beside the window; the gear opens from its icons), your own character's reputations
   -- (ReputationWindow.lua), then a button per profession with known recipes but no meter above (First
   -- Aid, Cooking), which opens them in the recipe window (RecipeWindow.lua). Each only when there's something in it.
   local actions = {}
-  local count = #highlightsOf(c, friend)
-  if count > 0 then
-    actions[#actions + 1] = { string.format("Highlights (%d)", count), function() toggleHighlights(c, friend) end, "Highlights" }
+  if #lines > 0 then
+    actions[#actions + 1] = { string.format("Highlights (%d)", #lines), function() toggleHighlights(c, friend) end, "Highlights" }
   end
   -- Your own: your main (friends you share with see it first) and pinned to the top (ns.ownPicks).
   if friend == nil and c.guid and ns.setOwnMain then
@@ -1198,24 +1218,26 @@ local function drawExpansion(ex, c, friend)
       actions[#actions + 1] = { string.format("%s (%d)", prof.name, prof.count), function() openRecipes(prof.name) end, prof.name }
     end
   end
-  -- An even grid of small buttons (the icon says which recipes), clear of Hide on the right: as many
-  -- columns as fit at about 140 wide, every button the same width, so the rows line up.
+  -- Small buttons, each as wide as its label, clear of Hide on the right; on more lines when they must.
   ex.recipes = ex.recipes or {}
-  local room = ex.width - 12 - 112
-  local cols = math.max(1, math.min(#actions, math.floor((room + 6) / 146)))
-  local bw = math.floor((room - (cols - 1) * 6) / cols)
-  if #actions < cols then bw = 140 end
+  local bx, room = lx, hideX - 6
   for i, action in ipairs(actions) do
-    local col, row = (i - 1) % cols, math.floor((i - 1) / cols)
     local b = pooled(ex.recipes, i, function() return cardButton(ex, 140) end)
-    b:SetSize(bw, 20)
+    b:SetHeight(20)
     setButton(b, action[1], action[2])
     ui.buttonIcon(b, ui.PROFESSION_ICONS[action[3] or ""])
-    place(b, ex, 12 + col * (bw + 6), h + row * 26)
+    local bw = ui.fitButton(b)
+    if bx > lx and bx + bw > room then bx, h = lx, h + 26 end
+    place(b, ex, bx, h)
+    bx = bx + bw + 6
   end
   hideFrom(ex.recipes, #actions + 1)
-  h = h + math.max(1, math.ceil(#actions / cols)) * 26 + 4
+  h = h + 30
   ex:SetHeight(h)
+  -- Behind its row, in front of the page (or the friend's section).
+  local level = row:GetFrameLevel() or 1
+  ex:SetFrameLevel(math.max(0, level - 1))
+  ui.rowLook(row, c, h, ex, head)
   ex:Show()
   return h
 end
@@ -1623,17 +1645,13 @@ local function friendRows(online, shared)
   return list
 end
 
--- "Level 54 Arms Warrior · Felwood · online, updated 2m ago" under a friend's character (updated:
--- when what they share of it last arrived), "... · last seen 2h ago" offline. Who it is sits above.
+-- "54 Warrior · Felwood" under a friend's character while they're online (the dot says so), offline
+-- "54 Warrior · last seen 2h ago". Short, so it fits the card; who it is sits above.
 local function friendInfo(p)
   local parts, c = {}, p.current
-  if c then
-    local line = headline(c)
-    if line ~= "" then parts[#parts + 1] = line end
-    if c.zone and c.zone ~= "" then parts[#parts + 1] = c.zone end
-  end
+  if c and (c.level or c.class) then parts[1] = c.level and c.class and (c.level .. " " .. c.class) or tostring(c.class or ("Level " .. c.level)) end
   if p.online then
-    parts[#parts + 1] = (c and c.received) and ("online, updated " .. ago(c.received)) or "online"
+    parts[#parts + 1] = c and c.zone and c.zone ~= "" and c.zone or "online"
   elseif lastSeenAt(p) > 0 then
     parts[#parts + 1] = "last seen " .. ago(lastSeenAt(p))
   else
@@ -1692,10 +1710,6 @@ end
 local function newCharRow(p, width)
   local row = newCard(p, width)
   row.portrait = ui.portrait(row, 44)
-  row.portrait:SetPoint("LEFT", row, "LEFT", 16, 0)
-  row.nameText:SetPoint("TOPLEFT", row, "TOPLEFT", 18 + ui.ROW_PORTRAIT, -12)
-  row.infoText:SetPoint("TOPLEFT", row, "TOPLEFT", 18 + ui.ROW_PORTRAIT, -29)
-  row.infoText:SetWidth(width - 380 - ui.ROW_PORTRAIT)
   row.classText = ui.text(row, "GameFontHighlightSmall")
   row.classText:SetPoint("LEFT", row, "RIGHT", -360, 0)
   row.classText:SetWidth(150)
@@ -1736,7 +1750,7 @@ end
 -- the app through ns.setFriendOrder), each showing the character they play or played last. A click
 -- opens the friend's section under their row: nickname, state and buttons, and their characters.
 local GRID_MIN_CARD, GRID_GAP, GRID_CARD = 220, 8, 72
-local SECTION_TOP = 90 -- the friend section's header, above their characters
+local SECTION_TOP = 106 -- the friend section's header, above their characters
 
 local function buildFriends(p)
   -- The room the window gives now (it can be resized): the grid's columns and card width follow it.
@@ -1961,6 +1975,7 @@ local function buildFriends(p)
   section.nickname:SetPoint("LEFT", nickLabel, "LEFT", 66, 0)
   section.theirs = ui.text(section, "GameFontHighlightSmall")
   section.theirs:SetPoint("TOPLEFT", section, "TOPLEFT", 12, -66)
+  section.columns = ui.charColumns(section)
 
   local function newCharCard() return newCharRow(p, width - 24) end
   local expansion -- the open row's info (newExpansion), built on the first click
@@ -2067,15 +2082,18 @@ local function buildFriends(p)
     return list, y
   end
 
-  -- The open character's info goes under its row, once.
-  local function unfold(c, friend, y)
-    if st.unfolded or expandedKey ~= charKey(c) then return y end
+  -- c's row at y, with its info when it's the open one (once). Returns the height.
+  local function unfold(row, c, friend, y)
+    local isOpen = not st.unfolded and expandedKey == charKey(c)
+    row.faceGap, row.infoY = 12, 29
+    ui.sizeFace(row, c, CARD, 44, isOpen and not c.notShared)
+    ui.rowLook(row, c, CARD)
+    if not isOpen then return CARD end
     st.unfolded = true
     expansion = expansion or newExpansion(p, width - 24)
     expansion.resize(width - 24)
-    local h = drawExpansion(expansion, c, friend)
-    place(expansion, p, 28, y - 2)
-    return y - 2 + h + 8
+    place(expansion, p, 28, y)
+    return drawExpansion(expansion, c, friend, row, CARD)
   end
 
   -- A friend's characters from y: the one being played first when it isn't shared, then what
@@ -2100,10 +2118,9 @@ local function buildFriends(p)
         setCharRow(row, ch, person.main ~= nil and ch.guid == person.main)
         if ch.notShared then row.when:SetText("not shared") end
         row:SetAlpha(hidden and 0.5 or 1)
-        row:SetFrameLevel((section:GetFrameLevel() or 1) + 2)
+        row:SetFrameLevel((section:GetFrameLevel() or 1) + 3)
         place(row, p, 28, y)
-        y = y + CARD + 4
-        y = unfold(ch, label, y)
+        y = y + unfold(row, ch, label, y) + 4
       end
     end
     return y
@@ -2129,7 +2146,10 @@ local function buildFriends(p)
     local theirs = ns.theirShareSummary and ns.theirShareSummary(person.chars)
     section.theirs:SetText(theirs and ("They share with you: " .. theirs .. ".") or "They don't share with you yet.")
     place(section, p, 16, y)
+    local cards = st.cards
     local h = drawCharRows(person, label, y + SECTION_TOP) - y + 6
+    section.columns.show(st.cards > cards)
+    section.columns.place(width - 24, 12, SECTION_TOP - 16)
     section:SetHeight(h)
     return h
   end
@@ -2153,7 +2173,7 @@ local function buildFriends(p)
       card.stripe:SetColorTexture(classRgb(c and c.classFile))
       card.infoText:SetText(friendInfo(person))
       if person.online then card.dot:SetColorTexture(0.3, 0.85, 0.4) else card.dot:SetColorTexture(0.45, 0.45, 0.45) end
-      ui.box(card, C.card, person.tag == openFriendTag and C.accent or C.border)
+      ui.classLook(card, c, GRID_CARD, cardWidth - 172, person.tag == openFriendTag and C.accent or nil)
       card:SetAlpha(person.online and 1 or 0.8)
       place(card, p, slot(i))
     end
@@ -2346,17 +2366,15 @@ end
 
 local function buildCharacters(p)
   local width = pageWidth() - 30
-  local title = ui.heading(p, "Your characters")
-  local hint = ui.hint(p, "The characters you've played on this WoW account, your main and pinned ones first, then newest first. Click one for its details, gear and level times, and to make it your main. The app shows all your accounts.", title)
-  hint:SetWidth(width)
+  ui.heading(p, "Your characters")
+  local columns = ui.charColumns(p)
   local none = ui.text(p, "GameFontDisableSmall", "None saved yet. Characters show up here once you've played them with the addon.")
   local rows = {}
   local expansion -- the open row's info, built on the first click
   local function draw()
     local list = ownChars()
     width = pageWidth() - 30 -- the window can be resized: the rows follow its width
-    hint:SetWidth(width)
-    local y = 56
+    local y = 38
     none:SetShown(#list == 0)
     if #list == 0 then place(none, p, 16, y) end
     local open, unfolded
@@ -2365,6 +2383,8 @@ local function buildCharacters(p)
     local fits = 0
     for _, c in ipairs(list) do if showHidden or not isHidden(c) then fits = fits + 1 end end
     local roomy = fits > 0 and y + fits * (ui.CHAR_ROW_ROOMY + 4) + 40 <= ns.pageHeight()
+    columns.show(fits > 0)
+    columns.place(width, 16, 18, roomy)
     for _, c in ipairs(list) do
       local hidden = isHidden(c)
       if hidden then hiddenCount = hiddenCount + 1 end
@@ -2377,14 +2397,17 @@ local function buildCharacters(p)
         setCharRow(row, c, c.isMain, c.isPinned)
         row:SetAlpha(hidden and 0.5 or 1)
         place(row, p, 16, y)
-        y = y + ui.sizeCharRow(row, roomy, c) + 4
-        if expandedKey == charKey(c) then
+        row:SetFrameLevel((p:GetFrameLevel() or 1) + 2)
+        local isOpen = expandedKey == charKey(c)
+        local h = ui.sizeCharRow(row, roomy, c, isOpen)
+        if isOpen then
           unfolded = true
-          expansion = expansion or newExpansion(p, width - 12)
-          expansion.resize(width - 12)
-          place(expansion, p, 28, y - 2)
-          y = y - 2 + drawExpansion(expansion, c) + 8
+          expansion = expansion or newExpansion(p, width)
+          expansion.resize(width)
+          place(expansion, p, 16, y)
+          h = drawExpansion(expansion, c, nil, row, h)
         end
+        y = y + h + 4
       end
     end
     if expansion and not unfolded then expansion:Hide() end
@@ -2584,12 +2607,22 @@ local function buildSettings(page)
   -- The window's colors (the app's Forever looks, right away) and how far away friends on the map
   -- are (MapPins.lua, an In game setting).
   local lookTitle = ui.heading(p, "Look", last, lastGap)
-  local look = ui.choice(p, ui.THEMES, ui.theme, function(key)
+  local function redraw() ui.refresh(tabs[current].page) end -- what each page colors as it draws (charts, tabs)
+  local function pickLook(key)
     ui.applyTheme(key)
-    ui.refresh(tabs[current].page) -- what each page colors as it draws (charts, tabs)
-  end, 120)
+    redraw()
+  end
+  local look = ui.choice(p, ui.THEMES, ui.theme, pickLook, 120)
   look:SetPoint("TOPLEFT", lookTitle, "BOTTOMLEFT", 0, -10)
-  local distanceLabel = ui.labeledChoice(p, look, 0, -16, "Map distances", DISTANCE_CHOICES,
+  local otherLook = ui.choice(p, ui.OTHER_THEMES, ui.theme, pickLook, 120)
+  otherLook:SetPoint("TOPLEFT", look, "BOTTOMLEFT", 0, -6)
+  local classColors = ui.checkbox(p, "Class colors", "On top of the look: your class's color, and each character in its own with its race's crest.",
+    ui.classColors, function(on)
+      ui.setClassColors(on)
+      redraw()
+    end)
+  classColors:SetPoint("TOPLEFT", otherLook, "BOTTOMLEFT", -2, -8)
+  local distanceLabel = ui.labeledChoice(p, classColors, 2, ui.gapAfter(classColors), "Map distances", DISTANCE_CHOICES,
     function()
       local unit = ns.setting("distanceUnit")
       return (unit == "meters" or unit == "yards") and unit or "auto"

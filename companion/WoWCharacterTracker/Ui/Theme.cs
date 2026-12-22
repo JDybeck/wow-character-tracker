@@ -131,9 +131,13 @@ static class Theme
 
     static ResourceDictionary? current;
 
-    public static void Apply(Flavor flavor, string? key)
+    // classFile: with Class colors on, the class the accent takes (ClassPalette; "" when no character is
+    // known yet). null: off, the look as it is.
+    public static void Apply(Flavor flavor, string? key, string? classFile = null)
     {
         var p = Find(flavor, key).Colors;
+        ClassLook.Current.Use(classFile is null ? null : p);
+        if (classFile is not null) p = ClassPalette.For(classFile, p);
         // Recolor the brushes already in use, unless something froze one (a frozen brush can't
         // change): then a fresh dictionary goes in whole, one walk as before.
         var recolor = current is not null && current.Values.Cast<object>().All(v => v is Freezable { IsFrozen: false });

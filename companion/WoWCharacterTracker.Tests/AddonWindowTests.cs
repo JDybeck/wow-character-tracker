@@ -33,6 +33,7 @@ public class AddonWindowTests
             if k == "SetPoint" then return function(s, ...) s.point = { ... } end end
             if k == "SetTextColor" then return function(s, r, g, b) s.color = { r, g, b } end end
             if k == "SetTexture" then return function(s, t) s.texture = t end end
+            if k == "SetColorTexture" then return function(s, r, g, b, a) s.filled = { r, g, b, a } end end
             if k == "SetChecked" then return function(s, v) s.checked = v end end
             if k == "GetChecked" then return function(s) return s.checked end end
             if k == "Show" then return function(s) s.shown = true end end
@@ -1711,7 +1712,7 @@ public class AddonWindowTests
         Assert.True(Bool(c, "friendCard('Cidrin Frostmane') == nil")); // Online is picked first
         c.Lua("local b = find('Offline (1)'); b.scripts.OnClick(b)");
         Assert.True(Bool(c, "friendCard('Cidrin Frostmane') ~= nil and friendCard('Bobo') == nil"));
-        Assert.True(Bool(c, "shownText('Level 60 Frost  ·  Ironforge  ·  last seen 2h ago') ~= nil"));
+        Assert.True(Bool(c, "shownText('Level 60  ·  last seen 2h ago') ~= nil"));
         Assert.Equal("offline", c.Lua("return WoWCharacterTrackerDB.window.friendsView").String);
     }
 
@@ -1958,6 +1959,147 @@ public class AddonWindowTests
         Assert.Equal(0x67 / 255.0, Num(c, "ns.ui.COLOR.accent[1]"), 3);
     }
 
+    // Settings, Look, Class colors: your class is the accent on the picked look's backgrounds, and each
+    // character's row takes its own class's color and its race's crest: the app's shield when it's
+    // there, else the game's emblem, else nothing. Off puts the look's own colors and the plain rows back.
+    [Fact]
+    public void Class_colors_follow_you_and_each_character()
+    {
+        var c = Load("""
+            { chars = {
+                ['Player-1-0000000A'] = { char = 'Aria', level = 45, classFile = 'MAGE', raceFile = 'Gnome', lastSeen = 200 },
+                ['Player-1-0000000C'] = { char = 'Bram', level = 12, classFile = 'DRUID', raceFile = 'NightElf', lastSeen = 100 },
+                ['Player-1-0000000D'] = { char = 'Cole', level = 12, classFile = 'DRUID', raceFile = 'Skyborne', lastSeen = 50 } },
+              items = {}, events = {} }
+            """);
+        c.Lua("""
+            RAID_CLASS_COLORS = { MAGE = { r = 0.25, g = 0.78, b = 0.92 }, DRUID = { r = 1, g = 0.49, b = 0.04 } }
+            UnitClass = function() return 'Mage', 'MAGE' end
+            WoWCharacterTrackerCrests = { NightElf = true }
+            function rowOf(name)
+              for _, fs in ipairs(strings) do
+                if fs.text == name and fs.owner and fs.owner.when and fs.owner.char then return fs.owner end
+              end
+            end
+            function look(name)
+              local row = rowOf(name)
+              row.GetWidth = function() return 700 end
+              ns.ui.rowLook(row, row.char, 52)
+              return row
+            end
+            ns.ui.applyTheme('wisp') -- Class colors is on by itself
+            """);
+        c.Call("openWindow", "characters");
+        Assert.Equal("wisp", c.Lua("return ns.ui.theme()").String);
+        Assert.Equal(0.25, Num(c, "ns.ui.COLOR.accent[1]"), 3); // the Mage's blue, not the wisp's
+        Assert.Equal(0x0B / 255.0, Num(c, "ns.ui.COLOR.card[1]"), 3); // the wisp's card
+
+        Assert.True(Bool(c, "look('Bram').glow.shown and look('Bram').raceCrest.shown"));
+        Assert.EndsWith("Portraits\\Crests\\NightElf", c.Lua("return look('Bram').raceCrest.texture").String);
+        Assert.Equal("Interface\\Icons\\INV_Misc_Tournaments_Symbol_Gnome", c.Lua("return look('Aria').raceCrest.texture").String);
+        // A race without a crest: its side's, the app's or the game's. None while the side isn't known.
+        Assert.True(Bool(c, "look('Cole').glow.shown and not look('Cole').raceCrest.shown"));
+        c.Lua("rowOf('Cole').char.faction = 'Horde'");
+        Assert.Equal("Interface\\TargetingFrame\\UI-PVP-Horde", c.Lua("return look('Cole').raceCrest.texture").String);
+        c.Lua("WoWCharacterTrackerCrests.Horde = true");
+        Assert.EndsWith("Portraits\\Crests\\Horde", c.Lua("return look('Cole').raceCrest.texture").String);
+
+        c.Lua("ns.ui.setClassColors(false)");
+        Assert.Equal(0x67 / 255.0, Num(c, "ns.ui.COLOR.accent[1]"), 3);
+        Assert.True(Bool(c, "not look('Bram').glow.shown and not look('Bram').raceCrest.shown"));
+        Assert.True(Bool(c, "WoWCharacterTrackerDB.window.classColors == false and not ns.ui.classColors()"));
+        c.Lua("ns.ui.setClassColors(true)");
+        Assert.True(Bool(c, "ns.ui.classColors()"));
+    }
+
+    // An opened character's info, its gear panel and its recipes take that character's class color,
+    // not yours: the edge, the glow and the profession bars. Off, they're the look's.
+    [Fact]
+    public void An_opened_character_takes_its_own_class_color()
+    {
+        var c = Load("""
+            { chars = { ['Player-1-0000000C'] = { char = 'Bram', level = 12, classFile = 'DRUID', raceFile = 'NightElf', ilvl = 14, professions = 'Mining 60/75', lastSeen = 100 } },
+              items = { ['Player-1-0000000C'] = { gear = '1~100' } }, events = {} }
+            """);
+        c.Lua("""
+            RAID_CLASS_COLORS = { MAGE = { r = 0.25, g = 0.78, b = 0.92 }, DRUID = { r = 1, g = 0.49, b = 0.04 } }
+            UnitClass = function() return 'Mage', 'MAGE' end
+            ns.ui.applyTheme('wisp')
+            WoWCharacterTrackerPortraits = { ['Player-1-0000000C'] = 1 }
+            ui = ns.ui
+            local classLook = ui.classLook
+            ui.classLook = function(card, ch, height, crestX, edge, open)
+              if open then opened, openedHeight = card, height end
+              return classLook(card, ch, height, crestX, edge, open)
+            end
+            bars = {}
+            local rows = ui.professionRows
+            ui.professionRows = function(parent, pool, ...)
+              local y = rows(parent, pool, ...)
+              bars = pool
+              return y
+            end
+            """);
+        c.Call("openWindow", "characters");
+        c.Lua("row = shownText('Bram').owner");
+        Assert.True(Bool(c, "row.boxBg.shown and row.stripe.shown and row.portrait.width < 70"));
+        c.Lua("row.scripts.OnMouseUp(row)");
+        // One frame around the row and its info (the row shows none itself), and one picture, grown.
+        Assert.True(Bool(c, "opened ~= row and opened.glow.shown and openedHeight > 120"));
+        Assert.True(Bool(c, "not row.boxBg.shown and not row.boxEdges[1].shown and not row.stripe.shown and not row.glow.shown"));
+        Assert.True(Bool(c, "row.portrait.width == ui.OPEN_FACE and opened.picture == nil"));
+        // The Druid's orange, while the window's own accent is your Mage's blue.
+        Assert.True(Bool(c, "ui.colorsOf('DRUID').accent[1] > ui.colorsOf('DRUID').accent[3] and ui.COLOR.accent[1] < ui.COLOR.accent[3]"));
+        Assert.True(Bool(c, "bars[1].bar.filled[1] == ui.colorsOf('DRUID').accent[1] and bars[1].bar.filled[1] ~= ui.COLOR.accent[1]"));
+
+        // Turned off while it's open: repainted in place, in the look's colors.
+        c.Lua("ui.setClassColors(false)");
+        Assert.Equal(0x67 / 255.0, Num(c, "bars[1].bar.filled[1]"), 3);
+        c.Lua("ns.refreshWindow()");
+        Assert.True(Bool(c, "not opened.glow.shown"));
+        c.Lua("row.IsVisible = function() return true end; row.scripts.OnMouseUp(row)"); // closed: it shrinks, over a moment
+        Assert.True(Bool(c, "not opened.shown and row.boxBg.shown and row.stripe.shown"));
+        c.Lua("row.portrait.scripts.OnUpdate(row.portrait, 0.05)");
+        Assert.True(Bool(c, "row.portrait.width < ui.OPEN_FACE and row.portrait.width > 70"));
+        c.Lua("row.portrait.scripts.OnUpdate(row.portrait, 0.2)");
+        Assert.True(Bool(c, "row.portrait.width < 70 and row.portrait.scripts.OnUpdate == nil"));
+        // A class the game doesn't know: the look's.
+        Assert.True(Bool(c, "ui.colorsOf('TINKER') == ui.COLOR and ui.colorsOf(nil) == ui.COLOR"));
+    }
+
+    // The looks and the class accent are the app's (Theme, ClassPalette): the same on every look.
+    [Theory]
+    [InlineData("MAGE")]
+    [InlineData("SHAMAN")]
+    [InlineData("ROGUE")]
+    [InlineData("PRIEST")]
+    [InlineData("DRUID")]
+    public void Looks_and_class_colors_are_the_apps(string classFile)
+    {
+        var rgb = GameColors.Class(classFile)!.Value;
+        var c = Load();
+        c.Lua($"RAID_CLASS_COLORS = {{ {classFile} = {{ r = {rgb >> 16} / 255, g = {rgb >> 8 & 0xFF} / 255, b = {rgb & 0xFF} / 255 }} }}");
+        c.Lua($"UnitClass = function() return 'x', '{classFile}' end");
+        void Same(string name, string hex, string look)
+        {
+            for (var i = 0; i < 3; i++)
+                Assert.True(Math.Abs(Convert.ToInt32(hex.Substring(1 + 2 * i, 2), 16) / 255.0 - Num(c, $"ns.ui.COLOR.{name}[{i + 1}]")) < 0.03, $"{look}: {name} isn't {hex}");
+        }
+        foreach (var key in new[] { "classic", "wisp", "emerald", "ember", "midnight", "arcane", "silvermoon" })
+        {
+            var look = Ui.Theme.Find(Flavors.Forever, key).Colors;
+            foreach (var on in new[] { false, true })
+            {
+                c.Lua($"ns.ui.applyTheme('{key}'); ns.ui.setClassColors({(on ? "true" : "false")})");
+                var app = on ? Ui.ClassPalette.For(classFile, look) : look;
+                Same("window", app.Card, key);
+                Same("card", app.CardHeader, key);
+                Same("primary", app.Accent, key);
+                Same("accent", app.AccentText, key);
+            }
+        }
+    }
+
     // Characters: your own characters from the saved file, newest first, opening the details panel
     // with their gear and level times. Ignored ones stay out.
     [Fact]
@@ -1973,6 +2115,7 @@ public class AddonWindowTests
         c.Call("openWindow", "characters");
         Assert.True(Bool(c, "shownText('Zeb') ~= nil"));
         Assert.True(Bool(c, "shownText('Alt') == nil")); // ignored
+        Assert.True(Bool(c, "shownText('CLASS') ~= nil and shownText('LEVEL') ~= nil and shownText('ITEM LEVEL') ~= nil and shownText('LAST SEEN') ~= nil"));
         c.Lua("local r = shownText('Zeb').owner; r.scripts.OnMouseUp(r)");
         Assert.True(Bool(c, "onScreen(named('WoWCharacterTrackerDetailsPanel'))"));
         Assert.True(Bool(c, "shownText('44 to 45 took 2h 54m') ~= nil")); // its level times
@@ -1994,6 +2137,8 @@ public class AddonWindowTests
         few.Call("openWindow", "characters");
         Assert.True(Bool(few, "shownText('Char1').owner.portrait.width == 62"));
         Assert.True(Bool(few, "shownText('<Zebs>  ·  1,234g  ·  4d 4h 0m played') ~= nil"));
+        few.Lua("local r = shownText('Char1').owner; r.scripts.OnMouseUp(r)"); // and its info doesn't say those again
+        Assert.True(Bool(few, "shownText('1,234g') == nil and shownText('4d 4h 0m') == nil and shownText('Gold') == nil"));
 
         var six = Load(Db(6)); // the most that fit at the window's smallest size
         six.Call("openWindow", "characters");
@@ -2092,11 +2237,14 @@ public class AddonWindowTests
         c.Script.Call(c.Script.LoadString(File.ReadAllText(AddonLuaTests.AddonFile("Announce.lua"))), "WoWCharacterTracker", c.Ns);
         c.Call("openWindow", "characters");
         c.Lua("local r = shownText('Zeb').owner; r.scripts.OnMouseUp(r)");
+        // The newest show in its info already, each with an icon for its kind.
+        Assert.True(Bool(c, "shownText('Lost a duel to Bob.') ~= nil and shownText('Killed Archaedas in Uldaman!').owner.icon.texture:find('HumanSkull') ~= nil"));
         c.Lua("local b = find('Highlights (2)'); b.scripts.OnClick(b)");
         Assert.True(Bool(c, "onScreen(named('WoWCharacterTrackerHighlightsPanel'))"));
         Assert.True(Bool(c, "named('WoWCharacterTrackerDetailsPanel') == nil")); // no gear panel with it
         Assert.True(Bool(c, "shownText('2 highlights, newest first') ~= nil"));
-        Assert.True(Bool(c, "shownText('Lost a duel to Bob.').owner.point[5] == 0")); // newest on top
+        c.Lua("tops = {}; for _, fs in ipairs(strings) do if onScreen(fs) and fs.text == 'Lost a duel to Bob.' then tops[#tops + 1] = fs.owner.point[5] end end");
+        Assert.True(Bool(c, "#tops == 2 and tops[2] == 0")); // in the panel too, newest on top
         Assert.True(Bool(c, "shownText('Killed Archaedas in Uldaman!') ~= nil"));
         Assert.True(Bool(c, "shownText('Killed Mutanus in Wailing Caverns!') == nil")); // another character's
         c.Lua("local b = find('Highlights (2)'); b.scripts.OnClick(b)");
@@ -2390,21 +2538,18 @@ public class AddonWindowTests
         end
         function title() return titleText().text end
         function clickChar(name) local l = charRow(name); l.scripts.OnMouseUp(l, 'LeftButton') end
-        -- The unfolded character's item level tile when it opens the panel; nil when it has no gear.
+        -- The unfolded character's gear icons, each opening the panel; nil when it has no gear.
         function gearButton()
           for _, f in ipairs(frames) do
-            if f.kind == 'Button' and onScreen(f) and f.value and f.hint and f.open then return f end
+            if f.kind == 'Button' and onScreen(f) and f.edge and f.itemId and f.open then return f end
           end
         end
-        -- The shown item level tile, opening or not.
-        function gearTile()
+        function gearIcons()
+          local out = {}
           for _, f in ipairs(frames) do
-            if f.kind == 'Button' and onScreen(f) and f.value and f.hint then return f end
+            if f.kind == 'Button' and onScreen(f) and f.edge and f.itemId then out[#out + 1] = f.itemId end
           end
-        end
-        function gearTileText()
-          local b = gearTile()
-          return b.value.text .. ' / ' .. b.label.text .. ' / ' .. b.hint.text
+          return table.concat(out, ',')
         end
         function openGear() local b = gearButton(); b.scripts.OnClick(b) end
         function clickGear(name) clickChar(name); openGear() end
@@ -2431,7 +2576,7 @@ public class AddonWindowTests
         var c = GearTab();
         c.Lua("clickChar('Cidrin Frostmane')");
         Assert.True(Bool(c, "panel() == nil")); // built on the first open, not by the unfold
-        Assert.Equal("112 / Item level / 3 items, click for the gear", c.Lua("return gearTileText()").String);
+        Assert.Equal("100,200,300", c.Lua("return gearIcons()").String);
         c.Lua("openGear()");
         Assert.True(Bool(c, "onScreen(panel())"));
         Assert.True(Bool(c, "title() == 'Cidrin Frostmane'"));
@@ -2526,7 +2671,7 @@ public class AddonWindowTests
             local b = findFriendsButton(); b.scripts.OnClick(b)
             """);
         Assert.True(Bool(c, "friendCard('Cidrin Frostmane') ~= nil")); // the shared one, by its name
-        Assert.True(Bool(c, "shownText('Level 60 Frost  ·  Ironforge  ·  online, updated 2h ago') ~= nil")); // when it last arrived
+        Assert.True(Bool(c, "shownText('Level 60  ·  Ironforge') ~= nil")); // short enough for the card
         Assert.True(Bool(c, "charRow('Cidro') == nil")); // shared, so no Battle.net row
         c.Lua("clickGear('Cidrin Frostmane')");
         Assert.True(Bool(c, "title() == 'Cidrin Frostmane'"));
@@ -2810,17 +2955,17 @@ public class AddonWindowTests
         c.Lua("clickChar('Cidra')");
         Assert.True(Bool(c, "gearButton() == nil")); // nothing to show, so no button saying so
         c.Lua("clickChar('Cidrin Frostmane')");
-        Assert.Equal("112 / Item level / 3 items, click for the gear", c.Lua("return gearTileText()").String);
+        Assert.Equal("100,200,300", c.Lua("return gearIcons()").String);
 
         c.Lua("openGear(); shared[1].chars[1].gear = nil"); // they stop sharing it while it's open
         c.Call("friendsChanged");
         Assert.False(Bool(c, "onScreen(panel())")); // no empty panel
-        // Its item level still shows (rounded like the app), it just opens nothing.
+        // Its item level still shows on the row (rounded like the app).
         Assert.True(Bool(c, "gearButton() == nil"));
-        Assert.Equal("112 / Item level / ", c.Lua("return gearTileText()").String);
+        Assert.Equal("112", c.Lua("return charRow('Cidrin Frostmane').ilvl.text.text").String);
         c.Lua("shared[1].chars[1].ilvl = 110.5");
         c.Call("friendsChanged");
-        Assert.Equal("111 / Item level / ", c.Lua("return gearTileText()").String);
+        Assert.Equal("111", c.Lua("return charRow('Cidrin Frostmane').ilvl.text.text").String);
     }
 
     [Fact]

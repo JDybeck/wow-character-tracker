@@ -31,6 +31,7 @@ local ROW_TEXT = ROW_FACE + 10 -- where its text starts
 -- (no ns.portraitWhole) are smaller, with their ring.
 local HERO, HERO_NARROW, HERO_WIDE = 170, 120, 370
 local HERO_ROUND = 0.8
+local XP_COLOR = { 0.58, 0.38, 0.96 } -- as the game's; your class's with Class colors on
 local HERO_GAP = 10   -- between the picture and the text
 local STAT_ROW = 20
 local CIRCLE = "Interface\\CharacterFrame\\TempPortraitAlphaMask"
@@ -73,6 +74,8 @@ local function playing()
     name = (snap.surname and snap.surname ~= "") and (name .. " " .. snap.surname) or name,
     level = UnitLevel("player"),
     race = UnitRace and UnitRace("player") or snap.race,
+    raceFile = UnitRace and select(2, UnitRace("player")) or snap.raceFile,
+    faction = UnitFactionGroup and UnitFactionGroup("player") or snap.faction,
     class = className or snap.class,
     classFile = classFile or snap.classFile,
     zone = (GetRealZoneText and GetRealZoneText()) or snap.zone,
@@ -916,6 +919,8 @@ function ns.buildHomeTab(p)
   local tint = card:CreateTexture(nil, "BORDER")
   tint:SetPoint("TOPLEFT", 1, -1)
   tint:SetPoint("TOPRIGHT", -1, -1)
+  local crest = ui.crest(card, "BORDER", 1) -- your race's, faint behind the text (Class colors)
+  crest:SetPoint("RIGHT", tint, "RIGHT", -8, 0)
 
   local dot = card:CreateTexture(nil, "ARTWORK")
   dot:SetSize(6, 6)
@@ -944,7 +949,6 @@ function ns.buildHomeTab(p)
   local xpBar = CreateFrame("StatusBar", nil, card)
   xpBar:SetHeight(6)
   xpBar:SetStatusBarTexture("Interface\\Buttons\\WHITE8X8")
-  xpBar:SetStatusBarColor(0.58, 0.38, 0.96)
   local track = xpBar:CreateTexture(nil, "BACKGROUND")
   track:SetAllPoints()
   track:SetColorTexture(1, 1, 1, 0.08)
@@ -1221,11 +1225,14 @@ function ns.buildHomeTab(p)
     local whole = ns.portraitWhole(me.guid) or live
     local size = leftWidth(contentWidth()) - 2 * PAD >= HERO_WIDE and HERO or HERO_NARROW
     local key = size .. "~" .. tostring(live) .. "~" .. tostring(me.guid) .. "~" .. tostring(me.classFile) .. "~" .. tostring(me.level) .. "~" .. (me.name or "") .. "~" .. tostring(whole)
-      .. "~" .. (me.race or "") .. "~" .. (me.class or "") .. "~" .. (me.zone or "") -- a new width refits in the layout
+      .. "~" .. (me.race or "") .. "~" .. (me.class or "") .. "~" .. (me.zone or "") .. "~" .. tostring(ui.classColors()) -- a new width refits in the layout
     if key == headerKey then return end
     headerKey = key
     local r, g, b = ui.classRgb(me.classFile)
     ui.gradient(tint, r, g, b, 0.28, 0.02)
+    ui.setCrest(crest, me, size, size, 0.18)
+    local xp = ui.classColors() and C.accent or XP_COLOR
+    xpBar:SetStatusBarColor(xp[1], xp[2], xp[3])
     ring:SetVertexColor(r, g, b)
     ui.setPortrait(portrait, { guid = me.guid, classFile = me.classFile })
     if live and not liveModels[size] then

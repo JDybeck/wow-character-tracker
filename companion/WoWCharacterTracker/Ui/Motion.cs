@@ -10,6 +10,8 @@ namespace WoWCharacterTracker.Ui;
 //   Motion.Reveal="True"      unfolds the element when it appears (character details): its height
 //                             grows from 0 while it fades in. The content inside keeps its measured
 //                             size, so only the frame's height changes each frame, not the content's layout.
+//   Motion.Size="112"         a square element's width and height: a change grows or shrinks it
+//                             there (a character's picture, when its row opens or closes).
 //   Motion.FadeIn="True"      fades and slides the element in a little when it appears (details tabs);
 //                             Motion.Pop(el) does the same on demand (the tour's card).
 //   Motion.SlideGroup / SlideIndex
@@ -56,6 +58,24 @@ static class Motion
         el.Height = full;
         el.BeginAnimation(FrameworkElement.HeightProperty, grow);
         el.BeginAnimation(UIElement.OpacityProperty, new DoubleAnimation(0, 1, Unfold) { EasingFunction = Ease });
+    }
+
+    // --- Size (grow, shrink) ---
+
+    public static readonly DependencyProperty SizeProperty = DependencyProperty.RegisterAttached("Size", typeof(double), typeof(Motion),
+        new PropertyMetadata(double.NaN, (d, e) => { if (d is FrameworkElement el) Resize(el, (double)e.NewValue); }));
+    public static void SetSize(DependencyObject d, double value) => d.SetValue(SizeProperty, value);
+    public static double GetSize(DependencyObject d) => (double)d.GetValue(SizeProperty);
+
+    static void Resize(FrameworkElement el, double size)
+    {
+        var from = el.ActualWidth;
+        foreach (var side in new[] { FrameworkElement.WidthProperty, FrameworkElement.HeightProperty })
+        {
+            el.SetValue(side, size);
+            // null: stops one still running.
+            el.BeginAnimation(side, el.IsLoaded && Animating && from > 0 ? new DoubleAnimation(from, size, Unfold) { EasingFunction = Ease, FillBehavior = FillBehavior.Stop } : null);
+        }
     }
 
     // --- FadeIn ---

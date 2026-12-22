@@ -12,7 +12,8 @@ namespace WoWCharacterTracker.Ui;
 //           | nofolder (the tab as if no game folder was found, faked: no detection runs) | betafolder (the still-on-the-beta-folder reminder)
 //           | settings (the settings menu, saved next to it as <name>-settings.png) | changelog (What's new, saved as <name>-changelog.png) | orb (switches tab, captured mid-animation)
 //           | intro (the first-run tour; extra2 = which step, 1 = the welcome) | find (the header's search, CHARACTERTRACKER_SCREENSHOT_SEARCH or "go", saved as <name>-find.png) | confirm (page data: the first character ticked, its question open) | sorted (page data: old screenshots sorted, with Undo)
-// CHARACTERTRACKER_SCREENSHOT_THEME picks a color theme for the tab (Ui/Theme option key).
+// CHARACTERTRACKER_SCREENSHOT_THEME picks a color theme for the tab (Ui/Theme option key), CHARACTERTRACKER_SCREENSHOT_CLASSCOLORS=0 turns Class colors off.
+//   page settings with extra themes: the list of looks open, saved as <name>-looks.png
 //   extra2 (friends page): gear, leveling or highlights (a friend's tab) | sharing (the sharing settings) | professions (friends' professions)
 //   extra2: gear | gearset (the gear tab on the last Equipment Manager set) | leveling, highlights (a details tab) | closed (no character open) | search (Items page, "potion") | followedsearch (Followed items page, a search done) | exclude (Items page: Bags only, then Bank left out) | cardopts (card options open) | recipes (Professions page: the first recipes open) | recipesearch (Professions page: a recipe search) | post (Post to Discord for the first character) | posttalents (its Post talents) | otherspec (its other dual spec build shown) | remove (its remove question) | sync (Sync now) | end (with stream: scrolled to the panel's bottom)
 // CHARACTERTRACKER_SCREENSHOT_SIZE sets the window size as "width" or "widthxheight", to check narrow layouts.
@@ -157,8 +158,9 @@ static class ScreenshotMode
                 vm.PostCharacterCommand.Execute(c);
                 await Task.Delay(4000);
             }
-            if (Part(2) == "settings" && Part(3) == "themes") vm.Appearance.ShowAll = true; // the theme swatches unfolded
+            if (Part(1) == "settings" && Part(2) == "themes") vm.Appearance.ShowAll = true; // the list of looks open
             if (Environment.GetEnvironmentVariable("CHARACTERTRACKER_SCREENSHOT_THEME") is { Length: > 0 } theme) vm.Appearance.PickCommand.Execute(theme);
+            if (Environment.GetEnvironmentVariable("CHARACTERTRACKER_SCREENSHOT_CLASSCOLORS") == "0") vm.Appearance.UseClassColors = false;
             if (Part(2) == "help") vm.ShowHelp = true;
             if (Part(2) == "find" && vm.SelectedFlavor is { HasCharacters: false, Flavor.HasRulesets: true }) { vm.ShowTestCharacters = true; await Task.Delay(1500); }
             if (Part(2) == "find") vm.Search.Query = Environment.GetEnvironmentVariable("CHARACTERTRACKER_SCREENSHOT_SEARCH") ?? "go";
@@ -185,6 +187,8 @@ static class ScreenshotMode
             Save(window, target);
             if (Part(2) == "help" && Find<Views.Header>(window)?.FindName("HelpMenu") is System.Windows.Controls.Primitives.Popup { Child: FrameworkElement menu })
                 Save(menu, Path.ChangeExtension(target, null) + "-help.png");
+            if (Part(1) == "settings" && Part(2) == "themes" && Find<Views.SettingsPage>(window)?.FindName("LookList") is System.Windows.Controls.Primitives.Popup { Child: FrameworkElement looks })
+                Save(looks, Path.ChangeExtension(target, null) + "-looks.png");
             if (Part(3) == "ignored" && Find<Views.CharactersPage>(window)?.FindName("IgnoredPopup") is System.Windows.Controls.Primitives.Popup { Child: FrameworkElement ignoredList })
                 Save(ignoredList, Path.ChangeExtension(target, null) + "-ignored.png");
             if (Part(2) == "find" && Find<Views.Header>(window)?.FindName("SearchDrop") is System.Windows.Controls.Canvas { Children: [FrameworkElement found] })

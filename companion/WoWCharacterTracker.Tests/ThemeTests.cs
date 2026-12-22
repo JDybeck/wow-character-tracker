@@ -61,6 +61,68 @@ public class ThemeTests
         }
     }
 
+    public static TheoryData<string> ClassFiles =>
+        ["WARRIOR", "PALADIN", "HUNTER", "ROGUE", "PRIEST", "DEATHKNIGHT", "SHAMAN", "MAGE", "WARLOCK", "MONK", "DRUID", "DEMONHUNTER", "EVOKER"];
+
+    // Class colors: every look keeps its backgrounds with the class as the accent, readable for every
+    // class though the game's own colors aren't (white Priest, yellow Rogue, dark blue Shaman).
+    [Theory]
+    [MemberData(nameof(ClassFiles))]
+    public void Class_colors_can_be_read_for_every_class(string classFile)
+    {
+        foreach (var look in Theme.OptionsFor(Flavors.Retail))
+        {
+            var basis = look.Colors;
+            var p = ClassPalette.For(classFile, basis);
+            Assert.NotEqual(basis.Accent, p.Accent);
+            Assert.Equal((basis.Bg, basis.Card, basis.CardHeader), (p.Bg, p.Card, p.CardHeader));
+            Assert.True(Contrast(p.Accent, "#FFFFFF") >= 4.5, $"white on the accent: {p.Accent}");
+            Assert.True(Contrast(p.AccentText, p.CardHeader) >= 4.5, $"accent words on a card header: {p.AccentText}");
+            Assert.True(Contrast(p.AccentTextBright, p.CardHeader) >= 4.5, $"bright accent words: {p.AccentTextBright}");
+            Assert.True(Contrast(p.FocusRing, p.Accent) >= 3, $"focus ring on the accent: {p.Accent}");
+            // The second accent (tabs, chips, bars) is the class's too: none of the look's own is left beside it.
+            Assert.True(Contrast(p.Second, "#FFFFFF") >= 4.5, $"white on the second accent: {p.Second}");
+            Assert.True(Contrast(p.SecondText, p.CardHeader) >= 4.5, $"second accent words: {p.SecondText}");
+            Assert.True(Contrast(p.SecondLight, p.Card) >= 3, $"second accent bars: {p.SecondLight}");
+            Assert.Empty(new[] { basis.Second, basis.SecondMid, basis.SecondLight, basis.SecondText, basis.SecondTextBright, basis.SecondDeep }
+                .Intersect([p.Second, p.SecondMid, p.SecondLight, p.SecondText, p.SecondTextBright, p.SecondDeep]));
+        }
+    }
+
+    // An opened character's details take its own class's accents, yours and friends' alike.
+    [Theory]
+    [InlineData("CharactersPage.xaml", "CharacterDetails")]
+    [InlineData("FriendsPage.xaml", "FriendDetails")]
+    public void An_opened_characters_details_take_its_class(string file, string key)
+    {
+        var (_, page) = AppXaml.All().Single(x => x.File.EndsWith(file, StringComparison.Ordinal));
+        var details = page.Descendants(AppXaml.Wpf + "DataTemplate").Single(t => t.Attributes().Any(a => a.Name.LocalName == "Key" && a.Value == key));
+        Assert.Equal("{Binding ClassFile}", (string?)details.Elements().First().Attributes().Single(a => a.Name.LocalName == "ClassLook.Of"));
+    }
+
+    // Before a character is known, or for a class that isn't: the look as it is.
+    [Theory]
+    [InlineData("")]
+    [InlineData("TINKER")]
+    public void Class_colors_without_a_known_class_leave_the_look(string classFile)
+    {
+        var look = Theme.Find(Flavors.Forever, "wisp").Colors;
+        Assert.Equal(look, ClassPalette.For(classFile, look));
+    }
+
+    [Fact]
+    public void A_races_crest_is_found_in_any_letter_case_and_unknown_races_have_none()
+    {
+        Assert.Equal("NightElf", RaceCrests.Known("NIGHTELF"));
+        Assert.All(RaceCrests.All, r => Assert.StartsWith("https://warcraft.wiki.gg/images/", RaceCrests.Url(r)));
+        // Skyborne have no crest of their own: their side's, or none while that isn't known.
+        Assert.Equal("Alliance", RaceCrests.Known("Skyborne", Factions.Of("", "Skyborne", "High Order Skyborne")));
+        Assert.Equal("Horde", RaceCrests.Known("Skyborne", "Horde"));
+        Assert.Equal("Tauren", RaceCrests.Known("Tauren", "Horde"));
+        Assert.Null(RaceCrests.Known("Skyborne"));
+        Assert.Null(RaceCrests.Url(""));
+    }
+
     // Every pressable control's look shows where keyboard focus is (a ring on ui:FocusCue.Shown,
     // which is keyboard focus that came from the keyboard), and turns off WPF's dotted rectangle, which
     // is black on these dark pages and so can't be seen. Controls that never take focus are left out.

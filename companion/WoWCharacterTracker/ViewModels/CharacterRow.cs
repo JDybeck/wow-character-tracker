@@ -102,7 +102,6 @@ sealed class CharacterRow : Observable
         }
     }
     public bool HasRival => Rival is not null;
-    public bool ShowsGold => IsOwn || HasMoney; // a friend who doesn't share gold has none to show
     public string Guild { get; init; } = "";
     public bool HasGuild => Guild.Length > 0;
     public string Surname { get; init; } = "";
@@ -241,7 +240,6 @@ sealed class CharacterRow : Observable
     // meaningless data rule. Sorting uses the numbers, not these texts.
     public string? MoneyText => Money > 0 ? Format.Money(Money) : null; // the gold cell's tooltip
     public bool HasMoney => Money > 0;
-    public IReadOnlyList<Coin> MoneyCoins => Coin.Full(Money);
     public IReadOnlyList<Coin> ShortCoins => Coin.Short(Money);
     public bool HasCrests => Crests.Length > 0;
     public string Keystone { get; init; } = "";      // retail: "level~mapID~dungeon", "none"
@@ -452,14 +450,6 @@ sealed class CharacterRow : Observable
     public string Initial => Name.Length > 0 ? Name[..1].ToUpperInvariant() : "";
     public string ItemLevelText => ItemLevel > 0 ? ItemLevel.ToString("0") : "";
     public bool HasItemLevel => ItemLevel > 0;
-    // The Overview's item level tile: opens the Gear and bags tab (a friend's Gear tab only when they
-    // share gear; friends always share their item level).
-    public bool LinksGear => IsOwn || Inventory is not null;
-    public string GearLinkText => IsFriend ? "Gear" : "Gear and bags";
-    public string ItemLevelTip => LinksGear ? $"The game's average item level of what's equipped. Click for the {GearLinkText.ToLowerInvariant()}"
-        : "The game's average item level of what's equipped. They don't share their gear";
-    public RelayCommand ShowGearCommand => showGear ??= new RelayCommand(_ => { if (LinksGear) DetailTab = "gear"; });
-    RelayCommand? showGear;
     // The XP bar in whole percent (under the level), from the newest snapshot that has it, and when that was.
     public int? LevelPercent { get; init; }
     public long LevelPercentAt { get; init; }
@@ -468,7 +458,6 @@ sealed class CharacterRow : Observable
     public bool ShowsXpBar => LevelPercent is not null && !AtMaxLevel && Level > 1;
     public string? LevelPercentTip => LevelPercent is { } p ? $"{p}% into level {Level}, updated {Format.Ago(LevelPercentAt)}" : null;
     public string PlayedText => Played > 0 ? Format.Played(Played) : "";
-    public bool ShowsPlayed => IsOwn && Played > 0;
     public string PlayedLine => Played > 0 ? $"{Format.Played(Played)} played" : "";
     public string LastSeenText => Format.Ago(LastSeen);
     public string TalentsText => Talents;
@@ -492,9 +481,15 @@ sealed class CharacterRow : Observable
     public SolidColorBrush ClassTextBrush => ClassColors.Text(ClassBrush); // for the name and initial (ClassColors.Text)
     public SolidColorBrush ClassSoftBrush => ClassColors.Brush(ClassColors.For(ClassFile), 0x26);
 
-    // "Alliance", "Horde" or "" (Factions.Of): the crest on the portrait, the details' glow.
+    // For the Class colors look (ClassLook): the row's frame, item level box and glow in the
+    // character's own class color, and its race's crest.
+    public SolidColorBrush ClassFrameBrush => ClassColors.Brush(ClassColors.For(ClassFile), 0x70);
+    public SolidColorBrush ClassFrameStrongBrush => ClassColors.Brush(ClassColors.For(ClassFile), 0xC8);
+    public Brush ClassGlowBrush => ClassLook.Glow(ClassFile);
+    public string? RaceCrestUrl => RaceCrests.Url(RaceCrests.Known(RaceFile, Faction));
+
+    // "Alliance", "Horde" or "" (Factions.Of): the crest on the portrait.
     public string Faction { get; init; } = "";
-    public Brush? FactionGlow => FactionColors.Glow(Faction);
     public string? FactionCrestUrl => Factions.CrestIcon(Faction) is { } icon ? Wowhead.IconUrl(icon, "small") : null;
 
     // Tank, healer, or melee/ranged/caster damage (Roles), as a small WoW icon with its name as the tooltip.
@@ -521,10 +516,12 @@ sealed class CharacterRow : Observable
     public System.Windows.Rect PictureTrim { get => pictureTrim; private set => Set(ref pictureTrim, value); }
 
     // Your character's in-game picture file while it's the one shown (null otherwise, and for a
-    // friend's): its Overview shows it big, opens it full size and saves it under the character's name.
+    // friend's): opened, its picture opens full size, and Overview saves it under the character's name.
     string? gamePictureFile;
-    public string? GamePictureFile { get => gamePictureFile; private set { if (Set(ref gamePictureFile, value)) Raise(nameof(ShowsBigPicture)); } }
-    public bool ShowsBigPicture => GamePictureFile is not null;
+    public string? GamePictureFile { get => gamePictureFile; private set { if (Set(ref gamePictureFile, value)) Raise(nameof(HasGamePicture)); } }
+    public bool HasGamePicture => GamePictureFile is not null;
+    // The picture grows when the character is opened: in-game and armory ones. The standard race icons are too small for it.
+    public bool GrowsPicture => HasGamePortrait && !useStandard;
 
     public PictureSubject Picture => new(Guid, Region, Realm, Name, RaceFile, Sex, ClassFile);
 
@@ -583,7 +580,7 @@ sealed class CharacterRow : Observable
     bool useStandard;
     Action<bool>? portraitChosen;
     bool hasGamePortrait;
-    public bool HasGamePortrait { get => hasGamePortrait; private set => Set(ref hasGamePortrait, value); }
+    public bool HasGamePortrait { get => hasGamePortrait; private set { if (Set(ref hasGamePortrait, value)) Raise(nameof(GrowsPicture)); } }
     // Yours: the armory picture stands in until an in-game portrait is captured (the chip says so).
     bool fromArmory;
     public bool FromArmory { get => fromArmory; private set { if (Set(ref fromArmory, value)) { Raise(nameof(GamePortraitLabel)); Raise(nameof(GamePortraitTip)); } } }
@@ -616,7 +613,7 @@ sealed class CharacterRow : Observable
 
     void RaiseChoice()
     {
-        Raise(nameof(UseGamePortrait)); Raise(nameof(UseStandardPortrait));
+        Raise(nameof(UseGamePortrait)); Raise(nameof(UseStandardPortrait)); Raise(nameof(GrowsPicture));
         Raise(nameof(UseArmoryHd)); Raise(nameof(UseArmorySd));
     }
 

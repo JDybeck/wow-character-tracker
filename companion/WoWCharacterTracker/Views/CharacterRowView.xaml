@@ -3,8 +3,47 @@
 <UserControl x:Class="WoWCharacterTracker.Views.CharacterRowView"
              xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
              xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+             xmlns:ui="clr-namespace:WoWCharacterTracker.Ui"
              PreviewMouseLeftButtonDown="Row_MouseDown">
               <Grid>
+              <!-- The Class colors look: the race's crest cut to the row in the room after the name (a narrow
+                   window cuts it off at the class column). Open, it fades out into the details. -->
+              <Grid Margin="24,0" IsHitTestVisible="False" Visibility="{Binding On, Source={x:Static ui:ClassLook.Current}, Converter={StaticResource Visible}}">
+                <Grid.ColumnDefinitions>
+                  <ColumnDefinition Width="*"/>
+                  <ColumnDefinition Width="{StaticResource ColClass}"/>
+                  <ColumnDefinition Width="{StaticResource ColLevel}"/>
+                  <ColumnDefinition Width="{StaticResource ColIlvl}"/>
+                  <ColumnDefinition Width="{StaticResource ColGold}"/>
+                  <ColumnDefinition Width="{StaticResource ColSeen}"/>
+                </Grid.ColumnDefinitions>
+                <Grid ClipToBounds="True">
+                  <Grid.ColumnDefinitions>
+                    <ColumnDefinition Width="3*" MinWidth="170"/>
+                    <ColumnDefinition Width="240"/>
+                    <ColumnDefinition Width="*"/>
+                  </Grid.ColumnDefinitions>
+                  <Canvas Grid.Column="1" ClipToBounds="True">
+                    <Canvas.Style>
+                      <Style TargetType="Canvas">
+                        <Style.Triggers>
+                          <DataTrigger Binding="{Binding IsSelected, RelativeSource={RelativeSource AncestorType=ListBoxItem}}" Value="True">
+                            <Setter Property="OpacityMask">
+                              <Setter.Value>
+                                <LinearGradientBrush MappingMode="Absolute" StartPoint="0,0" EndPoint="0,76">
+                                  <GradientStop Color="White" Offset="0.4"/>
+                                  <GradientStop Color="Transparent" Offset="1"/>
+                                </LinearGradientBrush>
+                              </Setter.Value>
+                            </Setter>
+                          </DataTrigger>
+                        </Style.Triggers>
+                      </Style>
+                    </Canvas.Style>
+                    <Image Style="{StaticResource RaceCrest}" Width="240" Height="240" Stretch="Uniform" Opacity="0.16" Canvas.Top="-80"/>
+                  </Canvas>
+                </Grid>
+              </Grid>
               <Grid Background="Transparent">
                 <Grid.Style>
                   <Style TargetType="Grid">
@@ -27,19 +66,35 @@
 
                 <!-- Portrait, then the name (trimmed when long) over realm and tag. -->
                 <DockPanel>
-                  <!-- Your own see-through pictures reach past these 56 px (about 74 tall, below); a friend's fills its 60, in a slightly lower row. -->
-                  <Grid DockPanel.Dock="Left">
-                    <Grid.Style>
-                      <Style TargetType="Grid">
-                        <Setter Property="Width" Value="56"/>
+                  <!-- The picture. It grows when the character is opened, down beside the details' tabs: the row
+                       keeps its height (a Canvas), only the name moves over. Your own see-through pictures
+                       reach past these 56 px (about 74 tall, below); a friend's fills its 60, in a slightly lower row. -->
+                  <Canvas DockPanel.Dock="Left" Width="{Binding ActualWidth, ElementName=Picture}" Margin="0,0,14,0">
+                    <Canvas.Style>
+                      <Style TargetType="Canvas">
                         <Setter Property="Height" Value="56"/>
-                        <Setter Property="Margin" Value="0,0,14,0"/>
                         <Style.Triggers>
                           <DataTrigger Binding="{Binding IsFriend}" Value="True">
-                            <Setter Property="Width" Value="60"/>
                             <Setter Property="Height" Value="60"/>
-                            <Setter Property="Margin" Value="0,0,12,0"/>
                           </DataTrigger>
+                        </Style.Triggers>
+                      </Style>
+                    </Canvas.Style>
+                  <Grid x:Name="Picture">
+                    <Grid.Style>
+                      <Style TargetType="Grid">
+                        <Setter Property="ui:Motion.Size" Value="56"/>
+                        <Style.Triggers>
+                          <DataTrigger Binding="{Binding IsFriend}" Value="True">
+                            <Setter Property="ui:Motion.Size" Value="60"/>
+                          </DataTrigger>
+                          <MultiDataTrigger>
+                            <MultiDataTrigger.Conditions>
+                              <Condition Binding="{Binding IsSelected, RelativeSource={RelativeSource AncestorType=ListBoxItem}}" Value="True"/>
+                              <Condition Binding="{Binding GrowsPicture}" Value="True"/>
+                            </MultiDataTrigger.Conditions>
+                            <Setter Property="ui:Motion.Size" Value="112"/>
+                          </MultiDataTrigger>
                         </Style.Triggers>
                       </Style>
                     </Grid.Style>
@@ -67,7 +122,38 @@
                       </Image>
                       <Ellipse Stroke="{DynamicResource RowBg}" StrokeThickness="1.5" Margin="-0.75"/>
                     </Grid>
+                    <!-- Opened, your in-game picture opens full size in Windows' viewer. -->
+                    <Button FocusVisualStyle="{x:Null}" ToolTip="Open the picture full size" AutomationProperties.Name="Open the picture full size"
+                            Command="{Binding DataContext.ShowShotCommand, RelativeSource={RelativeSource AncestorType=Window}}" CommandParameter="{Binding GamePictureFile}">
+                      <Button.Style>
+                        <Style TargetType="Button">
+                          <Setter Property="Visibility" Value="Collapsed"/>
+                          <Style.Triggers>
+                            <MultiDataTrigger>
+                              <MultiDataTrigger.Conditions>
+                                <Condition Binding="{Binding IsSelected, RelativeSource={RelativeSource AncestorType=ListBoxItem}}" Value="True"/>
+                                <Condition Binding="{Binding HasGamePicture}" Value="True"/>
+                              </MultiDataTrigger.Conditions>
+                              <Setter Property="Visibility" Value="Visible"/>
+                            </MultiDataTrigger>
+                          </Style.Triggers>
+                        </Style>
+                      </Button.Style>
+                      <Button.Template>
+                        <ControlTemplate TargetType="Button">
+                          <Grid Background="Transparent">
+                            <Border x:Name="Ring" Style="{StaticResource FocusRingBorder}" CornerRadius="{StaticResource RadiusM}"/>
+                          </Grid>
+                          <ControlTemplate.Triggers>
+                            <Trigger Property="ui:FocusCue.Shown" Value="True">
+                              <Setter TargetName="Ring" Property="Visibility" Value="Visible"/>
+                            </Trigger>
+                          </ControlTemplate.Triggers>
+                        </ControlTemplate>
+                      </Button.Template>
+                    </Button>
                   </Grid>
+                  </Canvas>
                   <StackPanel VerticalAlignment="Center" Margin="0,0,8,0">
                     <!-- The name, and right after it a gold crown on a main (yours, or a friend's picked on its
                          Overview by you or by them), like the game's party leader crown. -->
@@ -120,8 +206,31 @@
 
                 <!-- The item level, and a pin right of it on your pinned characters. -->
                 <StackPanel Grid.Column="3" Orientation="Horizontal" VerticalAlignment="Center">
-                  <Border Style="{StaticResource Pill}" Background="{DynamicResource BlueBadge}" BorderBrush="{DynamicResource BlueBadgeLine}" Visibility="{Binding HasItemLevel, Converter={StaticResource Visible}}">
-                    <TextBlock Text="{Binding ItemLevelText}" FontFamily="{StaticResource Mono}" FontSize="{StaticResource FontBody}" Foreground="{DynamicResource BlueText}"/>
+                  <Border Visibility="{Binding HasItemLevel, Converter={StaticResource Visible}}">
+                    <Border.Style>
+                      <Style TargetType="Border" BasedOn="{StaticResource Pill}">
+                        <Setter Property="Background" Value="{DynamicResource BlueBadge}"/>
+                        <Setter Property="BorderBrush" Value="{DynamicResource BlueBadgeLine}"/>
+                        <Style.Triggers>
+                          <DataTrigger Binding="{Binding On, Source={x:Static ui:ClassLook.Current}}" Value="True">
+                            <Setter Property="Background" Value="{Binding ClassSoftBrush}"/>
+                            <Setter Property="BorderBrush" Value="{Binding ClassFrameBrush}"/>
+                          </DataTrigger>
+                        </Style.Triggers>
+                      </Style>
+                    </Border.Style>
+                    <TextBlock Text="{Binding ItemLevelText}" FontFamily="{StaticResource Mono}" FontSize="{StaticResource FontBody}">
+                      <TextBlock.Style>
+                        <Style TargetType="TextBlock">
+                          <Setter Property="Foreground" Value="{DynamicResource BlueText}"/>
+                          <Style.Triggers>
+                            <DataTrigger Binding="{Binding On, Source={x:Static ui:ClassLook.Current}}" Value="True">
+                              <Setter Property="Foreground" Value="{StaticResource Text}"/>
+                            </DataTrigger>
+                          </Style.Triggers>
+                        </Style>
+                      </TextBlock.Style>
+                    </TextBlock>
                   </Border>
                   <TextBlock Style="{StaticResource Icon}" Text="&#xE718;" FontSize="{StaticResource FontSmall}" Foreground="{StaticResource Dim}" Margin="6,0,0,0" VerticalAlignment="Center"
                              ToolTip="Pinned: it stays at the top of your list" Visibility="{Binding IsPinned, Converter={StaticResource Visible}}"/>

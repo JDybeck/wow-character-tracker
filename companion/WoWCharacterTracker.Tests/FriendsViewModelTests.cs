@@ -368,7 +368,7 @@ public class FriendsViewModelTests
     {
         var f = new Fixture();
         Assert.Empty(f.Data.Friends.Single(c => c.Tag == "Kalle#3333").Inventories);
-        Assert.False(f.Vm.Characters.Single(c => c.Name == "Kalle").ShowsGold);
+        Assert.False(f.Vm.Characters.Single(c => c.Name == "Kalle").HasMoney);
     }
 
     // A sync while you type a nickname mustn't replace the row (and the text box) under you.

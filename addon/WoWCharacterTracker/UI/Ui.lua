@@ -44,7 +44,7 @@ local COLOR = {
 }
 ui.COLOR = COLOR
 
--- Themes: the app's Forever looks (Ui/Theme.cs, the same hex values). Picking one copies its values
+-- Themes: the app's Forever and Retail looks (Ui/Theme.cs, the same hex values). Picking one copies its values
 -- into COLOR (the tables stay the same, so everything that holds one keeps working) and repaints
 -- what's on screen. Kept in WoWCharacterTrackerDB.window.theme. Good, bad and hover stay in every theme.
 local function hex(s, alpha)
@@ -62,8 +62,77 @@ local THEMES = {
   wisp = look("#03080D", "#07121B", "#0B1A26", "#15303F", "#0E7490", "#67E8F9", "#1E3A8A"),
   emerald = look("#030A06", "#08140C", "#0C1D12", "#17331F", "#15803D", "#86EFAC", "#134E4A"),
   ember = look("#0A0503", "#140A06", "#1C0F08", "#35190E", "#C2410C", "#FDBA74", "#7F1D1D"),
+  midnight = look("#07040F", "#0E0A1E", "#150F2A", "#241A3D", "#7C3AED", "#C4B5FD", "#581C87"),
+  arcane = look("#05061A", "#0B0D28", "#111437", "#1F2452", "#2F5BFF", "#A9C1FF", "#3B0764"),
+  silvermoon = look("#0D0507", "#170A0D", "#200E12", "#3A1A20", "#B91C1C", "#FCA5A5", "#78350F"),
 }
+-- The picker's rows: this game's own looks first, then the other's.
 ui.THEMES = { { "classic", "Classic gold" }, { "wisp", "Forever wisp" }, { "emerald", "Emerald Dream" }, { "ember", "Blackrock ember" } }
+ui.OTHER_THEMES = { { "midnight", "Midnight" }, { "arcane", "Void arcane" }, { "silvermoon", "Silvermoon" } }
+if ns.IS_RETAIL then ui.THEMES, ui.OTHER_THEMES = ui.OTHER_THEMES, ui.THEMES end
+
+-- Class colors, on top of any look: its backgrounds with your class's color as the accent, and each
+-- character's card in its own class's color with its race's crest (ui.classLook). As the app's
+-- (Ui/ClassPalette.cs, the same steps): the game's colors don't all work as they are, so fills are
+-- darkened until white words read on them, and words lightened until they read on the cards.
+local FILL_FROM = { ROGUE = { 0.91, 0.76, 0.10 }, PRIEST = { 0.66, 0.72, 0.80 } } -- pale yellow would turn olive, white has no hue
+
+local function mix(a, b, part)
+  return { a[1] + (b[1] - a[1]) * part, a[2] + (b[2] - a[2]) * part, a[3] + (b[3] - a[3]) * part, 1 }
+end
+
+local function luminance(c)
+  local function channel(s) return s <= 0.03928 and s / 12.92 or ((s + 0.055) / 1.055) ^ 2.4 end
+  return 0.2126 * channel(c[1]) + 0.7152 * channel(c[2]) + 0.0722 * channel(c[3])
+end
+
+local function contrast(a, b)
+  local la, lb = luminance(a), luminance(b)
+  return (math.max(la, lb) + 0.05) / (math.min(la, lb) + 0.05)
+end
+
+-- color mixed towards `towards` in small steps until its contrast with `against` is enough.
+local function towardsUntil(color, towards, against, enough)
+  for step = 0, 49 do
+    local c = mix(color, towards, step / 50)
+    if contrast(c, against) >= enough then return c end
+  end
+  return towards
+end
+
+local BLACK, WHITE = { 0, 0, 0, 1 }, { 1, 1, 1, 1 }
+
+local function classTheme(base, classFile)
+  local rgb = classFile and RAID_CLASS_COLORS and RAID_CLASS_COLORS[classFile]
+  if not rgb then return base end
+  local color = { rgb.r, rgb.g, rgb.b, 1 }
+  local fill = towardsUntil(FILL_FROM[classFile] or color, BLACK, WHITE, 4.6)
+  local t = {}
+  for name, value in pairs(base) do t[name] = value end
+  t.primary = fill
+  t.accent = towardsUntil(color, WHITE, base.card, 5.5)
+  t.selected = mix(base.card, fill, 0.35)
+  t.requestBorder = mix(base.card, fill, 0.6)
+  return t
+end
+
+-- Each class's own set of COLOR, for what's about one character (its opened info, its panels). Kept and
+-- changed in place, as COLOR is, so ui.box and ui.fill can paint them again. edge: the class's color, soft.
+COLOR.edge = COLOR.border
+local classSets = {} -- [classFile] = { name = color }
+
+local function setClassColors(set, classFile, base)
+  local colors, rgb = COLOR, RAID_CLASS_COLORS[classFile]
+  if ui.classColors() then
+    colors = classTheme(base, classFile)
+    colors.edge = { rgb.r, rgb.g, rgb.b, 0.45 }
+  end
+  for name, values in pairs(colors) do
+    set[name] = set[name] or {}
+    for i = 1, 4 do set[name][i] = values[i] or 1 end
+  end
+end
+
 -- What was painted with which colors, so a theme change can paint it again (weak: frames that go away go).
 local painted = setmetatable({}, { __mode = "k" }) -- [texture] = color
 local tinted = setmetatable({}, { __mode = "k" })  -- [font string] = color
@@ -73,15 +142,40 @@ function ui.theme()
   return THEMES[key] and key or "classic"
 end
 
+-- Whether Class colors is on: yes, unless turned off (WoWCharacterTrackerDB.window.classColors = false).
+function ui.classColors()
+  local w = WoWCharacterTrackerDB and WoWCharacterTrackerDB.window
+  return not (w and w.classColors == false)
+end
+
+function ui.setClassColors(on)
+  WoWCharacterTrackerDB.window = WoWCharacterTrackerDB.window or {}
+  if on then WoWCharacterTrackerDB.window.classColors = nil else WoWCharacterTrackerDB.window.classColors = false end
+  ui.applyTheme()
+end
+
+-- The colors for one character: its class's with Class colors on, else the look's (COLOR).
+function ui.colorsOf(classFile)
+  if not (classFile and RAID_CLASS_COLORS and RAID_CLASS_COLORS[classFile]) then return COLOR end
+  if not classSets[classFile] then
+    classSets[classFile] = {}
+    setClassColors(classSets[classFile], classFile, THEMES[ui.theme()])
+  end
+  return classSets[classFile]
+end
+
 -- Applies the saved theme (save: pick key first). Everything painted so far changes with it.
 function ui.applyTheme(key)
   if key and THEMES[key] and WoWCharacterTrackerDB then
     WoWCharacterTrackerDB.window = WoWCharacterTrackerDB.window or {}
     WoWCharacterTrackerDB.window.theme = key
   end
-  for name, values in pairs(THEMES[ui.theme()]) do
+  local colors = THEMES[ui.theme()]
+  if ui.classColors() then colors = classTheme(colors, UnitClass and select(2, UnitClass("player"))) end
+  for name, values in pairs(colors) do
     for i, v in ipairs(values) do COLOR[name][i] = v end
   end
+  for classFile, set in pairs(classSets) do setClassColors(set, classFile, THEMES[ui.theme()]) end
   for texture, c in pairs(painted) do texture:SetColorTexture(c[1], c[2], c[3], c[4] or 1) end
   for fs, c in pairs(tinted) do fs:SetTextColor(c[1], c[2], c[3]) end
 end
@@ -626,7 +720,8 @@ function ui.slider(parent, label, get, set, min, show, step)
 end
 
 -- A small level times chart: a bar per level (the last `count`), the slowest in the
--- accent color, the time on hover. chart.draw(levels) takes { level, seconds } oldest first.
+-- accent color (chart.colors', the character's class's, when set), the time on hover. chart.draw(levels)
+-- takes { level, seconds } oldest first.
 local MUTED = { 0.55, 0.5, 0.45, 0.6 }
 
 local function showBarTip(self)
@@ -680,7 +775,7 @@ function ui.levelChart(parent, count, height, step)
       if l then
         b:SetHeight(math.max(2, (height - 2) * l.seconds / slowest))
         local marked = l == now or (summary ~= nil and l == summary.slowest)
-        local c = marked and COLOR.accent or MUTED
+        local c = marked and (chart.colors or COLOR).accent or MUTED
         b.fill:SetColorTexture(c[1], c[2], c[3], l == now and 0.35 or (c[4] or 1))
         b.text = l == now and string.format("%d to %d so far: %s", l.level - 1, l.level, ns.formatDuration(l.seconds))
           or string.format("%d to %d: %s", l.level - 1, l.level, ns.formatDuration(l.seconds))
@@ -816,8 +911,8 @@ function ns.portraitWhole(guid)
   return ns.portraitSlot(guid) ~= nil and type(whole) == "table" and whole[guid] == true
 end
 
--- The room a portrait and its gap take before the text: on a character row, on a friend's card.
-ui.ROW_PORTRAIT, ui.CARD_PORTRAIT = 54, 58
+-- The room a portrait and its gap take before the text on a friend's card.
+ui.CARD_PORTRAIT = 58
 
 -- One round picture: the character's face, or their class icon in its place when we have no face.
 function ui.portrait(parent, size)
@@ -850,20 +945,209 @@ function ui.classIcon(texture, classFile)
   return true
 end
 
--- A left-to-right fade of one color on texture, from alpha `from` to alpha `to`. Retail and the
--- newer classic clients take color objects, older ones SetGradientAlpha; whichever works.
-function ui.gradient(texture, r, g, b, from, to)
-  texture:SetTexture("Interface\\Buttons\\WHITE8X8")
-  texture:SetVertexColor(1, 1, 1, 1)
+-- Fades a texture in one color between two alphas. Retail and the newer classic clients take color
+-- objects, older ones SetGradientAlpha; whichever works (neither: the alpha between them).
+local function tintFade(texture, way, r, g, b, from, to)
   if CreateColor and texture.SetGradient
-    and pcall(texture.SetGradient, texture, "HORIZONTAL", CreateColor(r, g, b, from), CreateColor(r, g, b, to)) then
+    and pcall(texture.SetGradient, texture, way, CreateColor(r, g, b, from), CreateColor(r, g, b, to)) then
     return
   end
-  if texture.SetGradientAlpha then
-    texture:SetGradientAlpha("HORIZONTAL", r, g, b, from, r, g, b, to)
-  else
-    texture:SetColorTexture(r, g, b, (from + to) / 2)
+  if texture.SetGradientAlpha then texture:SetGradientAlpha(way, r, g, b, from, r, g, b, to)
+  else texture:SetVertexColor(r, g, b, (from + to) / 2) end
+end
+
+-- A left-to-right (down: top-to-bottom) fade of one color on texture, from alpha `from` to alpha `to`.
+function ui.gradient(texture, r, g, b, from, to, down)
+  local way = down and "VERTICAL" or "HORIZONTAL"
+  if down then from, to = to, from end -- the game counts from the bottom
+  texture:SetTexture("Interface\\Buttons\\WHITE8X8")
+  texture:SetVertexColor(1, 1, 1, 1)
+  tintFade(texture, way, r, g, b, from, to)
+end
+
+-- Race crests, for Class colors. With the app: the race's shield (the app puts them in
+-- Portraits\Crests and lists them in WoWCharacterTrackerCrests, Portraits.lua). Without: the game's own
+-- emblem of the race, a square icon, so its middle is cut round and only its light parts are drawn.
+local EMBLEMS = {
+  Human = "Human", Dwarf = "Dwarf", NightElf = "NightElf", Gnome = "Gnome", Draenei = "Draenei",
+  Orc = "Orc", Scourge = "Scourge", Tauren = "Tauren", Troll = "Troll", BloodElf = "BloodElf",
+}
+local ROUND = "Interface\\CharacterFrame\\TempPortraitAlphaMask"
+-- The Alliance's and the Horde's crests: in the top left of the game's PvP textures. For a race without
+-- a crest (Forever's Skyborne), and right after a character row's name (ui.setFactionBadge).
+local FACTION_CRESTS = { Alliance = true, Horde = true }
+local FACTION_TEXTURE, FACTION_PART = "Interface\\TargetingFrame\\UI-PVP-", 0.59375
+
+-- A crest on frame, `size` wide, hidden until ui.setCrest gives it a race. Its place is the caller's.
+function ui.crest(frame, layer, sub)
+  local t = frame:CreateTexture(nil, layer, nil, sub)
+  t:Hide()
+  return t
+end
+
+-- Shows the crest of c's race on t, or its side's for a race without one, size wide and at most height
+-- high: a lower one shows the crest's middle. fade: it fades out towards its bottom. Nothing without Class colors, or when neither is known.
+function ui.setCrest(t, c, size, height, alpha, fade)
+  local shields = type(WoWCharacterTrackerCrests) == "table" and WoWCharacterTrackerCrests or {}
+  local emblem = EMBLEMS[c.raceFile or ""]
+  local side = FACTION_CRESTS[c.faction] and c.faction
+  local shield = shields[c.raceFile or ""] and c.raceFile or (not emblem and shields[side or ""] and side) or nil
+  if shield then emblem, side = nil, nil elseif emblem then side = nil end
+  if not (ui.classColors() and (shield or emblem or side)) then
+    t:Hide()
+    return
   end
+  height = math.min(size, height or size)
+  t:SetSize(size, height)
+  local cut = (1 - height / size) / 2
+  if shield then
+    t:SetTexture(PORTRAITS .. "Crests\\" .. shield)
+    t:SetTexCoord(0, 1, cut, 1 - cut)
+    t:SetBlendMode("BLEND")
+  elseif side then
+    t:SetTexture(FACTION_TEXTURE .. side)
+    t:SetTexCoord(0, FACTION_PART, FACTION_PART * cut, FACTION_PART * (1 - cut))
+    t:SetBlendMode("BLEND")
+  else
+    -- False when this client doesn't have it.
+    if t:SetTexture("Interface\\Icons\\INV_Misc_Tournaments_Symbol_" .. emblem) == false then
+      t:Hide()
+      return
+    end
+    t:SetTexCoord(0.06, 0.94, 0.06 + 0.88 * cut, 0.94 - 0.88 * cut)
+    t:SetBlendMode("ADD")
+  end
+  if t.SetDesaturation then t:SetDesaturation(emblem and 1 or 0.55) else t:SetDesaturated(true) end
+  -- The emblem's round cut, as big as the whole crest, so a low one is cut at its sides too.
+  local parent = t:GetParent()
+  if emblem and not t.round and parent and parent.CreateMaskTexture then
+    t.round = parent:CreateMaskTexture()
+    t.round:SetTexture(ROUND, "CLAMPTOBLACKADDITIVE", "CLAMPTOBLACKADDITIVE")
+    t.round:SetPoint("CENTER", t, "CENTER", 0, 0)
+  end
+  if t.round then
+    t.round:SetSize(size, size)
+    if emblem and not t.isRound then t:AddMaskTexture(t.round) end
+    if not emblem and t.isRound then t:RemoveMaskTexture(t.round) end
+    t.isRound = emblem and true or false
+  end
+  t:SetVertexColor(1, 1, 1, 1)
+  if fade then tintFade(t, "VERTICAL", 1, 1, 1, 0, 1) end -- the game counts from the bottom
+  t:SetAlpha(alpha)
+  t:Show()
+end
+
+-- A character's card (ui.box) with Class colors on: its class's color on the edge and fading in from
+-- the left, and its race's crest, crestX from the card's left (nil: no crest). Off, it has the
+-- plain edge. edge: an edge that always wins (a picked card's). rowHeight: an opened character's row
+-- and info in one, with a row this high: the crest stays where the closed row had it, and fades out.
+function ui.classLook(card, c, height, crestX, edge, rowHeight)
+  local on = ui.classColors() and c ~= nil and c.classFile ~= nil
+  ui.box(card, COLOR.card, edge or (on and ui.colorsOf(c.classFile).edge) or COLOR.border)
+  if on and not card.glow then
+    card.glow = card:CreateTexture(nil, "BACKGROUND", nil, 1)
+    card.glow:SetPoint("TOPLEFT", card, "TOPLEFT", 1, -1)
+    card.glow:SetPoint("BOTTOMRIGHT", card, "BOTTOM", 0, 1)
+    card.raceCrest = ui.crest(card, "BACKGROUND", 2)
+  end
+  if not card.glow then return end
+  card.glow:SetShown(on)
+  if on then
+    local r, g, b = ui.classRgb(c.classFile)
+    ui.gradient(card.glow, r, g, b, 0.13, 0)
+  end
+  if on and crestX then
+    card.raceCrest:SetPoint("TOPLEFT", card, "TOPLEFT", crestX, -1)
+    ui.setCrest(card.raceCrest, c, 170, (rowHeight or height) - 2, 0.16, rowHeight ~= nil)
+  else
+    card.raceCrest:Hide()
+  end
+end
+
+-- A window or side panel about one character on bg: with Class colors on, its class's
+-- color on the edge and fading down from the top. Returns the character's colors (ui.colorsOf).
+function ui.classPanel(panel, classFile, bg)
+  local colors = ui.colorsOf(classFile)
+  local on = ui.classColors() and colors ~= COLOR
+  ui.box(panel, bg, colors.edge)
+  if on and not panel.topGlow then
+    panel.topGlow = panel:CreateTexture(nil, "BACKGROUND", nil, 1)
+    panel.topGlow:SetPoint("TOPLEFT", panel, "TOPLEFT", 1, -1)
+    panel.topGlow:SetPoint("TOPRIGHT", panel, "TOPRIGHT", -1, -1)
+    panel.topGlow:SetHeight(70)
+  end
+  if panel.topGlow then panel.topGlow:SetShown(on) end
+  if on then
+    local r, g, b = ui.classRgb(classFile)
+    ui.gradient(panel.topGlow, r, g, b, 0.13, 0, true)
+  end
+  return colors
+end
+
+-- The same for a character's row (newCharRow in Window.lua): the crest in the gap before the class,
+-- where the row is wide enough to have one. info: the opened character's info (newExpansion there),
+-- which reaches up behind the row and has the one frame around both, so the row (rowHeight high) shows none itself.
+function ui.rowLook(row, c, height, info, rowHeight)
+  local x = (row:GetWidth() or 0) - 540
+  ui.classLook(info or row, c, height, x >= 100 and x or nil, nil, rowHeight)
+  local bare = info ~= nil
+  if bare and row.glow then
+    row.glow:Hide()
+    row.raceCrest:Hide()
+  end
+  if row.stripe then row.stripe:SetShown(not bare) end
+  if row.boxBg then row.boxBg:SetShown(not bare) end
+  for _, edge in ipairs(row.boxEdges or {}) do edge:SetShown(not bare) end
+end
+
+-- A row's picture `face` wide, hanging from the row's top, with the name and info beside it.
+local function layFace(row, face)
+  local x = 16 + face + row.faceGap
+  row.face = face
+  row.portrait:SetWidth(face)
+  row.portrait:SetHeight(face)
+  row.portrait:SetPoint("TOPLEFT", row, "TOPLEFT", 16, -row.faceTop)
+  row.nameText:SetPoint("TOPLEFT", row, "TOPLEFT", x, -12)
+  row.infoText:SetPoint("TOPLEFT", row, "TOPLEFT", x, -row.infoY)
+  row.infoText:SetWidth(math.max(50, (row:GetWidth() or 600) - 366 - x)) -- up to the class
+  if row.extra then
+    row.extra:SetPoint("TOPLEFT", row, "TOPLEFT", x, -47)
+    row.extra:SetWidth(math.max(50, (row:GetWidth() or 600) - 366 - x))
+  end
+end
+
+-- How big an opened character's picture is: it grows out of its row, down into the info. nil: it has
+-- none from the app (a class icon), and stays as it is.
+ui.OPEN_FACE = 112
+function ui.openFace(c) return c.guid and ns.portraitSlot and ns.portraitSlot(c.guid) and ui.OPEN_FACE or nil end
+
+-- Sizes a row's picture for c: closed wide, or grown when it's open. A click grows or shrinks it over
+-- a moment (GROW seconds); a row now showing someone else just gets its size.
+local GROW = 0.15
+function ui.sizeFace(row, c, height, closed, open)
+  local want = open and ui.openFace(c) or closed
+  row.faceTop = math.floor((height - closed) / 2)
+  local same = row.faceOf == c.guid and row.faceWant ~= nil
+  if same and row.faceWant == want and row.growing then return end -- a redraw while it grows
+  local from = same and row.faceWant ~= want and row:IsVisible() and row.face or nil
+  row.faceOf, row.faceWant = c.guid, want
+  if not from then
+    row.growing = nil
+    row.portrait:SetScript("OnUpdate", nil)
+    layFace(row, want)
+    return
+  end
+  local spent = 0
+  row.growing = true
+  row.portrait:SetScript("OnUpdate", function(self, elapsed)
+    spent = math.min(GROW, spent + elapsed)
+    local left = (1 - spent / GROW) ^ 3 -- quick first, then easing out
+    layFace(row, want + (from - want) * left)
+    if spent >= GROW then
+      row.growing = nil
+      self:SetScript("OnUpdate", nil)
+    end
+  end)
 end
 
 -- Your characters' rows on the Characters tab: compact (54 high) when the list fills the page,
@@ -871,17 +1155,12 @@ end
 -- know (guild, gold, played). Only what has a value shows. Returns the row's height. The pictures
 -- are bigger than a friend's row's (44): the app's 128 px files have the pixels (2026-12-21).
 ui.CHAR_ROW, ui.CHAR_ROW_ROOMY = 54, 70
-function ui.sizeCharRow(row, roomy, c)
+-- open: its info is unfolded (the picture grows).
+function ui.sizeCharRow(row, roomy, c, open)
   local h = roomy and ui.CHAR_ROW_ROOMY or ui.CHAR_ROW
-  local face = roomy and 62 or 48
-  local textX = 16 + face + (roomy and 12 or 10)
+  row.faceGap, row.infoY = roomy and 12 or 10, 30
   row:SetHeight(h)
   if row.stripe then row.stripe:SetHeight(h - 14) end
-  row.portrait:SetWidth(face)
-  row.portrait:SetHeight(face)
-  row.nameText:SetPoint("TOPLEFT", row, "TOPLEFT", textX, -12)
-  row.infoText:SetPoint("TOPLEFT", row, "TOPLEFT", textX, -30)
-  row.infoText:SetWidth(math.max(50, (row:GetWidth() or 600) - 366 - textX)) -- up to the class
   local pill = roomy and 42 or 36
   row.level:SetSize(pill, roomy and 24 or 20)
   row.ilvl:SetSize(pill, roomy and 24 or 20)
@@ -891,22 +1170,20 @@ function ui.sizeCharRow(row, roomy, c)
     row.extra = ui.text(row, "GameFontDisableSmall")
     row.extra:SetWordWrap(false)
   end
-  row.extra:SetPoint("TOPLEFT", row, "TOPLEFT", textX, -47)
-  row.extra:SetWidth(math.max(50, (row:GetWidth() or 600) - 366 - textX))
+  ui.sizeFace(row, c, h, roomy and 62 or 48, open)
   local parts = {}
+  row.says = {}
   if roomy and c then
     if type(c.guild) == "string" and c.guild ~= "" then parts[#parts + 1] = "<" .. c.guild .. ">" end
-    if (tonumber(c.money) or 0) >= 10000 then parts[#parts + 1] = ns.formatGold(c.money) end
-    if (tonumber(c.played) or 0) > 0 and ns.formatPlayed then parts[#parts + 1] = ns.formatPlayed(c.played) .. " played" end
+    if (tonumber(c.money) or 0) >= 10000 then parts[#parts + 1], row.says.Gold = ns.formatGold(c.money), true end
+    if (tonumber(c.played) or 0) > 0 and ns.formatPlayed then parts[#parts + 1], row.says.Played = ns.formatPlayed(c.played) .. " played", true end
   end
   row.extra:SetText(table.concat(parts, "  ·  "))
   row.extra:SetShown(#parts > 0)
+  ui.rowLook(row, c, h)
   return h
 end
 
--- The Alliance or Horde crest right after a character row's name, about as tall as the name (the
--- crest sits in the top left of the game's PvP texture). Hidden when the faction isn't known.
-local FACTION_CRESTS = { Alliance = true, Horde = true }
 -- The party leader's crown after a main character's name (yours, or a friend's own pick), "Main
 -- character" on hover. A small frame, for the tooltip; a click on it is the row's click.
 local CROWN = "Interface\\GroupFrame\\UI-Group-LeaderIcon"
@@ -945,18 +1222,19 @@ function ui.setMainCrown(row, main)
   row.crown:SetShown(main == true)
 end
 
--- The faction crest after the name, after the crown when there is one.
+-- The faction crest after the name, about as tall as it, after the crown when there is one. Hidden
+-- when the faction isn't known.
 function ui.setFactionBadge(row, faction)
   if not row.faction then
     row.faction = row:CreateTexture(nil, "OVERLAY")
     row.faction:SetSize(16, 16)
-    row.faction:SetTexCoord(0, 0.59375, 0, 0.59375)
+    row.faction:SetTexCoord(0, FACTION_PART, 0, FACTION_PART)
   end
   row.faction:ClearAllPoints()
   if row.crown and row.crown:IsShown() then row.faction:SetPoint("LEFT", row.crown, "RIGHT", 2, 0)
   else row.faction:SetPoint("LEFT", row.nameText, "RIGHT", 3, 0) end
   local known = FACTION_CRESTS[faction] == true
-  if known then row.faction:SetTexture("Interface\\TargetingFrame\\UI-PVP-" .. faction) end
+  if known then row.faction:SetTexture(FACTION_TEXTURE .. faction) end
   row.faction:SetShown(known)
 end
 
@@ -1036,66 +1314,66 @@ function ui.itemLevelText(ilvl)
   return tostring(math.floor(ilvl + 0.5))
 end
 
--- The item level tile at the top of a character's info: the average big, with the gear's icon, and
--- a click opens the gear (when there is some). ui.GEAR_TILE high.
-ui.GEAR_TILE = ui.FACT_TILE * 2 + ui.FACT_GAP -- two fact rows, so both columns keep one rhythm
-local function gearTileTip(self)
-  self.hover:Show()
-  if not GameTooltip then return end
-  GameTooltip:SetOwner(self, "ANCHOR_TOP")
-  GameTooltip:SetText(self.tip or "", 1, 0.82, 0)
-  GameTooltip:Show()
+-- What a character wears, as one line of icons in their quality's color: hover one for the item, click
+-- for the whole list. Sized so all of them fit in width; at most ui.GEAR_ICON.
+ui.GEAR_ICON = 30
+local function gearIconClick(self) if self.open then self.open() end end
+local function gearIconEnter(self) ui.itemTip(self, self.itemId, self.enchantId) end
+local function newGearIcon(parent)
+  local b = CreateFrame("Button", nil, parent)
+  b.edge = b:CreateTexture(nil, "BORDER")
+  b.edge:SetAllPoints()
+  b.icon = icon(b, 10)
+  b.icon:ClearAllPoints()
+  b.icon:SetPoint("TOPLEFT", b, "TOPLEFT", 1, -1)
+  b.icon:SetPoint("BOTTOMRIGHT", b, "BOTTOMRIGHT", -1, 1)
+  local hover = b:CreateTexture(nil, "HIGHLIGHT")
+  ui.fill(hover, COLOR.hover)
+  hover:SetAllPoints()
+  b:SetScript("OnEnter", gearIconEnter)
+  b:SetScript("OnLeave", ns.hideTip)
+  b:SetScript("OnClick", gearIconClick)
+  return b
 end
-local function gearTileLeave(self)
-  self.hover:Hide()
-  ns.hideTip()
-end
-function ui.gearTile(parent)
-  local t = CreateFrame("Button", nil, parent)
-  t:SetHeight(ui.GEAR_TILE)
-  t.bg = t:CreateTexture(nil, "BACKGROUND")
-  t.bg:SetAllPoints()
-  ui.fill(t.bg, COLOR.selected)
-  t.stripe = t:CreateTexture(nil, "BORDER")
-  t.stripe:SetPoint("TOPLEFT")
-  t.stripe:SetPoint("BOTTOMLEFT")
-  t.stripe:SetWidth(2)
-  ui.fill(t.stripe, COLOR.accent)
-  t.hover = t:CreateTexture(nil, "BACKGROUND", nil, 1)
-  t.hover:SetAllPoints()
-  ui.fill(t.hover, COLOR.hover)
-  t.hover:Hide()
-  t.icon = icon(t, 40)
-  t.icon:SetPoint("LEFT", t, "LEFT", 8, 0)
-  t.icon:SetTexture(ICONS .. "INV_Chest_Chain_05")
-  t.value = ui.text(t, "GameFontNormalHuge")
-  t.value:SetPoint("LEFT", t.icon, "RIGHT", 10, 0)
-  t.label = ui.text(t, "GameFontHighlightSmall")
-  t.label:SetPoint("TOPLEFT", t.value, "TOPRIGHT", 8, -1)
-  t.hint = ui.text(t, "GameFontDisableSmall")
-  t.hint:SetPoint("TOPLEFT", t.label, "BOTTOMLEFT", 0, -2)
-  t:SetScript("OnEnter", gearTileTip)
-  t:SetScript("OnLeave", gearTileLeave)
-  t:SetScript("OnClick", function(self) if self.open then self.open() end end)
-  return t
-end
--- ilvl: the saved average (nil: none); count: gear pieces to show (0: none); open: what a click does.
--- Shown only with either; without gear it's just the number.
-function ui.drawGearTile(t, ilvl, count, open)
-  local text = ui.itemLevelText(ilvl)
-  if not text and count <= 0 then t:Hide() return false end
-  t.value:SetText(text or "Gear")
-  t.label:SetText(text and "Item level" or string.format("%d item%s", count, count == 1 and "" or "s"))
-  t.hint:SetText(count > 0 and (text and string.format("%d items, click for the gear", count) or "Click for the gear") or "")
-  t.open = count > 0 and open or nil
-  t.tip = t.open and "Show or hide the gear" or nil
-  t:EnableMouse(t.open ~= nil)
-  if not t.open then
-    t.hover:Hide()
-    if GameTooltip and GameTooltip.GetOwner and GameTooltip:GetOwner() == t then GameTooltip:Hide() end
+-- items: ns.friendGear's; color(id): an item's quality color. Returns the y under the line (y: no gear).
+function ui.gearIcons(parent, pool, items, x, y, width, open, color)
+  local size = #items > 0 and math.min(ui.GEAR_ICON, math.floor((width + 4) / #items) - 4) or 0
+  for i, item in ipairs(items) do
+    local b = pool[i] or newGearIcon(parent)
+    pool[i] = b
+    b.itemId, b.enchantId, b.open = item.id, item.enchantId, open
+    b.icon:SetTexture(ns.itemIcon(item.id) or (ICONS .. "INV_Misc_QuestionMark"))
+    b.edge:SetColorTexture(color(item.id))
+    b:SetSize(size, size)
+    b:ClearAllPoints()
+    b:SetPoint("TOPLEFT", parent, "TOPLEFT", x + (i - 1) * (size + 4), -y)
+    b:Show()
   end
-  t:Show()
-  return true
+  for i = #items + 1, #pool do pool[i]:Hide() end
+  return #items > 0 and (y + size) or y
+end
+
+-- A highlight's icon when it has no item of its own, by its kind.
+ui.HIGHLIGHT_ICONS = {
+  boss = "INV_Misc_Bone_HumanSkull_01", keyrun = "INV_Misc_Key_03", mplus = "INV_Misc_Key_03", duel = "Ability_DualWield",
+  makgora = "Ability_DualWield", bg = "INV_BannerPVP_02", pvp = "INV_BannerPVP_02", death = "Ability_Rogue_FeignDeath",
+  profession = "INV_Misc_Book_11", reputation = "INV_Misc_Note_06",
+}
+function ui.highlightIcon(kind) return ICONS .. (ui.HIGHLIGHT_ICONS[kind] or "INV_Misc_Note_01") end
+
+-- The columns of character rows, named over them like the app's: class, level, item level, last seen.
+-- Made on parent; place(row width, x, y) puts them over rows there (roomy: ui.sizeCharRow's).
+function ui.charColumns(parent)
+  local heads = {}
+  for i, name in ipairs({ "CLASS", "LEVEL", "ITEM LEVEL", "LAST SEEN" }) do heads[i] = ui.text(parent, "GameFontDisableSmall", name) end
+  function heads.place(width, x, y, roomy)
+    for i, from in ipairs({ 360, roomy and 212 or 200, roomy and 164 or 158 }) do
+      heads[i]:SetPoint("TOPLEFT", parent, "TOPLEFT", x + width - from, -y)
+    end
+    heads[4]:SetPoint("TOPRIGHT", parent, "TOPLEFT", x + width - 12, -y)
+  end
+  function heads.show(on) for i = 1, 4 do heads[i]:SetShown(on) end end
+  return heads
 end
 
 -- "Tailoring 240/300, Enchanting 273/300" as { name, rank, max } (rank alone when there's no max).
@@ -1124,14 +1402,12 @@ local function newProfessionRow(parent)
   r.track:SetPoint("BOTTOMLEFT", r, "BOTTOMLEFT", 34, 3)
   r.track:SetPoint("BOTTOMRIGHT", r, "BOTTOMRIGHT", 0, 3)
   r.bar = r:CreateTexture(nil, "ARTWORK")
-  ui.fill(r.bar, COLOR.accent)
   r.bar:SetHeight(4)
   r.bar:SetPoint("BOTTOMLEFT", r, "BOTTOMLEFT", 34, 3)
   -- With known recipes the row opens them: a hover wash and a tip say so.
   r.hover = r:CreateTexture(nil, "BACKGROUND")
   r.hover:SetPoint("TOPLEFT", r, "TOPLEFT", -4, 2)
   r.hover:SetPoint("BOTTOMRIGHT", r, "BOTTOMRIGHT", 4, -2)
-  ui.fill(r.hover, COLOR.selected)
   r.hover:Hide()
   r:SetScript("OnEnter", function(self)
     if not self.open then return end
@@ -1155,11 +1431,14 @@ end
 -- A row per profession: its icon, name, rank and a bar to its max. Returns the y under them.
 -- recipes: { [profession] = known recipe count }; such a row shows the count and a click calls
 -- open(profession), so the meter is the way into the recipes (no second button for it).
-function ui.professionRows(parent, pool, list, x, y, width, recipes, open)
+-- colors: the character's (ui.colorsOf).
+function ui.professionRows(parent, pool, list, x, y, width, colors, recipes, open)
   for i, p in ipairs(list) do
     local r = pool[i] or newProfessionRow(parent)
     pool[i] = r
     r:SetWidth(width)
+    ui.fill(r.bar, colors.accent)
+    ui.fill(r.hover, colors.selected)
     r.icon:SetTexture(ICONS .. (ui.PROFESSION_ICONS[p.name] or "INV_Misc_QuestionMark"))
     local count = recipes and recipes[p.name]
     local was = r.profession
@@ -1207,6 +1486,14 @@ function ui.buttonIcon(b, texture)
   end
   if texture then b.leftIcon:SetTexture(texture:find("\\") and texture or ICONS .. texture) end
   b.leftIcon:SetShown(texture ~= nil)
+end
+
+-- A button as wide as its label (and icon) needs. Returns the width.
+function ui.fitButton(b)
+  local fs = b:GetFontString()
+  local w = math.max(70, math.ceil(fs and ui.textWidth(fs) or 0) + (b.leftIcon and b.leftIcon:IsShown() and 36 or 24))
+  b:SetWidth(w)
+  return w
 end
 
 -- A small arrow (a texture, not "v" or "^") after a button's label: down to unfold, up to fold.

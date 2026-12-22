@@ -249,9 +249,9 @@ local function setRow(r, header, text, act, picked, icon)
     end
     r.text:SetPoint("LEFT", r, "LEFT", icon and 26 or 6, 0)
     r.text:SetFontObject(ui.font("GameFontNormalSmall"))
-    ui.tint(r.text, C.accent)
+    ui.tint(r.text, win.colors.accent)
   else
-    if picked then ui.fill(r.bg, C.selected) else r.bg:SetColorTexture(0, 0, 0, 0) end
+    if picked then ui.fill(r.bg, win.colors.selected) else r.bg:SetColorTexture(0, 0, 0, 0) end
     r.icon:SetTexture(icon)
     r.icon:ClearAllPoints()
     r.icon:SetPoint("LEFT", r, "LEFT", 14, 0)
@@ -482,6 +482,9 @@ end
 
 local function drawHeader()
   local book = state.book
+  -- One character's book in its class's colors, like its opened info; the rest in the window's.
+  win.colors = ui.classPanel(win, book and book.c.classFile, C.window)
+  for _, title in ipairs({ win.title, win.detail.reagentTitle, win.detail.madeTitle, win.detail.knowTitle }) do ui.tint(title, win.colors.accent) end
   win.overviewButton:SetShown(not state.overview)
   win.overviewHint:SetShown(state.overview)
   if state.overview then
@@ -542,7 +545,6 @@ local function build()
   win:SetScript("OnDragStop", win.StopMovingOrSizing)
   if UISpecialFrames then table.insert(UISpecialFrames, NAME) end
   win:HookScript("OnShow", function() if ns.wakeFade then ns.wakeFade() end end) -- Shell.lua's fade
-  ui.box(win, C.window, C.border)
 
   local close = CreateFrame("Button", nil, win)
   close:SetSize(28, 28)
@@ -554,7 +556,6 @@ local function build()
 
   win.title = ui.text(win, "GameFontNormalLarge")
   win.title:SetPoint("TOPLEFT", 16, -14)
-  ui.tint(win.title, C.accent)
   win.who = ui.text(win, "GameFontHighlight")
   win.who:SetPoint("LEFT", win.title, "RIGHT", 12, 0)
   win.skill = ui.text(win, "GameFontHighlight")
@@ -621,9 +622,7 @@ local function build()
   d.name:SetWidth(320)
   d.requires = ui.text(d, "GameFontHighlightSmall")
   d.reagentTitle = ui.text(d, "GameFontNormalSmall", "Reagents:")
-  ui.tint(d.reagentTitle, C.accent)
   d.madeTitle = ui.text(d, "GameFontNormalSmall", "Makes:")
-  ui.tint(d.madeTitle, C.accent)
   d.made = CreateFrame("Frame", nil, d)
   d.made:SetSize(400, 36)
   d.made:EnableMouse(true)
@@ -638,7 +637,6 @@ local function build()
   d.made.sub:SetPoint("TOPLEFT", 40, -20)
   d.noInfo = ui.text(d, "GameFontDisableSmall", "Hover the name for the game's own tooltip.")
   d.knowTitle = ui.text(d, "GameFontNormalSmall", "Known by:")
-  ui.tint(d.knowTitle, C.accent)
   win:Hide()
 end
 

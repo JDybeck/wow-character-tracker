@@ -80,7 +80,7 @@ local function newRow(parent)
 end
 
 local function build()
-  local ui, C = ns.ui, ns.ui.COLOR
+  local ui = ns.ui
   win = CreateFrame("Frame", NAME, UIParent)
   win:SetSize(WIDTH, HEIGHT)
   win:SetPoint("CENTER")
@@ -94,7 +94,6 @@ local function build()
   win:SetScript("OnDragStart", win.StartMoving)
   win:SetScript("OnDragStop", win.StopMovingOrSizing)
   if UISpecialFrames then table.insert(UISpecialFrames, NAME) end
-  ui.box(win, C.window, C.border)
 
   local close = CreateFrame("Button", nil, win)
   close:SetSize(28, 28)
@@ -127,6 +126,7 @@ function ns.openReputations(c)
   if not win then build() end
   local list = sorted(ns.parseReputations(c and c.reputations))
   win.title:SetText((ns.fullName and c and ns.fullName(c)) or (c and c.char) or "Reputations")
+  ns.ui.classPanel(win, c and c.classFile, ns.ui.COLOR.window)
   if c and c.classFile and ns.ui.classRgb then win.title:SetTextColor(ns.ui.classRgb(c.classFile)) end
   win.sub:SetText(#list == 1 and "1 faction" or string.format("%d factions, highest first", #list))
   win.none:SetShown(#list == 0)
