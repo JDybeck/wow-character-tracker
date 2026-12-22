@@ -92,7 +92,7 @@ A level-up post, with the screenshot the addon took in game:
 
 <img src="images/level-up-post.png" alt="A level-up post in Discord with an in-game screenshot" width="500">
 
-Each game has its own look, and under Settings you can pick a color theme per game: Midnight, Void arcane or Silvermoon made for Retail, Classic gold, Forever wisp, Emerald Dream or Blackrock ember made for Forever, and faction and city looks (Alliance, Horde, Darnassus, Undercity, Icecrown). Every look can be used in either game. **Class colors**, on until you turn it off under them, makes the look you picked follow your characters: buttons and highlights take the class color of the one you play, and each character's row and card has its own class's color with its race's crest faintly behind. The addon has the same looks and switch (Settings, General). Here's Forever in its own four:
+Each game has its own look, and under Settings you can pick a color theme per game: Midnight, Void arcane or Silvermoon made for Retail, Classic gold, Forever wisp, Emerald Dream or Blackrock ember made for Forever, and faction and city looks (Alliance, Horde, Darnassus, Undercity, Icecrown). Every look can be used in either game. **Class colors**, on until you turn it off under them, makes the look you picked follow your characters: buttons and highlights take the class color of the one you play, and each character's row and card has its own class's color with its race's crest faintly behind. Opened, a character's details take its class color too: the tabs, bars and picks. The addon has the same looks and switch (Settings, General). Here's Forever in its own four:
 
 ![Forever in Classic gold, Forever wisp, Emerald Dream and Blackrock ember](images/themes.png)
 

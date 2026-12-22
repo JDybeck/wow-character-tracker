@@ -10,10 +10,23 @@
   <UserControl.Resources>
     <!-- The open character's details: the tab strip, then only the open tab's view. -->
     <DataTemplate x:Key="CharacterDetails" DataType="{x:Type vm:CharacterRow}">
-      <Border Margin="24,0,24,16" Padding="18,2,18,16" CornerRadius="{StaticResource RadiusL}" Background="{DynamicResource HeaderSoft}" BorderBrush="{DynamicResource Line}" BorderThickness="1" ui:Motion.Reveal="True">
+      <Border Margin="24,0,24,16" Padding="18,2,18,16" CornerRadius="{StaticResource RadiusL}" Background="{DynamicResource HeaderSoft}" BorderBrush="{DynamicResource Line}" BorderThickness="1" ui:Motion.Reveal="True"
+              ui:ClassLook.Of="{Binding ClassFile}">
         <Grid>
-        <!-- A faint faction glow along the top, out to the frame (the negative margin undoes the padding). -->
-        <Border Height="70" Margin="-18,-2,-18,0" VerticalAlignment="Top" CornerRadius="10,10,0,0" Background="{Binding FactionGlow}" IsHitTestVisible="False"/>
+        <!-- A faint glow along the top, out to the frame (the negative margin undoes the padding): the class's with
+             Class colors on, else the faction's. -->
+        <Border Height="70" Margin="-18,-2,-18,0" VerticalAlignment="Top" CornerRadius="10,10,0,0" IsHitTestVisible="False">
+          <Border.Style>
+            <Style TargetType="Border">
+              <Setter Property="Background" Value="{Binding FactionGlow}"/>
+              <Style.Triggers>
+                <DataTrigger Binding="{Binding On, Source={x:Static ui:ClassLook.Current}}" Value="True">
+                  <Setter Property="Background" Value="{Binding ClassTopGlowBrush}"/>
+                </DataTrigger>
+              </Style.Triggers>
+            </Style>
+          </Border.Style>
+        </Border>
         <StackPanel>
           <Border Margin="0,2,0,2">
             <StackPanel Orientation="Horizontal">

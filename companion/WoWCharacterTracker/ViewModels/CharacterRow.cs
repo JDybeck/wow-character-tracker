@@ -497,6 +497,7 @@ sealed class CharacterRow : Observable
     public SolidColorBrush ClassFrameBrush => ClassColors.Brush(ClassColors.For(ClassFile), 0x70);
     public SolidColorBrush ClassFrameStrongBrush => ClassColors.Brush(ClassColors.For(ClassFile), 0xC8);
     public Brush ClassGlowBrush => ClassLook.Glow(ClassFile);
+    public Brush ClassTopGlowBrush => ClassLook.TopGlow(ClassFile);
     public string? RaceCrestUrl => RaceCrests.Url(RaceFile);
 
     // "Alliance", "Horde" or "" (Factions.Of): the crest on the portrait, the details' glow.

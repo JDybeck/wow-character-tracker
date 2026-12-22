@@ -136,8 +136,8 @@ static class Theme
     public static void Apply(Flavor flavor, string? key, string? classFile = null)
     {
         var p = Find(flavor, key).Colors;
+        ClassLook.Current.Use(classFile is null ? null : p);
         if (classFile is not null) p = ClassPalette.For(classFile, p);
-        ClassLook.Current.On = classFile is not null;
         // Recolor the brushes already in use, unless something froze one (a frozen brush can't
         // change): then a fresh dictionary goes in whole, one walk as before.
         var recolor = current is not null && current.Values.Cast<object>().All(v => v is Freezable { IsFrozen: false });

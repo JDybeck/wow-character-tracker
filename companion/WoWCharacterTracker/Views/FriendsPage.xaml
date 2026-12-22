@@ -9,7 +9,12 @@
   <UserControl.Resources>
     <!-- A friend's open character: Overview (read-only) and Gear, like your own. -->
     <DataTemplate x:Key="FriendDetails" DataType="{x:Type vm:CharacterRow}">
-      <Border Margin="24,0,24,16" Padding="18,2,18,16" CornerRadius="{StaticResource RadiusL}" Background="{DynamicResource HeaderSoft}" BorderBrush="{DynamicResource Line}" BorderThickness="1" ui:Motion.Reveal="True">
+      <Border Margin="24,0,24,16" Padding="18,2,18,16" CornerRadius="{StaticResource RadiusL}" Background="{DynamicResource HeaderSoft}" BorderBrush="{DynamicResource Line}" BorderThickness="1" ui:Motion.Reveal="True"
+              ui:ClassLook.Of="{Binding ClassFile}">
+        <Grid>
+        <!-- The class's glow along the top, as your own characters' details have (CharactersPage). -->
+        <Border Height="70" Margin="-18,-2,-18,0" VerticalAlignment="Top" CornerRadius="10,10,0,0" Background="{Binding ClassTopGlowBrush}" IsHitTestVisible="False"
+                Visibility="{Binding On, Source={x:Static ui:ClassLook.Current}, Converter={StaticResource Visible}}"/>
         <StackPanel>
           <StackPanel Orientation="Horizontal" Margin="0,2,0,2">
             <RadioButton Style="{StaticResource DetailTab}" Content="Overview" ToolTip="Who the character is and what your friend shares" IsChecked="{Binding IsOverviewTab}" GroupName="{Binding Guid}"/>
@@ -61,6 +66,7 @@
             </ContentControl.Style>
           </ContentControl>
         </StackPanel>
+        </Grid>
       </Border>
     </DataTemplate>
   </UserControl.Resources>

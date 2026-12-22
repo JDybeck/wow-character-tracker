@@ -116,6 +116,23 @@ local function classTheme(base, classFile)
   return t
 end
 
+-- Each class's own set of COLOR, for what's about one character (its opened info, its panels). Kept and
+-- changed in place, as COLOR is, so ui.box and ui.fill can paint them again. edge: the class's color, soft.
+COLOR.edge = COLOR.border
+local classSets = {} -- [classFile] = { name = color }
+
+local function setClassColors(set, classFile, base)
+  local colors, rgb = COLOR, RAID_CLASS_COLORS[classFile]
+  if ui.classColors() then
+    colors = classTheme(base, classFile)
+    colors.edge = { rgb.r, rgb.g, rgb.b, 0.45 }
+  end
+  for name, values in pairs(colors) do
+    set[name] = set[name] or {}
+    for i = 1, 4 do set[name][i] = values[i] or 1 end
+  end
+end
+
 -- What was painted with which colors, so a theme change can paint it again (weak: frames that go away go).
 local painted = setmetatable({}, { __mode = "k" }) -- [texture] = color
 local tinted = setmetatable({}, { __mode = "k" })  -- [font string] = color
@@ -137,6 +154,16 @@ function ui.setClassColors(on)
   ui.applyTheme()
 end
 
+-- The colors for one character: its class's with Class colors on, else the look's (COLOR).
+function ui.colorsOf(classFile)
+  if not (classFile and RAID_CLASS_COLORS and RAID_CLASS_COLORS[classFile]) then return COLOR end
+  if not classSets[classFile] then
+    classSets[classFile] = {}
+    setClassColors(classSets[classFile], classFile, THEMES[ui.theme()])
+  end
+  return classSets[classFile]
+end
+
 -- Applies the saved theme (save: pick key first). Everything painted so far changes with it.
 function ui.applyTheme(key)
   if key and THEMES[key] and WoWCharacterTrackerDB then
@@ -148,6 +175,7 @@ function ui.applyTheme(key)
   for name, values in pairs(colors) do
     for i, v in ipairs(values) do COLOR[name][i] = v end
   end
+  for classFile, set in pairs(classSets) do setClassColors(set, classFile, THEMES[ui.theme()]) end
   for texture, c in pairs(painted) do texture:SetColorTexture(c[1], c[2], c[3], c[4] or 1) end
   for fs, c in pairs(tinted) do fs:SetTextColor(c[1], c[2], c[3]) end
 end
@@ -692,7 +720,8 @@ function ui.slider(parent, label, get, set, min, show, step)
 end
 
 -- A small level times chart: a bar per level (the last `count`), the slowest in the
--- accent color, the time on hover. chart.draw(levels) takes { level, seconds } oldest first.
+-- accent color (chart.colors', the character's class's, when set), the time on hover. chart.draw(levels)
+-- takes { level, seconds } oldest first.
 local MUTED = { 0.55, 0.5, 0.45, 0.6 }
 
 local function showBarTip(self)
@@ -746,7 +775,7 @@ function ui.levelChart(parent, count, height, step)
       if l then
         b:SetHeight(math.max(2, (height - 2) * l.seconds / slowest))
         local marked = l == now or (summary ~= nil and l == summary.slowest)
-        local c = marked and COLOR.accent or MUTED
+        local c = marked and (chart.colors or COLOR).accent or MUTED
         b.fill:SetColorTexture(c[1], c[2], c[3], l == now and 0.35 or (c[4] or 1))
         b.text = l == now and string.format("%d to %d so far: %s", l.level - 1, l.level, ns.formatDuration(l.seconds))
           or string.format("%d to %d: %s", l.level - 1, l.level, ns.formatDuration(l.seconds))
@@ -918,15 +947,17 @@ end
 
 -- A left-to-right fade of one color on texture, from alpha `from` to alpha `to`. Retail and the
 -- newer classic clients take color objects, older ones SetGradientAlpha; whichever works.
-function ui.gradient(texture, r, g, b, from, to)
+function ui.gradient(texture, r, g, b, from, to, down)
+  local way = down and "VERTICAL" or "HORIZONTAL"
+  if down then from, to = to, from end -- the game counts from the bottom
   texture:SetTexture("Interface\\Buttons\\WHITE8X8")
   texture:SetVertexColor(1, 1, 1, 1)
   if CreateColor and texture.SetGradient
-    and pcall(texture.SetGradient, texture, "HORIZONTAL", CreateColor(r, g, b, from), CreateColor(r, g, b, to)) then
+    and pcall(texture.SetGradient, texture, way, CreateColor(r, g, b, from), CreateColor(r, g, b, to)) then
     return
   end
   if texture.SetGradientAlpha then
-    texture:SetGradientAlpha("HORIZONTAL", r, g, b, from, r, g, b, to)
+    texture:SetGradientAlpha(way, r, g, b, from, r, g, b, to)
   else
     texture:SetColorTexture(r, g, b, (from + to) / 2)
   end
@@ -991,23 +1022,12 @@ function ui.setCrest(t, raceFile, size, height, alpha)
   t:Show()
 end
 
--- A class's color for a card's edge, one table per class (ui.box keeps what it painted with).
-local edges = {}
-local function classEdge(classFile)
-  local key = classFile or ""
-  if not edges[key] then
-    local r, g, b = ui.classRgb(classFile)
-    edges[key] = { r, g, b, 0.45 }
-  end
-  return edges[key]
-end
-
 -- A character's card (ui.box) with Class colors on: its class's color on the edge and fading in from
 -- the left, and its race's crest, crestX from the card's left (nil: no crest). Off, it has the
 -- plain edge. edge: an edge that always wins (a picked card's).
 function ui.classLook(card, c, height, crestX, edge)
   local on = ui.classColors() and c ~= nil and c.classFile ~= nil
-  ui.box(card, COLOR.card, edge or (on and classEdge(c.classFile)) or COLOR.border)
+  ui.box(card, COLOR.card, edge or (on and ui.colorsOf(c.classFile).edge) or COLOR.border)
   if on and not card.glow then
     card.glow = card:CreateTexture(nil, "BACKGROUND", nil, 1)
     card.glow:SetPoint("TOPLEFT", card, "TOPLEFT", 1, -1)
@@ -1026,6 +1046,26 @@ function ui.classLook(card, c, height, crestX, edge)
   else
     card.raceCrest:Hide()
   end
+end
+
+-- A box about one character (its opened info, its side panels) on bg: with Class colors on, its class's
+-- color on the edge and fading down from the top. Returns the character's colors (ui.colorsOf).
+function ui.classPanel(panel, classFile, bg)
+  local colors = ui.colorsOf(classFile)
+  local on = ui.classColors() and colors ~= COLOR
+  ui.box(panel, bg, colors.edge)
+  if on and not panel.topGlow then
+    panel.topGlow = panel:CreateTexture(nil, "BACKGROUND", nil, 1)
+    panel.topGlow:SetPoint("TOPLEFT", panel, "TOPLEFT", 1, -1)
+    panel.topGlow:SetPoint("TOPRIGHT", panel, "TOPRIGHT", -1, -1)
+    panel.topGlow:SetHeight(70)
+  end
+  if panel.topGlow then panel.topGlow:SetShown(on) end
+  if on then
+    local r, g, b = ui.classRgb(classFile)
+    ui.gradient(panel.topGlow, r, g, b, 0.13, 0, true)
+  end
+  return colors
 end
 
 -- The same for a character's row (newCharRow in Window.lua): the crest in the gap before the class,
@@ -1225,12 +1265,10 @@ function ui.gearTile(parent)
   t:SetHeight(ui.GEAR_TILE)
   t.bg = t:CreateTexture(nil, "BACKGROUND")
   t.bg:SetAllPoints()
-  ui.fill(t.bg, COLOR.selected)
   t.stripe = t:CreateTexture(nil, "BORDER")
   t.stripe:SetPoint("TOPLEFT")
   t.stripe:SetPoint("BOTTOMLEFT")
   t.stripe:SetWidth(2)
-  ui.fill(t.stripe, COLOR.accent)
   t.hover = t:CreateTexture(nil, "BACKGROUND", nil, 1)
   t.hover:SetAllPoints()
   ui.fill(t.hover, COLOR.hover)
@@ -1250,10 +1288,12 @@ function ui.gearTile(parent)
   return t
 end
 -- ilvl: the saved average (nil: none); count: gear pieces to show (0: none); open: what a click does.
--- Shown only with either; without gear it's just the number.
-function ui.drawGearTile(t, ilvl, count, open)
+-- Shown only with either; without gear it's just the number. colors: the character's (ui.colorsOf).
+function ui.drawGearTile(t, ilvl, count, open, colors)
   local text = ui.itemLevelText(ilvl)
   if not text and count <= 0 then t:Hide() return false end
+  ui.fill(t.bg, colors.selected)
+  ui.fill(t.stripe, colors.accent)
   t.value:SetText(text or "Gear")
   t.label:SetText(text and "Item level" or string.format("%d item%s", count, count == 1 and "" or "s"))
   t.hint:SetText(count > 0 and (text and string.format("%d items, click for the gear", count) or "Click for the gear") or "")
@@ -1294,14 +1334,12 @@ local function newProfessionRow(parent)
   r.track:SetPoint("BOTTOMLEFT", r, "BOTTOMLEFT", 34, 3)
   r.track:SetPoint("BOTTOMRIGHT", r, "BOTTOMRIGHT", 0, 3)
   r.bar = r:CreateTexture(nil, "ARTWORK")
-  ui.fill(r.bar, COLOR.accent)
   r.bar:SetHeight(4)
   r.bar:SetPoint("BOTTOMLEFT", r, "BOTTOMLEFT", 34, 3)
   -- With known recipes the row opens them: a hover wash and a tip say so.
   r.hover = r:CreateTexture(nil, "BACKGROUND")
   r.hover:SetPoint("TOPLEFT", r, "TOPLEFT", -4, 2)
   r.hover:SetPoint("BOTTOMRIGHT", r, "BOTTOMRIGHT", 4, -2)
-  ui.fill(r.hover, COLOR.selected)
   r.hover:Hide()
   r:SetScript("OnEnter", function(self)
     if not self.open then return end
@@ -1325,11 +1363,14 @@ end
 -- A row per profession: its icon, name, rank and a bar to its max. Returns the y under them.
 -- recipes: { [profession] = known recipe count }; such a row shows the count and a click calls
 -- open(profession), so the meter is the way into the recipes (no second button for it).
-function ui.professionRows(parent, pool, list, x, y, width, recipes, open)
+-- colors: the character's (ui.colorsOf).
+function ui.professionRows(parent, pool, list, x, y, width, colors, recipes, open)
   for i, p in ipairs(list) do
     local r = pool[i] or newProfessionRow(parent)
     pool[i] = r
     r:SetWidth(width)
+    ui.fill(r.bar, colors.accent)
+    ui.fill(r.hover, colors.selected)
     r.icon:SetTexture(ICONS .. (ui.PROFESSION_ICONS[p.name] or "INV_Misc_QuestionMark"))
     local count = recipes and recipes[p.name]
     local was = r.profession

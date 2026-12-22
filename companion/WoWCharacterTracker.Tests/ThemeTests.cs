@@ -80,7 +80,24 @@ public class ThemeTests
             Assert.True(Contrast(p.AccentText, p.CardHeader) >= 4.5, $"accent words on a card header: {p.AccentText}");
             Assert.True(Contrast(p.AccentTextBright, p.CardHeader) >= 4.5, $"bright accent words: {p.AccentTextBright}");
             Assert.True(Contrast(p.FocusRing, p.Accent) >= 3, $"focus ring on the accent: {p.Accent}");
+            // The second accent (tabs, chips, bars) is the class's too: none of the look's own is left beside it.
+            Assert.True(Contrast(p.Second, "#FFFFFF") >= 4.5, $"white on the second accent: {p.Second}");
+            Assert.True(Contrast(p.SecondText, p.CardHeader) >= 4.5, $"second accent words: {p.SecondText}");
+            Assert.True(Contrast(p.SecondLight, p.Card) >= 3, $"second accent bars: {p.SecondLight}");
+            Assert.Empty(new[] { basis.Second, basis.SecondMid, basis.SecondLight, basis.SecondText, basis.SecondTextBright, basis.SecondDeep }
+                .Intersect([p.Second, p.SecondMid, p.SecondLight, p.SecondText, p.SecondTextBright, p.SecondDeep]));
         }
+    }
+
+    // An opened character's details take its own class's accents, yours and friends' alike.
+    [Theory]
+    [InlineData("CharactersPage.xaml", "CharacterDetails")]
+    [InlineData("FriendsPage.xaml", "FriendDetails")]
+    public void An_opened_characters_details_take_its_class(string file, string key)
+    {
+        var (_, page) = AppXaml.All().Single(x => x.File.EndsWith(file, StringComparison.Ordinal));
+        var details = page.Descendants(AppXaml.Wpf + "DataTemplate").Single(t => t.Attributes().Any(a => a.Name.LocalName == "Key" && a.Value == key));
+        Assert.Equal("{Binding ClassFile}", (string?)details.Elements().First().Attributes().Single(a => a.Name.LocalName == "ClassLook.Of"));
     }
 
     // Before a character is known, or for a class that isn't: the look as it is.

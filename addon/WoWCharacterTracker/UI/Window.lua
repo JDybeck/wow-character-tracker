@@ -688,6 +688,7 @@ drawDetails = function(c, friend)
   detailsKey = charKey(c)
   detailsTitle:SetText(fullName(c))
   classColor(detailsTitle, c.classFile)
+  ui.tint(gearTitle, ui.classPanel(details, c.classFile, C.window).accent)
   local y = 14 + textHeight(detailsTitle, 16) + 4
   local sub = headline(c)
   detailsSub:SetText(sub)
@@ -799,6 +800,7 @@ local function drawHighlights(c, friend)
   HL.key = charKey(c)
   HL.title:SetText(fullName(c))
   classColor(HL.title, c.classFile)
+  ui.classPanel(highlights, c.classFile, C.window)
   local list = highlightsOf(c, friend)
   HL.sub:SetText(#list == 1 and "1 highlight, newest first" or string.format("%d highlights, newest first", #list))
   HL.none:SetText(friend and "No highlights shared yet." or "None yet. Boss kills, loot, mounts, duels and the like show up here.")
@@ -903,7 +905,6 @@ local EXPAND_CHART = 40
 local EXPAND_PICTURE = 112
 local function newExpansion(p, width)
   local ex = CreateFrame("Frame", nil, p)
-  ui.box(ex, C.bar, C.border)
   ex.left, ex.right, ex.profs = {}, {}, {}
   ex.chart = ui.levelChart(ex, 30, EXPAND_CHART, 10)
   -- The window can be resized: each draw passes the width the rows have now, and both columns,
@@ -943,6 +944,8 @@ end
 local function drawExpansion(ex, c, friend)
   -- Both columns start at the same line and step in the same rhythm (Ui.lua FACT_TILE, FACT_GAP).
   local top = 12
+  local colors = ui.classPanel(ex, c.classFile, C.bar)
+  ex.chart.colors = colors
   -- What Battle.net alone tells about the character a friend plays: say why there's so little.
   ex.notShared = ex.notShared or ui.text(ex, "GameFontDisableSmall", "Not shared with you. Ask them to see their gear and more.")
   ex.notShared:SetShown(c.notShared == true)
@@ -969,7 +972,7 @@ local function drawExpansion(ex, c, friend)
   if ui.drawGearTile(ex.gear, not c.notShared and c.ilvl or nil, gearCount, function()
     if not details then buildDetails() end
     if details:IsShown() and detailsKey == charKey(c) then details:Hide() else drawDetails(c, friend) end
-  end) then
+  end, colors) then
     place(ex.gear, ex, lx, top)
   end
   local leftTop = ex.gear:IsShown() and (top + ui.GEAR_TILE + ui.FACT_GAP) or top
@@ -982,8 +985,8 @@ local function drawExpansion(ex, c, friend)
   for _, prof in ipairs(recipeProfs) do recipeCounts[prof.name] = prof.count end
   for _, prof in ipairs(profs) do metered[prof.name] = true end
   local openRecipes = function(name) ns.openRecipes(c, name, friend) end
-  if #profs > 0 then left = ui.professionRows(ex, ex.profs, profs, lx, left > leftTop and (left + ui.FACT_GAP) or leftTop, lw, recipeCounts, openRecipes) - ui.FACT_GAP
-  else ui.professionRows(ex, ex.profs, profs, lx, left, lw) end
+  if #profs > 0 then left = ui.professionRows(ex, ex.profs, profs, lx, left > leftTop and (left + ui.FACT_GAP) or leftTop, lw, colors, recipeCounts, openRecipes) - ui.FACT_GAP
+  else ui.professionRows(ex, ex.profs, profs, lx, left, lw, colors) end
   if pic then left = math.max(left, top + pic) end
   local x = 24 + ex.half
   local levels = levelsOf(c)

@@ -2,9 +2,10 @@ namespace WoWCharacterTracker.Ui;
 
 // A class's color as the accent of any look (the Class colors switch, on top of the picked look). The game's own colors don't all work
 // there: white words can't be read on Priest white or Rogue yellow, and Shaman and Death Knight are too
-// dark to read on the cards. So fills are darkened and words lightened just enough. The backgrounds and
-// the second accent stay the look's, and so does everything that means something (item
-// qualities, green, red). Plain strings, so tests can check every class without WPF.
+// dark to read on the cards. So fills are darkened and words lightened just enough. The second accent
+// (tabs, chips, bars) is the class's too, so nothing of the look's own colors is left beside it. The
+// backgrounds stay the look's, and so does everything that means something (item qualities, green,
+// red). Plain strings, so tests can check every class without WPF.
 static class ClassPalette
 {
     const double FillContrast = 4.6, TextContrast = 5.5; // WCAG AA asks 4.5 for text
@@ -13,7 +14,7 @@ static class ClassPalette
     // yellow turns olive), and white has none to keep, so it gets a cool grey.
     static readonly Dictionary<string, int> FillFrom = new(StringComparer.OrdinalIgnoreCase) { ["ROGUE"] = 0xE8C21A, ["PRIEST"] = 0xA9B8CC };
 
-    // The look with the class's accent, or the look as it is for an unknown class.
+    // The look with the class's accents, or the look as it is for an unknown class.
     public static Theme.Palette For(string classFile, Theme.Palette p)
     {
         if (GameColors.Class(classFile) is not int color) return p;
@@ -22,12 +23,13 @@ static class ClassPalette
         // The lightest background a word sits on is the card header.
         var header = Rgb(p.CardHeader);
         var text = Until(color, 0xFFFFFF, c => Contrast(c, header) >= TextContrast);
+        string accent = GameColors.Hex(fill), hover = GameColors.Hex(Mix(fill, from, 0.35)),
+            words = GameColors.Hex(text), bright = GameColors.Hex(Mix(text, 0xFFFFFF, 0.75));
         return p with
         {
-            Accent = GameColors.Hex(fill),
-            AccentHover = GameColors.Hex(Mix(fill, from, 0.35)),
-            AccentText = GameColors.Hex(text),
-            AccentTextBright = GameColors.Hex(Mix(text, 0xFFFFFF, 0.75)),
+            Accent = accent, AccentHover = hover, AccentText = words, AccentTextBright = bright,
+            Second = accent, SecondMid = hover, SecondLight = words, SecondText = GameColors.Hex(Mix(text, 0xFFFFFF, 0.35)),
+            SecondTextBright = bright, SecondDeep = GameColors.Hex(Mix(fill, 0x000000, 0.35)),
         };
     }
 

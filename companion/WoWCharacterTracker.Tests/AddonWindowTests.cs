@@ -33,6 +33,7 @@ public class AddonWindowTests
             if k == "SetPoint" then return function(s, ...) s.point = { ... } end end
             if k == "SetTextColor" then return function(s, r, g, b) s.color = { r, g, b } end end
             if k == "SetTexture" then return function(s, t) s.texture = t end end
+            if k == "SetColorTexture" then return function(s, r, g, b, a) s.filled = { r, g, b, a } end end
             if k == "SetChecked" then return function(s, v) s.checked = v end end
             if k == "GetChecked" then return function(s) return s.checked end end
             if k == "Show" then return function(s) s.shown = true end end
@@ -2004,6 +2005,51 @@ public class AddonWindowTests
         Assert.True(Bool(c, "WoWCharacterTrackerDB.window.classColors == false and not ns.ui.classColors()"));
         c.Lua("ns.ui.setClassColors(true)");
         Assert.True(Bool(c, "ns.ui.classColors()"));
+    }
+
+    // An opened character's info, its gear panel and its recipes take that character's class color,
+    // not yours: the edge, the glow, the gear tile and the profession bars. Off, they're the look's.
+    [Fact]
+    public void An_opened_character_takes_its_own_class_color()
+    {
+        var c = Load("""
+            { chars = { ['Player-1-0000000C'] = { char = 'Bram', level = 12, classFile = 'DRUID', raceFile = 'NightElf', ilvl = 14, professions = 'Mining 60/75', lastSeen = 100 } },
+              items = { ['Player-1-0000000C'] = { gear = '1~100' } }, events = {} }
+            """);
+        c.Lua("""
+            RAID_CLASS_COLORS = { MAGE = { r = 0.25, g = 0.78, b = 0.92 }, DRUID = { r = 1, g = 0.49, b = 0.04 } }
+            UnitClass = function() return 'Mage', 'MAGE' end
+            ns.ui.applyTheme('wisp')
+            ui, panels = ns.ui, {}
+            local classPanel = ui.classPanel
+            ui.classPanel = function(panel, classFile, bg)
+              local colors = classPanel(panel, classFile, bg)
+              panels[#panels + 1] = { panel = panel, classFile = classFile, colors = colors }
+              return colors
+            end
+            bars = {}
+            local rows = ui.professionRows
+            ui.professionRows = function(parent, pool, ...)
+              local y = rows(parent, pool, ...)
+              bars = pool
+              return y
+            end
+            """);
+        c.Call("openWindow", "characters");
+        c.Lua("local r = shownText('Bram').owner; r.scripts.OnMouseUp(r)");
+        Assert.Equal("DRUID", c.Lua("return panels[#panels].classFile").String);
+        Assert.True(Bool(c, "panels[#panels].panel.topGlow.shown"));
+        // The Druid's orange, while the window's own accent is your Mage's blue.
+        Assert.True(Bool(c, "ui.colorsOf('DRUID').accent[1] > ui.colorsOf('DRUID').accent[3] and ui.COLOR.accent[1] < ui.COLOR.accent[3]"));
+        Assert.True(Bool(c, "bars[1].bar.filled[1] == ui.colorsOf('DRUID').accent[1] and bars[1].bar.filled[1] ~= ui.COLOR.accent[1]"));
+
+        // Turned off while it's open: repainted in place, in the look's colors.
+        c.Lua("ui.setClassColors(false)");
+        Assert.Equal(0x67 / 255.0, Num(c, "bars[1].bar.filled[1]"), 3);
+        c.Lua("ui.classPanel(panels[1].panel, 'DRUID', ui.COLOR.bar)");
+        Assert.True(Bool(c, "not panels[1].panel.topGlow.shown"));
+        // A class the game doesn't know: the look's.
+        Assert.True(Bool(c, "ui.colorsOf('TINKER') == ui.COLOR and ui.colorsOf(nil) == ui.COLOR"));
     }
 
     // The looks and the class accent are the app's (Theme, ClassPalette): the same on every look.
