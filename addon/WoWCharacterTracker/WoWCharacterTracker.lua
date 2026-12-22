@@ -17,6 +17,7 @@ function on.ADDON_LOADED(name)
   db.start = db.start or {}               -- [guid] = total played at the start of the current level
   db.startLevel = db.startLevel or {}     -- [guid] = the level that start belongs to
   db.events = db.events or {}             -- level-ups and notable moments
+  ns.linkEvents(db)                       -- with what's saved once for many of them (EventSets.lua)
   -- Only the newest loot, duels and battlegrounds (Shared.lua), unless the app's In game page says keep everything.
   if not ns.setting("keepAllHistory") then ns.trimEvents(db.events) end
   db.chars = db.chars or {}               -- [guid] = latest snapshot of that character
@@ -60,6 +61,8 @@ function on.PLAYER_LOGOUT() -- also on /reload, right before the game writes the
   ns.checkRun(true) -- a dungeon run left behind ends here, one still inside goes on after login
   ns.saveCalendar() -- from what the game has loaded (Calendar.lua)
   ns.onLogout()
+  local app = WoWCharacterTrackerSettings
+  ns.packEvents(WoWCharacterTrackerDB, app ~= nil and app.readsEventSets == true and not WoWCharacterTrackerDB.saveFull) -- last: nothing records after this
 end
 
 -- Snapshot every 5 minutes, but not mid-fight (the next tick or the logout catches up).
