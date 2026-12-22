@@ -7,8 +7,9 @@
              PreviewMouseLeftButtonDown="Row_MouseDown">
               <Grid>
               <!-- The Class colors look: the race's crest cut to the row in the room after the name (a narrow
-                   window cuts it off at the class column). Open, it fades out into the details. -->
-              <Grid Margin="24,0" IsHitTestVisible="False" Visibility="{Binding On, Source={x:Static ui:ClassLook.Current}, Converter={StaticResource Visible}}">
+                   window cuts it off at the class column). Open, it grows with the picture to the whole crest, down
+                   behind the details: the row keeps its height (the margin), the item cuts it off (CharacterItem). -->
+              <Grid Margin="24,0,24,-300" IsHitTestVisible="False" Visibility="{Binding On, Source={x:Static ui:ClassLook.Current}, Converter={StaticResource Visible}}">
                 <Grid.ColumnDefinitions>
                   <ColumnDefinition Width="*"/>
                   <ColumnDefinition Width="{StaticResource ColClass}"/>
@@ -23,24 +24,34 @@
                     <ColumnDefinition Width="240"/>
                     <ColumnDefinition Width="*"/>
                   </Grid.ColumnDefinitions>
-                  <Canvas Grid.Column="1" ClipToBounds="True">
-                    <Canvas.Style>
-                      <Style TargetType="Canvas">
-                        <Style.Triggers>
-                          <DataTrigger Binding="{Binding IsSelected, RelativeSource={RelativeSource AncestorType=ListBoxItem}}" Value="True">
-                            <Setter Property="OpacityMask">
-                              <Setter.Value>
-                                <LinearGradientBrush MappingMode="Absolute" StartPoint="0,0" EndPoint="0,76">
-                                  <GradientStop Color="White" Offset="0.4"/>
-                                  <GradientStop Color="Transparent" Offset="1"/>
-                                </LinearGradientBrush>
-                              </Setter.Value>
-                            </Setter>
-                          </DataTrigger>
-                        </Style.Triggers>
-                      </Style>
-                    </Canvas.Style>
-                    <Image Style="{StaticResource RaceCrest}" Width="240" Height="240" Stretch="Uniform" Opacity="0.16" Canvas.Top="-80"/>
+                  <Canvas Grid.Column="1">
+                    <Grid Canvas.Left="-30" Width="300" ClipToBounds="True">
+                      <Grid.Style>
+                        <Style TargetType="Grid">
+                          <Setter Property="ui:Motion.High" Value="80"/>
+                          <Style.Triggers>
+                            <DataTrigger Binding="{Binding IsFriend}" Value="True">
+                              <Setter Property="ui:Motion.High" Value="76"/>
+                            </DataTrigger>
+                            <DataTrigger Binding="{Binding IsSelected, RelativeSource={RelativeSource AncestorType=ListBoxItem}}" Value="True">
+                              <Setter Property="ui:Motion.High" Value="300"/>
+                            </DataTrigger>
+                          </Style.Triggers>
+                        </Style>
+                      </Grid.Style>
+                      <Image HorizontalAlignment="Center" VerticalAlignment="Center" Stretch="Uniform" Opacity="0.16">
+                        <Image.Style>
+                          <Style TargetType="Image" BasedOn="{StaticResource RaceCrest}">
+                            <Setter Property="ui:Motion.Size" Value="240"/>
+                            <Style.Triggers>
+                              <DataTrigger Binding="{Binding IsSelected, RelativeSource={RelativeSource AncestorType=ListBoxItem}}" Value="True">
+                                <Setter Property="ui:Motion.Size" Value="290"/>
+                              </DataTrigger>
+                            </Style.Triggers>
+                          </Style>
+                        </Image.Style>
+                      </Image>
+                    </Grid>
                   </Canvas>
                 </Grid>
               </Grid>

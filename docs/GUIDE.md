@@ -281,7 +281,7 @@ On Home and Characters, the free space right of the page tabs shows your **calen
 
 ### Characters
 
-Every character you've logged in with the addon, with class, spec and its icon (or a role icon, tank, healer, or melee, ranged or caster damage, until the spec is known), level, item level, gold and when you last played. Click a column title to sort by it, again to flip it; race, played time and rating (Retail) sort from next to CHARACTER. The order is remembered per game. The bottom of the list shows the total gold and total played for the realm (Retail) or ruleset (Forever) you've filtered on. Hardcore characters are marked. Click one for its details: the row opens up and its picture grows (click the picture then to see it full size), with five tabs under it:
+Every character you've logged in with the addon, with class, spec and its icon (or a role icon, tank, healer, or melee, ranged or caster damage, until the spec is known), level, item level, gold and when you last played. Click a column title to sort by it, again to flip it; race, played time and rating (Retail) sort from next to CHARACTER. The order is remembered per game. The bottom of the list shows the total gold and total played for the realm (Retail) or ruleset (Forever) you've filtered on. Hardcore characters are marked. Click one for its details: the row opens up and its picture and race crest grow (click the picture then to see it full size), with five tabs under it:
 
 ![The Characters tab on Forever, with a character's details open](images/characters.png)
 

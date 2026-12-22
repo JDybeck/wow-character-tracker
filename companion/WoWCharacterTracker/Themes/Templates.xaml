@@ -374,9 +374,11 @@
     <Setter Property="FocusVisualStyle" Value="{x:Null}"/>
     <Setter Property="Template">
       <Setter.Value>
-        <!-- Same look as the page tabs, a size smaller. -->
+        <!-- Same look as the page tabs, a size smaller, on a nearly solid card: an opened
+             character's race crest is behind them. -->
         <ControlTemplate TargetType="RadioButton">
           <Grid Margin="0,8,6,8">
+            <Border Background="{DynamicResource Card}" Opacity="0.7" CornerRadius="{StaticResource RadiusM}"/>
             <Border x:Name="Bd" Background="Transparent" BorderBrush="{DynamicResource Line}" BorderThickness="1"
                     CornerRadius="{StaticResource RadiusM}" Padding="12,5">
               <ContentPresenter TextElement.Foreground="{TemplateBinding Foreground}" TextElement.FontSize="{StaticResource FontSmall}" TextElement.FontWeight="SemiBold"/>
@@ -427,7 +429,8 @@
                a soft shade of the card colors. The inner border is the hover/open tint. -->
           <Grid Margin="10,4">
             <Border x:Name="Frame" CornerRadius="{StaticResource RadiusL}" BorderThickness="1" Background="{DynamicResource RowBg}" BorderBrush="{DynamicResource Frame}">
-              <Grid>
+              <!-- An opened character's crest can be longer than its details. -->
+              <Grid ClipToBounds="True">
                 <Border x:Name="Glow" CornerRadius="{StaticResource RadiusM}" Opacity="0.6" IsHitTestVisible="False"/>
                 <Border x:Name="Bd" CornerRadius="{StaticResource RadiusM}" Background="Transparent">
                   <ContentPresenter/>

@@ -945,24 +945,22 @@ function ui.classIcon(texture, classFile)
   return true
 end
 
--- Fades a texture in one color between two alphas. Retail and the newer classic clients take color
--- objects, older ones SetGradientAlpha; whichever works (neither: the alpha between them).
-local function tintFade(texture, way, r, g, b, from, to)
-  if CreateColor and texture.SetGradient
-    and pcall(texture.SetGradient, texture, way, CreateColor(r, g, b, from), CreateColor(r, g, b, to)) then
-    return
-  end
-  if texture.SetGradientAlpha then texture:SetGradientAlpha(way, r, g, b, from, r, g, b, to)
-  else texture:SetVertexColor(r, g, b, (from + to) / 2) end
-end
-
--- A left-to-right (down: top-to-bottom) fade of one color on texture, from alpha `from` to alpha `to`.
+-- A left-to-right (down: top-to-bottom) fade of one color on texture, from alpha `from` to alpha `to`. Retail and the
+-- newer classic clients take color objects, older ones SetGradientAlpha; whichever works.
 function ui.gradient(texture, r, g, b, from, to, down)
   local way = down and "VERTICAL" or "HORIZONTAL"
   if down then from, to = to, from end -- the game counts from the bottom
   texture:SetTexture("Interface\\Buttons\\WHITE8X8")
   texture:SetVertexColor(1, 1, 1, 1)
-  tintFade(texture, way, r, g, b, from, to)
+  if CreateColor and texture.SetGradient
+    and pcall(texture.SetGradient, texture, way, CreateColor(r, g, b, from), CreateColor(r, g, b, to)) then
+    return
+  end
+  if texture.SetGradientAlpha then
+    texture:SetGradientAlpha(way, r, g, b, from, r, g, b, to)
+  else
+    texture:SetColorTexture(r, g, b, (from + to) / 2)
+  end
 end
 
 -- Race crests, for Class colors. With the app: the race's shield (the app puts them in
@@ -986,8 +984,8 @@ function ui.crest(frame, layer, sub)
 end
 
 -- Shows the crest of c's race on t, or its side's for a race without one, size wide and at most height
--- high: a lower one shows the crest's middle. fade: it fades out towards its bottom. Nothing without Class colors, or when neither is known.
-function ui.setCrest(t, c, size, height, alpha, fade)
+-- high: a lower one shows the crest's middle. Nothing without Class colors, or when neither is known.
+function ui.setCrest(t, c, size, height, alpha)
   local shields = type(WoWCharacterTrackerCrests) == "table" and WoWCharacterTrackerCrests or {}
   local emblem = EMBLEMS[c.raceFile or ""]
   local side = FACTION_CRESTS[c.faction] and c.faction
@@ -1031,17 +1029,16 @@ function ui.setCrest(t, c, size, height, alpha, fade)
     if not emblem and t.isRound then t:RemoveMaskTexture(t.round) end
     t.isRound = emblem and true or false
   end
-  t:SetVertexColor(1, 1, 1, 1)
-  if fade then tintFade(t, "VERTICAL", 1, 1, 1, 0, 1) end -- the game counts from the bottom
   t:SetAlpha(alpha)
   t:Show()
 end
 
 -- A character's card (ui.box) with Class colors on: its class's color on the edge and fading in from
 -- the left, and its race's crest, crestX from the card's left (nil: no crest). Off, it has the
--- plain edge. edge: an edge that always wins (a picked card's). rowHeight: an opened character's row
--- and info in one, with a row this high: the crest stays where the closed row had it, and fades out.
-function ui.classLook(card, c, height, crestX, edge, rowHeight)
+-- plain edge. edge: an edge that always wins (a picked card's). crest: how big and how high it
+-- is (ui.rowLook's), else cut to the card.
+local CREST = 170
+function ui.classLook(card, c, height, crestX, edge, crest)
   local on = ui.classColors() and c ~= nil and c.classFile ~= nil
   ui.box(card, COLOR.card, edge or (on and ui.colorsOf(c.classFile).edge) or COLOR.border)
   if on and not card.glow then
@@ -1057,8 +1054,9 @@ function ui.classLook(card, c, height, crestX, edge, rowHeight)
     ui.gradient(card.glow, r, g, b, 0.13, 0)
   end
   if on and crestX then
-    card.raceCrest:SetPoint("TOPLEFT", card, "TOPLEFT", crestX, -1)
-    ui.setCrest(card.raceCrest, c, 170, (rowHeight or height) - 2, 0.16, rowHeight ~= nil)
+    local size = crest and crest.size or CREST
+    card.raceCrest:SetPoint("TOPLEFT", card, "TOPLEFT", crestX - (size - CREST) / 2, -1) -- it grows from its middle
+    ui.setCrest(card.raceCrest, c, size, crest and crest.height or height - 2, 0.16)
   else
     card.raceCrest:Hide()
   end
@@ -1084,20 +1082,60 @@ function ui.classPanel(panel, classFile, bg)
   return colors
 end
 
+-- Grows or shrinks something over a moment (GROW seconds), on timer (a frame): step(value) on each
+-- frame from `from` to `to`, quick first, then easing out, and done() at the end.
+local GROW = 0.15
+local function grow(timer, from, to, step, done)
+  local spent = 0
+  timer:SetScript("OnUpdate", function(self, elapsed)
+    spent = math.min(GROW, spent + elapsed)
+    step(to + (from - to) * (1 - spent / GROW) ^ 3)
+    if spent >= GROW then
+      self:SetScript("OnUpdate", nil)
+      done()
+    end
+  end)
+end
+
 -- The same for a character's row (newCharRow in Window.lua): the crest in the gap before the class,
 -- where the row is wide enough to have one. info: the opened character's info (newExpansion there),
 -- which reaches up behind the row and has the one frame around both, so the row (rowHeight high) shows none itself.
+-- The crest grows with the picture: from the row's cut of it to all of it, down into the info.
+ui.OPEN_CREST = 230
 function ui.rowLook(row, c, height, info, rowHeight)
   local x = (row:GetWidth() or 0) - 540
-  ui.classLook(info or row, c, height, x >= 100 and x or nil, nil, rowHeight)
-  local bare = info ~= nil
-  if bare and row.glow then
-    row.glow:Hide()
-    row.raceCrest:Hide()
+  local open = info ~= nil
+  local function lay(share) -- 0: closed, 1: all of it
+    row.crestShare = share
+    local cut = (rowHeight or height) - 2
+    local size = CREST + (ui.OPEN_CREST - CREST) * share
+    local high = open and math.min(cut + (size - cut) * share, height - 2) or cut
+    ui.classLook(info or row, c, height, x >= 100 and x or nil, nil, { size = size, height = high })
+    if open and row.glow then
+      row.glow:Hide()
+      row.raceCrest:Hide()
+    end
   end
-  if row.stripe then row.stripe:SetShown(not bare) end
-  if row.boxBg then row.boxBg:SetShown(not bare) end
-  for _, edge in ipairs(row.boxEdges or {}) do edge:SetShown(not bare) end
+  local want = open and 1 or 0
+  local same = row.crestOf == c.guid and row.crestWant ~= nil
+  local turned = same and row.crestWant ~= want and row:IsVisible() -- opened or closed just now
+  row.crestOf, row.crestWant = c.guid, want
+  row.layCrest = lay -- a redraw while it grows: the rest of the way with what the row shows now
+  if turned or (same and row.crestGrowing) then
+    lay(row.crestShare)
+    if turned then
+      row.crestTimer = row.crestTimer or CreateFrame("Frame", nil, row)
+      row.crestGrowing = true
+      grow(row.crestTimer, row.crestShare, want, function(share) row.layCrest(share) end, function() row.crestGrowing = nil end)
+    end
+  else
+    if row.crestTimer then row.crestTimer:SetScript("OnUpdate", nil) end
+    row.crestGrowing = nil
+    lay(want)
+  end
+  if row.stripe then row.stripe:SetShown(not open) end
+  if row.boxBg then row.boxBg:SetShown(not open) end
+  for _, edge in ipairs(row.boxEdges or {}) do edge:SetShown(not open) end
 end
 
 -- A row's picture `face` wide, hanging from the row's top, with the name and info beside it.
@@ -1122,8 +1160,7 @@ ui.OPEN_FACE = 112
 function ui.openFace(c) return c.guid and ns.portraitSlot and ns.portraitSlot(c.guid) and ui.OPEN_FACE or nil end
 
 -- Sizes a row's picture for c: closed wide, or grown when it's open. A click grows or shrinks it over
--- a moment (GROW seconds); a row now showing someone else just gets its size.
-local GROW = 0.15
+-- a moment; a row now showing someone else just gets its size.
 function ui.sizeFace(row, c, height, closed, open)
   local want = open and ui.openFace(c) or closed
   row.faceTop = math.floor((height - closed) / 2)
@@ -1137,17 +1174,8 @@ function ui.sizeFace(row, c, height, closed, open)
     layFace(row, want)
     return
   end
-  local spent = 0
   row.growing = true
-  row.portrait:SetScript("OnUpdate", function(self, elapsed)
-    spent = math.min(GROW, spent + elapsed)
-    local left = (1 - spent / GROW) ^ 3 -- quick first, then easing out
-    layFace(row, want + (from - want) * left)
-    if spent >= GROW then
-      row.growing = nil
-      self:SetScript("OnUpdate", nil)
-    end
-  end)
+  grow(row.portrait, from, want, function(face) layFace(row, face) end, function() row.growing = nil end)
 end
 
 -- Your characters' rows on the Characters tab: compact (54 high) when the list fills the page,
@@ -1180,7 +1208,7 @@ function ui.sizeCharRow(row, roomy, c, open)
   end
   row.extra:SetText(table.concat(parts, "  ·  "))
   row.extra:SetShown(#parts > 0)
-  ui.rowLook(row, c, h)
+  if not open then ui.rowLook(row, c, h) end -- open: with its info (drawExpansion in Window.lua)
   return h
 end
 

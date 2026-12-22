@@ -2087,8 +2087,10 @@ local function buildFriends(p)
     local isOpen = not st.unfolded and expandedKey == charKey(c)
     row.faceGap, row.infoY = 12, 29
     ui.sizeFace(row, c, CARD, 44, isOpen and not c.notShared)
-    ui.rowLook(row, c, CARD)
-    if not isOpen then return CARD end
+    if not isOpen then
+      ui.rowLook(row, c, CARD)
+      return CARD
+    end
     st.unfolded = true
     expansion = expansion or newExpansion(p, width - 24)
     expansion.resize(width - 24)
