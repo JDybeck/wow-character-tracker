@@ -44,7 +44,7 @@ local COLOR = {
 }
 ui.COLOR = COLOR
 
--- Themes: the app's Forever looks (Ui/Theme.cs, the same hex values). Picking one copies its values
+-- Themes: the app's Forever and Retail looks (Ui/Theme.cs, the same hex values). Picking one copies its values
 -- into COLOR (the tables stay the same, so everything that holds one keeps working) and repaints
 -- what's on screen. Kept in WoWCharacterTrackerDB.window.theme. Good, bad and hover stay in every theme.
 local function hex(s, alpha)
@@ -62,8 +62,60 @@ local THEMES = {
   wisp = look("#03080D", "#07121B", "#0B1A26", "#15303F", "#0E7490", "#67E8F9", "#1E3A8A"),
   emerald = look("#030A06", "#08140C", "#0C1D12", "#17331F", "#15803D", "#86EFAC", "#134E4A"),
   ember = look("#0A0503", "#140A06", "#1C0F08", "#35190E", "#C2410C", "#FDBA74", "#7F1D1D"),
+  midnight = look("#07040F", "#0E0A1E", "#150F2A", "#241A3D", "#7C3AED", "#C4B5FD", "#581C87"),
+  arcane = look("#05061A", "#0B0D28", "#111437", "#1F2452", "#2F5BFF", "#A9C1FF", "#3B0764"),
+  silvermoon = look("#0D0507", "#170A0D", "#200E12", "#3A1A20", "#B91C1C", "#FCA5A5", "#78350F"),
 }
+-- The picker's rows: this game's own looks first, then the other's.
 ui.THEMES = { { "classic", "Classic gold" }, { "wisp", "Forever wisp" }, { "emerald", "Emerald Dream" }, { "ember", "Blackrock ember" } }
+ui.OTHER_THEMES = { { "midnight", "Midnight" }, { "arcane", "Void arcane" }, { "silvermoon", "Silvermoon" } }
+if ns.IS_RETAIL then ui.THEMES, ui.OTHER_THEMES = ui.OTHER_THEMES, ui.THEMES end
+
+-- Class colors, on top of any look: its backgrounds with your class's color as the accent, and each
+-- character's card in its own class's color with its race's crest (ui.classLook). As the app's
+-- (Ui/ClassPalette.cs, the same steps): the game's colors don't all work as they are, so fills are
+-- darkened until white words read on them, and words lightened until they read on the cards.
+local FILL_FROM = { ROGUE = { 0.91, 0.76, 0.10 }, PRIEST = { 0.66, 0.72, 0.80 } } -- pale yellow would turn olive, white has no hue
+
+local function mix(a, b, part)
+  return { a[1] + (b[1] - a[1]) * part, a[2] + (b[2] - a[2]) * part, a[3] + (b[3] - a[3]) * part, 1 }
+end
+
+local function luminance(c)
+  local function channel(s) return s <= 0.03928 and s / 12.92 or ((s + 0.055) / 1.055) ^ 2.4 end
+  return 0.2126 * channel(c[1]) + 0.7152 * channel(c[2]) + 0.0722 * channel(c[3])
+end
+
+local function contrast(a, b)
+  local la, lb = luminance(a), luminance(b)
+  return (math.max(la, lb) + 0.05) / (math.min(la, lb) + 0.05)
+end
+
+-- color mixed towards `towards` in small steps until its contrast with `against` is enough.
+local function towardsUntil(color, towards, against, enough)
+  for step = 0, 49 do
+    local c = mix(color, towards, step / 50)
+    if contrast(c, against) >= enough then return c end
+  end
+  return towards
+end
+
+local BLACK, WHITE = { 0, 0, 0, 1 }, { 1, 1, 1, 1 }
+
+local function classTheme(base, classFile)
+  local rgb = classFile and RAID_CLASS_COLORS and RAID_CLASS_COLORS[classFile]
+  if not rgb then return base end
+  local color = { rgb.r, rgb.g, rgb.b, 1 }
+  local fill = towardsUntil(FILL_FROM[classFile] or color, BLACK, WHITE, 4.6)
+  local t = {}
+  for name, value in pairs(base) do t[name] = value end
+  t.primary = fill
+  t.accent = towardsUntil(color, WHITE, base.card, 5.5)
+  t.selected = mix(base.card, fill, 0.35)
+  t.requestBorder = mix(base.card, fill, 0.6)
+  return t
+end
+
 -- What was painted with which colors, so a theme change can paint it again (weak: frames that go away go).
 local painted = setmetatable({}, { __mode = "k" }) -- [texture] = color
 local tinted = setmetatable({}, { __mode = "k" })  -- [font string] = color
@@ -73,13 +125,27 @@ function ui.theme()
   return THEMES[key] and key or "classic"
 end
 
+-- Whether Class colors is on. Kept in WoWCharacterTrackerDB.window.classColors.
+function ui.classColors()
+  local w = WoWCharacterTrackerDB and WoWCharacterTrackerDB.window
+  return w ~= nil and w.classColors == true
+end
+
+function ui.setClassColors(on)
+  WoWCharacterTrackerDB.window = WoWCharacterTrackerDB.window or {}
+  WoWCharacterTrackerDB.window.classColors = on or nil
+  ui.applyTheme()
+end
+
 -- Applies the saved theme (save: pick key first). Everything painted so far changes with it.
 function ui.applyTheme(key)
   if key and THEMES[key] and WoWCharacterTrackerDB then
     WoWCharacterTrackerDB.window = WoWCharacterTrackerDB.window or {}
     WoWCharacterTrackerDB.window.theme = key
   end
-  for name, values in pairs(THEMES[ui.theme()]) do
+  local colors = THEMES[ui.theme()]
+  if ui.classColors() then colors = classTheme(colors, UnitClass and select(2, UnitClass("player"))) end
+  for name, values in pairs(colors) do
     for i, v in ipairs(values) do COLOR[name][i] = v end
   end
   for texture, c in pairs(painted) do texture:SetColorTexture(c[1], c[2], c[3], c[4] or 1) end
@@ -866,6 +932,109 @@ function ui.gradient(texture, r, g, b, from, to)
   end
 end
 
+-- Race crests, for Class colors. With the app: the race's shield (the app puts them in
+-- Portraits\Crests and lists them in WoWCharacterTrackerCrests, Portraits.lua). Without: the game's own
+-- emblem of the race, a square icon, so its middle is cut round and only its light parts are drawn.
+local EMBLEMS = {
+  Human = "Human", Dwarf = "Dwarf", NightElf = "NightElf", Gnome = "Gnome", Draenei = "Draenei",
+  Orc = "Orc", Scourge = "Scourge", Tauren = "Tauren", Troll = "Troll", BloodElf = "BloodElf",
+}
+local ROUND = "Interface\\CharacterFrame\\TempPortraitAlphaMask"
+
+-- A crest on frame, `size` wide, hidden until ui.setCrest gives it a race. Its place is the caller's.
+function ui.crest(frame, layer, sub)
+  local t = frame:CreateTexture(nil, layer, nil, sub)
+  t:Hide()
+  return t
+end
+
+-- Shows raceFile's crest on t, size wide and at most height high: a lower one shows the crest's middle.
+-- Nothing without Class colors, or for a race without one.
+function ui.setCrest(t, raceFile, size, height, alpha)
+  local shield = type(WoWCharacterTrackerCrests) == "table" and raceFile and WoWCharacterTrackerCrests[raceFile]
+  local emblem = not shield and EMBLEMS[raceFile or ""]
+  if not (ui.classColors() and (shield or emblem)) then
+    t:Hide()
+    return
+  end
+  height = math.min(size, height or size)
+  t:SetSize(size, height)
+  local cut = (1 - height / size) / 2
+  if shield then
+    t:SetTexture(PORTRAITS .. "Crests\\" .. raceFile)
+    t:SetTexCoord(0, 1, cut, 1 - cut)
+    t:SetBlendMode("BLEND")
+  else
+    -- False when this client doesn't have it.
+    if t:SetTexture("Interface\\Icons\\INV_Misc_Tournaments_Symbol_" .. emblem) == false then
+      t:Hide()
+      return
+    end
+    t:SetTexCoord(0.06, 0.94, 0.06 + 0.88 * cut, 0.94 - 0.88 * cut)
+    t:SetBlendMode("ADD")
+  end
+  if t.SetDesaturation then t:SetDesaturation(shield and 0.55 or 1) else t:SetDesaturated(true) end
+  -- The emblem's round cut, as big as the whole crest, so a low one is cut at its sides too.
+  local parent = t:GetParent()
+  if emblem and not t.round and parent and parent.CreateMaskTexture then
+    t.round = parent:CreateMaskTexture()
+    t.round:SetTexture(ROUND, "CLAMPTOBLACKADDITIVE", "CLAMPTOBLACKADDITIVE")
+    t.round:SetPoint("CENTER", t, "CENTER", 0, 0)
+  end
+  if t.round then
+    t.round:SetSize(size, size)
+    if emblem and not t.isRound then t:AddMaskTexture(t.round) end
+    if not emblem and t.isRound then t:RemoveMaskTexture(t.round) end
+    t.isRound = emblem and true or false
+  end
+  t:SetAlpha(alpha)
+  t:Show()
+end
+
+-- A class's color for a card's edge, one table per class (ui.box keeps what it painted with).
+local edges = {}
+local function classEdge(classFile)
+  local key = classFile or ""
+  if not edges[key] then
+    local r, g, b = ui.classRgb(classFile)
+    edges[key] = { r, g, b, 0.45 }
+  end
+  return edges[key]
+end
+
+-- A character's card (ui.box) with Class colors on: its class's color on the edge and fading in from
+-- the left, and its race's crest, crestX from the card's left (nil: no crest). Off, it has the
+-- plain edge. edge: an edge that always wins (a picked card's).
+function ui.classLook(card, c, height, crestX, edge)
+  local on = ui.classColors() and c ~= nil and c.classFile ~= nil
+  ui.box(card, COLOR.card, edge or (on and classEdge(c.classFile)) or COLOR.border)
+  if on and not card.glow then
+    card.glow = card:CreateTexture(nil, "BACKGROUND", nil, 1)
+    card.glow:SetPoint("TOPLEFT", card, "TOPLEFT", 1, -1)
+    card.glow:SetPoint("BOTTOMRIGHT", card, "BOTTOM", 0, 1)
+    card.raceCrest = ui.crest(card, "BACKGROUND", 2)
+  end
+  if not card.glow then return end
+  card.glow:SetShown(on)
+  if on then
+    local r, g, b = ui.classRgb(c.classFile)
+    ui.gradient(card.glow, r, g, b, 0.13, 0)
+  end
+  if on and crestX then
+    card.raceCrest:SetPoint("LEFT", card, "LEFT", crestX, 0)
+    ui.setCrest(card.raceCrest, c.raceFile, 170, height - 2, 0.16)
+  else
+    card.raceCrest:Hide()
+  end
+end
+
+-- The same for a character's row (newCharRow in Window.lua): the crest in the gap before the class,
+-- where the row is wide enough to have one.
+function ui.rowLook(row, c, height)
+  local x = (row:GetWidth() or 0) - 540
+  ui.classLook(row, c, height, x >= 100 and x or nil)
+end
+
 -- Your characters' rows on the Characters tab: compact (54 high) when the list fills the page,
 -- roomy when there's space to spare: a bigger portrait and pills, and a third line with what else we
 -- know (guild, gold, played). Only what has a value shows. Returns the row's height. The pictures
@@ -901,6 +1070,7 @@ function ui.sizeCharRow(row, roomy, c)
   end
   row.extra:SetText(table.concat(parts, "  ·  "))
   row.extra:SetShown(#parts > 0)
+  ui.rowLook(row, c, h)
   return h
 end
 

@@ -33,8 +33,34 @@ sealed class AppearanceViewModel : Observable
     public void Apply()
     {
         if (main.SelectedFlavor is not { } tab) return;
-        Theme.Apply(tab.Flavor, main.Config.Themes.GetValueOrDefault(tab.Flavor.Key));
+        followed = ClassOf(tab);
+        Theme.Apply(tab.Flavor, main.Config.Themes.GetValueOrDefault(tab.Flavor.Key), UseClassColors ? followed : null);
         Refresh(tab.Flavor);
+    }
+
+    // Class colors: the picked look with the accent of the class you play, and each character's row in
+    // its own class's color with its race's crest (ClassLook).
+    public bool UseClassColors
+    {
+        get => main.SelectedFlavor is { } tab && main.Config.ClassColors.Contains(tab.Flavor.Key);
+        set
+        {
+            if (main.SelectedFlavor is not { } tab || value == UseClassColors) return;
+            if (value) main.Config.ClassColors.Add(tab.Flavor.Key);
+            else main.Config.ClassColors.Remove(tab.Flavor.Key);
+            main.SaveConfig();
+            Apply();
+        }
+    }
+
+    // The class the colors were last applied with: that of Home's character, the one you play.
+    string followed = "";
+    static string ClassOf(FlavorViewModel tab) => tab.Home.Hero?.ClassFile ?? "";
+
+    // Home may show another character now: Class colors follow when its class differs.
+    public void FollowHero(FlavorViewModel tab)
+    {
+        if (tab == main.SelectedFlavor && UseClassColors && ClassOf(tab) != followed) Apply();
     }
 
     void Pick(string key)
@@ -53,6 +79,7 @@ sealed class AppearanceViewModel : Observable
             Groups.Add(new ThemeGroup(group.Title, group.Options.Select(o => new ThemeChoice(o, o.Key == picked)).ToList()));
         Current = Groups.SelectMany(g => g.Choices).FirstOrDefault(c => c.IsSelected);
         Raise(nameof(Title));
+        Raise(nameof(UseClassColors));
     }
 }
 

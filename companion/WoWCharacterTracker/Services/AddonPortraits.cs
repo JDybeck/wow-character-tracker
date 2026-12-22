@@ -39,13 +39,17 @@ static partial class AddonPortraits
     }
 
     // whole: the characters whose picture is see-through, shown whole without the ring (ns.portraitWhole).
-    public static string IndexLua(IReadOnlyDictionary<string, int> slots, IReadOnlySet<string>? whole = null) =>
+    // crests: the races whose crest is in the Crests folder.
+    public static string IndexLua(IReadOnlyDictionary<string, int> slots, IReadOnlySet<string>? whole = null, IEnumerable<string>? crests = null) =>
         "-- Written by the Character Tracker app: which picture in the Portraits folder is whose. Changes apply on /reload.\n"
         + "WoWCharacterTrackerPortraits = {\n"
         + string.Concat(slots.OrderBy(s => s.Value).Select(s => $"  [{AddonInstaller.LuaString(s.Key)}] = {s.Value},\n"))
         + "}\n"
         + "WoWCharacterTrackerPortraitsWhole = {\n"
         + string.Concat(slots.Where(s => whole?.Contains(s.Key) == true).OrderBy(s => s.Value).Select(s => $"  [{AddonInstaller.LuaString(s.Key)}] = true,\n"))
+        + "}\n"
+        + "WoWCharacterTrackerCrests = {\n"
+        + string.Concat((crests ?? []).Order(StringComparer.Ordinal).Select(r => $"  {r} = true,\n"))
         + "}\n";
 
     public static Dictionary<string, int> ReadIndex(string lua) =>
@@ -53,6 +57,50 @@ static partial class AddonPortraits
 
     [GeneratedRegex(@"\[""(Player-[0-9A-Fa-f-]+)""\]\s*=\s*(\d+)")]
     private static partial Regex IndexLine();
+
+    // Race crests (RaceCrests) for the addon's Class colors look, by race: Crests\NightElf.tga. Like the
+    // slots they're all made once, blank until a character of that race is shown, so a running game
+    // finds a new one on /reload.
+    public const int CrestSize = 256;
+    public static string CrestsDir(string flavorDir) => Path.Combine(Dir(flavorDir), "Crests");
+
+    // A crest as the addon's TGA: whole, in the middle of a clear square.
+    public static byte[] FromCrest(BitmapSource picture)
+    {
+        var scale = (double)CrestSize / Math.Max(picture.PixelWidth, picture.PixelHeight);
+        BitmapSource src = new FormatConvertedBitmap(new TransformedBitmap(picture, new ScaleTransform(scale, scale)), PixelFormats.Bgra32, null, 0);
+        int w = Math.Min(CrestSize, src.PixelWidth), h = Math.Min(CrestSize, src.PixelHeight);
+        var pixels = new byte[CrestSize * CrestSize * 4];
+        src.CopyPixels(new Int32Rect(0, 0, w, h), pixels, CrestSize * 4, ((CrestSize - h) / 2 * CrestSize + (CrestSize - w) / 2) * 4);
+        return Tga(pixels, CrestSize);
+    }
+
+    static readonly ConcurrentDictionary<string, byte[]> Crests = new(StringComparer.Ordinal);
+
+    // The race's crest for the addon, or null when it has none or it can't be had now (offline).
+    public static async Task<byte[]?> CrestAsync(string race)
+    {
+        if (Crests.TryGetValue(race, out var done)) return done;
+        if (RaceCrests.Url(race) is not { } url || await ImageCache.LoadAsync(url).ConfigureAwait(false) is not { } picture) return null;
+        try { return Crests[race] = FromCrest(picture); }
+        catch (Exception ex) when (ex is ArgumentException or InvalidOperationException or NotSupportedException) { return null; }
+    }
+
+    // Every race's file, blank for the ones not in crests. True when it had to make one.
+    static bool WriteCrests(string flavorDir, IReadOnlyDictionary<string, byte[]> crests)
+    {
+        var made = false;
+        Directory.CreateDirectory(CrestsDir(flavorDir));
+        foreach (var race in RaceCrests.Races)
+        {
+            var file = new FileInfo(Path.Combine(CrestsDir(flavorDir), race + ".tga"));
+            var bytes = crests.GetValueOrDefault(race) ?? Blank;
+            made |= !file.Exists;
+            // The size tells a crest from a blank; crests themselves never change.
+            if (!file.Exists || file.Length != bytes.Length) Files.WriteAtomic(file.FullName, bytes);
+        }
+        return made;
+    }
 
     // Uncompressed 32-bit TGA from top-down BGRA pixels, stored bottom-up (the plainest kind, which
     // every client reads).
@@ -206,7 +254,8 @@ static partial class AddonPortraits
     // installed: every slot file (blank when unused, only rewritten when it changes) and the index.
     // True when it had to make slot files, which a running game only finds after a restart.
     // input: InputOf what the pictures came from, for the next run's Unchanged.
-    public static bool Write(string flavorDir, IReadOnlyList<(string Guid, byte[] Tga)> pictures, string input = "")
+    // crests: the shown races' crests, by race (RaceCrests.Known).
+    public static bool Write(string flavorDir, IReadOnlyList<(string Guid, byte[] Tga)> pictures, string input = "", IReadOnlyDictionary<string, byte[]>? crests = null)
     {
         if (!Directory.Exists(AddonInstaller.TargetDir(flavorDir))) return false;
         var run = Runs.GetOrAdd(flavorDir, _ => new LastRun());
@@ -229,7 +278,9 @@ static partial class AddonPortraits
             if (!exists || known is null || !ReferenceEquals(known, bytes) && !known.AsSpan().SequenceEqual(bytes)) Files.WriteAtomic(path, bytes);
             run.Slots[s] = bytes;
         }
-        var index = IndexLua(slots, pictures.Where(p => IsWhole(p.Tga)).Select(p => p.Guid).ToHashSet(StringComparer.Ordinal));
+        crests ??= new Dictionary<string, byte[]>();
+        made |= WriteCrests(flavorDir, crests);
+        var index = IndexLua(slots, pictures.Where(p => IsWhole(p.Tga)).Select(p => p.Guid).ToHashSet(StringComparer.Ordinal), crests.Keys);
         if (oldIndex != index) Files.WriteAtomic(indexPath, index);
         run.IndexWrittenAt = File.GetLastWriteTimeUtc(indexPath);
         run.Input = input;

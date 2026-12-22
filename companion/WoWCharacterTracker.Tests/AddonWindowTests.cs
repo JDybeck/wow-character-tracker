@@ -1958,6 +1958,85 @@ public class AddonWindowTests
         Assert.Equal(0x67 / 255.0, Num(c, "ns.ui.COLOR.accent[1]"), 3);
     }
 
+    // Settings, Look, Class colors: your class is the accent on the picked look's backgrounds, and each
+    // character's row takes its own class's color and its race's crest: the app's shield when it's
+    // there, else the game's emblem, else nothing. Off puts the look's own colors and the plain rows back.
+    [Fact]
+    public void Class_colors_follow_you_and_each_character()
+    {
+        var c = Load("""
+            { chars = {
+                ['Player-1-0000000A'] = { char = 'Aria', level = 45, classFile = 'MAGE', raceFile = 'Gnome', lastSeen = 200 },
+                ['Player-1-0000000C'] = { char = 'Bram', level = 12, classFile = 'DRUID', raceFile = 'NightElf', lastSeen = 100 },
+                ['Player-1-0000000D'] = { char = 'Cole', level = 12, classFile = 'DRUID', raceFile = 'Skyborne', lastSeen = 50 } },
+              items = {}, events = {} }
+            """);
+        c.Lua("""
+            RAID_CLASS_COLORS = { MAGE = { r = 0.25, g = 0.78, b = 0.92 }, DRUID = { r = 1, g = 0.49, b = 0.04 } }
+            UnitClass = function() return 'Mage', 'MAGE' end
+            WoWCharacterTrackerCrests = { NightElf = true }
+            function rowOf(name)
+              for _, fs in ipairs(strings) do
+                if fs.text == name and fs.owner and fs.owner.when and fs.owner.char then return fs.owner end
+              end
+            end
+            function look(name)
+              local row = rowOf(name)
+              row.GetWidth = function() return 700 end
+              ns.ui.rowLook(row, row.char, 52)
+              return row
+            end
+            ns.ui.applyTheme('wisp')
+            ns.ui.setClassColors(true)
+            """);
+        c.Call("openWindow", "characters");
+        Assert.Equal("wisp", c.Lua("return ns.ui.theme()").String);
+        Assert.Equal(0.25, Num(c, "ns.ui.COLOR.accent[1]"), 3); // the Mage's blue, not the wisp's
+        Assert.Equal(0x0B / 255.0, Num(c, "ns.ui.COLOR.card[1]"), 3); // the wisp's card
+
+        Assert.True(Bool(c, "look('Bram').glow.shown and look('Bram').raceCrest.shown"));
+        Assert.EndsWith("Portraits\\Crests\\NightElf", c.Lua("return look('Bram').raceCrest.texture").String);
+        Assert.Equal("Interface\\Icons\\INV_Misc_Tournaments_Symbol_Gnome", c.Lua("return look('Aria').raceCrest.texture").String);
+        Assert.True(Bool(c, "look('Cole').glow.shown and not look('Cole').raceCrest.shown"));
+
+        c.Lua("ns.ui.setClassColors(false)");
+        Assert.Equal(0x67 / 255.0, Num(c, "ns.ui.COLOR.accent[1]"), 3);
+        Assert.True(Bool(c, "not look('Bram').glow.shown and not look('Bram').raceCrest.shown"));
+    }
+
+    // The looks and the class accent are the app's (Theme, ClassPalette): the same on every look.
+    [Theory]
+    [InlineData("MAGE")]
+    [InlineData("SHAMAN")]
+    [InlineData("ROGUE")]
+    [InlineData("PRIEST")]
+    [InlineData("DRUID")]
+    public void Looks_and_class_colors_are_the_apps(string classFile)
+    {
+        var rgb = GameColors.Class(classFile)!.Value;
+        var c = Load();
+        c.Lua($"RAID_CLASS_COLORS = {{ {classFile} = {{ r = {rgb >> 16} / 255, g = {rgb >> 8 & 0xFF} / 255, b = {rgb & 0xFF} / 255 }} }}");
+        c.Lua($"UnitClass = function() return 'x', '{classFile}' end");
+        void Same(string name, string hex, string look)
+        {
+            for (var i = 0; i < 3; i++)
+                Assert.True(Math.Abs(Convert.ToInt32(hex.Substring(1 + 2 * i, 2), 16) / 255.0 - Num(c, $"ns.ui.COLOR.{name}[{i + 1}]")) < 0.03, $"{look}: {name} isn't {hex}");
+        }
+        foreach (var key in new[] { "classic", "wisp", "emerald", "ember", "midnight", "arcane", "silvermoon" })
+        {
+            var look = Ui.Theme.Find(Flavors.Forever, key).Colors;
+            foreach (var on in new[] { false, true })
+            {
+                c.Lua($"ns.ui.applyTheme('{key}'); ns.ui.setClassColors({(on ? "true" : "false")})");
+                var app = on ? Ui.ClassPalette.For(classFile, look) : look;
+                Same("window", app.Card, key);
+                Same("card", app.CardHeader, key);
+                Same("primary", app.Accent, key);
+                Same("accent", app.AccentText, key);
+            }
+        }
+    }
+
     // Characters: your own characters from the saved file, newest first, opening the details panel
     // with their gear and level times. Ignored ones stay out.
     [Fact]

@@ -3,8 +3,33 @@
 <UserControl x:Class="WoWCharacterTracker.Views.CharacterRowView"
              xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
              xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+             xmlns:ui="clr-namespace:WoWCharacterTracker.Ui"
              PreviewMouseLeftButtonDown="Row_MouseDown">
               <Grid>
+              <!-- The Class colors look: the class's glow from the left, and the race's crest cut to the row in
+                   the room after the name (a narrow window cuts it off at the class column). -->
+              <Border Background="{Binding ClassGlowBrush}" Opacity="0.6" CornerRadius="{StaticResource RadiusM}" IsHitTestVisible="False"
+                      Visibility="{Binding On, Source={x:Static ui:ClassLook.Current}, Converter={StaticResource Visible}}"/>
+              <Grid Margin="24,0" IsHitTestVisible="False" Visibility="{Binding On, Source={x:Static ui:ClassLook.Current}, Converter={StaticResource Visible}}">
+                <Grid.ColumnDefinitions>
+                  <ColumnDefinition Width="*"/>
+                  <ColumnDefinition Width="{StaticResource ColClass}"/>
+                  <ColumnDefinition Width="{StaticResource ColLevel}"/>
+                  <ColumnDefinition Width="{StaticResource ColIlvl}"/>
+                  <ColumnDefinition Width="{StaticResource ColGold}"/>
+                  <ColumnDefinition Width="{StaticResource ColSeen}"/>
+                </Grid.ColumnDefinitions>
+                <Grid ClipToBounds="True">
+                  <Grid.ColumnDefinitions>
+                    <ColumnDefinition Width="3*" MinWidth="170"/>
+                    <ColumnDefinition Width="240"/>
+                    <ColumnDefinition Width="*"/>
+                  </Grid.ColumnDefinitions>
+                  <Canvas Grid.Column="1" ClipToBounds="True">
+                    <Image Style="{StaticResource RaceCrest}" Width="240" Height="240" Stretch="Uniform" Opacity="0.16" Canvas.Top="-80"/>
+                  </Canvas>
+                </Grid>
+              </Grid>
               <Grid Background="Transparent">
                 <Grid.Style>
                   <Style TargetType="Grid">
@@ -120,8 +145,31 @@
 
                 <!-- The item level, and a pin right of it on your pinned characters. -->
                 <StackPanel Grid.Column="3" Orientation="Horizontal" VerticalAlignment="Center">
-                  <Border Style="{StaticResource Pill}" Background="{DynamicResource BlueBadge}" BorderBrush="{DynamicResource BlueBadgeLine}" Visibility="{Binding HasItemLevel, Converter={StaticResource Visible}}">
-                    <TextBlock Text="{Binding ItemLevelText}" FontFamily="{StaticResource Mono}" FontSize="{StaticResource FontBody}" Foreground="{DynamicResource BlueText}"/>
+                  <Border Visibility="{Binding HasItemLevel, Converter={StaticResource Visible}}">
+                    <Border.Style>
+                      <Style TargetType="Border" BasedOn="{StaticResource Pill}">
+                        <Setter Property="Background" Value="{DynamicResource BlueBadge}"/>
+                        <Setter Property="BorderBrush" Value="{DynamicResource BlueBadgeLine}"/>
+                        <Style.Triggers>
+                          <DataTrigger Binding="{Binding On, Source={x:Static ui:ClassLook.Current}}" Value="True">
+                            <Setter Property="Background" Value="{Binding ClassSoftBrush}"/>
+                            <Setter Property="BorderBrush" Value="{Binding ClassFrameBrush}"/>
+                          </DataTrigger>
+                        </Style.Triggers>
+                      </Style>
+                    </Border.Style>
+                    <TextBlock Text="{Binding ItemLevelText}" FontFamily="{StaticResource Mono}" FontSize="{StaticResource FontBody}">
+                      <TextBlock.Style>
+                        <Style TargetType="TextBlock">
+                          <Setter Property="Foreground" Value="{DynamicResource BlueText}"/>
+                          <Style.Triggers>
+                            <DataTrigger Binding="{Binding On, Source={x:Static ui:ClassLook.Current}}" Value="True">
+                              <Setter Property="Foreground" Value="{StaticResource Text}"/>
+                            </DataTrigger>
+                          </Style.Triggers>
+                        </Style>
+                      </TextBlock.Style>
+                    </TextBlock>
                   </Border>
                   <TextBlock Style="{StaticResource Icon}" Text="&#xE718;" FontSize="{StaticResource FontSmall}" Foreground="{StaticResource Dim}" Margin="6,0,0,0" VerticalAlignment="Center"
                              ToolTip="Pinned: it stays at the top of your list" Visibility="{Binding IsPinned, Converter={StaticResource Visible}}"/>

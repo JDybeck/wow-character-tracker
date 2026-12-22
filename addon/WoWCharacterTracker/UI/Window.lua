@@ -1938,6 +1938,7 @@ local function buildFriends(p)
         row:SetWidth(width - 24)
         setCharRow(row, ch, person.main ~= nil and ch.guid == person.main)
         if ch.notShared then row.when:SetText("not shared") end
+        ui.rowLook(row, ch, CARD)
         row:SetAlpha(hidden and 0.5 or 1)
         row:SetFrameLevel((section:GetFrameLevel() or 1) + 2)
         place(row, p, 28, y)
@@ -1992,7 +1993,7 @@ local function buildFriends(p)
       card.stripe:SetColorTexture(classRgb(c and c.classFile))
       card.infoText:SetText(friendInfo(person))
       if person.online then card.dot:SetColorTexture(0.3, 0.85, 0.4) else card.dot:SetColorTexture(0.45, 0.45, 0.45) end
-      ui.box(card, C.card, person.tag == openFriendTag and C.accent or C.border)
+      ui.classLook(card, c, GRID_CARD, cardWidth - 172, person.tag == openFriendTag and C.accent or nil)
       card:SetAlpha(person.online and 1 or 0.8)
       place(card, p, slot(i))
     end
@@ -2423,12 +2424,22 @@ local function buildSettings(page)
   -- The window's colors (the app's Forever looks, right away) and how far away friends on the map
   -- are (MapPins.lua, an In game setting).
   local lookTitle = ui.heading(p, "Look", last, lastGap)
-  local look = ui.choice(p, ui.THEMES, ui.theme, function(key)
+  local function redraw() ui.refresh(tabs[current].page) end -- what each page colors as it draws (charts, tabs)
+  local function pickLook(key)
     ui.applyTheme(key)
-    ui.refresh(tabs[current].page) -- what each page colors as it draws (charts, tabs)
-  end, 120)
+    redraw()
+  end
+  local look = ui.choice(p, ui.THEMES, ui.theme, pickLook, 120)
   look:SetPoint("TOPLEFT", lookTitle, "BOTTOMLEFT", 0, -10)
-  local distanceLabel = ui.labeledChoice(p, look, 0, -16, "Map distances", DISTANCE_CHOICES,
+  local otherLook = ui.choice(p, ui.OTHER_THEMES, ui.theme, pickLook, 120)
+  otherLook:SetPoint("TOPLEFT", look, "BOTTOMLEFT", 0, -6)
+  local classColors = ui.checkbox(p, "Class colors", "On top of the look: your class's color, and each character in its own with its race's crest.",
+    ui.classColors, function(on)
+      ui.setClassColors(on)
+      redraw()
+    end)
+  classColors:SetPoint("TOPLEFT", otherLook, "BOTTOMLEFT", -2, -8)
+  local distanceLabel = ui.labeledChoice(p, classColors, 2, ui.gapAfter(classColors), "Map distances", DISTANCE_CHOICES,
     function()
       local unit = ns.setting("distanceUnit")
       return (unit == "meters" or unit == "yards") and unit or "auto"

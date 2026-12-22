@@ -143,7 +143,7 @@ sealed class FlavorViewModel : Observable
             var who = allRows.Where(r => !r.IsTest).OrderByDescending(r => r.LastSeen)
                 .Concat(Friends.Shown.OrderByDescending(r => r.LastSeen))
                 .Take(AddonPortraits.SlotCount)
-                .Select(r => (r.Picture, r.IsFriend, Standard: standard.Contains(r.Guid), r.ArmorySd))
+                .Select(r => (r.Picture, r.IsFriend, Standard: standard.Contains(r.Guid), r.ArmorySd, Crest: RaceCrests.Known(r.RaceFile)))
                 .ToList();
             var sources = new List<(string Guid, string Source, long Stamp)>();
             foreach (var c in who)
@@ -151,13 +151,18 @@ sealed class FlavorViewModel : Observable
                     && AddonPortraits.StampOf(source) is { } stamp)
                     sources.Add((c.Picture.Guid, source, stamp));
             // The same characters with the same pictures as last time (most syncs): nothing to convert or write.
-            var input = AddonPortraits.InputOf(sources);
+            var races = who.Select(c => c.Crest).OfType<string>().Distinct().Order(StringComparer.Ordinal).ToList();
+            var input = AddonPortraits.InputOf(sources) + "\n" + string.Join(",", races);
             if (AddonPortraits.Unchanged(dir, input)) return;
             var pictures = new List<(string Guid, byte[] Tga)>();
             foreach (var (guid, source, _) in sources)
                 if (await AddonPortraits.ConvertAsync(source) is { } tga) pictures.Add((guid, tga));
+            var crests = new Dictionary<string, byte[]>();
+            foreach (var race in races)
+                if (await AddonPortraits.CrestAsync(race) is { } crest) crests[race] = crest;
             // A picture that couldn't be had (a download that failed) is tried again next time.
-            var made = await Task.Run(() => AddonPortraits.Write(dir, pictures, pictures.Count == sources.Count ? input : ""));
+            var complete = pictures.Count == sources.Count && crests.Count == races.Count;
+            var made = await Task.Run(() => AddonPortraits.Write(dir, pictures, complete ? input : "", crests));
             if (made && Wow.IsRunning(dir))
                 Log.Info($"[{Name}] Characters' portraits are ready for the addon window. Exit the game fully and start it again once to see them (after that, new ones show on /reload).");
         }
@@ -1184,8 +1189,11 @@ sealed class FlavorViewModel : Observable
     IReadOnlyList<Entry> homeEvents = [];
     IReadOnlyList<DayTotals> homeDays = [];
     IReadOnlyList<CalendarEvent> homeCalendar = [];
-    public void RefreshHome() =>
+    public void RefreshHome()
+    {
         Home.Show(allRows, homeEvents, homeDays, tracker?.SentIds ?? new HashSet<string>(), flavorDir is not null && Wow.IsRunning(flavorDir), Friends.Shown, homeCalendar);
+        main.Appearance.FollowHero(this);
+    }
 
     // Every character of the tab, whatever the filter shows (posts look up the one an event is about).
     List<CharacterRow> allRows = [];

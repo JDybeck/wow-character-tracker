@@ -492,6 +492,13 @@ sealed class CharacterRow : Observable
     public SolidColorBrush ClassTextBrush => ClassColors.Text(ClassBrush); // for the name and initial (ClassColors.Text)
     public SolidColorBrush ClassSoftBrush => ClassColors.Brush(ClassColors.For(ClassFile), 0x26);
 
+    // For the Class colors look (ClassLook): the row's frame, item level box and glow in the
+    // character's own class color, and its race's crest.
+    public SolidColorBrush ClassFrameBrush => ClassColors.Brush(ClassColors.For(ClassFile), 0x70);
+    public SolidColorBrush ClassFrameStrongBrush => ClassColors.Brush(ClassColors.For(ClassFile), 0xC8);
+    public Brush ClassGlowBrush => ClassLook.Glow(ClassFile);
+    public string? RaceCrestUrl => RaceCrests.Url(RaceFile);
+
     // "Alliance", "Horde" or "" (Factions.Of): the crest on the portrait, the details' glow.
     public string Faction { get; init; } = "";
     public Brush? FactionGlow => FactionColors.Glow(Faction);

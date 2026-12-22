@@ -61,6 +61,47 @@ public class ThemeTests
         }
     }
 
+    public static TheoryData<string> ClassFiles =>
+        ["WARRIOR", "PALADIN", "HUNTER", "ROGUE", "PRIEST", "DEATHKNIGHT", "SHAMAN", "MAGE", "WARLOCK", "MONK", "DRUID", "DEMONHUNTER", "EVOKER"];
+
+    // Class colors: every look keeps its backgrounds with the class as the accent, readable for every
+    // class though the game's own colors aren't (white Priest, yellow Rogue, dark blue Shaman).
+    [Theory]
+    [MemberData(nameof(ClassFiles))]
+    public void Class_colors_can_be_read_for_every_class(string classFile)
+    {
+        foreach (var look in Theme.OptionsFor(Flavors.Retail))
+        {
+            var basis = look.Colors;
+            var p = ClassPalette.For(classFile, basis);
+            Assert.NotEqual(basis.Accent, p.Accent);
+            Assert.Equal((basis.Bg, basis.Card, basis.CardHeader), (p.Bg, p.Card, p.CardHeader));
+            Assert.True(Contrast(p.Accent, "#FFFFFF") >= 4.5, $"white on the accent: {p.Accent}");
+            Assert.True(Contrast(p.AccentText, p.CardHeader) >= 4.5, $"accent words on a card header: {p.AccentText}");
+            Assert.True(Contrast(p.AccentTextBright, p.CardHeader) >= 4.5, $"bright accent words: {p.AccentTextBright}");
+            Assert.True(Contrast(p.FocusRing, p.Accent) >= 3, $"focus ring on the accent: {p.Accent}");
+        }
+    }
+
+    // Before a character is known, or for a class that isn't: the look as it is.
+    [Theory]
+    [InlineData("")]
+    [InlineData("TINKER")]
+    public void Class_colors_without_a_known_class_leave_the_look(string classFile)
+    {
+        var look = Theme.Find(Flavors.Forever, "wisp").Colors;
+        Assert.Equal(look, ClassPalette.For(classFile, look));
+    }
+
+    [Fact]
+    public void A_races_crest_is_found_in_any_letter_case_and_unknown_races_have_none()
+    {
+        Assert.Equal("NightElf", RaceCrests.Known("NIGHTELF"));
+        Assert.All(RaceCrests.Races, r => Assert.StartsWith("https://warcraft.wiki.gg/images/", RaceCrests.Url(r)));
+        Assert.Null(RaceCrests.Known("Skyborne"));
+        Assert.Null(RaceCrests.Url(""));
+    }
+
     // Every pressable control's look shows where keyboard focus is (a ring on ui:FocusCue.Shown,
     // which is keyboard focus that came from the keyboard), and turns off WPF's dotted rectangle, which
     // is black on these dark pages and so can't be seen. Controls that never take focus are left out.

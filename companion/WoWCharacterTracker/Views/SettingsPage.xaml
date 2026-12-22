@@ -160,6 +160,13 @@
                   </DataTemplate>
                 </ItemsControl.ItemTemplate>
               </ItemsControl>
+              <CheckBox Style="{StaticResource Option}" IsChecked="{Binding Appearance.UseClassColors}" Margin="0,10,0,0" AutomationProperties.Name="Class colors"
+                        ToolTip="On top of the look you picked: buttons and highlights in the class color of the character you play, and each character in its own.">
+                <StackPanel>
+                  <TextBlock Style="{StaticResource OptionTitle}" Text="Class colors"/>
+                  <TextBlock Style="{StaticResource Hint}" TextWrapping="Wrap" Text="Follows the character you play, with each race's crest faintly behind."/>
+                </StackPanel>
+              </CheckBox>
             </StackPanel>
           </Border>
 

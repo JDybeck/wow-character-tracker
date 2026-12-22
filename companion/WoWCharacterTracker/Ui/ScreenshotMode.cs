@@ -12,7 +12,7 @@ namespace WoWCharacterTracker.Ui;
 //           | nofolder (the tab as if no game folder was found, faked: no detection runs) | betafolder (the still-on-the-beta-folder reminder)
 //           | settings (the settings menu, saved next to it as <name>-settings.png) | changelog (What's new, saved as <name>-changelog.png) | orb (switches tab, captured mid-animation)
 //           | intro (the first-run tour; extra2 = which step, 1 = the welcome) | find (the header's search, CHARACTERTRACKER_SCREENSHOT_SEARCH or "go", saved as <name>-find.png) | confirm (page data: the first character ticked, its question open) | sorted (page data: old screenshots sorted, with Undo)
-// CHARACTERTRACKER_SCREENSHOT_THEME picks a color theme for the tab (Ui/Theme option key).
+// CHARACTERTRACKER_SCREENSHOT_THEME picks a color theme for the tab (Ui/Theme option key), CHARACTERTRACKER_SCREENSHOT_CLASSCOLORS=1 turns Class colors on.
 //   extra2 (friends page): gear, leveling or highlights (a friend's tab) | sharing (the sharing settings) | professions (friends' professions)
 //   extra2: gear | gearset (the gear tab on the last Equipment Manager set) | leveling, highlights (a details tab) | closed (no character open) | search (Items page, "potion") | followedsearch (Followed items page, a search done) | exclude (Items page: Bags only, then Bank left out) | cardopts (card options open) | recipes (Professions page: the first recipes open) | recipesearch (Professions page: a recipe search) | post (Post to Discord for the first character) | posttalents (its Post talents) | otherspec (its other dual spec build shown) | remove (its remove question) | sync (Sync now) | end (with stream: scrolled to the panel's bottom)
 // CHARACTERTRACKER_SCREENSHOT_SIZE sets the window size as "width" or "widthxheight", to check narrow layouts.
@@ -153,6 +153,7 @@ static class ScreenshotMode
             }
             if (Part(2) == "settings" && Part(3) == "themes") vm.Appearance.ShowAll = true; // the theme swatches unfolded
             if (Environment.GetEnvironmentVariable("CHARACTERTRACKER_SCREENSHOT_THEME") is { Length: > 0 } theme) vm.Appearance.PickCommand.Execute(theme);
+            if (Environment.GetEnvironmentVariable("CHARACTERTRACKER_SCREENSHOT_CLASSCOLORS") == "1") vm.Appearance.UseClassColors = true;
             if (Part(2) == "help") vm.ShowHelp = true;
             if (Part(2) == "find" && vm.SelectedFlavor is { HasCharacters: false, Flavor.HasRulesets: true }) { vm.ShowTestCharacters = true; await Task.Delay(1500); }
             if (Part(2) == "find") vm.Search.Query = Environment.GetEnvironmentVariable("CHARACTERTRACKER_SCREENSHOT_SEARCH") ?? "go";

@@ -4,3 +4,5 @@ WoWCharacterTrackerPortraits = {
 }
 WoWCharacterTrackerPortraitsWhole = {
 }
+WoWCharacterTrackerCrests = {
+}
