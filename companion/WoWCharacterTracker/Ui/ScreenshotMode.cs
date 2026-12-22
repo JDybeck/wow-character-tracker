@@ -11,7 +11,7 @@ namespace WoWCharacterTracker.Ui;
 //           | stream (the Stream overlay panel on and open) | testall (every Test button; test characters on when Forever has none) | addonupdate
 //           | nofolder (the tab as if no game folder was found, faked: no detection runs) | betafolder (the still-on-the-beta-folder reminder)
 //           | settings (the settings menu, saved next to it as <name>-settings.png) | changelog (What's new, saved as <name>-changelog.png) | orb (switches tab, captured mid-animation)
-//           | intro (the first-run tour; extra2 = which step, 1 = the welcome) | find (the header's search, CHARACTERTRACKER_SCREENSHOT_SEARCH or "go", saved as <name>-find.png) | confirm (page data: the first character ticked, its question open) | sorted (page data: old screenshots sorted, with Undo)
+//           | intro (the first-run tour; extra2 = which step, 1 = the welcome) | find (the header's search, CHARACTERTRACKER_SCREENSHOT_SEARCH or "go", saved as <name>-find.png) | setting (the first setting that search finds, opened and ringed) | confirm (page data: the first character ticked, its question open) | sorted (page data: old screenshots sorted, with Undo)
 // CHARACTERTRACKER_SCREENSHOT_THEME picks a color theme for the tab (Ui/Theme option key), CHARACTERTRACKER_SCREENSHOT_CLASSCOLORS=0 turns Class colors off.
 //   page settings with extra themes: the list of looks open, saved as <name>-looks.png
 //   extra2 (friends page): gear, leveling or highlights (a friend's tab) | sharing (the sharing settings) | professions (friends' professions)
@@ -164,6 +164,15 @@ static class ScreenshotMode
             if (Part(2) == "help") vm.ShowHelp = true;
             if (Part(2) == "find" && vm.SelectedFlavor is { HasCharacters: false, Flavor.HasRulesets: true }) { vm.ShowTestCharacters = true; await Task.Delay(1500); }
             if (Part(2) == "find") vm.Search.Query = Environment.GetEnvironmentVariable("CHARACTERTRACKER_SCREENSHOT_SEARCH") ?? "go";
+            if (Part(2) == "setting") // the first setting found for CHARACTERTRACKER_SCREENSHOT_SEARCH, opened from the search
+            {
+                vm.Search.Query = Environment.GetEnvironmentVariable("CHARACTERTRACKER_SCREENSHOT_SEARCH") ?? "class colors";
+                if (vm.Search.Results.FirstOrDefault(r => r.Topic is not null) is { } setting) vm.Search.OpenCommand.Execute(setting);
+                await Task.Delay(1000);
+                Save(window, target); // while it's ringed
+                window.Close();
+                return;
+            }
             if (Part(2) == "console") vm.ConsoleOpen = true;
             if (Part(2) == "changelog") vm.Updates.ShowChangelog = true;
             if (Part(2) == "intro")

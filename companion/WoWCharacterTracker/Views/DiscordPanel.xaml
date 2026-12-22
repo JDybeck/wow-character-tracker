@@ -21,20 +21,20 @@
     <StackPanel>
       <DockPanel Margin="0,0,0,4">
         <StackPanel DockPanel.Dock="Right" Orientation="Horizontal">
-          <Button AutomationProperties.Name="Send test" Style="{StaticResource ButtonBase}" ToolTip="Send a test message to this game's webhooks that are on" Command="{Binding TestWebhookCommand}" Margin="0,0,8,0"
+          <Button ui:Spot.Key="discord-test" AutomationProperties.Name="Send test" Style="{StaticResource ButtonBase}" ToolTip="Send a test message to this game's webhooks that are on" Command="{Binding TestWebhookCommand}" Margin="0,0,8,0"
                   Visibility="{Binding HasWebhooks, Converter={StaticResource Visible}}">
             <StackPanel Orientation="Horizontal">
               <TextBlock Style="{StaticResource Icon}" Text="&#xE724;" FontSize="{StaticResource FontSmall}" Margin="0,0,6,0" Foreground="{StaticResource TextSoft}"/>
               <TextBlock Text="Send test" Foreground="{StaticResource TextSoft}"/>
             </StackPanel>
           </Button>
-          <Button AutomationProperties.Name="Add webhook" Style="{StaticResource ButtonBase}" ToolTip="Add a Discord webhook to post to" Command="{Binding ToggleAddWebhookCommand}">
+          <Button ui:Spot.Key="discord-add" AutomationProperties.Name="Add webhook" Style="{StaticResource ButtonBase}" ToolTip="Add a Discord webhook to post to" Command="{Binding ToggleAddWebhookCommand}">
             <StackPanel Orientation="Horizontal">
               <TextBlock Style="{StaticResource Icon}" Text="&#xE710;" FontSize="{StaticResource FontSmall}" Margin="0,0,6,0" Foreground="{StaticResource TextSoft}"/>
               <TextBlock Text="Add" Foreground="{StaticResource TextSoft}"/>
             </StackPanel>
           </Button>
-          <Button AutomationProperties.Name="Join a group" Style="{StaticResource ButtonBase}" ToolTip="Got a code from your guild or friends? Set up posting to their channel with it" Command="{Binding ToggleJoinGroupCommand}" Margin="8,0,0,0">
+          <Button ui:Spot.Key="discord-join" AutomationProperties.Name="Join a group" Style="{StaticResource ButtonBase}" ToolTip="Got a code from your guild or friends? Set up posting to their channel with it" Command="{Binding ToggleJoinGroupCommand}" Margin="8,0,0,0">
             <StackPanel Orientation="Horizontal">
               <TextBlock Style="{StaticResource Icon}" Text="&#xE716;" FontSize="{StaticResource FontSmall}" Margin="0,0,6,0" Foreground="{StaticResource TextSoft}"/>
               <TextBlock Text="Join a group" Foreground="{StaticResource TextSoft}"/>

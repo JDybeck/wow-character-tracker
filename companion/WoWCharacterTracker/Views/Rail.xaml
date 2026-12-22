@@ -92,7 +92,7 @@
           </Button.Style>
           <StackPanel><TextBlock Style="{StaticResource Glyph}" Text="&#xE756;"/><TextBlock Style="{StaticResource Name}" Text="Console"/></StackPanel>
         </Button>
-        <ToggleButton IsChecked="{Binding ConsolePinned}" Style="{StaticResource RailButton}" Margin="0" AutomationProperties.Name="Keep the console open"
+        <ToggleButton ui:Spot.Key="console-pin" IsChecked="{Binding ConsolePinned}" Style="{StaticResource RailButton}" Margin="0" AutomationProperties.Name="Keep the console open"
                       ToolTip="Keep the console open next to the rail">
           <TextBlock FontSize="{StaticResource FontBody}">
             <TextBlock.Style>
@@ -110,7 +110,7 @@
       <StackPanel HorizontalAlignment="Center" DataContext="{Binding SelectedFlavor}">
         <TextBlock Text="SHARE TO" FontSize="{StaticResource FontCaption}" FontWeight="SemiBold" Foreground="{StaticResource Dim}" HorizontalAlignment="Center" Margin="0,0,0,8"
                    ToolTip="Where your moments go. Click to turn one on or off; set them up on Sharing."/>
-        <ToggleButton IsChecked="{Binding DiscordOn}" AutomationProperties.Name="Discord posts">
+        <ToggleButton ui:Spot.Key="discord-posts" IsChecked="{Binding DiscordOn}" AutomationProperties.Name="Discord posts">
           <ToggleButton.ToolTip>
             <TextBlock><Run Text="Discord posts for"/> <Run Text="{Binding Name, Mode=OneWay}"/><Run Text=". Off pauses them, your webhooks stay. Set up on Sharing."/></TextBlock>
           </ToggleButton.ToolTip>
@@ -125,7 +125,7 @@
           </ToggleButton.Style>
           <StackPanel><TextBlock Style="{StaticResource Glyph}" Text="&#xE8BD;"/><TextBlock Style="{StaticResource Name}" Text="Discord"/></StackPanel>
         </ToggleButton>
-        <ToggleButton IsChecked="{Binding AnnounceGuild}" AutomationProperties.Name="Guild chat" Visibility="{Binding ShowGuildChat, Converter={StaticResource Visible}}"
+        <ToggleButton ui:Spot.Key="guild-chat" IsChecked="{Binding AnnounceGuild}" AutomationProperties.Name="Guild chat" Visibility="{Binding ShowGuildChat, Converter={StaticResource Visible}}"
                       ToolTip="Guild chat: a line as you when something happens. Reaches the game on /reload.">
           <ToggleButton.Style>
             <Style TargetType="ToggleButton" BasedOn="{StaticResource RailButton}">
@@ -137,7 +137,7 @@
           </ToggleButton.Style>
           <StackPanel><TextBlock Style="{StaticResource Glyph}" Text="&#xEA18;"/><TextBlock Style="{StaticResource Name}" Text="Guild chat"/></StackPanel>
         </ToggleButton>
-        <ToggleButton IsChecked="{Binding AnnounceParty}" AutomationProperties.Name="Party and raid chat"
+        <ToggleButton ui:Spot.Key="group-chat" IsChecked="{Binding AnnounceParty}" AutomationProperties.Name="Party and raid chat"
                       ToolTip="Party and raid chat: a line to your group. Reaches the game on /reload.">
           <ToggleButton.Style>
             <Style TargetType="ToggleButton" BasedOn="{StaticResource RailButton}">
