@@ -15,6 +15,8 @@ static class EventShots
     public const string FolderName = "WoW Character Tracker";
     static readonly string[] PictureTypes = [".jpg", ".jpeg", ".png"];
 
+    public static bool IsPicture(string file) => PictureTypes.Contains(Path.GetExtension(file).ToLowerInvariant());
+
     // Cleanup choices: days to keep (0 = forever) and the most to keep in GB (0 = no limit).
     public static readonly int[] DaysChoices = [0, 30, 90, 365];
     public static readonly int[] SizeChoices = [0, 1, 5, 20];
@@ -132,6 +134,26 @@ static class EventShots
         return kept;
     }
 
+    // Undoes Keep: the picture goes back to where it was, and the extra names it got go. False (and
+    // nothing changed) when it's gone or something else has its old name now.
+    public static bool PutBack(string picture, IReadOnlyDictionary<string, string> kept)
+    {
+        var here = kept.Values.Where(File.Exists).ToList();
+        if (here.Count == 0 || File.Exists(picture)) return false;
+        try { File.Move(here[0], picture); }
+        catch (Exception ex) when (ex is IOException or UnauthorizedAccessException) { return false; }
+        foreach (var extra in here.Skip(1)) Files.TryDelete(extra);
+        foreach (var id in kept.Keys)
+        {
+            keptById.TryRemove(id, out _);
+            found.TryRemove(id, out _);
+        }
+        foreach (var dir in here.Select(p => Path.GetDirectoryName(p)!).Distinct())
+            try { if (!Directory.EnumerateFileSystemEntries(dir).Any()) Directory.Delete(dir); }
+            catch (Exception ex) when (ex is IOException or UnauthorizedAccessException) { }
+        return true;
+    }
+
     // Two moments with the same name (the same second, the same words): "... (2).jpg".
     static string Unique(string path)
     {
@@ -147,7 +169,7 @@ static class EventShots
         var dir = new DirectoryInfo(Dir(flavorDir));
         if (!dir.Exists) return [];
         return [.. dir.EnumerateFiles("*", SearchOption.AllDirectories)
-            .Where(f => PictureTypes.Contains(f.Extension.ToLowerInvariant()))
+            .Where(f => IsPicture(f.Name))
             .OrderBy(f => f.LastWriteTimeUtc)];
     }
 
