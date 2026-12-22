@@ -215,6 +215,50 @@ public class AddonPortraitsTests
         finally { Directory.Delete(dir, recursive: true); }
     }
 
+    // The Class colors look's race crests: a file for every race from the first write, blank until a
+    // character of that race is shown, and the index names the ones that are there.
+    [Fact]
+    public void Race_crests_are_written_and_listed_for_the_shown_races()
+    {
+        var dir = Path.Combine(Path.GetTempPath(), "wct-portraits-" + Guid.NewGuid().ToString("N"));
+        Directory.CreateDirectory(Path.Combine(dir, "Interface"));
+        try
+        {
+            AddonInstaller.Install(dir, 16001);
+            var crest = AddonPortraits.Tga(new byte[16 * 4], 4);
+            Assert.True(AddonPortraits.Write(dir, [], crests: new Dictionary<string, byte[]> { ["NightElf"] = crest }));
+            var folder = AddonPortraits.CrestsDir(dir);
+            Assert.Equal(RaceCrests.All.Count, Directory.GetFiles(folder, "*.tga").Length);
+            Assert.Equal(crest, File.ReadAllBytes(Path.Combine(folder, "NightElf.tga")));
+            Assert.Equal(AddonPortraits.Blank, File.ReadAllBytes(Path.Combine(folder, "Orc.tga")));
+            var index = File.ReadAllText(Path.Combine(AddonInstaller.TargetDir(dir), AddonPortraits.IndexFile));
+            Assert.Contains("WoWCharacterTrackerCrests = {\n  NightElf = true,\n}", index);
+
+            Assert.True(AddonInstaller.MatchesBundled(dir)); // not changed addon files
+            AddonInstaller.Install(dir, 16001);
+            Assert.Equal(crest, File.ReadAllBytes(Path.Combine(folder, "NightElf.tga"))); // kept by an addon update
+            Assert.False(AddonPortraits.Write(dir, [])); // all there already, now without a Night Elf
+            Assert.Equal(AddonPortraits.Blank, File.ReadAllBytes(Path.Combine(folder, "NightElf.tga")));
+        }
+        finally { Directory.Delete(dir, recursive: true); }
+    }
+
+    // A crest keeps its shape, in the middle of the square.
+    [Fact]
+    public void A_crest_goes_whole_in_the_middle_of_a_clear_square()
+    {
+        const int w = 100, h = 200;
+        var pic = BitmapSource.Create(w, h, 96, 96, PixelFormats.Bgra32, null, Enumerable.Repeat((byte)255, w * h * 4).ToArray(), w * 4);
+        var tga = AddonPortraits.FromCrest(pic);
+        const int size = AddonPortraits.CrestSize;
+        Assert.Equal(18 + size * size * 4, tga.Length);
+        int Alpha(int x, int y) => tga[18 + ((size - 1 - y) * size + x) * 4 + 3];
+        Assert.Equal(255, Alpha(size / 2, size / 2));
+        Assert.Equal(255, Alpha(size / 2, 2));
+        Assert.Equal(0, Alpha(10, size / 2));
+        Assert.Equal(0, Alpha(size - 10, size / 2));
+    }
+
     // A sync that changes nothing reads nothing: what each slot holds is remembered from the last
     // write, so the 128 slot files (about 2 MB) aren't read again to compare. A slot file changed
     // behind the app's back stays as it is, which shows nobody read it; a changed picture is written.

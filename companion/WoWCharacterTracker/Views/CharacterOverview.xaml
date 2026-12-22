@@ -15,116 +15,15 @@
 
     <!-- Who the character is, then what is yours to do with it. -->
     <StackPanel>
-      <!-- Who it is, and beside it the item level (the game's average of what's equipped, as saved),
-           big, as the way into its gear. -->
-      <DockPanel>
-      <Button DockPanel.Dock="Right" Margin="12,10,0,0" VerticalAlignment="Top" Command="{Binding ShowGearCommand}" FocusVisualStyle="{x:Null}"
-              IsEnabled="{Binding LinksGear}" ToolTip="{Binding ItemLevelTip}" ToolTipService.ShowOnDisabled="True"
-              AutomationProperties.Name="{Binding ItemLevelText, StringFormat='Item level {0}'}" AutomationProperties.HelpText="{Binding ItemLevelTip}"
-              Visibility="{Binding HasItemLevel, Converter={StaticResource Visible}}">
-        <Button.Template>
-          <ControlTemplate TargetType="Button">
-            <Grid MinWidth="104">
-              <Border x:Name="Bd" Background="{DynamicResource Hover}" BorderBrush="{DynamicResource Line}" BorderThickness="1" CornerRadius="{StaticResource RadiusL}" Padding="14,8,14,9">
-                <StackPanel>
-                  <TextBlock Text="{Binding ItemLevelText}" FontSize="{StaticResource FontDisplay}" FontWeight="SemiBold" Foreground="{DynamicResource BlueText}" FontFamily="{StaticResource Mono}"/>
-                  <TextBlock Text="Item level" FontSize="{StaticResource FontSmall}" Foreground="{StaticResource TextSoft}"/>
-                  <TextBlock x:Name="Go" Text="{Binding GearLinkText, StringFormat='{}{0} &#x203A;'}" FontSize="{StaticResource FontCaption}" Foreground="{StaticResource Dim}" Margin="0,2,0,0"/>
-                </StackPanel>
-              </Border>
-              <Border x:Name="Ring" Style="{StaticResource FocusRingBorder}" CornerRadius="{StaticResource RadiusL}"/>
-            </Grid>
-            <ControlTemplate.Triggers>
-              <Trigger Property="IsMouseOver" Value="True">
-                <Setter Property="Cursor" Value="Hand"/>
-                <Setter TargetName="Bd" Property="BorderBrush" Value="{DynamicResource BlueLine}"/>
-                <Setter TargetName="Go" Property="Foreground" Value="{DynamicResource BlueText}"/>
-              </Trigger>
-              <!-- A friend who doesn't share gear: just the number. -->
-              <Trigger Property="IsEnabled" Value="False">
-                <Setter TargetName="Go" Property="Visibility" Value="Collapsed"/>
-              </Trigger>
-              <Trigger Property="ui:FocusCue.Shown" Value="True">
-                <Setter TargetName="Ring" Property="Visibility" Value="Visible"/>
-              </Trigger>
-            </ControlTemplate.Triggers>
-          </ControlTemplate>
-        </Button.Template>
-      </Button>
-      <!-- Your character's in-game picture, big (the lists show it small): opens full size in Windows'
-           viewer, and saves as a copy named after the character. A friend's (always the armory's) isn't. -->
-      <StackPanel DockPanel.Dock="Left" Margin="0,10,20,0" Visibility="{Binding ShowsBigPicture, Converter={StaticResource Visible}}">
-        <Button Width="150" Height="150" FocusVisualStyle="{x:Null}" ToolTip="Open the picture full size"
-                AutomationProperties.Name="Open the picture full size"
-                Command="{Binding DataContext.ShowShotCommand, RelativeSource={RelativeSource AncestorType=Window}}" CommandParameter="{Binding GamePictureFile}">
-          <Button.Template>
-            <ControlTemplate TargetType="Button">
-              <Grid>
-                <Border x:Name="Bd" Background="{DynamicResource Hover}" BorderBrush="{DynamicResource Line}" BorderThickness="1" CornerRadius="{StaticResource RadiusL}"/>
-                <!-- See-through: the square as framed in game, standing on the box's bottom. -->
-                <Border Margin="6,6,6,0" Visibility="{Binding PictureWhole, Converter={StaticResource Visible}}">
-                  <Border.Background>
-                    <ImageBrush ImageSource="{Binding PictureUrl, Converter={StaticResource WebImage}}" Viewbox="{Binding PictureTrim}" ViewboxUnits="RelativeToBoundingBox"
-                                Stretch="Uniform" AlignmentX="Center" AlignmentY="Bottom"/>
-                  </Border.Background>
-                </Border>
-                <!-- The game's round portrait. -->
-                <Image Margin="12" Source="{Binding PictureUrl, Converter={StaticResource WebImage}}" Stretch="Uniform"
-                       Visibility="{Binding PictureWhole, Converter={StaticResource Hidden}}"/>
-                <Border x:Name="Ring" Style="{StaticResource FocusRingBorder}" CornerRadius="{StaticResource RadiusL}"/>
-              </Grid>
-              <ControlTemplate.Triggers>
-                <Trigger Property="IsMouseOver" Value="True">
-                  <Setter Property="Cursor" Value="Hand"/>
-                  <Setter TargetName="Bd" Property="BorderBrush" Value="{DynamicResource BlueLine}"/>
-                </Trigger>
-                <Trigger Property="ui:FocusCue.Shown" Value="True">
-                  <Setter TargetName="Ring" Property="Visibility" Value="Visible"/>
-                </Trigger>
-              </ControlTemplate.Triggers>
-            </ControlTemplate>
-          </Button.Template>
-        </Button>
-        <Button AutomationProperties.Name="Save picture" Style="{StaticResource GhostButton}" Padding="8,4" Margin="0,4,0,0" HorizontalAlignment="Center"
-                ToolTip="Save a copy of the picture, named after the character"
-                Command="{Binding DataContext.SavePictureCommand, RelativeSource={RelativeSource AncestorType=Window}}" CommandParameter="{Binding}">
-          <StackPanel Orientation="Horizontal">
-            <TextBlock Style="{StaticResource Icon}" Text="&#xE74E;" FontSize="{StaticResource FontSmall}" Foreground="{DynamicResource BlueText}" Margin="0,0,6,0"/>
-            <TextBlock Text="Save picture" FontSize="{StaticResource FontSmall}" Foreground="{DynamicResource BlueText}"/>
-          </StackPanel>
-        </Button>
-      </StackPanel>
-      <StackPanel>
-      <TextBlock Style="{StaticResource FactLabel}" Text="CHARACTER"/>
-      <TextBlock Style="{StaticResource FactValue}" Text="{Binding Description}"/>
-      <Button AutomationProperties.Name="Open in the armory" Style="{StaticResource GhostButton}" Padding="12,4" Margin="-12,0,0,0" HorizontalAlignment="Left"
-              ToolTip="{Binding ArmoryUrl}" Visibility="{Binding HasArmoryLink, Converter={StaticResource Visible}}"
-              Command="{Binding DataContext.OpenUrlCommand, RelativeSource={RelativeSource AncestorType=Window}}" CommandParameter="{Binding ArmoryUrl}">
-        <StackPanel Orientation="Horizontal">
-          <TextBlock Style="{StaticResource Icon}" Text="&#xE8A7;" FontSize="{StaticResource FontSmall}" Foreground="{DynamicResource BlueText}" Margin="0,0,6,0"/>
-          <TextBlock Text="Open in the armory" FontSize="{StaticResource FontSmall}" Foreground="{DynamicResource BlueText}"/>
-        </StackPanel>
-      </Button>
-      </StackPanel>
-      </DockPanel>
-      <!-- A friend's character (Friends page): who shared it. What's yours to change is left out below. -->
-      <StackPanel Visibility="{Binding IsFriend, Converter={StaticResource Visible}}">
-        <TextBlock Style="{StaticResource FactLabel}" Text="SHARED BY"/>
-        <TextBlock Style="{StaticResource FactValue}" Text="{Binding FriendName}"/>
-      </StackPanel>
-      <StackPanel Visibility="{Binding HasGuild, Converter={StaticResource Visible}}">
-        <TextBlock Style="{StaticResource FactLabel}" Text="GUILD"/>
-        <TextBlock Style="{StaticResource FactValue}" Text="{Binding Guild, StringFormat='&lt;{0}&gt;'}"/>
-      </StackPanel>
-      <!-- The short facts side by side instead of one per line. -->
+      <!-- Who it is. What the row above says already (item level, gold, played, whose it is) isn't repeated. -->
       <WrapPanel>
-        <StackPanel Margin="0,0,32,0" MinWidth="110" Visibility="{Binding ShowsPlayed, Converter={StaticResource Visible}}">
-          <TextBlock Style="{StaticResource FactLabel}" Text="TOTAL PLAYED"/>
-          <TextBlock Style="{StaticResource FactValue}" Text="{Binding PlayedText}"/>
+        <StackPanel Margin="0,0,32,0" MinWidth="110">
+          <TextBlock Style="{StaticResource FactLabel}" Text="CHARACTER"/>
+          <TextBlock Style="{StaticResource FactValue}" Text="{Binding Description}"/>
         </StackPanel>
-        <StackPanel Margin="0,0,32,0" MinWidth="110" Visibility="{Binding ShowsGold, Converter={StaticResource Visible}}">
-          <TextBlock Style="{StaticResource FactLabel}" Text="GOLD"/>
-          <ItemsControl ItemsSource="{Binding MoneyCoins}" ItemTemplate="{StaticResource CoinTemplate}" ItemsPanel="{StaticResource Wrap}"/>
+        <StackPanel Margin="0,0,32,0" MinWidth="110" Visibility="{Binding HasGuild, Converter={StaticResource Visible}}">
+          <TextBlock Style="{StaticResource FactLabel}" Text="GUILD"/>
+          <TextBlock Style="{StaticResource FactValue}" Text="{Binding Guild, StringFormat='&lt;{0}&gt;'}"/>
         </StackPanel>
         <StackPanel Margin="0,0,32,0" MinWidth="110" MaxWidth="260" Visibility="{Binding HasZone, Converter={StaticResource Visible}}">
           <TextBlock Style="{StaticResource FactLabel}" Text="LAST ZONE"/>
@@ -139,6 +38,14 @@
           <TextBlock Style="{StaticResource FactValue}" Text="{Binding KeystoneText}" ToolTip="The Mythic Keystone in your bags, as of the last save or check-in"/>
         </StackPanel>
       </WrapPanel>
+      <Button AutomationProperties.Name="Open in the armory" Style="{StaticResource GhostButton}" Padding="12,4" Margin="-12,0,0,0" HorizontalAlignment="Left"
+              ToolTip="{Binding ArmoryUrl}" Visibility="{Binding HasArmoryLink, Converter={StaticResource Visible}}"
+              Command="{Binding DataContext.OpenUrlCommand, RelativeSource={RelativeSource AncestorType=Window}}" CommandParameter="{Binding ArmoryUrl}">
+        <StackPanel Orientation="Horizontal">
+          <TextBlock Style="{StaticResource Icon}" Text="&#xE8A7;" FontSize="{StaticResource FontSmall}" Foreground="{DynamicResource BlueText}" Margin="0,0,6,0"/>
+          <TextBlock Text="Open in the armory" FontSize="{StaticResource FontSmall}" Foreground="{DynamicResource BlueText}"/>
+        </StackPanel>
+      </Button>
       <!-- Forever: the in-game portrait from the login check-in (before one, or a friend's: the armory picture), or the standard one. -->
       <StackPanel Visibility="{Binding HasGamePortrait, Converter={StaticResource Visible}}">
         <TextBlock Style="{StaticResource FactLabel}" Text="PORTRAIT"/>
@@ -153,6 +60,14 @@
                     Visibility="{Binding IsFriend, Converter={StaticResource Visible}}"/>
           <CheckBox Style="{StaticResource OptionChip}" Content="Standard" IsChecked="{Binding UseStandardPortrait}"
                     ToolTip="The standard portrait for the race"/>
+          <Button AutomationProperties.Name="Save picture" Style="{StaticResource GhostButton}" Padding="8,4" Margin="6,0,0,0"
+                  ToolTip="Save a copy of the picture, named after the character" Visibility="{Binding HasGamePicture, Converter={StaticResource Visible}}"
+                  Command="{Binding DataContext.SavePictureCommand, RelativeSource={RelativeSource AncestorType=Window}}" CommandParameter="{Binding}">
+            <StackPanel Orientation="Horizontal">
+              <TextBlock Style="{StaticResource Icon}" Text="&#xE74E;" FontSize="{StaticResource FontSmall}" Foreground="{DynamicResource BlueText}" Margin="0,0,6,0"/>
+              <TextBlock Text="Save picture" FontSize="{StaticResource FontSmall}" Foreground="{DynamicResource BlueText}"/>
+            </StackPanel>
+          </Button>
         </WrapPanel>
       </StackPanel>
       <StackPanel Visibility="{Binding ShowsProfessions, Converter={StaticResource Visible}}">

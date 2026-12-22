@@ -514,4 +514,32 @@
     </Setter>
   </Style>
 
+
+  <!-- A line in a menu that drops down: the ? menu, the list of looks. -->
+  <Style x:Key="MenuLine" TargetType="Button">
+    <Setter Property="Cursor" Value="Hand"/>
+    <Setter Property="FocusVisualStyle" Value="{x:Null}"/>
+    <Setter Property="Padding" Value="10,7"/>
+    <Setter Property="HorizontalContentAlignment" Value="Left"/>
+    <Setter Property="Template">
+      <Setter.Value>
+        <ControlTemplate TargetType="Button">
+          <Grid>
+            <Border x:Name="Bd" Padding="{TemplateBinding Padding}" CornerRadius="{StaticResource RadiusM}" Background="Transparent">
+              <ContentPresenter HorizontalAlignment="{TemplateBinding HorizontalContentAlignment}"/>
+            </Border>
+            <Border x:Name="Ring" Style="{StaticResource FocusRingBorder}" CornerRadius="{StaticResource RadiusM}"/>
+          </Grid>
+          <ControlTemplate.Triggers>
+            <Trigger Property="IsMouseOver" Value="True">
+              <Setter TargetName="Bd" Property="Background" Value="{DynamicResource Hover}"/>
+            </Trigger>
+            <Trigger Property="ui:FocusCue.Shown" Value="True">
+              <Setter TargetName="Ring" Property="Visibility" Value="Visible"/>
+            </Trigger>
+          </ControlTemplate.Triggers>
+        </ControlTemplate>
+      </Setter.Value>
+    </Setter>
+  </Style>
 </ResourceDictionary>

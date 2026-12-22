@@ -9,16 +9,19 @@
   <UserControl.Resources>
     <!-- A friend's open character: Overview (read-only) and Gear, like your own. -->
     <DataTemplate x:Key="FriendDetails" DataType="{x:Type vm:CharacterRow}">
-      <Border Margin="24,0,24,16" Padding="18,2,18,16" CornerRadius="{StaticResource RadiusL}" Background="{DynamicResource HeaderSoft}" BorderBrush="{DynamicResource Line}" BorderThickness="1" ui:Motion.Reveal="True">
+      <!-- As your own characters' (CharactersPage). -->
+      <Border Padding="24,0,24,16" ui:Motion.Reveal="True" ui:ClassLook.Of="{Binding ClassFile}">
         <StackPanel>
-          <StackPanel Orientation="Horizontal" Margin="0,2,0,2">
-            <RadioButton Style="{StaticResource DetailTab}" Content="Overview" ToolTip="Who the character is and what your friend shares" IsChecked="{Binding IsOverviewTab}" GroupName="{Binding Guid}"/>
-            <RadioButton Style="{StaticResource DetailTab}" Content="Gear" ToolTip="What they wear, when they share gear" IsChecked="{Binding IsGearTab}" GroupName="{Binding Guid}"/>
-            <RadioButton Style="{StaticResource DetailTab}" Content="Leveling" ToolTip="Their level times, when they share them" IsChecked="{Binding IsLevelingTab}" GroupName="{Binding Guid}"/>
-            <RadioButton Style="{StaticResource DetailTab}" Content="Highlights" ToolTip="Their boss kills, loot, mounts and more, when they share highlights" IsChecked="{Binding IsHighlightsTab}" GroupName="{Binding Guid}"/>
-            <RadioButton Style="{StaticResource DetailTab}" Content="Recipes" ToolTip="Their recipes per profession, when they share professions" IsChecked="{Binding IsRecipesTab}" GroupName="{Binding Guid}"
-                         Visibility="{Binding ShowsProfessions, Converter={StaticResource Visible}}"/>
-          </StackPanel>
+          <Border Style="{StaticResource DetailTabStrip}">
+            <WrapPanel VerticalAlignment="Bottom">
+              <RadioButton Style="{StaticResource DetailTab}" Content="Overview" ToolTip="Who the character is and what your friend shares" IsChecked="{Binding IsOverviewTab}" GroupName="{Binding Guid}"/>
+              <RadioButton Style="{StaticResource DetailTab}" Content="Gear" ToolTip="What they wear, when they share gear" IsChecked="{Binding IsGearTab}" GroupName="{Binding Guid}"/>
+              <RadioButton Style="{StaticResource DetailTab}" Content="Leveling" ToolTip="Their level times, when they share them" IsChecked="{Binding IsLevelingTab}" GroupName="{Binding Guid}"/>
+              <RadioButton Style="{StaticResource DetailTab}" Content="Highlights" ToolTip="Their boss kills, loot, mounts and more, when they share highlights" IsChecked="{Binding IsHighlightsTab}" GroupName="{Binding Guid}"/>
+              <RadioButton Style="{StaticResource DetailTab}" Content="Recipes" ToolTip="Their recipes per profession, when they share professions" IsChecked="{Binding IsRecipesTab}" GroupName="{Binding Guid}"
+                           Visibility="{Binding ShowsProfessions, Converter={StaticResource Visible}}"/>
+            </WrapPanel>
+          </Border>
           <ContentControl Content="{Binding}" Focusable="False">
             <ContentControl.Style>
               <Style TargetType="ContentControl">

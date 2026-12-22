@@ -179,6 +179,13 @@
     <ScrollViewer VerticalScrollBarVisibility="Auto" Visibility="{Binding HasHero, Converter={StaticResource Visible}}">
     <StackPanel>
       <Border Style="{StaticResource CardBorder}" Padding="22,14,22,18" DataContext="{Binding Hero}">
+        <Grid>
+        <!-- The Class colors look: the class's glow over the card (its padding too) and the race's crest at the right. -->
+        <Border Margin="-22,-14,-22,-18" Background="{Binding ClassGlowBrush}" CornerRadius="{StaticResource RadiusXL}" IsHitTestVisible="False"
+                Visibility="{Binding On, Source={x:Static ui:ClassLook.Current}, Converter={StaticResource Visible}}"/>
+        <Canvas Margin="-22,-14,-22,-18" ClipToBounds="True" IsHitTestVisible="False" Visibility="{Binding On, Source={x:Static ui:ClassLook.Current}, Converter={StaticResource Visible}}">
+          <Image Style="{StaticResource RaceCrest}" Width="290" Height="290" Stretch="Uniform" Opacity="0.18" Canvas.Right="4" Canvas.Top="8"/>
+        </Canvas>
         <StackPanel>
           <Button AutomationProperties.Name="{Binding FullName}" Cursor="Hand" Margin="-6" ToolTip="Open on the Characters page" FocusVisualStyle="{x:Null}"
                   Command="{Binding DataContext.OpenCharacterCommand, RelativeSource={RelativeSource AncestorType=Window}}" CommandParameter="{Binding}">
@@ -370,6 +377,7 @@
             </StackPanel>
           </Border>
         </StackPanel>
+        </Grid>
       </Border>
 
       <!-- Friends who share with you, the one seen last first (only when there are some). Click one for the Friends page. -->
