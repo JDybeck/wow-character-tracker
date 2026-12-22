@@ -34,20 +34,20 @@
           <Border Style="{StaticResource PanelBorder}" VerticalAlignment="Top">
             <StackPanel>
               <TextBlock Style="{StaticResource SectionTitle}" Text="The app" Margin="0,0,0,14"/>
-              <CheckBox Style="{StaticResource Option}" IsChecked="{Binding OpenWithWow}"
+              <CheckBox ui:Spot.Key="open-with-wow" Style="{StaticResource Option}" IsChecked="{Binding OpenWithWow}"
                         ToolTip="Waits in the tray and opens when you start World of Warcraft. Closing the window keeps it tracking in the tray.">
                 <TextBlock Style="{StaticResource OptionTitle}" Text="Open with World of Warcraft"/>
               </CheckBox>
-              <CheckBox Style="{StaticResource Option}" IsChecked="{Binding HideWhenGameCloses}" Margin="24,0,0,12" IsEnabled="{Binding OpenWithWow}"
+              <CheckBox ui:Spot.Key="hide-with-game" Style="{StaticResource Option}" IsChecked="{Binding HideWhenGameCloses}" Margin="24,0,0,12" IsEnabled="{Binding OpenWithWow}"
                         ToolTip="Off: the window stays open when the game closes, so you can look things over after playing.">
                 <TextBlock Style="{StaticResource OptionTitle}" Text="Hide the window when the game closes"/>
               </CheckBox>
-              <CheckBox Style="{StaticResource Option}" IsChecked="{Binding AutoUpdate}"
+              <CheckBox ui:Spot.Key="auto-update" Style="{StaticResource Option}" IsChecked="{Binding AutoUpdate}"
                         ToolTip="A new version installs by itself and the app restarts. It waits while World of Warcraft is running, so nothing in game is missed.">
                 <TextBlock Style="{StaticResource OptionTitle}" Text="Install updates automatically"/>
               </CheckBox>
               <!-- App version: standard (.NET inside) or lite (uses .NET 10 on the PC). UpdatesViewModel. -->
-              <Border DataContext="{Binding Updates}" Padding="12,10" Margin="0,0,0,12" CornerRadius="{StaticResource RadiusM}" BorderThickness="1" BorderBrush="{DynamicResource Line}">
+              <Border ui:Spot.Key="app-kind" DataContext="{Binding Updates}" Padding="12,10" Margin="0,0,0,12" CornerRadius="{StaticResource RadiusM}" BorderThickness="1" BorderBrush="{DynamicResource Line}">
                 <StackPanel>
                   <TextBlock Style="{StaticResource OptionTitle}" Text="{Binding KindTitle}"/>
                   <TextBlock Style="{StaticResource Hint}" TextWrapping="Wrap" Text="{Binding KindDetail}" Margin="0,2,0,8"/>
@@ -68,17 +68,17 @@
                              Visibility="{Binding SwitchStatus, Converter={StaticResource VisibleIfSet}}"/>
                 </StackPanel>
               </Border>
-              <CheckBox Style="{StaticResource Option}" IsChecked="{Binding Animations}"
+              <CheckBox ui:Spot.Key="animations" Style="{StaticResource Option}" IsChecked="{Binding Animations}"
                         ToolTip="Slides between pages and games, characters that unfold when opened, and the orb between the game tabs. Off: everything switches instantly.">
                 <TextBlock Style="{StaticResource OptionTitle}" Text="Animations"/>
               </CheckBox>
-              <CheckBox Style="{StaticResource Option}" IsChecked="{Binding ShowTestCharacters}"
+              <CheckBox ui:Spot.Key="test-characters" Style="{StaticResource Option}" IsChecked="{Binding ShowTestCharacters}"
                         ToolTip="Show made-up Forever characters (Zeb, Fågelmannen, Goggo) to try the app without playing. They're never posted on their own.">
                 <TextBlock Style="{StaticResource OptionTitle}" Text="Test characters"/>
               </CheckBox>
 
               <TextBlock Style="{StaticResource FactLabel}" Text="GAMES" Margin="0,8,0,8"/>
-              <ItemsControl ItemsSource="{Binding FlavorTabs}" Focusable="False">
+              <ItemsControl ui:Spot.Key="games" ItemsSource="{Binding FlavorTabs}" Focusable="False">
                 <ItemsControl.ItemTemplate>
                   <DataTemplate DataType="{x:Type vm:FlavorViewModel}">
                     <CheckBox IsChecked="{Binding TrackThis}" IsEnabled="{Binding CanToggle}" Margin="0,0,0,10"
@@ -92,7 +92,7 @@
               <!-- Color themes for the open game tab (AppearanceViewModel). -->
               <TextBlock Style="{StaticResource FactLabel}" Text="{Binding Appearance.Title}" Margin="0,8,0,8"/>
               <!-- The button can't be clicked while the list is open, so a click outside (on it too) just closes it. -->
-              <ToggleButton x:Name="LookButton" IsChecked="{Binding Appearance.ShowAll}" Cursor="Hand" FocusVisualStyle="{x:Null}" HorizontalAlignment="Left" Width="260"
+              <ToggleButton ui:Spot.Key="look" x:Name="LookButton" IsChecked="{Binding Appearance.ShowAll}" Cursor="Hand" FocusVisualStyle="{x:Null}" HorizontalAlignment="Left" Width="260"
                             IsHitTestVisible="{Binding IsOpen, ElementName=LookList, Converter={StaticResource Not}}"
                             AutomationProperties.Name="{Binding Appearance.Current.Name, StringFormat='Color theme: {0}'}">
                 <ToggleButton.Template>
@@ -156,7 +156,7 @@
                   </ScrollViewer>
                 </Border>
               </Popup>
-              <CheckBox Style="{StaticResource Option}" IsChecked="{Binding Appearance.UseClassColors}" Margin="0,10,0,0" AutomationProperties.Name="Class colors"
+              <CheckBox ui:Spot.Key="class-colors" Style="{StaticResource Option}" IsChecked="{Binding Appearance.UseClassColors}" Margin="0,10,0,0" AutomationProperties.Name="Class colors"
                         ToolTip="On top of the look you picked: buttons and highlights in the class color of the character you play, and each character in its own.">
                 <StackPanel>
                   <TextBlock Style="{StaticResource OptionTitle}" Text="Class colors"/>
@@ -173,31 +173,31 @@
                 <Run Text="In game for"/> <Run Text="{Binding Name, Mode=OneWay}"/>
               </TextBlock>
               <TextBlock Style="{StaticResource Hint}" Margin="0,0,0,14" Text="Reaches the game on your next /reload. You can change these in game too (/wct), the newest change wins."/>
-              <CheckBox Style="{StaticResource Option}" AutomationProperties.Name="Keep all history" ToolTip="Keep every loot, duel and battleground in the addon's saved file" IsChecked="{Binding KeepAllHistory}">
+              <CheckBox ui:Spot.Key="keep-history" Style="{StaticResource Option}" AutomationProperties.Name="Keep all history" ToolTip="Keep every loot, duel and battleground in the addon's saved file" IsChecked="{Binding KeepAllHistory}">
                 <StackPanel>
                   <TextBlock Style="{StaticResource OptionTitle}" Text="Keep all history"/>
                   <TextBlock Style="{StaticResource Hint}" Text="Off keeps the newest 300 loot, duels and battlegrounds per character, so /reload stays quick."/>
                 </StackPanel>
               </CheckBox>
-              <CheckBox Style="{StaticResource Option}" ToolTip="Turn on the game's Advanced Combat Logging setting (System, Network)" IsChecked="{Binding AdvancedCombatLog}">
+              <CheckBox ui:Spot.Key="combat-log" Style="{StaticResource Option}" ToolTip="Turn on the game's Advanced Combat Logging setting (System, Network)" IsChecked="{Binding AdvancedCombatLog}">
                 <TextBlock Style="{StaticResource OptionTitle}" Text="Advanced combat logging"/>
               </CheckBox>
               <TextBlock Style="{StaticResource FactLabel}" Text="DISTANCES ON THE MAP" Margin="0,8,0,4"/>
               <TextBlock Style="{StaticResource Hint}" Margin="0,0,0,8" Text="How far away a friend is when you hover them on the world map. Auto uses yards in the Americas and meters elsewhere."/>
-              <WrapPanel Margin="0,0,0,10">
+              <WrapPanel ui:Spot.Key="distances" Margin="0,0,0,10">
                 <RadioButton Style="{StaticResource DetailTab}" Content="Auto" IsChecked="{Binding DistanceAuto}" GroupName="{Binding Name, StringFormat=distance-{0}}" Margin="0,0,6,6"/>
                 <RadioButton Style="{StaticResource DetailTab}" Content="Meters" IsChecked="{Binding DistanceMeters}" GroupName="{Binding Name, StringFormat=distance-{0}}" Margin="0,0,6,6"/>
                 <RadioButton Style="{StaticResource DetailTab}" Content="Yards" IsChecked="{Binding DistanceYards}" GroupName="{Binding Name, StringFormat=distance-{0}}" Margin="0,0,0,6"/>
               </WrapPanel>
               <TextBlock Style="{StaticResource FactLabel}" Text="INSTANT POSTING PATTERN" Margin="0,8,0,4"/>
               <TextBlock Style="{StaticResource Hint}" Margin="0,0,0,8" Text="A small pattern the addon flashes for one frame per moment, so the app hears about it right away. Pick the corner that bothers you least."/>
-              <WrapPanel Margin="0,0,0,10">
+              <WrapPanel ui:Spot.Key="pattern-corner" Margin="0,0,0,10">
                 <RadioButton Style="{StaticResource DetailTab}" Content="Top left" IsChecked="{Binding GridTopLeft}" GroupName="{Binding Name, StringFormat=corner-{0}}" Margin="0,0,6,6"/>
                 <RadioButton Style="{StaticResource DetailTab}" Content="Top right" IsChecked="{Binding GridTopRight}" GroupName="{Binding Name, StringFormat=corner-{0}}" Margin="0,0,6,6"/>
                 <RadioButton Style="{StaticResource DetailTab}" Content="Bottom left" IsChecked="{Binding GridBottomLeft}" GroupName="{Binding Name, StringFormat=corner-{0}}" Margin="0,0,6,6"/>
                 <RadioButton Style="{StaticResource DetailTab}" Content="Bottom right" IsChecked="{Binding GridBottomRight}" GroupName="{Binding Name, StringFormat=corner-{0}}" Margin="0,0,0,6"/>
               </WrapPanel>
-              <CheckBox ToolTip="Show a small &quot;Character Tracker /wct&quot; label next to the pattern" IsChecked="{Binding GridLabel}">
+              <CheckBox ui:Spot.Key="pattern-label" ToolTip="Show a small &quot;Character Tracker /wct&quot; label next to the pattern" IsChecked="{Binding GridLabel}">
                 <TextBlock Style="{StaticResource OptionTitle}" Text="Show a small label next to it"/>
               </CheckBox>
             </StackPanel>
@@ -212,7 +212,7 @@
               <TextBlock Text="Uninstall..." FontSize="{StaticResource FontBody}" Foreground="{StaticResource TextSoft}"/>
             </StackPanel>
           </Button>
-          <Button AutomationProperties.Name="Manage data" DockPanel.Dock="Left" Style="{StaticResource GhostButton}" Margin="4,0,0,0" Padding="12,4"
+          <Button ui:Spot.Key="manage-data" AutomationProperties.Name="Manage data" DockPanel.Dock="Left" Style="{StaticResource GhostButton}" Margin="4,0,0,0" Padding="12,4"
                   Command="{Binding ShowDataCommand}" ToolTip="Remove characters, old history, what friends shared, or the app's caches">
             <StackPanel Orientation="Horizontal">
               <TextBlock Style="{StaticResource Icon}" Text="&#xE8B7;" FontSize="{StaticResource FontSmall}" Foreground="{StaticResource Muted}" Margin="0,0,7,0"/>
@@ -220,7 +220,7 @@
             </StackPanel>
           </Button>
           <!-- Reads the open game's saved data again; it also happens by itself. The icon spins while it runs. -->
-          <Button AutomationProperties.Name="Sync now" DockPanel.Dock="Left" Style="{StaticResource GhostButton}" Margin="4,0,0,0" Padding="12,4" Command="{Binding SyncCommand}"
+          <Button ui:Spot.Key="sync" AutomationProperties.Name="Sync now" DockPanel.Dock="Left" Style="{StaticResource GhostButton}" Margin="4,0,0,0" Padding="12,4" Command="{Binding SyncCommand}"
                   ToolTip="Read the game's saved data again and post anything new, and get the armory pictures again. It also happens by itself, the console says what it found.">
             <StackPanel Orientation="Horizontal">
               <TextBlock Text="&#xE72C;" FontSize="{StaticResource FontSmall}" Foreground="{StaticResource Muted}" Margin="0,0,7,0" RenderTransformOrigin="0.5,0.5">

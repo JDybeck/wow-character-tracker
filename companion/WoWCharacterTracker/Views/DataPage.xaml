@@ -31,7 +31,7 @@
         <TextBlock Style="{StaticResource Hint}" Margin="0,4,0,18" TextWrapping="Wrap" Text="{Binding HowText}"/>
 
         <!-- Where it's kept: an Open folder button per place (DataFolders), pictures first -->
-        <Border Style="{StaticResource Section}">
+        <Border ui:Spot.Key="data-folders" Style="{StaticResource Section}">
           <StackPanel>
             <TextBlock Style="{StaticResource SectionTitle}" Text="Where it's kept"/>
             <TextBlock Style="{StaticResource Hint}" TextWrapping="Wrap" Margin="0,0,0,10" Text="Open a folder to copy things out, like your character pictures. Change or delete files here only if you know what they are. Uninstall can remove each of them."/>
@@ -56,7 +56,7 @@
         </Border>
 
         <!-- Old screenshots: only there with some to sort, or some just sorted (OldShots) -->
-        <Border Style="{StaticResource Section}" Visibility="{Binding ShowOldShots, Converter={StaticResource Visible}}">
+        <Border ui:Spot.Key="data-old-shots" Style="{StaticResource Section}" Visibility="{Binding ShowOldShots, Converter={StaticResource Visible}}">
           <StackPanel>
             <TextBlock Style="{StaticResource SectionTitle}" Text="Old screenshots"/>
             <StackPanel Visibility="{Binding HasOldShots, Converter={StaticResource Visible}}">
@@ -75,7 +75,7 @@
         </Border>
 
         <!-- Characters -->
-        <Border Style="{StaticResource Section}">
+        <Border ui:Spot.Key="data-characters" Style="{StaticResource Section}">
           <StackPanel>
             <TextBlock Style="{StaticResource SectionTitle}" Text="Characters" Margin="0,0,0,10"/>
             <TextBlock Style="{StaticResource Hint}" Text="No characters yet." Visibility="{Binding Characters.Count, Converter={StaticResource PageIs}, ConverterParameter=0}"/>
@@ -105,7 +105,7 @@
         </Border>
 
         <!-- Old history -->
-        <Border Style="{StaticResource Section}">
+        <Border ui:Spot.Key="data-history" Style="{StaticResource Section}">
           <StackPanel>
             <DockPanel Margin="0,0,0,10">
               <Border DockPanel.Dock="Right" Style="{StaticResource SegmentBox}" VerticalAlignment="Top">
@@ -135,7 +135,7 @@
         </Border>
 
         <!-- Friends -->
-        <Border Style="{StaticResource Section}">
+        <Border ui:Spot.Key="data-friends" Style="{StaticResource Section}">
           <StackPanel>
             <DockPanel Margin="0,0,0,10">
               <Border DockPanel.Dock="Right" Style="{StaticResource SegmentBox}" VerticalAlignment="Top">
@@ -163,7 +163,7 @@
         </Border>
 
         <!-- Caches (all games) -->
-        <Border Style="{StaticResource Section}">
+        <Border ui:Spot.Key="data-caches" Style="{StaticResource Section}">
           <DockPanel>
             <Button DockPanel.Dock="Right" Style="{StaticResource ButtonBase}" Padding="12,5" VerticalAlignment="Center" Margin="12,0,0,0"
                     Content="Clear caches" Command="{Binding ClearCachesCommand}" ToolTip="Nothing is lost: they're downloaded again when needed"/>
