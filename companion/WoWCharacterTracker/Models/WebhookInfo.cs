@@ -1,3 +1,5 @@
+using System.Text.Json.Serialization;
+
 namespace WoWCharacterTracker.Models;
 
 // The lists are replaced, never changed in place, since the tracker's posting thread reads them
@@ -20,7 +22,16 @@ class WebhookInfo
     // them: what each game's Sharing table turns on. A moment that's off there isn't posted anywhere.
     public IReadOnlyList<string>? Moments { get; set; }
 
-    public bool AcceptsMoment(string? key) => key is null || Moments is not { Count: > 0 } || Moments.Contains(key);
+    // Set for a webhook that came with a group's code (Config.JoinGroup). Its Moments are always spelled
+    // out: none picked there means none, not all.
+    [JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)]
+    public GroupInfo? Group { get; set; }
+
+    public bool AcceptsMoment(string? key) => key is null || (Moments is not { Count: > 0 } ? Group is null : Moments.Contains(key));
+
+    // A group can be for one guild's characters only. A guild that isn't known yet isn't that one.
+    public bool AcceptsGuild(string? guild) =>
+        Group?.Guild is not { Length: > 0 } only || string.Equals(only, guild, StringComparison.OrdinalIgnoreCase);
 
     public bool AcceptsTags(IReadOnlyCollection<string> characterTags) =>
         Tags is not { Count: > 0 } || Tags.Any(characterTags.Contains);
@@ -33,3 +44,7 @@ class WebhookInfo
         return ruleset.Split(", ").Any(ForeverRulesets.Contains);
     }
 }
+
+// The group a webhook was joined through. Id: the sharer's webhook, the same in a later code of theirs.
+// Name: what they called it (the player can rename the webhook). Guild: only its characters post, null = all.
+sealed record GroupInfo(string Id, string Name, string Game, string? Guild);

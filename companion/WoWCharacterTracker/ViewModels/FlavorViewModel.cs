@@ -182,7 +182,7 @@ sealed class FlavorViewModel : Observable
     public bool HasLogo => logo is not null;
     // Blizzard's art, so it's never shipped: downloaded once and kept (ImageCache). Without a connection the tab shows its name.
     async Task LoadLogoAsync() => Logo = Flavor.LogoUrl.Length > 0 ? await ImageCache.LoadAsync(Flavor.LogoUrl) : null;
-    FlavorSettings Settings => main.Config.For(Flavor);
+    internal FlavorSettings Settings => main.Config.For(Flavor);
     public Tracker? Tracker => tracker;
     // The folder in use, or for a game that's turned off the one it had (the Uninstall page lists what's in it).
     public string? KnownFolder => flavorDir ?? (Wow.IsFlavorDir(Settings.Path) ? Settings.Path : null);
@@ -709,6 +709,7 @@ sealed class FlavorViewModel : Observable
     // Rules under the table's names and which preset matches follow every posting change.
     void SharingChanged()
     {
+        Settings.TidyGroupOnly();
         foreach (var row in sharingRows ?? []) row.Refresh();
         PresetChanged();
     }
@@ -744,7 +745,7 @@ sealed class FlavorViewModel : Observable
     }
 
     // After all posting settings changed at once: save, tell the addon, refresh the whole page.
-    void PostingReplaced()
+    public void PostingReplaced()
     {
         MarkInGameChanged(); // the filters, chat and ask lists changed too
         AddonSettingsChanged();
@@ -952,11 +953,12 @@ sealed class FlavorViewModel : Observable
 
         tracker?.Dispose();
         tracker = new Tracker(Flavor, path, () => main.Config.ActiveWebhooks(Flavor), () => Settings,
-            e => main.Config.WebhooksFor(Flavor, e.Guid, e.Ruleset, e.Hardcore, Moments.KeyOf(e)), (w, e, shot) => main.PosterFor(this, w).PostAsync(e, screenshot: shot), main.Backfill);
+            e => main.Config.WebhooksFor(Flavor, e.Guid, e.Ruleset, e.Hardcore, Moments.KeyOf(e), e.Guild ?? guilds.GetValueOrDefault(e.Guid)), (w, e, shot) => main.PosterFor(this, w).PostAsync(e, screenshot: shot), main.Backfill);
         // Reads that come in faster than the window can show them (a burst of live events) are shown
         // once, the newest: only one rebuild waits on the UI thread at a time.
         tracker.DataChanged += data =>
         {
+            guilds = data.Guilds(); // before the posting run that follows this read
             Volatile.Write(ref queuedData, data);
             if (Interlocked.Exchange(ref showQueued, 1) == 0) MainViewModel.OnUi(ShowQueued);
         };
@@ -1198,6 +1200,11 @@ sealed class FlavorViewModel : Observable
     // Every character of the tab, whatever the filter shows (posts look up the one an event is about).
     List<CharacterRow> allRows = [];
     public IReadOnlyList<CharacterRow> AllCharacters => allRows;
+    // Your own characters, without the made-up ones, last played first (the group forms on Sharing).
+    public IEnumerable<CharacterRow> OwnCharacters => allRows.Where(r => !r.IsTest).OrderByDescending(r => r.LastSeen);
+    // Each character's guild by GUID, for a group that only takes its guild's. Read on the tracker's thread.
+    volatile IReadOnlyDictionary<string, string> guilds = new Dictionary<string, string>();
+
     public CharacterRow? RowFor(string guid) => allRows.FirstOrDefault(r => r.Guid == guid);
 
     void ShowData(TrackerData data)

@@ -27,6 +27,36 @@ class FlavorSettings
     public int RecapHour { get; set; } = 20;
     public long RecapSentAt { get; set; }
 
+    // Moments (keys) that are on only because a group the player joined wants them: they post to groups'
+    // webhooks and nowhere else. Turning the moment off or on in the Sharing table takes it out again.
+    // Replaced, never changed in place: the tracker's thread reads it.
+    [JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)]
+    public IReadOnlyList<string>? GroupOnly { get; set; }
+
+    public void NotGroupOnly(string key)
+    {
+        if (GroupOnly?.Contains(key) == true) GroupOnly = [.. GroupOnly.Where(k => k != key)];
+        TidyGroupOnly();
+    }
+
+    // One turned off some other way (in game, a preset, a pasted code) isn't the group's any more.
+    public void TidyGroupOnly()
+    {
+        if (GroupOnly is null) return;
+        var on = Moments.All.Where(m => m.GetPost(this)).Select(m => m.Key).ToHashSet();
+        GroupOnly = GroupOnly.Where(on.Contains).ToList() is { Count: > 0 } left ? left : null;
+    }
+
+    // These settings without what's only on for groups: what the player's own webhooks go by.
+    FlavorSettings Own()
+    {
+        if (GroupOnly is not { Count: > 0 } only) return this;
+        var own = (FlavorSettings)MemberwiseClone();
+        own.GroupOnly = null;
+        foreach (var m in Moments.All.Where(m => only.Contains(m.Key))) m.SetPost(own, false);
+        return own;
+    }
+
     // Level-ups: up to LevelSplit, post every LevelEveryBefore levels; after that every LevelEveryAfter.
     public bool PostLevels { get; set; } = true;
     public int LevelSplit { get; set; } = 30;
@@ -426,7 +456,19 @@ class FlavorSettings
     // materials (Elementium Bar) aren't, unless followed.
     // Wants, plus what needs the character's history: a boss this character killed before isn't posted
     // again when only first kills are. history: every event known for the tab.
+    // With moments on for groups only, it's wanted when either a group or the player's own webhooks want it.
     public bool Wants(Entry e, IEnumerable<Entry> history) =>
+        WantsHere(e, history) || (GroupOnly is { Count: > 0 } && Own().WantsHere(e, history));
+
+    // Whether this webhook gets an event the tab wants (which webhooks take what is Config.WebhooksFor).
+    public bool WantsFor(WebhookInfo w, Entry e, IEnumerable<Entry> history) =>
+        GroupOnly is not { Count: > 0 } || (w.Group is null ? Own() : this).WantsHere(e, history);
+
+    // Whether this webhook posts that kind of moment: one that's on for groups only goes to groups' webhooks.
+    public bool PostsTo(WebhookInfo w, string? moment) =>
+        w.AcceptsMoment(moment) && (w.Group is not null || moment is null || GroupOnly?.Contains(moment) != true);
+
+    bool WantsHere(Entry e, IEnumerable<Entry> history) =>
         !DiscordPaused && !Ignored.Contains(e.Guid) && Wants(e) && !(e.Kind == "boss" && IsRepeatKill(e, history));
 
     public bool IsRepeatKill(Entry e, IEnumerable<Entry> history) =>

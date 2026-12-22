@@ -213,14 +213,15 @@ class Config
 
     // The tab's webhooks that take this character: only those for its ruleset (games with rulesets),
     // only those that post for one of its tags and, for a moment (Moments.KeyOf), only those that take
-    // that moment. Events and posts from the app both go by this.
-    public List<WebhookInfo> WebhooksFor(Flavor f, string guid, string ruleset, bool hardcore, string? moment = null)
+    // that moment, and a group's only for characters in its guild. Events and posts from the app both go by this.
+    public List<WebhookInfo> WebhooksFor(Flavor f, string guid, string ruleset, bool hardcore, string? moment = null, string? guild = null)
     {
         var tags = TagsOf(guid);
         return ActiveWebhooks(f)
             .Where(w => !f.HasRulesets || w.AcceptsRuleset(ruleset, hardcore))
             .Where(w => w.AcceptsTags(tags))
             .Where(w => w.AcceptsMoment(moment))
+            .Where(w => w.AcceptsGuild(guild))
             .ToList();
     }
 
@@ -240,5 +241,51 @@ class Config
         Webhooks = [.. Webhooks.Where(x => x != w)];
         foreach (var s in Flavors.Values.Where(s => s.ActiveWebhookIds is not null))
             s.ActiveWebhookIds = [.. s.ActiveWebhookIds!.Where(id => id != w.Id)];
+        DropUnusedGroupOnly();
+    }
+
+    // --- groups (Services/GroupCode) ---
+
+    // The webhook a code would replace: the same group again (a new code for it), or the same link.
+    public WebhookInfo? JoinedAs(GroupCode code) => Webhooks.FirstOrDefault(w => w.Group is { } g
+        && (g.Id == code.Id || (g.Game == code.Game && string.Equals(g.Name, code.Name, StringComparison.OrdinalIgnoreCase))))
+        ?? Webhooks.FirstOrDefault(w => w.Url == code.Url);
+
+    // Adds the group's webhook for its game, posting the picked moments. A picked moment that's off in
+    // the Sharing table is turned on for groups only (FlavorSettings.GroupOnly), so the player's other
+    // webhooks go on as they were.
+    public WebhookInfo JoinGroup(GroupCode code, Flavor flavor, IReadOnlyList<string> moments)
+    {
+        // "Never chosen" means the first webhook, which must not become this one for the other games.
+        foreach (var f in Models.Flavors.All)
+            For(f).ActiveWebhookIds ??= [.. ActiveWebhooks(f).Select(x => x.Id)];
+
+        var w = JoinedAs(code);
+        if (w is null) AddWebhook(w = new WebhookInfo { Name = code.Name });
+        w.Url = code.Url;
+        w.Group = new GroupInfo(code.Id, code.Name, code.Game, code.Guild);
+        w.ForeverRulesets = code.Rulesets;
+        w.Moments = [.. moments];
+
+        var s = For(flavor);
+        var off = Models.Moments.For(flavor).Where(m => moments.Contains(m.Key) && !m.GetPost(s)).ToList();
+        s.GroupOnly = [.. s.GroupOnly ?? [], .. off.Select(m => m.Key)];
+        foreach (var m in off) m.SetPost(s, true);
+        s.TidyGroupOnly();
+        DropUnusedGroupOnly();
+        SetActive(flavor, w, true);
+        return w;
+    }
+
+    // Moments that were turned on for a group none of the webhooks is in any more go off again.
+    void DropUnusedGroupOnly()
+    {
+        var taken = Webhooks.Where(w => w.Group is not null).SelectMany(w => w.Moments ?? []).ToHashSet();
+        foreach (var s in Flavors.Values.Where(s => s.GroupOnly is { Count: > 0 }))
+        {
+            foreach (var m in Models.Moments.All.Where(m => s.GroupOnly!.Contains(m.Key) && !taken.Contains(m.Key))) m.SetPost(s, false);
+            s.GroupOnly = [.. s.GroupOnly!.Where(taken.Contains)];
+            s.TidyGroupOnly();
+        }
     }
 }

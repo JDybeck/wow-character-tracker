@@ -7,7 +7,7 @@ namespace WoWCharacterTracker.Ui;
 // For testing: CHARACTERTRACKER_SCREENSHOT=<png> renders the window to that file and quits, so
 // the layout can be checked without clicking around. CHARACTERTRACKER_SCREENSHOT_VIEW picks what
 // to show, as "tab:page[:extra[:extra2]]", e.g. "forever:sharing:custom:advanced" or "forever:characters:testchars:post".
-//   extra:  rename | options (a webhook) | removehook | addhook (the Add form open) | testchars | updating (the update banner mid-download) | updateready (a new version offered)
+//   extra:  rename | options (a webhook) | removehook | addhook (the Add form open) | sharegroup (the first webhook's Share as a group) | joingroup (Join a group, with the code in CHARACTERTRACKER_SCREENSHOT_SEARCH) | testchars | updating (the update banner mid-download) | updateready (a new version offered)
 //           | stream (the Stream overlay panel on and open) | testall (every Test button; test characters on when Forever has none) | addonupdate
 //           | nofolder (the tab as if no game folder was found, faked: no detection runs) | betafolder (the still-on-the-beta-folder reminder)
 //           | settings (the settings menu, saved next to it as <name>-settings.png) | changelog (What's new, saved as <name>-changelog.png) | orb (switches tab, captured mid-animation)
@@ -53,7 +53,13 @@ static class ScreenshotMode
             if (Part(2) == "options" && vm.Discord.Webhooks.LastOrDefault() is { } o) o.IsExpanded = true;
             if (Part(2) == "removehook" && vm.Discord.Webhooks.FirstOrDefault() is { } rh) rh.ConfirmRemove = true;
             if (Part(2) == "addhook") vm.Discord.ShowAddWebhook = true;
-            if (Part(2) is "addhook" or "options" or "rename" or "removehook" && vm.SelectedFlavor is { } hooks) hooks.OpenPlace = "discord"; // the webhooks fold
+            if (Part(2) == "sharegroup" && vm.Discord.Webhooks.FirstOrDefault() is { } sg) { sg.IsExpanded = true; vm.Discord.ShareGroupCommand.Execute(sg); }
+            if (Part(2) == "joingroup")
+            {
+                vm.Discord.ShowJoinGroup = true;
+                vm.Discord.GroupCodeText = Environment.GetEnvironmentVariable("CHARACTERTRACKER_SCREENSHOT_SEARCH") ?? "";
+            }
+            if (Part(2) is "addhook" or "sharegroup" or "joingroup" or "options" or "rename" or "removehook" && vm.SelectedFlavor is { } hooks) hooks.OpenPlace = "discord"; // the webhooks fold
             if (Part(2) == "testchars") { vm.ShowTestCharacters = true; await Task.Delay(1500); }
             // Test buttons need a character; without a game folder, the test characters stand in.
             if (Part(2) == "testall" && vm.SelectedFlavor is { HasCharacters: false, Flavor.HasRulesets: true }) { vm.ShowTestCharacters = true; await Task.Delay(1500); }

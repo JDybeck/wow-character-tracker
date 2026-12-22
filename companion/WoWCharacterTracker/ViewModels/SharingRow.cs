@@ -16,7 +16,7 @@ sealed class SharingRow(Moment moment, FlavorSettings settings, Func<List<string
     public bool Post
     {
         get => Moment.GetPost(settings);
-        set { Moment.SetPost(settings, value); posted(); Raise(nameof(Post)); }
+        set { Moment.SetPost(settings, value); settings.NotGroupOnly(Moment.Key); posted(); Raise(nameof(Post)); }
     }
 
     // One box for the screenshot: taken in game and attached to the post (Advanced can keep them unattached).
