@@ -44,7 +44,8 @@
               <DockPanel>
                 <Grid DockPanel.Dock="Left" Width="34" Height="34" Margin="0,0,12,0">
                   <!-- A moment without an item (level-up, boss kill, battleground...): the character's portrait. -->
-                  <ContentPresenter Content="{Binding Character}" ContentTemplate="{StaticResource SmallPicture}" Visibility="{Binding ShowsPortrait, Converter={StaticResource Visible}}"/>
+                  <ContentPresenter Content="{Binding Character}" ContentTemplate="{StaticResource SmallPicture}"
+                                    Visibility="{Binding DataContext.ShowsPortrait, RelativeSource={RelativeSource AncestorType=DockPanel}, Converter={StaticResource Visible}}"/>
                   <!-- Loot, mounts, the weekly satchel: the item's icon, else the kind's glyph. -->
                   <Grid DataContext="{Binding Row}" ui:ItemTip.Info="{Binding Info}"
                         Visibility="{Binding DataContext.ShowsPortrait, RelativeSource={RelativeSource AncestorType=DockPanel}, Converter={StaticResource Hidden}}">

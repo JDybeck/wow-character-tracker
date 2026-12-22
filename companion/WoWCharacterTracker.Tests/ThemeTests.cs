@@ -153,6 +153,28 @@ public class ThemeTests
         Assert.True(found.Count == 0, string.Join(Environment.NewLine, found));
     }
 
+    // A ContentPresenter's DataContext becomes its Content, so a plain {Binding X} on its other properties looks for X
+    // on the content, finds nothing and does nothing: Home's loot rows showed the character's picture behind the item's
+    // icon (0.51.0). Such bindings name their source (RelativeSource or ElementName).
+    [Fact]
+    public void Content_presenters_dont_bind_to_their_own_content_by_mistake()
+    {
+        string[] allowed =
+        [
+            "Views/SetupHelper.xaml IsEnabled", // does nothing, and shouldn't: Browse stays usable for a game that's off
+        ];
+        var found = AppXaml.All()
+            .SelectMany(x => x.Doc.Descendants(AppXaml.Wpf + "ContentPresenter")
+                .Where(e => (string?)e.Attribute("Content") is { } content && content != "{Binding}")
+                .SelectMany(e => e.Attributes().Where(a => a.Name.LocalName != "Content" && a.Value.StartsWith("{Binding", StringComparison.Ordinal)
+                    && !a.Value.Contains("RelativeSource", StringComparison.Ordinal) && !a.Value.Contains("ElementName", StringComparison.Ordinal)))
+                .Select(a => (Key: $"{x.File} {a.Name.LocalName}", Line: AppXaml.Line(a.Parent!))))
+            .Where(f => !allowed.Contains(f.Key))
+            .Select(f => $"{f.Key} (line {f.Line})")
+            .ToList();
+        Assert.True(found.Count == 0, string.Join(Environment.NewLine, found));
+    }
+
     // The open page and the picked view are announced as selected: they're radio buttons (UI
     // Automation's selection item), not plain buttons marked with a Tag only the look can see.
     [Fact]
