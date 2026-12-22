@@ -341,7 +341,7 @@ local GUILD_ROWS = 4
 
 -- The Guild view is new: says so, with where to tell how it went. Goes under anchor; returns its last part.
 local function testingNote(p, anchor)
-  local note = ui.text(p, "GameFontHighlightSmall", "This is still being tested. Feedback is much appreciated, whether it works or not:")
+  local note = ui.text(p, "GameFontHighlightSmall", "This is still being tested and might not work fully as intended. Feedback is much appreciated:")
   note:SetPoint("TOPLEFT", anchor, "BOTTOMLEFT", 0, -10)
   ui.wrap(note)
   ui.tint(note, ui.COLOR.accent)

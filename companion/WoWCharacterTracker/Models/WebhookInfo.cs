@@ -31,13 +31,13 @@ class WebhookInfo
     [JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)]
     public GroupOffer? Offer { get; set; }
 
-    // Also posts for the guild's members who don't have the app (GuildPosts). Only for a group with a
-    // guild: one offered in the game, or one joined that is for a guild's characters.
+    // Also posts for the guild's members who don't have the app (GuildPosts). Only for a guild's
+    // webhook: a group, offered in the game or joined, that is kept to one guild's characters.
     [JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingDefault)]
     public bool HelpsGuild { get; set; }
 
     [JsonIgnore]
-    public string? HelpedGuild => (Offer?.Guild ?? Group?.Guild) is { Length: > 0 } guild ? guild : null;
+    public string? HelpedGuild => (Offer?.Code.Guild ?? Group?.Guild) is { Length: > 0 } guild ? guild : null;
     // What the group posts: the offer's list for its maker, whose own posts there may be more.
     [JsonIgnore]
     public IReadOnlyList<string> HelpedMoments => Offer?.Code.Moments ?? Moments ?? [];

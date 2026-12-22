@@ -424,6 +424,11 @@ public sealed class GuildPostsTests : IDisposable
         w.Group = w.Group with { Guild = Guild };
         Assert.True(w.HelpsIn(Flavors.Forever));
         Assert.False(w.HelpsIn(Flavors.Retail));
+        var offered = Helping();
+        Assert.True(offered.HelpsIn(Flavors.Forever));
+        offered.Offer = offered.Offer! with { Code = offered.Offer.Code with { Guild = null } }; // offered in the guild, but for anyone's characters
+        Assert.False(offered.HelpsIn(Flavors.Forever));
+        Assert.False(new WebhookInfo { HelpsGuild = true }.HelpsIn(Flavors.Forever)); // an ordinary one
         Assert.Contains($"helps = {{ [\"{Guild}\"] = {{ boss = true, }}, }}", App(w));
         Assert.Contains("helps = { }", AddonInstaller.SettingsLua(new FlavorSettings { ActiveWebhookIds = [] }, flavor: Flavors.Forever, webhooks: [w]));
         Assert.Contains("helps = { }", AddonInstaller.SettingsLua(new FlavorSettings { DiscordPaused = true }, flavor: Flavors.Forever, webhooks: [w]));

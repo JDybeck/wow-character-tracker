@@ -13,7 +13,7 @@
         <Button DockPanel.Dock="Right" Style="{StaticResource SmallButton}" Content="Give feedback" Margin="10,0,0,0" VerticalAlignment="Center" ToolTip="Tell us how it went on the Discussions page (opens GitHub)"
                 Command="{Binding DataContext.OpenUrlCommand, RelativeSource={RelativeSource AncestorType=Window}}" CommandParameter="https://github.com/JDybeck/wow-character-tracker/discussions"/>
         <TextBlock Foreground="{DynamicResource Indigo}" FontSize="{StaticResource FontSmall}" TextWrapping="Wrap" VerticalAlignment="Center"
-                   Text="Group sharing is still being tested. Feedback is much appreciated, whether it works or not."/>
+                   Text="Group sharing is still being tested and might not work fully as intended. Feedback is much appreciated."/>
       </DockPanel>
     </DataTemplate>
   </UserControl.Resources>
@@ -283,7 +283,9 @@
                     <CheckBox Content="Post for guild members without the app" IsChecked="{Binding HelpsGuild}"
                               ToolTip="Members with only the addon can let you post their moments. Each goes to one member who has this ticked, so nothing is posted twice"/>
                     <TextBlock Style="{StaticResource Hint}" TextWrapping="Wrap" Margin="0,4,0,0" Visibility="{Binding HelpsGuild, Converter={StaticResource Visible}}"
-                               Text="Their addon hands moments to yours while you're both online, and they're posted here after your next /reload or logout, without a screenshot. The group's moments decide which."/>
+                               Text="Their addon hands moments to yours while you're both online, and they're posted to this guild webhook only, after your next /reload or logout, without a screenshot. The group's moments decide which."/>
+                    <TextBlock Foreground="{DynamicResource Indigo}" FontSize="{StaticResource FontSmall}" TextWrapping="Wrap" Margin="0,4,0,0"
+                               Text="This is still being tested and might not work fully as intended."/>
                   </StackPanel>
                 </StackPanel>
               </StackPanel>

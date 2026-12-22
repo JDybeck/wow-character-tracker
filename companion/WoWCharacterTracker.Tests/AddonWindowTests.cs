@@ -2883,7 +2883,7 @@ public class AddonWindowTests
         c.Lua("find('Guild').scripts.OnClick(find('Guild'))");
         Assert.Equal("1:LOOK:", c.Lua("return asked[1]").String);
         Assert.True(Bool(c, "shownText('Asking your guild...')"));
-        Assert.True(Bool(c, "shownText('This is still being tested. Feedback is much appreciated, whether it works or not:')"));
+        Assert.True(Bool(c, "shownText('This is still being tested and might not work fully as intended. Feedback is much appreciated:')"));
 
         c.Lua("ns.guildSetup.receive('WCTG', '1:OFFER:5000001:abc:Raiders', 'GUILD', 'Aria-Realm')");
         Assert.True(Bool(c, "shownText('Raiders, from Aria')"));
@@ -2911,7 +2911,7 @@ public class AddonWindowTests
         c.Lua("find('Guild').scripts.OnClick(find('Guild'))");
         Assert.False(Bool(c, "find('Look again')"));
         Assert.True(Bool(c, "shownText('Let my guild post my highlights')"));
-        Assert.True(Bool(c, "shownText('This is still being tested. Feedback is much appreciated, whether it works or not:')"));
+        Assert.True(Bool(c, "shownText('This is still being tested and might not work fully as intended. Feedback is much appreciated:')"));
         Assert.False(Bool(c, "ns.guildPosts.on()"));
         c.Lua("ns.guildPosts.set(true)");
         Assert.True(Bool(c, "shownText('Nothing waiting. Your next moment goes out by itself.')"));
