@@ -15,7 +15,10 @@ static class PostingCode
         List<int> MPlusSteps, List<int> PvpSteps, string SkipBossGroupRegex, string NameStyle,
         bool HideChatInShots, Dictionary<string, bool> Screenshot, Dictionary<string, bool> PostScreenshot, bool HideUiInShots = false, bool FirstBossKillOnly = true,
         bool PostKeyRuns = true, int KeyRunMinLevel = 10, bool KeyRunTimedOnly = false,
-        bool RareBoeOnly = true, bool PostBattlegrounds = false, bool PostProfessions = true, List<int>? ProfessionSteps = null, bool PostFollowed = true, bool PostRuns = false, bool RunTakesEndBoss = true);
+        bool RareBoeOnly = true, bool PostBattlegrounds = false, bool PostProfessions = true, List<int>? ProfessionSteps = null, bool PostFollowed = true, bool PostRuns = false, bool RunTakesEndBoss = true,
+        // Not in codes from before 0.51.2: null keeps the reader's own choice.
+        bool? PostAchievements = null, bool? PostReputations = null, int? ReputationFrom = null, bool? PostWeekly = null,
+        bool? PostDied = null, bool? PostPvpDied = null);
 
     public static string Export(FlavorSettings s, Flavor flavor)
     {
@@ -26,7 +29,8 @@ static class PostingCode
             s.MPlusSteps, s.PvpSteps, s.SkipBossGroupRegex, s.NameStyle,
             s.HideChatInShots, s.Screenshot, s.PostScreenshot, s.HideUiInShots, s.FirstBossKillOnly,
             s.PostKeyRuns, s.KeyRunMinLevel, s.KeyRunTimedOnly,
-            s.RareBoeOnly, s.PostBattlegrounds, s.PostProfessions, s.ProfessionSteps, s.PostFollowed, s.PostRuns, s.RunTakesEndBoss);
+            s.RareBoeOnly, s.PostBattlegrounds, s.PostProfessions, s.ProfessionSteps, s.PostFollowed, s.PostRuns, s.RunTakesEndBoss,
+            s.PostAchievements, s.PostReputations, s.ReputationFrom, s.PostWeekly, s.PostDied, s.PostPvpDied);
         return ShareCode.Encode(Prefix, dto);
     }
 
@@ -52,6 +56,11 @@ static class PostingCode
             PostKeyRuns = d.PostKeyRuns, KeyRunMinLevel = Math.Clamp(d.KeyRunMinLevel, FlavorSettings.KeyLevelMin, FlavorSettings.KeyLevelMax), KeyRunTimedOnly = d.KeyRunTimedOnly,
             PostDuels = d.PostDuels, PostMakgora = d.PostMakgora, PostBattlegrounds = d.PostBattlegrounds, PostMPlus = d.PostMPlus, PostPvp = d.PostPvp,
             PostProfessions = d.PostProfessions, PostFollowed = d.PostFollowed, PostRuns = d.PostRuns, RunTakesEndBoss = d.RunTakesEndBoss,
+            PostAchievements = d.PostAchievements ?? target.PostAchievements,
+            PostReputations = d.PostReputations ?? target.PostReputations,
+            ReputationFrom = Math.Clamp(d.ReputationFrom ?? target.ReputationFrom, Reputations.LowestStep, Reputations.Exalted),
+            PostWeekly = d.PostWeekly ?? target.PostWeekly,
+            PostDied = d.PostDied ?? target.PostDied, PostPvpDied = d.PostPvpDied ?? target.PostPvpDied,
             ProfessionSteps = Steps(d.ProfessionSteps, target.ProfessionSteps),
             MPlusSteps = Steps(d.MPlusSteps, target.MPlusSteps),
             PvpSteps = Steps(d.PvpSteps, target.PvpSteps),
