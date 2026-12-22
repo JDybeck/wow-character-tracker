@@ -115,7 +115,7 @@ sealed class FlavorViewModel : Observable
         if (flavorDir is null) return;
         main.Store.SaveAddonSettings(flavorDir, AddonInstaller.SettingsLua(Settings, main.Config.Notes(), main.Config.ActiveWebhooks(Flavor).Count > 0,
             main.Config.FriendNicknames, main.Updates.Available, SharingPresets.Detect(Settings, Flavor), main.Config.FriendNicknamesAt,
-            new GameFriendOrder(main.Config.FriendOrder, main.Config.FriendOrderAt), Flavor), Name);
+            new GameFriendOrder(main.Config.FriendOrder, main.Config.FriendOrderAt), Flavor, main.Config.Webhooks), Name);
     }
 
     // The addon window's portraits (AddonPortraits): your characters, newest first, then your
@@ -481,6 +481,7 @@ sealed class FlavorViewModel : Observable
             Settings.DiscordPaused = !value;
             main.SaveConfig();
             Raise(nameof(DiscordOn));
+            NotesChanged(hint: false); // Settings.lua says whether guild members' moments are taken
             Log.Info(value ? $"[{Name}] Posting to Discord again." : $"[{Name}] Discord posts paused. What happens meanwhile won't be posted later.");
         }
     }
@@ -752,6 +753,31 @@ sealed class FlavorViewModel : Observable
         SharingChanged();
         foreach (var c in reputationFromChoices ?? []) c.Refresh(); // chips cache their own state
         Raise(string.Empty); // every property
+    }
+
+    // --- a group's code asked for in game (GuildSetup.lua) ---
+
+    // Waiting for a look: the notice across the top. Nothing is joined before the Join form's button.
+    GameGroupCode? sentGroup;
+    public GameGroupCode? SentGroup { get => sentGroup; private set { if (Set(ref sentGroup, value)) Raise(nameof(SentGroupText)); } }
+    public string SentGroupText => SentGroup is { } g ? $"{g.From} in <{g.Guild}> sent you their setup \"{g.Name}\"." : "";
+    public ICommand DropSentGroupCommand => dropSentGroup ??= new RelayCommand(_ => AnsweredSentGroup());
+    RelayCommand? dropSentGroup;
+
+    void TakeGroupCode(GameGroupCode? sent)
+    {
+        if (sent is null || sent.At <= Settings.GroupCodeAt) return;
+        SentGroup = sent;
+    }
+
+    // Joined or turned down: it doesn't come back, and the addon drops it from the saved file.
+    public void AnsweredSentGroup()
+    {
+        if (SentGroup is not { } sent) return;
+        Settings.GroupCodeAt = sent.At;
+        SentGroup = null;
+        main.SaveConfig();
+        WriteAddonSettings();
     }
 
     // --- startup and folder ---
@@ -1229,6 +1255,7 @@ sealed class FlavorViewModel : Observable
                 Nicknames = data.Nicknames,
                 FriendOrder = data.FriendOrder,
                 OwnPicks = data.OwnPicks,
+                GroupCode = data.GroupCode,
                 Today = data.Today,
                 Days = data.Days,
                 Calendar = data.Calendar,
@@ -1239,6 +1266,7 @@ sealed class FlavorViewModel : Observable
         main.TakeGameFriendOrder(data.FriendOrder); // and their order on the Friends page
         TakeInGameSettings(data.InGame); // and the same for the In game settings
         if (Settings.TakeOwnPicks(data.OwnPicks)) main.SaveConfig(); // and your main and pinned characters
+        TakeGroupCode(data.GroupCode);
         if (Settings.TakeShare(data.Share)) // and sharing with friends
         {
             main.SaveConfig();

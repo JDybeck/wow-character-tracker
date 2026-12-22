@@ -3009,4 +3009,90 @@ public class AddonWindowTests
         Assert.Equal(1, Num(c, "opened"));
         Assert.True(Bool(c, "find('Instant posting') == nil")); // the old controls are gone
     }
+
+    // The guild's shared setup (GuildSetup.lua) is a view of its own: asking the guild waits until it's open.
+    [Fact]
+    public void The_guild_view_shows_an_offer_and_asks_for_it()
+    {
+        var c = Load(settings: "{ post = {} }");
+        c.Lua("""
+            function IsInGuild() return true end
+            function GetGuildInfo() return 'Night Watch' end
+            function GetTime() return clock end
+            asked = {}
+            C_ChatInfo.SendAddonMessage = function(_, text) asked[#asked + 1] = text return 0 end
+            """);
+        c.Script.Call(c.Script.LoadString(File.ReadAllText(AddonLuaTests.AddonFile("GuildSetup.lua"))), "WoWCharacterTracker", c.Ns);
+        c.Call("openWindow", "sharing");
+        Assert.Equal(0, Num(c, "#asked"));
+        c.Lua("find('Guild').scripts.OnClick(find('Guild'))");
+        Assert.Equal("1:LOOK:", c.Lua("return asked[1]").String);
+        Assert.True(Bool(c, "shownText('Asking your guild...')"));
+        Assert.True(Bool(c, "shownText('This is still being tested and might not work fully as intended. Feedback is much appreciated:')"));
+
+        c.Lua("ns.guildSetup.receive('WCTG', '1:OFFER:5000001:abc:Raiders', 'GUILD', 'Aria-Realm')");
+        Assert.True(Bool(c, "shownText('Raiders, from Aria')"));
+        c.Run(2);
+        c.Lua("clickIn('Raiders, from Aria', 'Ask to join')");
+        c.Run(2);
+        Assert.Equal("1:ASK:5000001", c.Lua("return asked[2]").String);
+        c.Lua("ns.guildSetup.receive('WCTG', '1:CODE:5000001:1:1:WCTG1:AAAA', 'WHISPER', 'Aria-Realm')");
+        Assert.True(Bool(c, "shownText('Reload now')") || Bool(c, "onScreen(find('Reload now'))"));
+    }
+
+    // Without the app the Guild view is about one thing: letting a guild member's app post for you.
+    [Fact]
+    public void Without_the_app_the_guild_view_lets_the_guild_post()
+    {
+        var c = Load();
+        c.Lua("""
+            function IsInGuild() return true end
+            function GetGuildInfo() return 'Night Watch' end
+            function GetTime() return clock end
+            """);
+        foreach (var file in new[] { "GuildSetup.lua", "GuildPosts.lua" })
+            c.Script.Call(c.Script.LoadString(File.ReadAllText(AddonLuaTests.AddonFile(file))), "WoWCharacterTracker", c.Ns);
+        c.Call("openWindow", "sharing");
+        c.Lua("find('Guild').scripts.OnClick(find('Guild'))");
+        Assert.False(Bool(c, "find('Look again')"));
+        Assert.True(Bool(c, "shownText('Let my guild post my highlights')"));
+        Assert.True(Bool(c, "shownText('This is still being tested and might not work fully as intended. Feedback is much appreciated:')"));
+        Assert.False(Bool(c, "ns.guildPosts.on()"));
+        c.Lua("ns.guildPosts.set(true)");
+        Assert.True(Bool(c, "shownText('Nothing waiting. Your next moment goes out by itself.')"));
+    }
+
+    [Fact]
+    public void A_helper_sees_who_they_post_for_and_can_block_them()
+    {
+        var c = Load(settings: "{ post = {}, helps = { ['Night Watch'] = { boss = true } } }");
+        c.Lua("""
+            function IsInGuild() return true end
+            function GetGuildInfo() return 'Night Watch' end
+            function GetTime() return clock end
+            WoWCharacterTrackerDB.guildPosts = { { id = 'x', from = 'Bram', got = time() } }
+            """);
+        foreach (var file in new[] { "GuildSetup.lua", "GuildPosts.lua" })
+            c.Script.Call(c.Script.LoadString(File.ReadAllText(AddonLuaTests.AddonFile(file))), "WoWCharacterTracker", c.Ns);
+        c.Call("openWindow", "sharing");
+        c.Lua("find('Guild').scripts.OnClick(find('Guild'))");
+        c.Lua("clickIn('Bram, 1 moment in the last two weeks', 'Block')");
+        Assert.True(Bool(c, "shownText('Bram. Blocked, nothing is taken from them.')"));
+
+        // More than fit: the blocked first, the rest behind Show more.
+        c.Lua("for i = 1, 6 do table.insert(WoWCharacterTrackerDB.guildPosts, { id = 'y' .. i, from = 'Cora' .. i, got = time() }) end; ns.guildSetup.onChange()");
+        Assert.True(Bool(c, "shownText('Bram. Blocked, nothing is taken from them.')"));
+        Assert.False(Bool(c, "shownText('Cora1, 1 moment in the last two weeks')"));
+        c.Lua("find('Show more').scripts.OnClick(find('Show more'))");
+        Assert.True(Bool(c, "shownText('Cora1, 1 moment in the last two weeks')"));
+    }
+
+    [Fact]
+    public void Without_a_guild_there_is_no_guild_view()
+    {
+        var c = Load(settings: "{ post = {} }");
+        c.Script.Call(c.Script.LoadString(File.ReadAllText(AddonLuaTests.AddonFile("GuildSetup.lua"))), "WoWCharacterTracker", c.Ns);
+        c.Call("openWindow", "sharing");
+        Assert.False(Bool(c, "find('Look again')"));
+    }
 }

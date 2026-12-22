@@ -11,6 +11,9 @@ class FlavorSettings
     // An empty list means the user turned them all off. Replaced, never changed in place (Config.Webhooks).
     public IReadOnlyList<string>? ActiveWebhookIds { get; set; }
 
+    public bool IsActive(WebhookInfo w, IReadOnlyList<WebhookInfo> all) =>
+        ActiveWebhookIds is { } ids ? ids.Contains(w.Id) : all.Count > 0 && all[0] == w;
+
     // From before several webhooks could be active. Moved into ActiveWebhookIds on load.
     [JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)]
     public string? ActiveWebhookId { get; set; }
@@ -55,6 +58,18 @@ class FlavorSettings
         own.GroupOnly = null;
         foreach (var m in Moments.All.Where(m => only.Contains(m.Key))) m.SetPost(own, false);
         return own;
+    }
+
+    // These settings for a guild member's moments (GuildPosts): the group's own list decides which, by the
+    // rules set here (which levels, Bind on Equip...). Not the player's own followed items and skipped names.
+    public FlavorSettings ForGuild(IReadOnlyCollection<string> moments)
+    {
+        var guild = (FlavorSettings)MemberwiseClone();
+        guild.GroupOnly = null;
+        foreach (var m in Moments.All) m.SetPost(guild, moments.Contains(m.Key));
+        guild.PostFollowed = false;
+        guild.SkipBossGroupRegex = "";
+        return guild;
     }
 
     // Level-ups: up to LevelSplit, post every LevelEveryBefore levels; after that every LevelEveryAfter.
@@ -391,6 +406,9 @@ class FlavorSettings
         (OwnMain, OwnPinned) = (main, pinned);
         OwnPicksAt = Math.Max(DateTimeOffset.UtcNow.ToUnixTimeSeconds(), OwnPicksAt + 1);
     }
+
+    // The newest group code asked for in game that got an answer here (joined or not): the addon forgets it.
+    public long GroupCodeAt { get; set; }
 
     // Picked in game, when that's newer than the app's last pick.
     public bool TakeOwnPicks(GameOwnPicks? game)

@@ -18,3 +18,7 @@ record GameFriendOrder(List<string> Tags, long At);
 // newer pick wins on both sides. The main leads your lists and goes to friends with every character
 // you share (FriendData.lua `main`), pinned ones come right after it in your own lists. Main "" is none.
 record GameOwnPicks(string Main, List<string> Pinned, long At);
+
+// A group's code a guild member's addon sent in game (GuildSetup.lua), waiting for a yes in the app:
+// the code, what they called the group, who sent it, in which guild and when.
+record GameGroupCode(string Code, string Name, string From, string Guild, long At);

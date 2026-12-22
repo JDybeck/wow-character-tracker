@@ -49,6 +49,7 @@ local EVENTS = {
   "PLAYER_CONTROL_LOST", "PLAYER_CONTROL_GAINED", "TAXIMAP_CLOSED",                 -- flight paths (the chat line about /reload)
   "MAIL_CLOSED", "AUCTION_HOUSE_CLOSED",                                          -- moments for the rare /reload line
   "BN_CHAT_MSG_ADDON", "BN_FRIEND_INFO_CHANGED",                                  -- sharing with Battle.net friends
+  "CHAT_MSG_ADDON",                                                               -- a guild's shared setup (GuildSetup.lua)
   "QUEST_TURNED_IN", "LOOT_OPENED",                                               -- today's numbers (Today.lua)
   "QUEST_COMPLETE", "LOOT_READY", "LOOT_CLOSED",                                  -- the weekly satchel (Weekly.lua)
   "CALENDAR_UPDATE_EVENT_LIST",                                                   -- the app's Upcoming list (Calendar.lua)

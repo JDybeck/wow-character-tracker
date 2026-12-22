@@ -31,6 +31,7 @@ function on.ADDON_LOADED(name)
   -- What the app's Data page asked to remove (Cleanup.lua), before anything new is recorded.
   ns.cleanupsApplied = ns.applyCleanups(db, ns.setting("cleanup"))
   if db.popup == nil then db.popup = false end
+  if ns.guildSetup then ns.guildSetup.forgetHandled() end
   ns.ui.applyTheme() -- the window's look (Ui.lua), before anything is built
   ns.flushBlocked()
 end
@@ -49,6 +50,7 @@ function on.PLAYER_LOGIN()
     ns.say("Removed the saved data you picked on the app's Data page.")
     ns.cleanupsApplied = 0 -- once, not again on a later login in this session
   end
+  if ns.guildPosts then ns.guildPosts.start() end -- before onLogin, which uses up logoutPlayed
   ns.onLogin()
   ns.restoreNoteBox()
   ns.createMinimapButton()
@@ -74,7 +76,8 @@ local function snapshotTick()
 end
 
 local enteredWorld = false
-function on.PLAYER_ENTERING_WORLD(isInitialLogin)
+function on.PLAYER_ENTERING_WORLD(isInitialLogin, isReloadingUi)
+  if ns.guildPosts and not enteredWorld then ns.guildPosts.entered(isReloadingUi) end
   local inInstance = IsInInstance and IsInInstance() or false
   ns.forgetLayer()
   ns.watchLayer(not inInstance) -- the layer's events, only out in the world (Layer.lua)
@@ -134,7 +137,10 @@ end
 
 -- Level times
 function on.PLAYER_LEVEL_UP(level) ns.onLevelUp(level) end
-function on.TIME_PLAYED_MSG(total, thisLevel) ns.onTimePlayed(total, thisLevel) end
+function on.TIME_PLAYED_MSG(total, thisLevel)
+  ns.onTimePlayed(total, thisLevel)
+  if ns.guildPosts then ns.guildPosts.played(total) end
+end
 
 -- Moments
 function on.ENCOUNTER_END(_, encounterName, _, _, success)
@@ -296,6 +302,8 @@ function on.UPDATE_MOUSEOVER_UNIT() ns.observeLayer("mouseover") end
 -- at login, so one look a few seconds after.
 function on.BN_CHAT_MSG_ADDON(prefix, text, channel, senderID) ns.comms.receive(prefix, text, channel, senderID) end
 on.BN_FRIEND_INFO_CHANGED = ns.debounce(5, function() ns.friendsTick() end)
+-- A guild's shared setup (GuildSetup.lua) and its members' posts (GuildPosts.lua).
+function on.CHAT_MSG_ADDON(prefix, text, channel, sender) if ns.guildSetup then ns.guildSetup.receive(prefix, text, channel, sender) end end
 
 ns.frame:SetScript("OnEvent", function(_, event, ...)
   local handler = on[event]

@@ -6,6 +6,17 @@
              xmlns:ui="clr-namespace:WoWCharacterTracker.Ui"
              xmlns:vm="clr-namespace:WoWCharacterTracker.ViewModels"
              xmlns:infra="clr-namespace:WoWCharacterTracker.Infrastructure">
+  <UserControl.Resources>
+    <!-- Sharing with a group is new: said where it is shared and joined, until it has been tried by many. -->
+    <DataTemplate x:Key="GroupTesting">
+      <DockPanel Margin="0,8,0,0">
+        <Button DockPanel.Dock="Right" Style="{StaticResource SmallButton}" Content="Give feedback" Margin="10,0,0,0" VerticalAlignment="Center" ToolTip="Tell us how it went on the Discussions page (opens GitHub)"
+                Command="{Binding DataContext.OpenUrlCommand, RelativeSource={RelativeSource AncestorType=Window}}" CommandParameter="https://github.com/JDybeck/wow-character-tracker/discussions"/>
+        <TextBlock Foreground="{DynamicResource Indigo}" FontSize="{StaticResource FontSmall}" TextWrapping="Wrap" VerticalAlignment="Center"
+                   Text="Group sharing is still being tested and might not work fully as intended. Feedback is much appreciated."/>
+      </DockPanel>
+    </DataTemplate>
+  </UserControl.Resources>
   <Border Style="{StaticResource CardBorder}" Padding="18,16">
     <StackPanel>
       <DockPanel Margin="0,0,0,4">
@@ -237,6 +248,7 @@
                         <Run Text="Others paste the code, see what it does and join. It's for"/>
                         <Run Text="{Binding Game, Mode=OneWay}"/><Run Text=", the game tab you're on."/>
                       </TextBlock>
+                      <ContentControl Focusable="False" ContentTemplate="{StaticResource GroupTesting}"/>
                       <TextBlock Text="GROUP NAME" FontSize="{StaticResource FontCaption}" FontWeight="SemiBold" Foreground="{StaticResource Dim}" Margin="0,8,0,5"/>
                       <TextBox AutomationProperties.Name="Group name" ToolTip="What the others see, like your guild's name" MaxLength="60" Text="{Binding Name, UpdateSourceTrigger=PropertyChanged}"/>
                       <TextBlock Text="WHAT THE GROUP POSTS" FontSize="{StaticResource FontCaption}" FontWeight="SemiBold" Foreground="{StaticResource Dim}" Margin="0,8,0,5"/>
@@ -254,10 +266,26 @@
                                 Visibility="{Binding HasGuild, Converter={StaticResource Visible}}"/>
                       <TextBlock Foreground="{StaticResource TextSoft}" FontSize="{StaticResource FontSmall}" TextWrapping="Wrap" Margin="0,10,0,0"
                                  Text="The webhook's link is in the code, so anyone who has the code can post to that channel. Give it out in private. If it gets out, delete the webhook in Discord and share a new one."/>
-                      <Button Style="{StaticResource IndigoButton}" HorizontalAlignment="Left" Margin="0,10,0,0" Content="Copy group code" ToolTip="Copy the code to give to the others" Command="{Binding CopyCommand}"/>
+                      <WrapPanel Margin="0,10,0,0">
+                        <Button Style="{StaticResource IndigoButton}" Margin="0,0,8,0" Content="Copy group code" ToolTip="Copy the code to give to the others" Command="{Binding CopyCommand}"/>
+                        <Button Style="{StaticResource GhostButton}" Margin="0,0,8,0" Content="{Binding OfferText}" ToolTip="{Binding OfferTip}" Command="{Binding OfferCommand}"
+                                Visibility="{Binding HasGuild, Converter={StaticResource Visible}}"/>
+                        <Button Style="{StaticResource GhostButton}" Content="Stop offering" ToolTip="Guild members can't ask for it in the game any more" Command="{Binding StopOfferCommand}"
+                                Visibility="{Binding IsOffered, Converter={StaticResource Visible}}"/>
+                      </WrapPanel>
                       <TextBlock Text="{Binding Status}" Foreground="{StaticResource TextSoft}" FontSize="{StaticResource FontSmall}" TextWrapping="Wrap" Margin="0,8,0,0"
                                  Visibility="{Binding Status, Converter={StaticResource VisibleIfSet}}"/>
                     </StackPanel>
+                  </StackPanel>
+
+                  <!-- A group with a guild: also post for its members who only have the addon (Services/GuildPosts) -->
+                  <StackPanel Visibility="{Binding CanHelpGuild, Converter={StaticResource Visible}}" Margin="0,10,0,0">
+                    <CheckBox Content="Post for guild members without the app" IsChecked="{Binding HelpsGuild}"
+                              ToolTip="Members with only the addon can let you post their moments. Each goes to one member who has this ticked, so nothing is posted twice"/>
+                    <TextBlock Style="{StaticResource Hint}" TextWrapping="Wrap" Margin="0,4,0,0" Visibility="{Binding HelpsGuild, Converter={StaticResource Visible}}"
+                               Text="Their addon hands moments to yours while you're both online, and they're posted to this guild webhook only, after your next /reload or logout, without a screenshot. The group's moments decide which."/>
+                    <TextBlock Foreground="{DynamicResource Indigo}" FontSize="{StaticResource FontSmall}" TextWrapping="Wrap" Margin="0,4,0,0"
+                               Text="This is still being tested and might not work fully as intended."/>
                   </StackPanel>
                 </StackPanel>
               </StackPanel>
@@ -361,6 +389,7 @@
                        VerticalAlignment="Center" IsHitTestVisible="False"
                        Visibility="{Binding GroupCodeText, Converter={StaticResource HiddenIfSet}}"/>
           </Grid>
+          <ContentControl Focusable="False" ContentTemplate="{StaticResource GroupTesting}"/>
           <StackPanel Visibility="{Binding HasJoining, Converter={StaticResource Visible}}" Margin="0,14,0,0">
             <TextBlock Text="{Binding Joining.Title}" FontSize="{StaticResource FontHeading}" FontWeight="SemiBold" Foreground="White" TextWrapping="Wrap"/>
             <TextBlock Text="{Binding Joining.Who}" Foreground="{StaticResource TextSoft}" FontSize="{StaticResource FontBody}" TextWrapping="Wrap" Margin="0,4,0,0"/>

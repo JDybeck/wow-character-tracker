@@ -176,7 +176,7 @@ static partial class AddonInstaller
     // copy) and written elsewhere.
     public static string SettingsLua(FlavorSettings s, IEnumerable<GameNote>? notes = null, bool hasWebhook = false,
         IReadOnlyDictionary<string, string>? friendNames = null, Version? appUpdate = null, string? preset = null,
-        IReadOnlyDictionary<string, long>? friendNamesAt = null, GameFriendOrder? friendOrder = null, Flavor? flavor = null)
+        IReadOnlyDictionary<string, long>? friendNamesAt = null, GameFriendOrder? friendOrder = null, Flavor? flavor = null, IReadOnlyList<WebhookInfo>? webhooks = null)
     {
         static string B(bool v) => v ? "true" : "false";
         static string LuaSet(IEnumerable<string> keys) => string.Join(", ", keys.Select(k => $"{k} = true"));
@@ -216,6 +216,7 @@ static partial class AddonInstaller
                   + $"  ownMain = {LuaString(s.OwnMain)},\n"
                   + $"  ownPinned = {{ {string.Concat(s.OwnPinned.Select(g => $"{LuaString(g)}, "))}}},\n"
                   + $"  ownPicksAt = {s.OwnPicksAt},\n"
+                  + GroupsLua(webhooks ?? [], flavor, s)
                   + $"  ask = {{ {LuaSet(s.AskKinds ?? [])} }},\n"
                   + $"  askSeconds = {FlavorSettings.AskSecondsOrDefault(s.AskSeconds)},\n"
                   // Characters removed in the app and when: never shared with friends until played again.
@@ -298,6 +299,21 @@ static partial class AddonInstaller
                + $"    contacts = {{ {contacts}}},\n"
                + $"    chars = {{ {chars}}},\n"
                + $"    blocked = {{ {blocked}}} }},\n";
+    }
+
+    // A guild's shared setup (GuildSetup.lua): what this player offers their guild on this game, the groups
+    // the app already has, and which code from the game was answered. An offer has the webhook's link in it.
+    static string GroupsLua(IReadOnlyList<WebhookInfo> webhooks, Flavor? flavor, FlavorSettings s)
+    {
+        var offers = webhooks.Where(w => w.Offer is { } o && o.Code.Game == flavor?.Key).Select(w =>
+            $"{{ id = {LuaString(w.Id)}, name = {LuaString(w.Offer!.Code.Name)}, guild = {LuaString(w.Offer.Guild)}, code = {LuaString(w.Offer.Code.Export())} }}, ");
+        var groups = webhooks.Where(w => w.Group is not null).Select(w => $"[{LuaString(w.Group!.Id)}] = true, ");
+        // The guilds this player posts for: members without the app hand theirs over (GuildPosts.lua).
+        // Only while it would be posted: with the webhook off or Discord paused, another member's app gets them.
+        var helps = flavor is null || s.DiscordPaused ? [] : webhooks.Where(w => w.HelpsIn(flavor) && s.IsActive(w, webhooks))
+            .GroupBy(w => w.HelpedGuild!, w => w.HelpedMoments)
+            .Select(g => $"[{LuaString(g.Key)}] = {{ {string.Concat(g.SelectMany(m => m).Distinct().Where(k => Moments.All.Any(m => m.Key == k)).Select(k => $"{k} = true, "))}}}, ");
+        return $"  offers = {{ {string.Concat(offers)}}},\n  helps = {{ {string.Concat(helps)}}},\n  groups = {{ {string.Concat(groups)}}},\n  groupCodeAt = {s.GroupCodeAt},\n";
     }
 
     static string CleanupLua(IReadOnlyList<CleanupOrder> orders)

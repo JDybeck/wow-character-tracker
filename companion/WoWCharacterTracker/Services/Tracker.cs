@@ -28,6 +28,7 @@ sealed class Tracker : IDisposable
     readonly ConcurrentDictionary<string, Entry> presence = new();
     // When each live event's data screenshot was taken, for the timing on its post line.
     readonly ConcurrentDictionary<string, DateTime> sentAt = new();
+    readonly Dictionary<string, int> guildFails = []; // guild members' moments Discord turned down, and how often (PostForGuildAsync)
     HashSet<string>? posted; // event ids handled, and "<id>@<webhook>" per webhook it went to
     FileSystemWatcher? watcher;
     CancellationTokenSource? debounce;
@@ -257,7 +258,7 @@ sealed class Tracker : IDisposable
 
             if (skipPosting)
             {
-                foreach (var e in pending) posted.Add(e.Id);
+                foreach (var e in pending.Concat(data.GuildPosts)) posted.Add(e.Id);
                 if (pending.Count > 0)
                     Log.Info($"{Tag}Skipped {Format.Count(pending.Count, "older event")} so the channel isn't flooded.");
             }
@@ -271,8 +272,17 @@ sealed class Tracker : IDisposable
                     Log.Info($"{Tag}Not posting {Format.Count(hidden.Count, "moment")} from while you were incognito.");
                     pending = [.. pending.Except(hidden)];
                 }
+                // From before this player had the app: a guild member's app has them or may still get them.
+                var relayed = pending.Where(e => e.Relay.Length > 0).ToList();
+                foreach (var e in relayed) posted!.Add(e.Id);
+                if (relayed.Count > 0)
+                {
+                    Log.Info($"{Tag}Not posting {Format.Count(relayed.Count, "moment")} that a guild member's app posts for you.");
+                    pending = [.. pending.Except(relayed)];
+                }
                 sent = await PostPendingAsync(pending, data.Events, settings());
             }
+            if (!skipPosting) sent += await PostForGuildAsync(data.GuildPosts, settings());
 
             KeepShots(data.Events, settings());
 
@@ -402,6 +412,42 @@ sealed class Tracker : IDisposable
             if (!allSent) continue; // tried again on the next sync, for the webhooks that didn't get it
             posted!.Add(e.Id);
             if (!shown) Posted?.Invoke(e.Moment); // no webhook takes it: handled all the same
+        }
+        return sent;
+    }
+
+    // Moments of guild members without the app (GuildPosts), each at most once per webhook. The list of what
+    // was posted is saved after every one: closing the app halfway mustn't post any of them again.
+    // One that fails doesn't hold up the others, since Discord may turn down just that one: it goes last
+    // from then on. After a few fails in a row Discord is taken to be down, until the next sync.
+    async Task<int> PostForGuildAsync(List<Entry> all, FlavorSettings s)
+    {
+        var sent = 0;
+        var fails = new Dictionary<string, int>(); // by webhook, since the last one that got through
+        foreach (var e in all.Where(e => !posted!.Contains(e.Id)).OrderBy(e => guildFails.GetValueOrDefault(e.Id)).ThenBy(e => e.At).ToList())
+        {
+            if (disposed) break;
+            if (GuildPosts.TooOld(e)) { posted!.Add(e.Id); continue; }
+            var active = webhooks();
+            if (GuildPosts.Waits(active, flavor, s, e)) continue;
+            var allSent = true;
+            foreach (var w in active.Where(w => GuildPosts.Takes(w, flavor, s, e, all) && !posted!.Contains($"{e.Id}@{w.Id}")))
+            {
+                if (fails.GetValueOrDefault(w.Id) >= 3) { allSent = false; continue; }
+                if (!await post(w, e, null))
+                {
+                    allSent = false;
+                    fails[w.Id] = fails.GetValueOrDefault(w.Id) + 1;
+                    guildFails[e.Id] = guildFails.GetValueOrDefault(e.Id) + 1;
+                    continue;
+                }
+                posted!.Add($"{e.Id}@{w.Id}");
+                fails[w.Id] = 0;
+                Files.WriteAtomic(statePath, JsonSerializer.Serialize(posted));
+                sent++;
+                Log.Success($"{Tag}Posted to \"{w.Name}\" for a guild member: {Describe(e)}.");
+            }
+            if (allSent) posted!.Add(e.Id);
         }
         return sent;
     }
@@ -573,6 +619,8 @@ sealed class Tracker : IDisposable
         var nicknames = new Dictionary<string, GameNickname>();
         GameFriendOrder? friendOrder = null;
         GameOwnPicks? ownPicks = null;
+        GameGroupCode? groupCode = null;
+        var guildPosts = new Dictionary<string, Entry>();
         InGameSettings? inGame = null;
         var friends = new List<List<FriendContact>>();
         ShareSettings? share = null;
@@ -602,6 +650,8 @@ sealed class Tracker : IDisposable
                     if (!nicknames.TryGetValue(n.Tag, out var had) || n.At > had.At) nicknames[n.Tag] = n;
                 if (d.FriendOrder is { } o && o.At > (friendOrder?.At ?? 0)) friendOrder = o;
                 if (d.OwnPicks is { } picks && picks.At > (ownPicks?.At ?? 0)) ownPicks = picks;
+                if (d.GroupCode is { } sent && sent.At > (groupCode?.At ?? 0)) groupCode = sent;
+                foreach (var e in d.GuildPosts) guildPosts[e.Id] = e;
                 if (d.InGame is { } g && g.At > (inGame?.At ?? 0)) inGame = g;
                 friends.Add(d.Friends);
                 if (d.Share is { } sh && sh.At > (share?.At ?? 0)) share = sh;
@@ -624,7 +674,7 @@ sealed class Tracker : IDisposable
         foreach (var e in live.Values) events.TryAdd(e.Id, e);
         // A live check-in newer than the saved snapshot wins (CharacterRow picks the latest per character).
         chars.AddRange(presence.Values.Select(Snapshot.Of));
-        return (new TrackerData(events.Values.ToList(), chars) { Inventories = inventories, XpTable = xpTable, ItemClasses = itemClasses, Notes = [.. notes.Values], Nicknames = [.. nicknames.Values], FriendOrder = friendOrder, OwnPicks = ownPicks, InGame = inGame,
+        return (new TrackerData(events.Values.ToList(), chars) { Inventories = inventories, XpTable = xpTable, ItemClasses = itemClasses, Notes = [.. notes.Values], Nicknames = [.. nicknames.Values], FriendOrder = friendOrder, OwnPicks = ownPicks, GroupCode = groupCode, GuildPosts = [.. guildPosts.Values], InGame = inGame,
             Friends = FriendData.Merge(friends), Share = share, Incognito = incognito, Today = today, Days = days, Calendar = calendar, CleanedAt = cleanedAt ?? 0 },
             stamp.ToString());
     }

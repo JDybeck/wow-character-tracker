@@ -1260,6 +1260,7 @@ function ns.addEvent(e)
   if ns.incognitoActive() then return end
   if ns.announce then ns.announce(e) end -- guild/group chat (Announce.lua)
   if ns.friendMoment then ns.friendMoment(e) end -- to friends within seconds (Friends.lua)
+  if ns.guildPosts then ns.guildPosts.moment(e) end -- without the app: to a guild member who posts it (GuildPosts.lua)
   local posted = wanted(e)
   local held = not posted and heldForRun(e, ns.postRules())
   local shot = (posted or (held and e.kind == "boss")) and wantsScreenshot(e) -- a held end boss: for the run's post

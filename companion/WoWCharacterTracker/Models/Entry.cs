@@ -117,6 +117,9 @@ record Entry
     public string Bosses { get; init; } = "";    // "Name^Name"
     public string Drops { get; init; } = "";     // "who~itemId~quality~name^...", who "" = this character
     public bool Cleared { get; init; }
+    // Without the app: this moment was meant for a guild member's app to post (GuildPosts.lua), so it's never
+    // posted from here, whether that happened or not. The other app may have it.
+    public string Relay { get; init; } = "";
     public bool Raid { get; init; }              // run: a raid's summary (posted under Boss kills), not a dungeon run
     public IReadOnlyList<string> BossList => Bosses.Length == 0 ? [] : Bosses.Split('^');
     public IReadOnlyList<RunDrop> DropList => Drops.Length == 0 ? [] : [.. Drops.Split('^')
@@ -137,7 +140,8 @@ record Entry
         .ToList();
 
     // Builds an entry from the addon's key/value data, wherever it came from.
-    public static Entry From(Func<string, string> s, Func<string, double> n)
+    // own: false for another player's, whose realm name isn't remembered for the player's own characters.
+    public static Entry From(Func<string, string> s, Func<string, double> n, bool own = true)
     {
         var id = s("id");
         var guid = s("guid");
@@ -147,7 +151,7 @@ record Entry
             Kind = s("kind") is { Length: > 0 } k ? k : "level",
             Guid = guid.Length > 0 ? guid : GuidFromId(id),
             Char = s("char") is { Length: > 0 } c ? c : "?",
-            Realm = Realms.Of(guid.Length > 0 ? guid : GuidFromId(id), s("realm")),
+            Realm = !own && s("realm") is { Length: > 0 } realm ? realm : Realms.Of(guid.Length > 0 ? guid : GuidFromId(id), s("realm")),
             Level = (int)n("level"),
             At = (long)n("at"),
             Zone = s("zone"),
@@ -223,6 +227,7 @@ record Entry
             Drops = s("drops"),
             Cleared = s("cleared") is "true" or "1",
             Raid = s("raid") is "true" or "1",
+            Relay = s("relay"),
         };
     }
 

@@ -7,14 +7,20 @@ sealed class GroupShareForm : Observable
 {
     readonly WebhookInfo webhook;
     readonly FlavorViewModel tab;
+    readonly Action offered; // the webhook's offer changed: save it and tell the addon
 
-    public GroupShareForm(WebhookInfo webhook, FlavorViewModel tab)
+    public GroupShareForm(WebhookInfo webhook, FlavorViewModel tab, Action offered)
     {
-        (this.webhook, this.tab) = (webhook, tab);
-        name = webhook.Name;
-        Moments = Chips([.. Models.Moments.For(tab.Flavor)], m => m.GetPost(tab.Settings) && webhook.AcceptsMoment(m.Key));
+        (this.webhook, this.tab, this.offered) = (webhook, tab, offered);
+        // Offered already: what was picked then, so updating it changes only what's changed here.
+        var offer = webhook.Offer?.Code is { } code && code.Game == tab.Flavor.Key ? code : null;
+        name = offer?.Name ?? webhook.Name;
+        onlyGuild = offer is null || offer.Guild is not null;
+        Moments = Chips([.. Models.Moments.For(tab.Flavor)], m => offer?.Moments.Contains(m.Key) ?? (m.GetPost(tab.Settings) && webhook.AcceptsMoment(m.Key)));
         Guild = tab.OwnCharacters.FirstOrDefault(c => c.HasGuild)?.Guild;
         CopyCommand = new RelayCommand(_ => Copy());
+        OfferCommand = new RelayCommand(_ => Offer());
+        StopOfferCommand = new RelayCommand(_ => StopOffer());
     }
 
     internal static IReadOnlyList<ToggleOption> Chips(IReadOnlyList<Moment> moments, Func<Moment, bool> on) =>
@@ -37,6 +43,36 @@ sealed class GroupShareForm : Observable
     string status = "";
     public string Status { get => status; private set => Set(ref status, value); }
     public ICommand CopyCommand { get; }
+
+    // Offered in the game: guild members with the addon can ask for it (GuildSetup.lua).
+    public ICommand OfferCommand { get; }
+    public ICommand StopOfferCommand { get; }
+    public bool IsOffered => webhook.Offer is not null;
+    public string OfferText => IsOffered ? "Update the offer" : "Offer in game";
+    public string OfferTip => $"Members of <{Guild}> with the addon can ask you for it in the game, on its Sharing tab under Guild. Works while you're online";
+
+    void Offer()
+    {
+        var code = Code();
+        if (code.Moments.Count == 0) { Status = "Pick at least one moment first."; return; }
+        webhook.Offer = new GroupOffer(code, Guild!);
+        OfferChanged($"Offered to <{Guild}>. Type /reload in game, then members find it in the addon's window: Sharing, Guild.");
+    }
+
+    void StopOffer()
+    {
+        webhook.Offer = null;
+        webhook.HelpsGuild = false; // nothing says which guild any more
+        OfferChanged("No longer offered after your next /reload. Who joined already stays in.");
+    }
+
+    void OfferChanged(string status)
+    {
+        Status = status;
+        Raise(nameof(IsOffered));
+        Raise(nameof(OfferText));
+        offered();
+    }
 
     internal GroupCode Code() => new(webhook.Id, Name.Trim() is { Length: > 0 } n ? n : webhook.Name, tab.Flavor.Key, webhook.Url,
         Picked(Moments), HasGuild && OnlyGuild ? Guild : null, tab.Flavor.HasRulesets ? webhook.ForeverRulesets : null);
