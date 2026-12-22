@@ -268,6 +268,24 @@ local function stillShown(f, p)
     and ns.fromFriends() ~= "none"
 end
 
+-- What you want to see on your map, by who: WoWCharacterTrackerDB.mapHidden[who] = true hides them.
+-- Only "friends" so far. The button on the map (MapPins.lua) and the Sharing tab both set it. It's
+-- about your own map only: friends who may see you still do.
+function ns.mapShows(who)
+  local hidden = WoWCharacterTrackerDB.mapHidden
+  return not (hidden and hidden[who])
+end
+
+-- Whether friends could be on your map at all, so the map's button only shows when it does something.
+function ns.friendsCanBeOnMap()
+  local s = ns.shareSettings()
+  if not s.enabled or ns.fromFriends() == "none" then return false end
+  for tag, c in pairs(s.contacts) do
+    if c.receive and not s.blocked[tag] then return true end
+  end
+  return false
+end
+
 -- What MapPins.lua draws: friends online here with a position that isn't too old, by label. Not
 -- those in your group: the game shows them itself.
 function ns.friendPins()
@@ -302,6 +320,7 @@ end
 -- A new watch after a gap drops what we kept from before: the friend sends it again if they still may.
 local function sendWatches()
   if not ns.shareSettings().enabled or ns.fromFriends() == "none" then return end -- nothing from friends: no positions either
+  if not ns.mapShows("friends") then return end -- hidden: no need to ask where they are
   if ns.comms.canSend and not ns.comms.canSend("WATCH") then return end
   local now, dropped, group = time(), false, ns.groupGuids()
   for _, f in ipairs(online()) do
@@ -329,6 +348,16 @@ local function keepWatching()
     sendWatches()
     keepWatching()
   end)
+end
+
+-- Shown again with the map open: asks where they are right away, not at the next renewal.
+function ns.setMapShows(who, on)
+  local hidden = WoWCharacterTrackerDB.mapHidden or {}
+  hidden[who] = not on or nil
+  WoWCharacterTrackerDB.mapHidden = next(hidden) and hidden or nil
+  if on and mapOpen then sendWatches() end
+  if ns.friendPinsChanged then ns.friendPinsChanged() end
+  if ns.mapShowsChanged then ns.mapShowsChanged() end -- the Sharing tab's checkbox (Window.lua)
 end
 
 -- MapPins.lua: the world map opened or closed. Closing sends nothing, the watches just run out.

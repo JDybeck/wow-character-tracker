@@ -2528,7 +2528,7 @@ public class AddonLuaTests
                 """);
             var ns = new Table(script);
             ns["say"] = (Action<string>)(_ => { });
-            foreach (var file in new[] { "Shared.lua", "Leveling.lua", "FriendData.lua", "Comms.lua", "Friends.lua", "NoteBox.lua", "Ui.lua", "Shell.lua", "Window.lua", "Options.lua" })
+            foreach (var file in new[] { "Shared.lua", "Leveling.lua", "FriendData.lua", "Comms.lua", "Friends.lua", "FriendMap.lua", "NoteBox.lua", "Ui.lua", "Shell.lua", "Window.lua", "Options.lua" })
                 script.Call(script.LoadString(File.ReadAllText(AddonFile(file))), "WoWCharacterTracker", ns);
 
             Assert.Equal("WoW Character Tracker", script.DoString("return registered").String);
@@ -2541,8 +2541,8 @@ public class AddonLuaTests
             script.Call(ns.Get("openWindow"), "chat"); // now the Sharing tab
             // Group chat is on in Settings.lua, and so are the three filters (Bind on Equip only, first kill
             // only, end boss in the run's post); then what friends get, at its defaults: sharing, this character, new characters and seven
-            // categories (gear, talents, location, professions, reputations, highlights, level times).
-            Assert.Equal(4 + 10, script.DoString($"local n = 0; for i = {before + 1}, #frames do if frames[i].checked then n = n + 1 end end; return n").Number);
+            // categories (gear, talents, location, professions, reputations, highlights, level times); and friends on your map.
+            Assert.Equal(4 + 10 + 1, script.DoString($"local n = 0; for i = {before + 1}, #frames do if frames[i].checked then n = n + 1 end end; return n").Number);
         }
         finally { Directory.Delete(dir, recursive: true); }
     }

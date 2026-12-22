@@ -105,6 +105,43 @@ public class FriendMapLuaTests
         Assert.False(pin.Get("faded").Boolean);
     }
 
+    // Hidden friends aren't asked where they are, and shown again they're back at once. What you send stays.
+    [Fact]
+    public void Hiding_friends_on_your_map_stops_asking_until_they_are_shown_again()
+    {
+        var (a, b) = Pair();
+        b.Lua("ns.setMapShows('friends', false)");
+        b.Call("setMapOpen", true);
+        Assert.Empty(Pass(a, b, 25));
+        Assert.True(b.Lua("return WoWCharacterTrackerDB.mapHidden.friends").Boolean);
+        b.Lua("ns.setMapShows('friends', true)");
+        Assert.NotEmpty(Pass(a, b, 3));
+        Assert.NotNull(Pin(b));
+        Assert.True(b.Lua("return WoWCharacterTrackerDB.mapHidden").IsNil());
+    }
+
+    [Fact]
+    public void Hiding_friends_on_your_map_keeps_you_on_theirs()
+    {
+        var (a, b) = Pair();
+        a.Lua("ns.setMapShows('friends', false)");
+        b.Call("setMapOpen", true);
+        Assert.NotEmpty(Pass(a, b, 3));
+        Assert.NotNull(Pin(b));
+    }
+
+    [Theory]
+    [InlineData("receive = true", "", true)]
+    [InlineData("share = true", "", false)] // you only share with them
+    [InlineData("receive = true", "ns.setFromFriends('none')", false)]
+    [InlineData("receive = true", "ns.editShare(function(s) s.enabled = false end)", false)]
+    public void The_maps_button_is_for_those_who_keep_what_a_friend_shares(string contact, string change, bool shown)
+    {
+        var (_, b) = Pair(bContact: contact);
+        b.Lua(change);
+        Assert.Equal(shown, b.Lua("return ns.friendsCanBeOnMap()").Boolean);
+    }
+
     // Ticks every 5 s from the first WATCH: a move goes on the next tick, standing still only every 20 s.
     [Fact]
     public void Moving_sends_again_and_standing_still_only_every_20_seconds()

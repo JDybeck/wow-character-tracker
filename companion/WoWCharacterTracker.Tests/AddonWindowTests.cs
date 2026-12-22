@@ -118,7 +118,7 @@ public class AddonWindowTests
         var c = new FriendsLuaTests.Client(Me, "{}", db, settings);
         c.Lua(Widgets);
         c.Lua("ns.characterModel = function(parent) return CreateFrame('PlayerModel', nil, parent) end"); // LiveGrid.lua's
-        foreach (var file in new[] { "Today.lua", "NoteBox.lua", "Ui.lua", "PortraitChoice.lua", "RecipeSkills.lua", "RecipeWindow.lua", "Shell.lua", "Calendar.lua", "Home.lua", "Window.lua", "Options.lua", "Commands.lua" })
+        foreach (var file in new[] { "FriendMap.lua", "Today.lua", "NoteBox.lua", "Ui.lua", "PortraitChoice.lua", "RecipeSkills.lua", "RecipeWindow.lua", "Shell.lua", "Calendar.lua", "Home.lua", "Window.lua", "Options.lua", "Commands.lua" })
             c.Script.Call(c.Script.LoadString(File.ReadAllText(AddonLuaTests.AddonFile(file)), codeFriendlyName: file), "WoWCharacterTracker", c.Ns);
         return c;
     }
@@ -673,6 +673,19 @@ public class AddonWindowTests
         Assert.Equal(60, Num(c, "WoWCharacterTrackerDB.share.mapRate"));
         c.Lua("local b = find('Every 5 min'); b.scripts.OnClick(b)");
         Assert.Equal(300, Num(c, "WoWCharacterTrackerDB.share.mapRate"));
+    }
+
+    // The same switch as the round button on the map: either one changes both.
+    [Fact]
+    public void Friends_on_the_map_can_be_hidden_from_the_sharing_tab_too()
+    {
+        var c = Load();
+        c.Call("showShareDefaults");
+        Assert.True(Bool(c, "find('Show friends on my world map').checked"));
+        c.Lua("click('Show friends on my world map')");
+        Assert.False(Bool(c, "ns.mapShows('friends')"));
+        c.Lua("ns.setMapShows('friends', true)"); // the map's button
+        Assert.True(Bool(c, "find('Show friends on my world map').checked"));
     }
 
     // The App tab's Ignore this character is the same In game setting the app's Ignore tracking writes.
