@@ -93,28 +93,42 @@ public sealed class ScreenshotChannelTests : IDisposable
         Assert.True(File.Exists(file));
     }
 
-    // The addon's picture shots are TGA, 10 to 30 MB each: one left from when the app was closed goes,
-    // unread. A TGA screenshot of the player's own stays.
+    // Data shots taken while the app was closed go, unread, whatever their format. Everything without the
+    // addon's grid stays, and so do kept pictures in the folder below. Each is looked at once ever.
     [WindowsFact]
-    public async Task An_old_tga_data_shot_is_removed_at_start_and_a_normal_one_stays()
+    public async Task Old_data_shots_are_removed_once_and_other_pictures_stay()
     {
-        string Old(string name, byte[] png)
+        string Old(string name, byte[] picture, int minutes = 10)
         {
             var file = Path.Combine(Shots, name);
-            File.WriteAllBytes(file, Tga(png));
-            File.SetLastWriteTimeUtc(file, DateTime.UtcNow - ScreenshotChannel.AtStart - TimeSpan.FromMinutes(1));
+            Directory.CreateDirectory(Path.GetDirectoryName(file)!);
+            File.WriteAllBytes(file, picture);
+            File.SetLastWriteTimeUtc(file, DateTime.UtcNow - ScreenshotChannel.AtStart - TimeSpan.FromMinutes(minutes));
             return file;
         }
-        var shot = LiveGridTests.Shot(Level, "TOPLEFT", png: true);
-        var data = Old("WoWScrnShot_120826_195950.tga", shot);
-        var own = Old("WoWScrnShot_120826_195951.tga", LiveGridTests.Shot(Level, "TOPLEFT", png: true, draw: (px, _, _) => Array.Fill(px, (byte)90)));
-        using var channel = new ScreenshotChannel(game, () => "TOPLEFT", isRunning: () => true);
-        var got = Collect(channel);
-        channel.Start();
-        Assert.True(await Within(TimeSpan.FromSeconds(5), () => !File.Exists(data)));
-        await Task.Delay(500);
-        Assert.True(File.Exists(own));
-        Assert.Empty(got);
+        byte[] Shot(bool png) => LiveGridTests.Shot(Level, "TOPLEFT", png: png);
+        byte[] Own(bool png) => LiveGridTests.Shot(Level, "TOPLEFT", png: png, draw: (px, _, _) => Array.Fill(px, (byte)90));
+        string[] data = [Old("1.jpg", Shot(png: false)), Old("2.tga", Tga(Shot(png: true))), Old("3.png", Shot(png: true))];
+        string[] stay = [Old("4.jpg", Own(png: false)), Old("5.tga", Tga(Own(png: true))), Old(Path.Combine(EventShots.FolderName, "Character A", "6.jpg"), Shot(png: false))];
+        var done = Path.Combine(game, "old-shots.txt");
+
+        async Task<int> Start()
+        {
+            var before = File.Exists(done) ? File.GetLastWriteTimeUtc(done) : DateTime.MinValue;
+            using var channel = new ScreenshotChannel(game, () => "TOPLEFT", isRunning: () => true) { LeftoversFile = done, LeftoversAfter = TimeSpan.Zero };
+            var got = Collect(channel);
+            channel.Start();
+            Assert.True(await Within(TimeSpan.FromSeconds(20), () => File.Exists(done) && File.GetLastWriteTimeUtc(done) > before));
+            return got.Count;
+        }
+
+        Assert.Equal(0, await Start());
+        Assert.All(data, f => Assert.False(File.Exists(f), f));
+        Assert.All(stay, f => Assert.True(File.Exists(f), f));
+
+        var checkedBefore = Old("7.jpg", Shot(png: false), minutes: 60); // from before the last look: not looked at again
+        Assert.Equal(0, await Start());
+        Assert.True(File.Exists(checkedBefore));
     }
 
     // The picture as the game's TGA: 32 bits, rows top down.

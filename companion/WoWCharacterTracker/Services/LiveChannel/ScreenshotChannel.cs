@@ -1,4 +1,5 @@
 using System.Collections.Concurrent;
+using System.Globalization;
 using System.IO.Enumeration;
 
 namespace WoWCharacterTracker.Services.LiveChannel;
@@ -44,8 +45,8 @@ sealed class ScreenshotChannel(string flavorDir, Func<string> corner, Func<bool>
 
     // Pictures written this shortly before Start are still read: the app may have been starting (or
     // restarting after an update) while the game wrote a data shot, and its events would otherwise
-    // only arrive with the next /reload or logout. Older ones are left alone: their events come with
-    // the saved file. A data shot read twice is harmless (the tracker knows events by id).
+    // only arrive with the next /reload or logout. Older ones aren't read, only removed (RemoveLeftovers):
+    // their events come with the saved file. A data shot read twice is harmless (the tracker knows events by id).
     internal static readonly TimeSpan AtStart = TimeSpan.FromMinutes(5);
 
     // With when the game took the picture, and the character's portrait from a check-in or new-look shot (or null).
@@ -69,7 +70,15 @@ sealed class ScreenshotChannel(string flavorDir, Func<string> corner, Func<bool>
                     if (written < recent) seen[file] = true;
             since = recent;
         }
-        if (seen.Keys.Where(IsTga).Take(LeftoversPerStart).ToList() is { Count: > 0 } old) _ = Task.Run(() => RemoveLeftovers(old));
+        if (LeftoversFile is not null)
+        {
+            var until = since;
+            new Thread(() =>
+            {
+                Thread.Sleep(LeftoversAfter);
+                RemoveLeftovers(until);
+            }) { IsBackground = true, Priority = ThreadPriority.Lowest, Name = "Old data screenshots" }.Start();
+        }
         retry = new Timer(_ => Poll());
         timer = new Timer(_ => { Watch(); Poll(); });
         running = gameRunning();
@@ -77,27 +86,51 @@ sealed class ScreenshotChannel(string flavorDir, Func<string> corner, Func<bool>
         Soon(); // one look now, for a picture written between the listing above and the watcher
     }
 
-    // The addon's picture shots taken while the app was closed, which nothing would ever delete: TGA
-    // files, so 10 to 30 MB each. Only one with a whole, readable grid goes; a TGA screenshot
-    // of the player's own stays. (JPEG data shots are small and among all the normal ones, so they aren't
-    // looked for.) A few per start: each is a full screen to read and decode.
-    const int LeftoversPerStart = 20;
+    // Data shots taken while the app was closed, which nothing would ever delete: their events come with
+    // the saved file, so the pictures are only in the way (0.5 to 1 MB each, a character picture
+    // 10 MB or more). Only a picture with the addon's grid in it goes, as when one is read live. The
+    // addon hides the grid for event screenshots, so those have none, and neither have the player's own.
+    // Each picture is looked at once ever: the first time all of them, oldest first, on a thread that gives
+    // way to everything else, and then only those written since (LeftoversFile says until when).
+    internal string? LeftoversFile { get; init; }
+    internal TimeSpan LeftoversAfter { get; init; } = TimeSpan.FromSeconds(10); // not while the app starts
 
-    void RemoveLeftovers(IReadOnlyList<string> files)
+    void RemoveLeftovers(DateTime until)
     {
-        var removed = 0;
-        foreach (var file in files)
+        try
         {
-            if (disposed) return;
-            try
+            if (disposed || !Directory.Exists(dir)) return;
+            var from = ReadLeftoversDone();
+            var old = Pictures(dir, from).Where(p => p.Written < until).OrderBy(p => p.Written).ToList();
+            var (removed, bytes, done) = (0, 0L, from);
+            foreach (var (file, written) in old)
             {
-                if (!TryRead(file, out var bytes) || GridDecoder.Decode(bytes, out _, out _, out _, corner()) != GridResult.Ok) continue;
-                Forget(file);
-                if (!File.Exists(file)) removed++;
+                if (disposed) break;
+                if (TryRead(file, out var picture) && HasGrid(picture))
+                {
+                    Forget(file);
+                    if (!File.Exists(file)) (removed, bytes) = (removed + 1, bytes + picture.Length);
+                }
+                done = written;
             }
-            catch (Exception ex) { Log.Warn($"Couldn't check the old screenshot {Path.GetFileName(file)}: {ex.Message}"); }
+            Files.WriteAtomic(LeftoversFile!, (disposed ? done : until).Ticks.ToString(CultureInfo.InvariantCulture));
+            if (removed > 0) Log.Info($"Removed {Format.Count(removed, "data screenshot")} ({Format.Size(bytes)}) the addon took while the app was closed.");
+            if (old.Count > 0) MemoryCleanup.Soon(MemoryCleanup.AfterHiding); // each was a full screen of pixels
         }
-        if (removed > 0) Log.Info($"Removed {Format.Count(removed, "old data screenshot")} the addon took while the app was closed.");
+        catch (Exception ex) { Log.Warn("Couldn't check for old data screenshots: " + ex.Message); }
+    }
+
+    // Damaged is the addon's too (it has the grid's start), just unreadable.
+    bool HasGrid(byte[] picture) => GridDecoder.Decode(picture, out _, out _, out _, corner()) is GridResult.Ok or GridResult.Damaged;
+
+    DateTime ReadLeftoversDone()
+    {
+        try
+        {
+            return File.Exists(LeftoversFile) && long.TryParse(File.ReadAllText(LeftoversFile), NumberStyles.None, CultureInfo.InvariantCulture, out var ticks)
+                && ticks <= DateTime.MaxValue.Ticks ? new DateTime(ticks, DateTimeKind.Utc) : DateTime.MinValue;
+        }
+        catch (Exception ex) when (ex is IOException or UnauthorizedAccessException) { return DateTime.MinValue; }
     }
 
     // GameWatcher saw a game start or end (any game: Retail and Forever both run Wow.exe, so each
@@ -275,10 +308,7 @@ sealed class ScreenshotChannel(string flavorDir, Func<string> corner, Func<bool>
         name.EndsWith(".jpg", StringComparison.OrdinalIgnoreCase)
         || name.EndsWith(".jpeg", StringComparison.OrdinalIgnoreCase)
         || name.EndsWith(".png", StringComparison.OrdinalIgnoreCase)
-        || IsTga(name);
-
-    static bool IsTga(string file) => IsTga(file.AsSpan());
-    static bool IsTga(ReadOnlySpan<char> name) => name.EndsWith(".tga", StringComparison.OrdinalIgnoreCase);
+        || name.EndsWith(".tga", StringComparison.OrdinalIgnoreCase);
 
     static DateTime SafeWriteTime(string file)
     {
