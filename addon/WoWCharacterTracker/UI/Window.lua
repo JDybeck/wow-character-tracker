@@ -2315,7 +2315,7 @@ buildShareDefaults = function(p, anchor, x)
     none = "Nothing they send is kept or shown on your map, and their requests are dropped. They still get what you share.",
   }
   -- The same switch as the button on the map (MapPins.lua).
-  local onMap = ui.checkbox(p, "Show friends on my world map", "The round friends button on the map does the same. Friends you share your position with still see you.",
+  local onMap = ui.checkbox(p, "Show friends on my world map", "The round WCT button on the map does the same. Friends you share your position with still see you.",
     function() return ns.mapShows("friends") end,
     function(on) ns.setMapShows("friends", on) end)
   onMap:SetPoint("TOPLEFT", fromHint, "BOTTOMLEFT", -2, -12)

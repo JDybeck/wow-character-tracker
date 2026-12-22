@@ -39,7 +39,12 @@ public class MapPinsLuaTests
           return { IsShown = function() return shown ~= false end, GetEffectiveScale = function() return 1 end,
             GetScaledRect = function() return right - width, top - height, width, height end }
         end
-        button = { scripts = {}, icon = {}, shown = true }
+        button = { scripts = {}, icon = {}, border = {}, shown = true }
+        function button:CreateTexture() return { SetSize = function() end, SetPoint = function() end, SetTexture = function() end } end
+        function button.border:SetDesaturated(v) self.grey = v end
+        function button.icon:SetDrawLayer() end
+        function button.icon:SetSize() end
+        function button.icon:SetPoint() end
         function button:SetFrameLevel() end
         function button:SetScript(event, fn) self.scripts[event] = fn end
         function button:SetShown(v) self.shown = v end
@@ -118,7 +123,7 @@ public class MapPinsLuaTests
         script.DoString("button.scripts.OnClick()");
         Assert.Equal("friends", script.DoString("return set").String);
         Assert.Equal(0, script.DoString("return #acquired").Number);
-        Assert.True(script.DoString("return button.icon.grey and button.shown").Boolean); // grey, still there to click
+        Assert.True(script.DoString("return button.icon.grey and button.border.grey and button.shown").Boolean); // grey, still there to click
         script.DoString("button.scripts.OnClick()");
         Assert.Equal(1, script.DoString("return #acquired").Number);
         Assert.False(script.DoString("return button.icon.grey").Boolean);

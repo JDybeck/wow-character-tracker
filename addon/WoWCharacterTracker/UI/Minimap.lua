@@ -4,7 +4,7 @@
 local ADDON, ns = ...
 
 local ICON = "Interface\\AddOns\\WoWCharacterTracker\\Media\\Icon"
-ns.ICON = ICON -- the window's title shows it too
+ns.ICON = ICON -- the window's title and the world map's button show it too
 local BORDER = "Interface\\Minimap\\MiniMap-TrackingBorder" -- the game's own ring, as on its tracking button
 local HIGHLIGHT = "Interface\\Minimap\\UI-Minimap-ZoomButton-Highlight"
 local DEFAULT_ANGLE = 225 -- bottom left
@@ -46,10 +46,10 @@ function ns.roundButton(name, parent, texture)
   b.icon:SetSize(20, 20)
   b.icon:SetPoint("TOPLEFT", 6, -6)
   b.icon:SetTexture(texture)
-  local border = b:CreateTexture(nil, "OVERLAY")
-  border:SetSize(53, 53)
-  border:SetPoint("TOPLEFT")
-  border:SetTexture(BORDER)
+  b.border = b:CreateTexture(nil, "OVERLAY")
+  b.border:SetSize(53, 53)
+  b.border:SetPoint("TOPLEFT")
+  b.border:SetTexture(BORDER)
   return b
 end
 

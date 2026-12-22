@@ -248,7 +248,7 @@ end
 -- The button on the map -----------------------------------------------------------------------
 -- In the map's top right corner, where the game has its own round buttons (filters and the map pin
 -- on Retail) and other addons add theirs: the first free place from the right.
-local FRIENDS_ICON = "Interface\\Icons\\Spell_Holy_PrayerOfHealing02" -- the Friends tab's (Shell.lua)
+local BACKING = "Interface\\Minimap\\UI-Minimap-Background" -- the game's dark disc: our logo is see-through
 local PLACE = 32       -- one button's width
 local PLACES = 8
 local BUTTON_LEVEL = 9000 -- above the map's pins, which go up in the thousands
@@ -298,18 +298,27 @@ local function buttonTooltip()
   GameTooltip:Show()
 end
 
--- Full color while friends show, grey while hidden; gone when no friend could be on the map.
+-- Full color while friends show, logo and ring grey while hidden; gone when no friend could be on the map.
 local function drawButton()
   if not mapButton then return end
   mapButton:SetShown(testPin ~= nil or ns.friendsCanBeOnMap())
   local on = ns.mapShows("friends")
   mapButton.icon:SetDesaturated(not on)
-  mapButton.icon:SetAlpha(on and 1 or 0.5)
+  mapButton.icon:SetAlpha(on and 1 or 0.4)
+  mapButton.border:SetDesaturated(not on)
   if GameTooltip and GameTooltip:IsOwned(mapButton) then buttonTooltip() end
 end
 
 local function createButton()
-  mapButton = ns.roundButton("WoWCharacterTrackerMapButton", WorldMapFrame, FRIENDS_ICON)
+  mapButton = ns.roundButton("WoWCharacterTrackerMapButton", WorldMapFrame, ns.ICON)
+  -- A little bigger than on the minimap: the logo is wide, so it still fits the ring.
+  mapButton.icon:SetDrawLayer("ARTWORK")
+  mapButton.icon:SetSize(22, 22)
+  mapButton.icon:SetPoint("TOPLEFT", 5, -5)
+  local backing = mapButton:CreateTexture(nil, "BACKGROUND")
+  backing:SetSize(24, 24)
+  backing:SetPoint("CENTER", mapButton.icon, "CENTER")
+  backing:SetTexture(BACKING)
   mapButton:SetFrameLevel(BUTTON_LEVEL)
   mapButton:SetScript("OnClick", function() ns.setMapShows("friends", not ns.mapShows("friends")) end)
   mapButton:SetScript("OnEnter", buttonTooltip)
