@@ -92,6 +92,7 @@ The app and addon only send data where you point them, plus a few lookups to sho
 
 - **Your Discord webhooks**: the posts you've chosen to send, and a check that a webhook works when you add it.
 - **Battle.net friends you share with**: the characters and details you picked for them, sent in game through Battle.net while you're both online. Nothing goes out until you allow a friend or share with one.
+- **Your guild**, only if you click **Offer in game**: the group's name, sent to your guild when a member looks for one, and the group's code, with that webhook's link in it, to each member who asks for it. For that the addon's `Settings.lua` holds the code too. Opening the addon's **Guild** view asks your guild who offers one.
 - **GitHub**: the update check (this repo's latest release).
 - **Wowhead** (icons, item and talent names), **Raider.IO** (Retail character pictures, by realm and name) and **Warcraft Wiki** (the tab logos): public lookups, cached on your PC.
 
