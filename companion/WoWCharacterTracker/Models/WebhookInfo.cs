@@ -27,6 +27,10 @@ class WebhookInfo
     [JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)]
     public GroupInfo? Group { get; set; }
 
+    // Offered to guild members in the game (Share as a group; the addon's GuildSetup.lua hands it over).
+    [JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)]
+    public GroupOffer? Offer { get; set; }
+
     public bool AcceptsMoment(string? key) => key is null || (Moments is not { Count: > 0 } ? Group is null : Moments.Contains(key));
 
     // A group can be for one guild's characters only. A guild that isn't known yet isn't that one.
@@ -48,3 +52,7 @@ class WebhookInfo
 // The group a webhook was joined through. Id: the sharer's webhook, the same in a later code of theirs.
 // Name: what they called it (the player can rename the webhook). Guild: only its characters post, null = all.
 sealed record GroupInfo(string Id, string Name, string Game, string? Guild);
+
+
+// A group offered in the game: its code as it was when offered, and the guild whose members can ask for it.
+sealed record GroupOffer(GroupCode Code, string Guild);

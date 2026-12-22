@@ -335,11 +335,85 @@ local function buildPostsView(p)
   syncNote(p, buildAskSeconds(p, ask, 34), -4)
 end
 
--- The Sharing tab in two views, a switch on top picking one (kept while the game runs): what gets
--- posted and said in chat, and what friends get. Each a short page instead of one long one.
+-- The guild's shared Discord setup (GuildSetup.lua): who offers one, and Ask to join. Opening it is what
+-- asks the guild; nothing about it shows anywhere else.
+local GUILD_ROWS = 4
+local function buildGuildView(p, page)
+  local setup = ns.guildSetup
+  local title = ui.heading(p, "Your guild's Discord setup")
+  local hint = ui.hint(p, "Someone in your guild can share theirs, so everyone posts to the same channel. You see what it does in the app before you join.", title)
+  local rows, last = {}, hint
+  for i = 1, GUILD_ROWS do
+    local row = CreateFrame("Frame", nil, p)
+    row:SetHeight(24)
+    row:SetPoint("TOPLEFT", last, "BOTTOMLEFT", 0, i == 1 and -10 or -4)
+    row:SetPoint("RIGHT", p, "RIGHT", -16, 0)
+    row.button = ui.button(row, "Ask to join", 100, function() if row.offer then setup.ask(row.offer) end end)
+    row.button:SetPoint("LEFT", row, "LEFT")
+    row.text = ui.text(row, "GameFontHighlight")
+    row.text:SetPoint("LEFT", row.button, "RIGHT", 10, 0)
+    rows[i], last = row, row
+  end
+  local status = ui.text(p, "GameFontHighlightSmall")
+  local again = ui.button(p, "Look again", 100, function() setup.look() ui.refresh(p) end)
+  again:SetPoint("TOPLEFT", status, "BOTTOMLEFT", 0, -10)
+  local reload = ui.button(p, "Reload now", 100, function() ReloadUI() end, "primary")
+  reload:SetPoint("TOPLEFT", status, "BOTTOMLEFT", 0, -10)
+  local mineTitle = ui.heading(p, "What you offer")
+  mineTitle:SetPoint("TOPLEFT", again, "BOTTOMLEFT", 0, -ui.SECTION_GAP)
+  local mineText = ui.hint(p, "", mineTitle)
+
+  local function draw()
+    local offers, asking, got = setup.offers(), setup.asking(), setup.waiting()
+    local shown
+    for i, row in ipairs(rows) do
+      local o = offers[i]
+      row.offer = o
+      row:SetShown(o ~= nil)
+      if o then
+        shown = row
+        local joined = setup.joined(o.id)
+        row.button:SetText(joined and "Get again" or "Ask to join") -- again: what they changed since
+        row.button:SetEnabled(asking == nil)
+        row.text:SetText(string.format("%s, from %s%s", o.name, (o.from:gsub("%-.*$", "")), joined and ". You're in it." or ""))
+      end
+    end
+    status:ClearAllPoints()
+    status:SetPoint("TOPLEFT", shown or hint, "BOTTOMLEFT", 0, -10)
+    ui.wrap(status)
+    local state = setup.state()
+    status:SetText(asking and ("Asking " .. (asking.from:gsub("%-.*$", "")) .. "...")
+      or got and string.format("%s sent you \"%s\". Reload, then look at it in the app: you choose there.", got.from or "?", got.name or "?")
+      or setup.problem()
+      or state == "looking" and "Asking your guild..."
+      or state == "none" and "Nobody online offers one right now."
+      or "")
+    reload:SetShown(got ~= nil and asking == nil)
+    again:SetShown(not reload:IsShown())
+    local mine, names = setup.mine(), {}
+    for i, o in ipairs(mine) do names[i] = o.name end
+    local gave = setup.gaveTo()
+    mineText:SetText(#mine == 0 and "Nothing. To offer yours: in the app, open a webhook's options on Sharing and click Share as a group."
+      or table.concat(names, ", ") .. ". Guild members who ask get it while you're online. "
+        .. (gave == "" and "Nobody asked since you logged in." or "Sent since you logged in: " .. gave .. "."))
+  end
+  ui.onRefresh(p, draw)
+  setup.onChange = function() -- an answer, a code or a timeout while it's open
+    if not p:IsShown() then return end
+    ui.refresh(p)
+    ui.fitHeight(page)
+  end
+end
+
+-- The Sharing tab in a few views, a switch on top picking one (kept while the game runs): what gets
+-- posted and said in chat, what friends get, and with the app the guild's shared setup. Each a short
+-- page instead of one long one.
 local SHARING_VIEWS = { { "posts", "Discord and chat" }, { "friends", "Friend sharing" } }
+local GUILD_VIEW = { "guild", "Guild" }
 local function buildSharingTab(p)
   local panes = {}
+  local views = { SHARING_VIEWS[1], SHARING_VIEWS[2] }
+  if ns.hasApp() and ns.guildSetup and IsInGuild and IsInGuild() then views[3] = GUILD_VIEW end
   local function show(key)
     p.view = key
     for k, pane in pairs(panes) do
@@ -349,21 +423,22 @@ local function buildSharingTab(p)
   end
   -- A view picked: shown from its top, the page sized to it.
   local function pick(key)
+    if key == "guild" then ns.guildSetup.look() end
     show(key)
     local holder = tabs.sharing and tabs.sharing.holder
     if holder and holder ~= p and holder.SetVerticalScroll then holder:SetVerticalScroll(0) end
     if C_Timer then C_Timer.After(0, function() ui.fitHeight(p) end) end
   end
-  local switch = ui.choice(p, SHARING_VIEWS, function() return p.view end, pick, 130)
+  local switch = ui.choice(p, views, function() return p.view end, pick, 130)
   switch:SetPoint("TOPLEFT", p, "TOPLEFT", 16, -14)
-  for _, view in ipairs(SHARING_VIEWS) do
+  for _, view in ipairs(views) do
     local pane = CreateFrame("Frame", nil, p)
     pane:SetPoint("TOPLEFT", switch, "BOTTOMLEFT", -16, -4)
     pane:SetPoint("RIGHT", p, "RIGHT")
     pane:SetHeight(1)
     panes[view[1]] = pane
   end
-  p.fitParts = { panes.posts, panes.friends } -- ui.fitHeight sizes the one shown first
+  p.fitParts = { panes.posts, panes.friends, panes.guild } -- ui.fitHeight sizes the one shown first
   p.showView = function(key) -- ns.showShareDefaults
     pick(key)
     switch.draw()
@@ -371,6 +446,7 @@ local function buildSharingTab(p)
   buildPostsView(panes.posts)
   local friendsLast = buildShareDefaults(panes.friends)
   if ns.hasApp() then syncNote(panes.friends, friendsLast, -28) end
+  if panes.guild then buildGuildView(panes.guild, p) end
   show("posts")
   ui.onRefresh(p, function() show(p.view) end)
 end

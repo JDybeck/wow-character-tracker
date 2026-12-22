@@ -35,6 +35,7 @@ Tracking\Layer.lua
 Friends\FriendMap.lua
 Friends\MapPins.lua
 Friends\MapPins.xml
+Friends\GuildSetup.lua
 UI\NoteBox.lua
 UI\Ui.lua
 UI\PortraitChoice.lua

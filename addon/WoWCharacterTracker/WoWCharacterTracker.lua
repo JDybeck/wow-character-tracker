@@ -31,6 +31,7 @@ function on.ADDON_LOADED(name)
   -- What the app's Data page asked to remove (Cleanup.lua), before anything new is recorded.
   ns.cleanupsApplied = ns.applyCleanups(db, ns.setting("cleanup"))
   if db.popup == nil then db.popup = false end
+  if ns.guildSetup then ns.guildSetup.forgetHandled() end
   ns.ui.applyTheme() -- the window's look (Ui.lua), before anything is built
   ns.flushBlocked()
 end
@@ -296,6 +297,8 @@ function on.UPDATE_MOUSEOVER_UNIT() ns.observeLayer("mouseover") end
 -- at login, so one look a few seconds after.
 function on.BN_CHAT_MSG_ADDON(prefix, text, channel, senderID) ns.comms.receive(prefix, text, channel, senderID) end
 on.BN_FRIEND_INFO_CHANGED = ns.debounce(5, function() ns.friendsTick() end)
+-- A guild's shared setup (GuildSetup.lua).
+function on.CHAT_MSG_ADDON(prefix, text, channel, sender) if ns.guildSetup then ns.guildSetup.receive(prefix, text, channel, sender) end end
 
 ns.frame:SetScript("OnEvent", function(_, event, ...)
   local handler = on[event]

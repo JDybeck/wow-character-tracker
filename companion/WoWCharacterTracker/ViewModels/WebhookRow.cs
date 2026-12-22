@@ -47,7 +47,8 @@ sealed class WebhookRow(WebhookInfo info, bool isActive, bool isExpanded,
             var picked = Moments.Where(m => m.IsOn).Select(m => m.Name).ToList();
             if (Info.Group?.Guild is { } guild) tagged.Add($"<{guild}>");
             return (IsGroup ? "Group. " : "") + "Posts for " + string.Join(", ", on) + (tagged.Count > 0 ? $", only {string.Join(", ", tagged)}" : "")
-                + (IsGroup && picked.Count == 0 ? ". No moments picked" : picked.Count > 0 ? $". Only {(picked.Count <= 3 ? string.Join(", ", picked) : $"{picked.Count} moments")}" : "");
+                + (IsGroup && picked.Count == 0 ? ". No moments picked" : picked.Count > 0 ? $". Only {(picked.Count <= 3 ? string.Join(", ", picked) : $"{picked.Count} moments")}" : "")
+                + (Info.Offer is { } offer ? $". Offered to <{offer.Guild}> in game" : "");
         }
     }
 
@@ -58,6 +59,7 @@ sealed class WebhookRow(WebhookInfo info, bool isActive, bool isExpanded,
     public string EditName { get => editName; set => Set(ref editName, value); }
 
     public void NameChanged() => Raise(nameof(Name));
+    public void OfferChanged() => Raise(nameof(Summary));
 
     // The trash button asks first, right in the row.
     bool confirmRemove;

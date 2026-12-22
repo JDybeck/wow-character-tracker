@@ -26,6 +26,7 @@ static class SavedVariables
             Nicknames = ReadNicknames(db.Table.Get("friendNames")),
             FriendOrder = ReadFriendOrder(db.Table.Get("friendOrder")),
             OwnPicks = ReadOwnPicks(db.Table.Get("ownPicks")),
+            GroupCode = ReadGroupCode(db.Table.Get("groupCode")),
             InGame = ReadInGame(db.Table.Get("gameSettings")),
             Friends = FriendData.ReadFriends(db.Table.Get("friends")),
             Share = FriendData.ReadShare(db.Table.Get("share")),
@@ -157,6 +158,15 @@ static class SavedVariables
         var at = (long)N(value.Table, "at");
         if (at <= 0) return null;
         return new GameOwnPicks(Lua.Str(value.Table, "main") ?? "", Lua.StringList(value.Table.Get("pinned")), at);
+    }
+
+    // groupCode = { code, name, from, guild, at }: a group's code asked for in game.
+    internal static GameGroupCode? ReadGroupCode(DynValue value)
+    {
+        if (value.Type != DataType.Table) return null;
+        var at = (long)N(value.Table, "at");
+        if (at <= 0 || Lua.Str(value.Table, "code") is not { Length: > 0 } code) return null;
+        return new GameGroupCode(code, Lua.Str(value.Table, "name") ?? "", Lua.Str(value.Table, "from") ?? "", Lua.Str(value.Table, "guild") ?? "", at);
     }
 
     // itemClasses[itemId] = the item's class (consumable, weapon, armor, trade goods...).

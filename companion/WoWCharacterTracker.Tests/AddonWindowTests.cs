@@ -2864,4 +2864,42 @@ public class AddonWindowTests
         Assert.Equal(1, Num(c, "opened"));
         Assert.True(Bool(c, "find('Instant posting') == nil")); // the old controls are gone
     }
+
+    // The guild's shared setup (GuildSetup.lua) is a view of its own: asking the guild waits until it's open.
+    [Fact]
+    public void The_guild_view_shows_an_offer_and_asks_for_it()
+    {
+        var c = Load(settings: "{ post = {} }");
+        c.Lua("""
+            function IsInGuild() return true end
+            function GetGuildInfo() return 'Night Watch' end
+            function GetTime() return clock end
+            asked = {}
+            C_ChatInfo.SendAddonMessage = function(_, text) asked[#asked + 1] = text return 0 end
+            """);
+        c.Script.Call(c.Script.LoadString(File.ReadAllText(AddonLuaTests.AddonFile("GuildSetup.lua"))), "WoWCharacterTracker", c.Ns);
+        c.Call("openWindow", "sharing");
+        Assert.Equal(0, Num(c, "#asked"));
+        c.Lua("find('Guild').scripts.OnClick(find('Guild'))");
+        Assert.Equal("1:LOOK:", c.Lua("return asked[1]").String);
+        Assert.True(Bool(c, "shownText('Asking your guild...')"));
+
+        c.Lua("ns.guildSetup.receive('WCTG', '1:OFFER:5000001:abc:Raiders', 'GUILD', 'Aria-Realm')");
+        Assert.True(Bool(c, "shownText('Raiders, from Aria')"));
+        c.Run(2);
+        c.Lua("clickIn('Raiders, from Aria', 'Ask to join')");
+        c.Run(2);
+        Assert.Equal("1:ASK:5000001", c.Lua("return asked[2]").String);
+        c.Lua("ns.guildSetup.receive('WCTG', '1:CODE:5000001:1:1:WCTG1:AAAA', 'WHISPER', 'Aria-Realm')");
+        Assert.True(Bool(c, "shownText('Reload now')") || Bool(c, "onScreen(find('Reload now'))"));
+    }
+
+    [Fact]
+    public void Without_a_guild_there_is_no_guild_view()
+    {
+        var c = Load(settings: "{ post = {} }");
+        c.Script.Call(c.Script.LoadString(File.ReadAllText(AddonLuaTests.AddonFile("GuildSetup.lua"))), "WoWCharacterTracker", c.Ns);
+        c.Call("openWindow", "sharing");
+        Assert.False(Bool(c, "find('Look again')"));
+    }
 }

@@ -392,6 +392,9 @@ class FlavorSettings
         OwnPicksAt = Math.Max(DateTimeOffset.UtcNow.ToUnixTimeSeconds(), OwnPicksAt + 1);
     }
 
+    // The newest group code asked for in game that got an answer here (joined or not): the addon forgets it.
+    public long GroupCodeAt { get; set; }
+
     // Picked in game, when that's newer than the app's last pick.
     public bool TakeOwnPicks(GameOwnPicks? game)
     {

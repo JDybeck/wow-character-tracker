@@ -102,6 +102,21 @@
     </DockPanel>
   </Border>
 
+  <!-- A group's setup asked for in game (the addon's GuildSetup.lua): nothing is joined before the form's Join. -->
+  <Border Visibility="{Binding SelectedFlavor.SentGroup, Converter={StaticResource VisibleIfSet}}" Margin="0,0,0,10" Padding="12,8" CornerRadius="{StaticResource RadiusL}"
+          Background="{DynamicResource IndigoPanel}" BorderBrush="{DynamicResource Indigo}" BorderThickness="1">
+    <DockPanel>
+      <Button DockPanel.Dock="Right" Style="{StaticResource GhostButton}" Margin="8,0,0,0" Padding="10,4" VerticalAlignment="Center"
+              Content="No thanks" Command="{Binding SelectedFlavor.DropSentGroupCommand}" ToolTip="Forget it. You can ask for it again in the game"/>
+      <Button DockPanel.Dock="Right" Style="{StaticResource IndigoButton}" Margin="8,0,0,0" Padding="12,4" VerticalAlignment="Center"
+              Content="Look at it" Command="{Binding Discord.LookAtSentGroupCommand}" ToolTip="See what it posts before you join"/>
+      <TextBlock VerticalAlignment="Center" TextWrapping="Wrap" FontSize="{StaticResource FontSmall}" Foreground="White">
+        <Run Text="{Binding SelectedFlavor.SentGroupText, Mode=OneWay}"/>
+        <Run Text="Nothing changes until you join." Foreground="{StaticResource TextSoft}"/>
+      </TextBlock>
+    </DockPanel>
+  </Border>
+
   <!-- A game still on Forever's beta folder, shown on every tab: nothing from the live game reaches it. -->
   <Border DataContext="{Binding OldFolderTab}" Visibility="{Binding Converter={StaticResource VisibleIfSet}}" Margin="0,0,0,10" Padding="12,8" CornerRadius="{StaticResource RadiusL}"
           Background="{StaticResource AmberSoft}" BorderBrush="{StaticResource Amber}" BorderThickness="1">

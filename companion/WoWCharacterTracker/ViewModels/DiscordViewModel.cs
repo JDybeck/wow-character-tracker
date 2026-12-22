@@ -21,8 +21,9 @@ sealed class DiscordViewModel : Observable
         JoinGroupCommand = new RelayCommand(_ => JoinGroupAsync(), _ => Joining is not null);
         ShareGroupCommand = new RelayCommand(p =>
         {
-            if (p is WebhookRow row && main.SelectedFlavor is { } tab) row.Share = row.Share is null ? new GroupShareForm(row.Info, tab) : null;
+            if (p is WebhookRow row && main.SelectedFlavor is { } tab) row.Share = row.Share is null ? new GroupShareForm(row.Info, tab, () => Offered(row)) : null;
         });
+        LookAtSentGroupCommand = new RelayCommand(_ => LookAtSentGroup());
         SaveWebhookCommand = new RelayCommand(_ => SaveWebhookAsync());
         SelectWebhookCommand = new RelayCommand(p => SelectWebhook((WebhookRow)p!));
         AskRemoveWebhookCommand = new RelayCommand(p => ((WebhookRow)p!).ConfirmRemove = true);
@@ -79,6 +80,24 @@ sealed class DiscordViewModel : Observable
         Joining = new GroupPreview(code, tab, Config.JoinedAs(code) is not null);
     }
 
+    // The notice's Look at it: the Join form with the code a guild member's addon sent.
+    void LookAtSentGroup()
+    {
+        if (main.SelectedFlavor is not { SentGroup: { } sent } tab) return;
+        main.Page = "sharing";
+        tab.OpenPlace = "discord";
+        (ShowAddWebhook, ShowJoinGroup) = (false, true);
+        GroupCodeText = sent.Code;
+    }
+
+    // Offered in the game, or not any more: the addon hears it on the next /reload.
+    void Offered(WebhookRow row)
+    {
+        main.SaveConfig();
+        row.OfferChanged();
+        foreach (var tab in main.FlavorTabs) tab.NotesChanged(hint: tab == main.SelectedFlavor);
+    }
+
     async Task JoinGroupAsync()
     {
         if (Joining is not { } group) return;
@@ -91,6 +110,7 @@ sealed class DiscordViewModel : Observable
 
         var info = Config.JoinGroup(group.Code, group.Tab.Flavor, picked);
         main.SaveConfig();
+        if (group.Tab.SentGroup?.Code == GroupCodeText) group.Tab.AnsweredSentGroup();
         ShowJoinGroup = false;
         Refresh();
         group.Tab.PostingReplaced(); // moments may have been turned on
@@ -102,6 +122,7 @@ sealed class DiscordViewModel : Observable
     public ICommand ToggleJoinGroupCommand { get; }
     public ICommand JoinGroupCommand { get; }
     public ICommand ShareGroupCommand { get; }
+    public ICommand LookAtSentGroupCommand { get; }
     public ICommand TestWebhookCommand { get; }
     public ICommand ToggleAddWebhookCommand { get; }
     public ICommand SaveWebhookCommand { get; }
@@ -250,6 +271,7 @@ sealed class DiscordViewModel : Observable
         main.SaveConfig();
         Refresh();
         foreach (var tab in onlyForGroups) tab.PostingReplaced(); // what was on for the group may be off again
+        foreach (var tab in main.FlavorTabs) tab.NotesChanged(hint: false); // it's no longer offered or joined in the game either
         Log.Info(row.IsGroup ? $"Left the group \"{row.Name}\"." : $"Removed webhook \"{row.Name}\".");
         main.CheckDiscordAll();
     }
