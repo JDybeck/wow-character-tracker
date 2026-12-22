@@ -39,8 +39,17 @@ sealed class FriendsViewModel : Observable
     public CharacterRow? SelectedCharacter
     {
         get => selectedCharacter;
-        set { if (Set(ref selectedCharacter, value)) _ = value?.LoadIconsAsync(flavor); }
+        set
+        {
+            if (listing && value is null) return; // the list lets go of a row while it's put in order
+            if (Set(ref selectedCharacter, value)) _ = value?.LoadIconsAsync(flavor);
+        }
     }
+    bool listing;
+
+    // Each friend's rows from the last sync, by BattleTag.
+    readonly Dictionary<string, CharacterRows> kept = [];
+    public void ForgetRows() => kept.Clear();
     public bool HasFriends => allRows.Count > 0;
     public int HiddenCount => allRows.Count(r => config.HiddenFriendCharacters.Contains(r.Guid));
     public bool HasHidden => HiddenCount > 0;
@@ -63,7 +72,7 @@ sealed class FriendsViewModel : Observable
     // Every friend character you keep and haven't hidden (Home lists the ones seen lately).
     public IEnumerable<CharacterRow> Shown => allRows.Where(r => !config.HiddenFriendCharacters.Contains(r.Guid));
 
-    // After every sync: friends' rows rebuilt, the picked chip and open character kept.
+    // After every sync: friends' rows brought up to date, the picked chip and open character kept.
     public void Show(TrackerData data)
     {
         this.data = data;
@@ -74,7 +83,8 @@ sealed class FriendsViewModel : Observable
         var region = data.Characters.Where(c => c.Region.Length > 0).MaxBy(c => c.LastSeen)?.Region ?? "";
         // Only friends whose characters you keep: unticking "Keep theirs" or blocking them hides what came before.
         foreach (var contact in data.Friends.Where(c => ContactFor(c.Tag).Receive && !Share.Blocked.Contains(c.Tag)))
-            foreach (var row in CharacterRow.Build(new TrackerData(contact.Events, contact.Characters) { Inventories = contact.Inventories }, flavor, lookup))
+            foreach (var row in CharacterRow.Build(new TrackerData(contact.Events, contact.Characters) { Inventories = contact.Inventories }, flavor, lookup,
+                kept.TryGetValue(contact.Tag, out var before) ? before : kept[contact.Tag] = new()))
             {
                 row.IsFriend = true;
                 row.FriendTag = contact.Tag;
@@ -104,12 +114,20 @@ sealed class FriendsViewModel : Observable
             .Select(g => (Guid: g.Key, Timed: (IReadOnlyList<LevelStats.Level>)LevelStats.Timed(g), Last: g.MaxBy(e => e.At)!))
             .Where(c => c.Timed.Count > 0)
             .ToDictionary(c => c.Guid);
-        if (mine.Count == 0) return;
+        if (mine.Count == 0)
+        {
+            foreach (var row in rows) row.Rival = null;
+            return;
+        }
         var candidates = mine.Values.Select(c => (c.Guid, c.Timed, LastSeen: c.Last.At)).ToList();
         foreach (var row in rows)
         {
-            var theirs = LevelStats.Timed(row.Events);
-            if (theirs.Count == 0 || LevelRace.PickRival(theirs, candidates) is not { } guid) continue;
+            var theirs = row.Timed;
+            if (theirs.Count == 0 || LevelRace.PickRival(theirs, candidates) is not { } guid)
+            {
+                row.Rival = null;
+                continue;
+            }
             var rival = mine[guid];
             var snapshot = data.Characters.Where(c => c.Guid == guid).MaxBy(c => c.LastSeen);
             var name = snapshot?.Char is { Length: > 0 } n ? n : rival.Last.Char;
@@ -171,11 +189,18 @@ sealed class FriendsViewModel : Observable
         }
         Contacts.Fill(allRows, r => r.FriendTag, NameOf);
         BuildCards();
-        Characters.Clear();
-        foreach (var r in Ordered(allRows.Where(r => Contacts.Matches(r.FriendTag) && (ShowHidden || !config.HiddenFriendCharacters.Contains(r.Guid))), RankOf))
+        List<CharacterRow> listed = [.. Ordered(allRows.Where(r => Contacts.Matches(r.FriendTag) && (ShowHidden || !config.HiddenFriendCharacters.Contains(r.Guid))), RankOf)];
+        foreach (var r in listed) _ = r.LoadPictureAsync(flavor);
+        // The page groups them by friend, and groups only change places when the list starts over.
+        if (!Characters.SequenceEqual(listed))
         {
-            Characters.Add(r);
-            _ = r.LoadPictureAsync(flavor);
+            var open = SelectedCharacter;
+            listing = true;
+            Characters.Clear();
+            foreach (var r in listed) Characters.Add(r);
+            listing = false;
+            SelectedCharacter = open is null ? null : listed.FirstOrDefault(r => r.Guid == open.Guid);
+            if (SelectedCharacter == open) Raise(nameof(SelectedCharacter)); // the list let go of it
         }
         Professions.Show(Characters, r => r.FriendName);
         RowsShown?.Invoke();
@@ -245,7 +270,7 @@ sealed class FriendsViewModel : Observable
 
     void BuildCards()
     {
-        Cards.Clear();
+        var cards = new List<FriendCard>();
         // Each friend's gold and played and their share of all friends' (hidden characters left out).
         var totals = FriendTotals.Of(allRows.Where(r => !config.HiddenFriendCharacters.Contains(r.Guid)));
         foreach (var g in allRows.GroupBy(r => r.FriendTag).OrderBy(g => RankOf(g.Key)).ThenBy(g => NameOf(g.Key), StringComparer.CurrentCultureIgnoreCase))
@@ -253,13 +278,16 @@ sealed class FriendsViewModel : Observable
             // Their main when you picked one, else the one played last; hidden ones only when all are.
             var shown = g.Where(r => !config.HiddenFriendCharacters.Contains(r.Guid)).ToList();
             var current = g.FirstOrDefault(r => r.IsFriendMain) ?? (shown.Count > 0 ? shown : [.. g]).MaxBy(r => r.LastSeen)!;
-            Cards.Add(new FriendCard(g.Key, NameOf(g.Key), current, g.Count(), g.Key == Contacts.Key)
+            cards.Add(new FriendCard(g.Key, NameOf(g.Key), current, g.Count(), g.Key == Contacts.Key)
             {
                 TotalsText = totals.Text(g.Key),
                 LastSeen = g.Max(r => r.LastSeen),
+                SeenText = current.LastSeenText is { Length: > 0 } seen ? $"seen {seen} · {current.FriendSyncedText}" : current.FriendSyncedText,
+                LastSeenText = Format.Ago(g.Max(r => r.LastSeen)),
             });
             _ = current.LoadPictureAsync(flavor);
         }
+        Cards.Become(cards);
     }
 
     public ICommand SelectFriendCommand => selectFriend ??= new RelayCommand(p =>
@@ -615,10 +643,11 @@ sealed class FriendContactRow(string tag, FriendContact? got, FriendsViewModel o
 sealed record FriendCard(string Tag, string Name, CharacterRow Current, int Count, bool IsSelected)
 {
     public string CountText => Format.Count(Count, "character");
-    public string SeenText => Current.LastSeenText is { Length: > 0 } seen ? $"seen {seen} · {Current.FriendSyncedText}" : Current.FriendSyncedText;
+    // As it reads now, so a card whose text moved on is another card (Become).
+    public string SeenText { get; init; } = "";
     // When they last played any of their characters (the main can be an older one): "18h ago" on the card.
     public long LastSeen { get; init; }
-    public string LastSeenText => Format.Ago(LastSeen);
+    public string LastSeenText { get; init; } = "";
     // Their gold and played added up, with their share of all friends': "12,345g (40%) · 6d 4h 12m played (25%)". Empty when they share neither.
     public string TotalsText { get; init; } = "";
 }

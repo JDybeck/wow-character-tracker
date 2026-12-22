@@ -33,7 +33,16 @@ sealed class CharacterRow : Observable
     public bool IsOwn => !IsFriend;
     public string FriendTag { get; set; } = "";
     string friendName = "";
-    public string FriendName { get => friendName; set => Set(ref friendName, value); } // nickname, else the BattleTag
+    public string FriendName // nickname, else the BattleTag
+    {
+        get => friendName;
+        set
+        {
+            if (!Set(ref friendName, value) || recipeBook is not null) return;
+            recipeProfessions = null; // they say whose they are
+            Raise(nameof(RecipeProfessions)); Raise(nameof(NoRecipesText));
+        }
+    }
     // Friends page: whether this friend's characters show under their header (clicking the header
     // folds them; FriendsViewModel keeps who's folded, Config.FoldedFriends).
     bool friendOpen = true;
@@ -50,8 +59,10 @@ sealed class CharacterRow : Observable
         friendFolded = changed;
     }
     // When your addon last heard from that friend (their contact's `seen`), shown as "updated 5m ago".
-    public long FriendSynced { get; set; }
-    public string FriendSharesText { get; set; } = ""; // "Shares with you: gear, talents" on the friend's header
+    long friendSynced;
+    public long FriendSynced { get => friendSynced; set { if (Set(ref friendSynced, value)) { Raise(nameof(FriendSyncedText)); Raise(nameof(FriendSeenLine)); } } }
+    string friendSharesText = "";
+    public string FriendSharesText { get => friendSharesText; set => Set(ref friendSharesText, value); } // "Shares with you: gear, talents" on the friend's header
     public string FriendSyncedText => FriendSynced > 0 ? $"updated {Format.Ago(FriendSynced)}" : "not updated yet";
     bool isHiddenFriend;
     public bool IsHiddenFriend { get => isHiddenFriend; set => Set(ref isHiddenFriend, value); } // hidden on the Friends page, shown anyway
@@ -79,7 +90,17 @@ sealed class CharacterRow : Observable
             Raise(name);
     }
     // A friend's character raced against one of yours (FriendsViewModel), null when none share a level.
-    public LevelRaceRow? Rival { get; set; }
+    LevelRaceRow? rival;
+    public LevelRaceRow? Rival
+    {
+        get => rival;
+        set
+        {
+            if (rival?.Against == value?.Against && (rival?.Lines ?? []).SequenceEqual(value?.Lines ?? [])) return;
+            rival = value;
+            Raise(nameof(Rival)); Raise(nameof(HasRival));
+        }
+    }
     public bool HasRival => Rival is not null;
     public bool ShowsGold => IsOwn || HasMoney; // a friend who doesn't share gold has none to show
     public string Guild { get; init; } = "";
@@ -90,7 +111,12 @@ sealed class CharacterRow : Observable
     public bool HasTalentPicks => TalentPickList.Count > 0;
     public string TalentExport { get; init; } = ""; // the game's loadout string (retail)
     public bool HasTalentExport => TalentExport.Length > 0;
-    public string Region { get; set; } = ""; // "eu", "us"... for the Retail render and the armory (friends get yours)
+    string region = "";
+    public string Region // "eu", "us"... for the Retail render and the armory (friends get yours)
+    {
+        get => region;
+        set { if (Set(ref region, value)) { Raise(nameof(RealmText)); Raise(nameof(ArmoryUrl)); Raise(nameof(HasArmoryLink)); } }
+    }
     public string RealmText => Realms.Label(Region, Realm);
     public string ArmoryGame { get; init; } = ""; // Flavor.ArmoryGame
     public string? ArmoryUrl => IsTest ? null : BlizzardArmory.ProfileUrl(ArmoryGame, Region, Name, Surname);
@@ -163,10 +189,10 @@ sealed class CharacterRow : Observable
         string name => name,
         _ => null,
     }));
-    // After a sync rebuilt the rows: the same tab open as before, on the same profession's recipes.
+    // After every row was made anew (Sync now): the same tab open as before, on the same profession's recipes.
     public void KeepTabFrom(CharacterRow? old)
     {
-        if (old is null) return;
+        if (old is null || ReferenceEquals(old, this)) return;
         if (old.DetailTab == "recipes" && old.OpenRecipeProfession.Length > 0) OpenRecipes(old.OpenRecipeProfession);
         DetailTab = old.DetailTab;
     }
@@ -197,8 +223,8 @@ sealed class CharacterRow : Observable
         Raise(nameof(ReputationsShown));
         Raise(nameof(HasMoreReputations));
     });
-    // The lists below are made once per row (its data never changes; a sync builds new rows), not on
-    // every read: bindings, sorting and the card all read them.
+    // The lists below are made once, until the row's data changes (TakeFrom), not on every read:
+    // bindings, sorting and the card all read them.
     IReadOnlyList<(string Name, string Value)>? statList;
     public IReadOnlyList<(string Name, string Value)> StatList => statList ??= Stats.Split(',', StringSplitOptions.RemoveEmptyEntries)
         .Select(p => p.Split('~')).Where(p => p.Length == 2).Select(p => (p[0], p[1])).ToList();
@@ -248,15 +274,68 @@ sealed class CharacterRow : Observable
     CharacterGear? gear;
     public CharacterGear Gear => gear ??= MakeGear?.Invoke() ?? CharacterGear.Empty;
 
-    // The list is rebuilt on every sync with new data; when this character's saved inventory is the
-    // same one (Tracker keeps unchanged files as they were read), the gear tab built for the old row
-    // is taken over instead of building every bag and bank slot again.
+    // When this character's saved inventory is the same one, the gear tab built before is kept
+    // instead of building every bag and bank slot again.
+    bool SameGear(CharacterRow other) => Inventory is { } mine && other.Inventory is { } its
+        && (ReferenceEquals(mine, its) || mine.SameAs(its)) && other.ClassFile == ClassFile && other.Spec == Spec;
     public void KeepGearFrom(CharacterRow old)
     {
-        if (old.gear is { } built && Inventory is not null && ReferenceEquals(old.Inventory, Inventory)
-            && old.ClassFile == ClassFile && old.Spec == Spec)
-            gear = built;
+        if (old.gear is { } built && SameGear(old)) gear = built;
     }
+
+    // --- a new read of the game's data (CharacterRows) ---
+
+    // How many times the row got new values, for what is built from rows (the Professions page).
+    public int Version { get; private set; }
+
+    // Everything Build fills in: the properties only settable while a row is made.
+    static readonly System.Reflection.PropertyInfo[] Built = [.. typeof(CharacterRow).GetProperties()
+        .Where(p => p.SetMethod?.ReturnParameter.GetRequiredCustomModifiers().Contains(typeof(System.Runtime.CompilerServices.IsExternalInit)) == true)];
+
+    // The character did something: this row becomes the fresh one, and what's the user's (the open
+    // tab, the note, a tag being typed) or looked up (the picture) stays. On the UI thread.
+    public void TakeFrom(CharacterRow fresh)
+    {
+        var sameRecipes = Recipes == fresh.Recipes && Professions == fresh.Professions;
+        if (!SameGear(fresh)) gear = null;
+        foreach (var p in Built) p.SetValue(this, p.GetValue(fresh));
+        if (fresh.Region.Length > 0) Region = fresh.Region;
+        OtherSpec = fresh.OtherSpec is { } other ? new SpecBuildRow(this, other.Build) : null;
+        if (OtherSpec is null) showOtherSpec = false;
+        (reputationList, statList, statChips, ratingChips, ratingsText, bestRating, timed) = (null, null, null, null, null, null, null);
+        if (!sameRecipes)
+        {
+            (recipeLists, recipeProfessions) = (null, null);
+            if (recipeBook is { } open)
+            {
+                recipeBook = null;
+                if (RecipeProfessions.FirstOrDefault(p => p.HasRecipes && p.Profession == open.Line.Profession) is { } line) RecipeBook = new RecipeBook(line);
+            }
+        }
+        Version++;
+        Raise(""); // everything bound to the row
+        LoadIconsAgain();
+    }
+
+    // Nothing new: only "5m ago" moves on, and what wasn't found last time may be there now.
+    public void TimePassed()
+    {
+        foreach (var name in new[] { nameof(LastSeenText), nameof(LevelPercentTip), nameof(FriendSyncedText), nameof(FriendSeenLine) }) Raise(name);
+        foreach (var h in Highlights) h.LookForShotAgain();
+        if (CrestList.Concat(TalentPickList).Any(c => c.Info?.CanRetry == true) || Highlights.Any(h => h.Info?.CanRetry == true)) LoadIconsAgain();
+    }
+
+    // Only when they were loaded: the character was opened.
+    void LoadIconsAgain()
+    {
+        if (icons is null || Game is not { } game) return;
+        icons = null;
+        _ = LoadIconsAsync(game);
+    }
+
+    // The character's timed levels, worked out once.
+    IReadOnlyList<LevelStats.Level>? timed;
+    public IReadOnlyList<LevelStats.Level> Timed => timed ??= LevelStats.Timed(Events);
     public CharacterLeveling Leveling { get; init; } = new();
 
     // The details are split into tabs: "overview", "gear" (gear and bags), "leveling", "highlights", "recipes" and "notes".
@@ -292,7 +371,12 @@ sealed class CharacterRow : Observable
         get => note;
         set { if (Set(ref note, value)) saveNote?.Invoke(value); }
     }
-    public void SetNote(string text, Action<string> save) { note = text; saveNote = save; }
+    public void SetNote(string text, Action<string> save)
+    {
+        saveNote = null;
+        Note = text;
+        saveNote = save;
+    }
     public bool IsOverviewTab { get => DetailTab == "overview"; set { if (value) DetailTab = "overview"; } }
     public bool IsGearTab { get => DetailTab == "gear"; set { if (value) DetailTab = "gear"; } }
     public bool IsLevelingTab { get => DetailTab == "leveling"; set { if (value) DetailTab = "leveling"; } }
@@ -448,6 +532,7 @@ sealed class CharacterRow : Observable
     // A newer load (a style picked, a chip clicked) started while this one waited on the armory:
     // only the newest one sets the picture, so a slow older answer can't overwrite it.
     int pictureLoad;
+    DateTime pictureWritten; // the in-game picture file shown
     public async Task LoadPictureAsync(Flavor flavor)
     {
         pictureFlavor = flavor;
@@ -466,12 +551,16 @@ sealed class CharacterRow : Observable
             if (CharacterPicture.GamePortrait(flavor, Guid, useStandard) is { } own)
             {
                 (HasGamePortrait, FromArmory) = (true, false);
+                var written = File.GetLastWriteTimeUtc(own);
                 var (whole, trim) = await Task.Run(() => CharacterArt.SeeThroughFile(own));
                 if (load != pictureLoad) return;
+                var rewritten = PictureUrl == own && written != pictureWritten;
+                pictureWritten = written;
                 PictureUrl = own;
                 PictureTrim = trim;
                 PictureWhole = whole;
                 GamePictureFile = own;
+                if (rewritten) { Raise(nameof(PictureUrl)); Raise(nameof(GamePictureFile)); } // a new picture under the same name
                 return;
             }
             PictureWhole = false;
@@ -510,7 +599,12 @@ sealed class CharacterRow : Observable
     public bool UseGamePortrait { get => !useStandard; set { if (value) ChoosePortrait(false); } }
     public bool UseStandardPortrait { get => useStandard; set { if (value) ChoosePortrait(true); } }
 
-    public void SetPortraitChoice(bool standard, Action<bool> chosen) => (useStandard, portraitChosen) = (standard, chosen);
+    public void SetPortraitChoice(bool standard, Action<bool> chosen)
+    {
+        var same = useStandard == standard;
+        (useStandard, portraitChosen) = (standard, chosen);
+        if (!same) RaiseChoice();
+    }
 
     void ChoosePortrait(bool standard)
     {
@@ -520,10 +614,15 @@ sealed class CharacterRow : Observable
         RaisePortrait();
     }
 
-    void RaisePortrait()
+    void RaiseChoice()
     {
         Raise(nameof(UseGamePortrait)); Raise(nameof(UseStandardPortrait));
         Raise(nameof(UseArmoryHd)); Raise(nameof(UseArmorySd));
+    }
+
+    void RaisePortrait()
+    {
+        RaiseChoice();
         if (pictureFlavor is { } f) _ = LoadPictureAsync(f);
     }
 
@@ -537,8 +636,12 @@ sealed class CharacterRow : Observable
     public bool UseArmoryHd { get => !useStandard && !ArmorySd; set { if (value) ChooseArmory(false); } }
     public bool UseArmorySd { get => !useStandard && ArmorySd; set { if (value) ChooseArmory(true); } }
 
-    public void SetArmoryChoice(bool sdDefault, bool? sdOverride, Action<bool?> chosen) =>
+    public void SetArmoryChoice(bool sdDefault, bool? sdOverride, Action<bool?> chosen)
+    {
+        var before = ArmorySd;
         (armorySdDefault, armorySdOverride, armoryChosen) = (sdDefault, sdOverride, chosen);
+        if (ArmorySd != before) RaiseChoice();
+    }
 
     // The switch for all friends moved (its owner drops the saved choices that now match it).
     public void SetArmoryDefault(bool sd)
@@ -559,8 +662,10 @@ sealed class CharacterRow : Observable
 
     // One row per character: the latest snapshot, filled in from events when there isn't one yet.
     // lookup: the tab's shared things from the game (icons and names are looked up once).
-    public static List<CharacterRow> Build(TrackerData data, Flavor flavor, GameLookup lookup)
+    // rows: the rows from the last time, kept and brought up to date (CharacterRows); none: all new.
+    public static List<CharacterRow> Build(TrackerData data, Flavor flavor, GameLookup lookup, CharacterRows? from = null)
     {
+        from ??= new();
         var inventories = data.Inventories.GroupBy(i => i.Guid).ToDictionary(g => g.Key, g => g.MaxBy(i => Math.Max(i.ScannedAt, i.BankAt))!);
         // XP only comes with the saved file, so the newest snapshot that has it.
         var xpSnaps = data.Characters.Where(c => c.XpMax > 0).GroupBy(c => c.Guid).ToDictionary(g => g.Key, g => g.MaxBy(c => c.LastSeen)!);
@@ -585,84 +690,90 @@ sealed class CharacterRow : Observable
             var levels = all.Where(e => e.Kind == "level").ToList();
             var last = all.LastOrDefault();
             if (s is null && last is null) continue;
-            var hardcore = (s?.Hardcore ?? false) || all.Any(e => e.Hardcore);
-            var level = Math.Max(s?.Level ?? 0, all.Count > 0 ? all.Max(e => e.Level) : 0);
-            // The newest of the snapshot and the last event says what the character has now.
-            var newer = last is not null && last.At > (s?.LastSeen ?? 0) ? last : null;
-            // Played on the level being played: since the ding (played then), else what the addon saved
-            // (a friend's shared levelTime). Nothing at max level.
-            var played = Math.Max(s?.Played ?? 0, all.Count > 0 ? all.Max(e => e.Played) : 0);
-            var ding = levels.Where(e => e.Level == level && e.Played > 0).MaxBy(e => e.At);
-            var thisLevel = ding is not null && played > ding.Played ? played - ding.Played : s is { LevelTime: > 0 } && s.Level == level ? s.LevelTime : 0;
-            var cap = Math.Max(xpSnaps.GetValueOrDefault(guid)?.MaxLevel ?? 0, s?.MaxLevel ?? 0);
-            var atMax = cap > 0 && level >= cap || all.Any(e => e.MaxLevel);
-            if (atMax) thisLevel = 0;
+            rows.Add(from.Row(guid, new([.. snapsOf[guid]], all, inventories.GetValueOrDefault(guid), data.XpTable), Make));
 
-            var row = new CharacterRow
+            CharacterRow Make()
             {
-                Guid = guid,
-                Name = Pick(s?.Char, last?.Char),
-                Realm = Realms.Of(guid, Pick(s?.Realm, last?.Realm)),
-                Level = level,
-                AtMaxLevel = atMax,
-                ClassName = Pick(s?.Class, last?.Class),
-                ClassFile = Pick(s?.ClassFile, last?.ClassFile),
-                Race = Pick(s?.Race, last?.Race),
-                RaceFile = Pick(s?.RaceFile, last?.RaceFile),
-                Faction = Factions.Of(Pick(s?.Faction, last?.Faction), Pick(s?.RaceFile, last?.RaceFile), Pick(s?.Race, last?.Race)),
-                Sex = Pick(s?.Sex, last?.Sex) is { Length: > 0 } sex ? sex : "male",
-                Spec = Pick(s?.Spec, last?.Spec) is var spec && spec != Pick(s?.Class, last?.Class) ? spec : "", // old Forever data had the class as spec
-                Role = s?.Role ?? "",
-                IsRetail = flavor.HasSpecs,
-                ItemLevel = s?.ItemLevel is > 0 ? s.ItemLevel : last?.ItemLevel ?? 0,
-                Played = played,
-                Zone = Pick(s?.Zone, last?.Zone),
-                ZoneType = s?.Zone is { Length: > 0 } ? s.ZoneType : last?.ZoneType ?? "", // from where the zone came from
-                Professions = Pick(s?.Professions, last?.Professions),
-                Talents = Pick(s?.Talents, last?.Talents),
-                LastSeen = Math.Max(s?.LastSeen ?? 0, last?.At ?? 0),
-                Hardcore = hardcore,
-                Ruleset = Pick(s?.Ruleset, last?.Ruleset) is { Length: > 0 } rs ? rs : hardcore ? "Hardcore" : "Normal",
-                Dead = all.Any(e => e.Kind == "death"),
-                Money = newer is { Money: > 0 } ? newer.Money : s?.Money ?? last?.Money ?? 0,
-                Crests = Pick(s?.Crests, last?.Crests),
-                Keystone = newer is { Keystone.Length: > 0 } ? newer.Keystone : Pick(s?.Keystone, last?.Keystone),
-                MplusScore = newer is { MplusScore: > 0 } ? newer.MplusScore : s?.MplusScore is > 0 ? s.MplusScore : last?.MplusScore ?? 0,
-                PvpRatings = newer is { PvpRatings.Length: > 0 } ? newer.PvpRatings : Pick(s?.PvpRatings, last?.PvpRatings),
-                Guild = guilds.GetValueOrDefault(guid) ?? all.LastOrDefault(e => e.Guild is not null)?.Guild ?? "",
-                Surname = Pick(s?.Surname, last?.Surname),
-                TalentPicks = Newest(guid, c => c.TalentPicks),
-                TalentExport = Newest(guid, c => c.TalentExport),
-                TalentCalc = Newest(guid, c => c.TalentCalc),
-                Region = Newest(guid, c => c.Region),
-                ArmoryGame = flavor.ArmoryGame,
-                Stats = Newest(guid, c => c.Stats),
-                Recipes = Newest(guid, c => c.Recipes),
-                Reputations = Newest(guid, c => c.Reputations),
-                Levels = levels
-                    .OrderByDescending(e => e.Level)
-                    // A ding the addon couldn't time keeps its row (when and where), without a time.
-                    .Select(e => new LevelRow($"{e.Level - 1} to {e.Level}", e.Seconds > 0 ? Format.Duration(e.Seconds) : "", e.Zone, When(e.At)))
-                    .ToList(),
-                Highlights = all
-                    .Where(e => EventKinds.Highlights.Contains(e.Kind))
-                    .OrderByDescending(e => e.At)
-                    .Select(HighlightRow.From)
-                    .ToList(),
-                Events = all,
-                Lookup = lookup,
-                Inventory = inventories.GetValueOrDefault(guid),
-                MakeGear = MakeGear(inventories.GetValueOrDefault(guid), Pick(s?.ClassFile, last?.ClassFile), Pick(s?.Spec, last?.Spec)),
-                Leveling = CharacterLeveling.From(all, level, xpSnaps.GetValueOrDefault(guid), data.XpTable, estimate: flavor.EstimatesXp, thisLevel),
-                LevelPercent = LevelStats.Percent(xpSnaps.GetValueOrDefault(guid), level),
-                LevelPercentAt = xpSnaps.GetValueOrDefault(guid)?.LastSeen ?? 0,
-            };
-            // The saved file has the other spec, a check-in may already have swapped to it: then it's the active one.
-            if (snapsOf[guid].Where(c => c.OtherSpec is not null).MaxBy(c => c.LastSeen)?.OtherSpec is { } other
-                && other.TalentCalc != row.TalentCalc)
-                row.OtherSpec = new SpecBuildRow(row, other);
-            rows.Add(row);
+                var hardcore = (s?.Hardcore ?? false) || all.Any(e => e.Hardcore);
+                var level = Math.Max(s?.Level ?? 0, all.Count > 0 ? all.Max(e => e.Level) : 0);
+                // The newest of the snapshot and the last event says what the character has now.
+                var newer = last is not null && last.At > (s?.LastSeen ?? 0) ? last : null;
+                // Played on the level being played: since the ding (played then), else what the addon saved
+                // (a friend's shared levelTime). Nothing at max level.
+                var played = Math.Max(s?.Played ?? 0, all.Count > 0 ? all.Max(e => e.Played) : 0);
+                var ding = levels.Where(e => e.Level == level && e.Played > 0).MaxBy(e => e.At);
+                var thisLevel = ding is not null && played > ding.Played ? played - ding.Played : s is { LevelTime: > 0 } && s.Level == level ? s.LevelTime : 0;
+                var cap = Math.Max(xpSnaps.GetValueOrDefault(guid)?.MaxLevel ?? 0, s?.MaxLevel ?? 0);
+                var atMax = cap > 0 && level >= cap || all.Any(e => e.MaxLevel);
+                if (atMax) thisLevel = 0;
+
+                var row = new CharacterRow
+                {
+                    Guid = guid,
+                    Name = Pick(s?.Char, last?.Char),
+                    Realm = Realms.Of(guid, Pick(s?.Realm, last?.Realm)),
+                    Level = level,
+                    AtMaxLevel = atMax,
+                    ClassName = Pick(s?.Class, last?.Class),
+                    ClassFile = Pick(s?.ClassFile, last?.ClassFile),
+                    Race = Pick(s?.Race, last?.Race),
+                    RaceFile = Pick(s?.RaceFile, last?.RaceFile),
+                    Faction = Factions.Of(Pick(s?.Faction, last?.Faction), Pick(s?.RaceFile, last?.RaceFile), Pick(s?.Race, last?.Race)),
+                    Sex = Pick(s?.Sex, last?.Sex) is { Length: > 0 } sex ? sex : "male",
+                    Spec = Pick(s?.Spec, last?.Spec) is var spec && spec != Pick(s?.Class, last?.Class) ? spec : "", // old Forever data had the class as spec
+                    Role = s?.Role ?? "",
+                    IsRetail = flavor.HasSpecs,
+                    ItemLevel = s?.ItemLevel is > 0 ? s.ItemLevel : last?.ItemLevel ?? 0,
+                    Played = played,
+                    Zone = Pick(s?.Zone, last?.Zone),
+                    ZoneType = s?.Zone is { Length: > 0 } ? s.ZoneType : last?.ZoneType ?? "", // from where the zone came from
+                    Professions = Pick(s?.Professions, last?.Professions),
+                    Talents = Pick(s?.Talents, last?.Talents),
+                    LastSeen = Math.Max(s?.LastSeen ?? 0, last?.At ?? 0),
+                    Hardcore = hardcore,
+                    Ruleset = Pick(s?.Ruleset, last?.Ruleset) is { Length: > 0 } rs ? rs : hardcore ? "Hardcore" : "Normal",
+                    Dead = all.Any(e => e.Kind == "death"),
+                    Money = newer is { Money: > 0 } ? newer.Money : s?.Money ?? last?.Money ?? 0,
+                    Crests = Pick(s?.Crests, last?.Crests),
+                    Keystone = newer is { Keystone.Length: > 0 } ? newer.Keystone : Pick(s?.Keystone, last?.Keystone),
+                    MplusScore = newer is { MplusScore: > 0 } ? newer.MplusScore : s?.MplusScore is > 0 ? s.MplusScore : last?.MplusScore ?? 0,
+                    PvpRatings = newer is { PvpRatings.Length: > 0 } ? newer.PvpRatings : Pick(s?.PvpRatings, last?.PvpRatings),
+                    Guild = guilds.GetValueOrDefault(guid) ?? all.LastOrDefault(e => e.Guild is not null)?.Guild ?? "",
+                    Surname = Pick(s?.Surname, last?.Surname),
+                    TalentPicks = Newest(guid, c => c.TalentPicks),
+                    TalentExport = Newest(guid, c => c.TalentExport),
+                    TalentCalc = Newest(guid, c => c.TalentCalc),
+                    Region = Newest(guid, c => c.Region),
+                    ArmoryGame = flavor.ArmoryGame,
+                    Stats = Newest(guid, c => c.Stats),
+                    Recipes = Newest(guid, c => c.Recipes),
+                    Reputations = Newest(guid, c => c.Reputations),
+                    Levels = levels
+                        .OrderByDescending(e => e.Level)
+                        // A ding the addon couldn't time keeps its row (when and where), without a time.
+                        .Select(e => new LevelRow($"{e.Level - 1} to {e.Level}", e.Seconds > 0 ? Format.Duration(e.Seconds) : "", e.Zone, When(e.At)))
+                        .ToList(),
+                    Highlights = all
+                        .Where(e => EventKinds.Highlights.Contains(e.Kind))
+                        .OrderByDescending(e => e.At)
+                        .Select(HighlightRow.From)
+                        .ToList(),
+                    Events = all,
+                    Lookup = lookup,
+                    Inventory = inventories.GetValueOrDefault(guid),
+                    MakeGear = MakeGear(inventories.GetValueOrDefault(guid), Pick(s?.ClassFile, last?.ClassFile), Pick(s?.Spec, last?.Spec)),
+                    Leveling = CharacterLeveling.From(all, level, xpSnaps.GetValueOrDefault(guid), data.XpTable, estimate: flavor.EstimatesXp, thisLevel),
+                    LevelPercent = LevelStats.Percent(xpSnaps.GetValueOrDefault(guid), level),
+                    LevelPercentAt = xpSnaps.GetValueOrDefault(guid)?.LastSeen ?? 0,
+                };
+                // The saved file has the other spec, a check-in may already have swapped to it: then it's the active one.
+                if (snapsOf[guid].Where(c => c.OtherSpec is not null).MaxBy(c => c.LastSeen)?.OtherSpec is { } other
+                    && other.TalentCalc != row.TalentCalc)
+                    row.OtherSpec = new SpecBuildRow(row, other);
+                return row;
+            }
         }
+        from.Done();
 
         return rows.OrderByDescending(r => r.LastSeen).ToList();
     }

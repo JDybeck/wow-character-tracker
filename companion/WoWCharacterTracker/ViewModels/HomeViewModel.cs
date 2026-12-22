@@ -67,24 +67,18 @@ sealed class HomeViewModel(Flavor flavor, GameLookup lookup) : Observable
     public void Show(IReadOnlyList<CharacterRow> rows, IReadOnlyList<Entry> events, IReadOnlyList<DayTotals> days, IReadOnlySet<string> sent, bool gameRunning,
         IEnumerable<CharacterRow> friends, IReadOnlyList<CalendarEvent>? calendar = null)
     {
-        Upcoming.Clear();
         var names = rows.GroupBy(r => r.Guid).ToDictionary(g => g.Key, g => g.First().FullName);
         var now = DateTimeOffset.Now;
-        foreach (var u in UpcomingEvents.Build(calendar ?? [], names, now, zone: TimeZoneInfo.Local)) Upcoming.Add(u);
-        Holidays.Clear();
-        foreach (var holiday in UpcomingEvents.Holidays(calendar ?? [], names, now, TimeZoneInfo.Local)) Holidays.Add(holiday);
+        Upcoming.Become([.. UpcomingEvents.Build(calendar ?? [], names, now, zone: TimeZoneInfo.Local)]);
+        Holidays.Become([.. UpcomingEvents.Holidays(calendar ?? [], names, now, TimeZoneInfo.Local)]);
         Raise(nameof(HasUpcoming));
         Raise(nameof(HasHolidays));
         Raise(nameof(NextEvent));
         Raise(nameof(NextStatus));
         Raise(nameof(HasCalendar));
 
-        Friends.Clear();
-        foreach (var f in LatestFriends(friends, FriendsShown))
-        {
-            Friends.Add(f);
-            _ = f.LoadPictureAsync(flavor);
-        }
+        Friends.Become([.. LatestFriends(friends, FriendsShown)]);
+        foreach (var f in Friends) _ = f.LoadPictureAsync(flavor);
         Raise(nameof(HasFriends));
 
         // Real characters first: the test ones only lead when there's nothing else.
@@ -134,7 +128,7 @@ sealed class HomeViewModel(Flavor flavor, GameLookup lookup) : Observable
 
     // The newest level-ups and highlights of these characters, newest first. A character's moments of
     // the same kind on one day are one row ("reached levels 4 to 6", MomentRuns); your own row lists
-    // each moment to share on its own.
+    // each moment to share on its own. A run shown before keeps its row (its open list of moments too).
     void Fill(ObservableCollection<MomentRow> feed, Dictionary<string, CharacterRow> byGuid, IEnumerable<Entry> events, IReadOnlySet<string> sent)
     {
         var newest = events
@@ -142,11 +136,22 @@ sealed class HomeViewModel(Flavor flavor, GameLookup lookup) : Observable
             .Where(e => HighlightText.Of(e) is var (verb, subject) && verb.Length + subject.Length > 0)
             .OrderByDescending(e => e.At);
         var runs = MomentRuns.Of(newest);
-        feed.Clear();
+        var shown = new Dictionary<string, MomentRow>();
+        foreach (var m in feed) shown.TryAdd(m.Key, m);
+        var rows = new List<MomentRow>();
         var portraits = new HashSet<CharacterRow>();
         foreach (var run in runs.Take(FeedSize))
         {
             var e = run[0];
+            var key = MomentRow.KeyOf(run);
+            if (shown.Remove(key, out var same) && ReferenceEquals(same.Character, byGuid[e.Guid]))
+            {
+                same.StillThere(sent);
+                if (same.Row.Info?.CanRetry == true) _ = same.Row.LoadIconAsync(flavor);
+                if (same.ShowsPortrait && portraits.Add(same.Character)) _ = same.Character.LoadPictureAsync(flavor);
+                rows.Add(same);
+                continue;
+            }
             var row = HighlightRow.From(e);
             row.Info = row.ItemId > 0 ? lookup.For("item", row.ItemId) : null;
             var who = byGuid[e.Guid];
@@ -154,10 +159,11 @@ sealed class HomeViewModel(Flavor flavor, GameLookup lookup) : Observable
             var moments = who.IsOwn && run.Count > 1
                 ? run.Select(l => new MomentRow(HighlightRow.From(l), who, sent.Contains(l.Id))).ToList()
                 : null;
-            feed.Add(new MomentRow(row, who, who.IsOwn && run.All(m => sent.Contains(m.Id)), run, moments));
+            rows.Add(new MomentRow(row, who, who.IsOwn && run.All(m => sent.Contains(m.Id)), run, moments));
             if (row.ItemId > 0) _ = row.LoadIconAsync(flavor);
             else if (portraits.Add(who)) _ = who.LoadPictureAsync(flavor); // once per character
         }
+        feed.Become(rows);
     }
 
     // Each friend once, with the character they played last; the one seen last first.
@@ -222,6 +228,20 @@ sealed class MomentRow(HighlightRow row, CharacterRow character, bool posted, IR
     public string When => Character.IsFriend
         ? $"{Character.FriendName} · {Format.Ago(Row.Source?.At ?? 0)}"
         : Format.Ago(Row.Source?.At ?? 0);
+
+    // Which moments this row stands for, the same from one sync to the next.
+    public string Key { get; } = KeyOf(run ?? []);
+    public static string KeyOf(IReadOnlyList<Entry> run) => string.Join('|', run.Select(e => $"{e.Id}~{e.Guid}~{e.Kind}~{e.At}"));
+    readonly IReadOnlyList<Entry> run = run ?? [];
+
+    // Shown again after a sync: "5m ago" moves on, and what was posted meanwhile says so.
+    public void StillThere(IReadOnlySet<string> sent)
+    {
+        Raise(nameof(When));
+        foreach (var m in Moments ?? []) m.Posted = m.Row.Source is { } e && sent.Contains(e.Id);
+        Posted = Character.IsOwn && run.All(e => sent.Contains(e.Id));
+        Row.LookForShotAgain();
+    }
 
     bool isPosted = posted;
     public bool Posted { get => isPosted; set => Set(ref isPosted, value); }

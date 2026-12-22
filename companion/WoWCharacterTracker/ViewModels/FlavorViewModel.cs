@@ -212,10 +212,16 @@ sealed class FlavorViewModel : Observable
 
     public ObservableCollection<CharacterRow> Characters { get; } = [];
     CharacterRow? selectedCharacter;
+    bool listing;
+    readonly CharacterRows keptRows = new();
     public CharacterRow? SelectedCharacter
     {
         get => selectedCharacter;
-        set { if (Set(ref selectedCharacter, value)) _ = value?.LoadIconsAsync(Flavor); } // only the opened one needs its icons
+        set
+        {
+            if (listing && value is null) return; // the list lets go of a row while it's put in order
+            if (Set(ref selectedCharacter, value)) _ = value?.LoadIconsAsync(Flavor); // only the opened one needs its icons
+        }
     }
     public bool HasCharacters => Characters.Count > 0;
 
@@ -1117,22 +1123,8 @@ sealed class FlavorViewModel : Observable
         FriendsEmptyText = "No professions from friends yet. Friends who share professions show up here, with their recipes.",
     };
     List<CharacterRow> ownRows = [];
-    // What the page was last built from: the rows themselves and friends' names. The Friends page's
-    // chips refilter its own list often, which changes neither, so nothing is rebuilt then.
-    List<(CharacterRow Row, string Name)> professionsFrom = [];
-    void ShowProfessions()
-    {
-        List<(CharacterRow Row, string Name)> from = [.. ownRows.Select(r => (r, "")), .. Friends.Shown.Select(r => (r, r.FriendName))];
-        if (from.SequenceEqual(professionsFrom, ProfessionSource.Instance)) return;
-        professionsFrom = from;
-        Professions.Show(from.Select(f => f.Row), r => r.IsFriend ? (r.FriendName.Length > 0 ? r.FriendName : r.FriendTag) : "");
-    }
-    sealed class ProfessionSource : IEqualityComparer<(CharacterRow Row, string Name)>
-    {
-        public static readonly ProfessionSource Instance = new();
-        public bool Equals((CharacterRow Row, string Name) a, (CharacterRow Row, string Name) b) => ReferenceEquals(a.Row, b.Row) && a.Name == b.Name;
-        public int GetHashCode((CharacterRow Row, string Name) f) => HashCode.Combine(System.Runtime.CompilerServices.RuntimeHelpers.GetHashCode(f.Row), f.Name);
-    }
+    void ShowProfessions() =>
+        Professions.Show([.. ownRows, .. Friends.Shown], r => r.IsFriend ? (r.FriendName.Length > 0 ? r.FriendName : r.FriendTag) : "");
     public bool PostFollowed { get => Settings.PostFollowed; set { Settings.PostFollowed = value; InGameChanged(); } }
     public StreamViewModel Stream => main.Stream;
 
@@ -1148,7 +1140,8 @@ sealed class FlavorViewModel : Observable
     // After Sync now: every row looks its picture up again, and the addon's copies follow.
     public void RefreshPictures()
     {
-        foreach (var r in allRows) if (!r.IsTest) _ = r.LoadPictureAsync(Flavor);
+        keptRows.Forget(); // new rows ask for every picture again
+        Friends.ForgetRows();
         Refresh();
         QueueAddonPortraits();
     }
@@ -1174,13 +1167,17 @@ sealed class FlavorViewModel : Observable
 
     // Home: rebuilt with the character list, and when the game starts or stops (playing now or not).
     // Every level time of your characters and the shown friends', so each chart bar can list the others
-    // (full names: Forever surnames too).
-    static void AddLevelBoard(IReadOnlyList<CharacterRow> rows)
+    // (full names: Forever surnames too). The same board until someone's level times or name change.
+    void AddLevelBoard(IReadOnlyList<CharacterRow> rows)
     {
-        var board = LevelRace.Board(rows.Select(r => (r.Guid, r.IsFriend ? $"{r.FullName} ({r.FriendName})" : r.FullName,
-            (IReadOnlyList<LevelStats.Level>)LevelStats.Timed(r.Events))));
-        foreach (var r in rows) r.Leveling.AddOthers(r.Guid, board);
+        var from = rows.Select(r => (r.Guid, Name: r.IsFriend ? $"{r.FullName} ({r.FriendName})" : r.FullName, r.Timed)).ToList();
+        if (from.Count != boardFrom.Count || !from.Zip(boardFrom).All(x => x.First.Guid == x.Second.Guid && x.First.Name == x.Second.Name && x.First.Timed.SequenceEqual(x.Second.Timed)))
+            levelBoard = LevelRace.Board(from);
+        boardFrom = from;
+        foreach (var r in rows) r.Leveling.AddOthers(r.Guid, levelBoard);
     }
+    List<(string Guid, string Name, IReadOnlyList<LevelStats.Level> Timed)> boardFrom = [];
+    Dictionary<int, List<LevelRace.Time>> levelBoard = [];
 
     public HomeViewModel Home { get; }
     IReadOnlyList<Entry> homeEvents = [];
@@ -1233,8 +1230,8 @@ sealed class FlavorViewModel : Observable
         }
         Lookup.SetItemClasses(data.ItemClasses);
         var keepOpen = SelectedCharacter; // the list refreshes on every sync
-        Motion.Quiet(); // the rows are rebuilt: what's open stays still
-        var built = CharacterRow.Build(data, Flavor, Lookup)
+        Motion.Quiet(); // rows come and go or change places: what's open stays still
+        var built = CharacterRow.Build(data, Flavor, Lookup, keptRows)
             .Where(r => !(removed.TryGetValue(r.Guid, out var at) && r.LastSeen <= at))
             .ToList();
         // Ignored ones only show under the footer's Ignored button, nowhere else.
@@ -1243,13 +1240,13 @@ sealed class FlavorViewModel : Observable
         IgnoredCharacters = [.. built.Where(r => ignored.Contains(r.Guid)).OrderBy(r => r.FullName, StringComparer.CurrentCultureIgnoreCase)];
 
         allRows = rows;
-        if (keepRow is not null) rows.FirstOrDefault(r => r.Guid == keep)?.KeepGearFrom(keepRow);
+        if (keepRow is not null && rows.FirstOrDefault(r => r.Guid == keep) is { } again && again != keepRow) again.KeepGearFrom(keepRow);
         Groups.Fill(rows, GroupOf);
         FactionChips.Fill(rows, r => r.Faction);
 
-        Characters.Clear();
         foreach (var r in rows) (r.IsOwnMain, r.IsPinned) = (r.Guid == Settings.OwnMain, Settings.OwnPinned.Contains(r.Guid));
-        foreach (var r in Pinned(Sort.Apply(rows.Where(r => Groups.Matches(GroupOf(r)) && FactionChips.Matches(r.Faction)))))
+        List<CharacterRow> listed = [.. Pinned(Sort.Apply(rows.Where(r => Groups.Matches(GroupOf(r)) && FactionChips.Matches(r.Faction))))];
+        foreach (var r in listed)
         {
             r.TagOptions = main.TagOptionsFor(r.Guid);
             r.SetNote(main.NoteFor(r.Guid), text => main.SaveNote(r.Guid, text));
@@ -1259,10 +1256,14 @@ sealed class FlavorViewModel : Observable
                 main.Config.SetStandardPortrait(r.Guid, standard);
                 main.SaveConfig();
             });
-            Characters.Add(r);
             _ = r.LoadPictureAsync(Flavor);
         }
+        var moved = !Characters.SequenceEqual(listed);
+        listing = true;
+        Characters.Become(listed);
+        listing = false;
         SelectedCharacter = Characters.FirstOrDefault(c => c.Guid == keep);
+        if (moved) Raise(nameof(SelectedCharacter)); // the list may have let go of it
         SelectedCharacter?.KeepTabFrom(keepOpen);
         Items.Show(rows);
         ownRows = rows;
