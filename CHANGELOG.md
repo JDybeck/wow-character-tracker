@@ -4,11 +4,11 @@ The app shows the notes for a new version when it finds an update, and the newes
 
 ## v0.51.1
 
-A lighter app and addon: less memory, less disk space and a smoother app while you play. Update the addon with the app (it does this by itself), then **fully restart WoW once**. The addon has a new file, and the game only sees that after a restart, a /reload isn't enough.
+A lighter app and addon: less disk space and a smoother app while you play. Update the addon with the app (it does this by itself), then **fully restart WoW once**. The addon has a new file, and the game only sees that after a restart, a /reload isn't enough.
 
 ### New
 
-- **The app uses less memory.** About a third less right after starting on the PC it was tested on. It also gives memory back to Windows when it's idle or in the tray.
+- **The app starts with less memory.** About a third less right after starting, but it can climb back while you use it. A fix is on the way.
 - **A smoother app when something happens in game.** Only the character that did something is updated, instead of every row in the app. If you're typing a note at that moment, the text box and cursor now stay.
 - **Leftover addon screenshots are cleaned up.** Pictures the addon took for the app while it was closed could stay in your Screenshots folder. The app now finds and removes them, and leaves your own screenshots alone.
 - **A smaller addon.** Its folder takes about 5 MB less, and the game's saved file for it is up to a third smaller.
