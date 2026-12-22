@@ -23,6 +23,12 @@
               <TextBlock Text="Add" Foreground="{StaticResource TextSoft}"/>
             </StackPanel>
           </Button>
+          <Button AutomationProperties.Name="Join a group" Style="{StaticResource ButtonBase}" ToolTip="Got a code from your guild or friends? Set up posting to their channel with it" Command="{Binding ToggleJoinGroupCommand}" Margin="8,0,0,0">
+            <StackPanel Orientation="Horizontal">
+              <TextBlock Style="{StaticResource Icon}" Text="&#xE716;" FontSize="{StaticResource FontSmall}" Margin="0,0,6,0" Foreground="{StaticResource TextSoft}"/>
+              <TextBlock Text="Join a group" Foreground="{StaticResource TextSoft}"/>
+            </StackPanel>
+          </Button>
         </StackPanel>
         <StackPanel Orientation="Horizontal">
           <TextBlock Style="{StaticResource Icon}" Text="&#xE71B;" Foreground="{DynamicResource Indigo}" FontSize="17" Margin="0,0,10,0"/>
@@ -96,7 +102,7 @@
                           CommandParameter="{Binding}">
                     <TextBlock Style="{StaticResource Icon}" Text="&#xE73E;" FontSize="{StaticResource FontBody}" Foreground="{StaticResource Green}"/>
                   </Button>
-                  <Button Grid.Column="4" Style="{StaticResource GhostButton}" Padding="8,4" Margin="0,0,8,0" ToolTip="Remove this webhook" AutomationProperties.Name="Remove"
+                  <Button Grid.Column="4" Style="{StaticResource GhostButton}" Padding="8,4" Margin="0,0,8,0" ToolTip="{Binding RemoveTip}" AutomationProperties.Name="{Binding RemoveText}"
                           Command="{Binding DataContext.AskRemoveWebhookCommand, RelativeSource={RelativeSource AncestorType=UserControl}}"
                           CommandParameter="{Binding}">
                     <TextBlock Style="{StaticResource Icon}" Text="&#xE74D;" FontSize="{StaticResource FontBody}" Foreground="{StaticResource Dim}"/>
@@ -130,9 +136,9 @@
                 <DockPanel Margin="0,10,0,0" Visibility="{Binding ConfirmRemove, Converter={StaticResource Visible}}">
                   <StackPanel DockPanel.Dock="Right" Orientation="Horizontal">
                     <Button Style="{StaticResource ButtonBase}" Padding="10,4" Background="{StaticResource RedFill}" BorderBrush="{StaticResource RedLine}" Margin="0,0,6,0"
-                            ToolTip="Remove this webhook for good" Command="{Binding DataContext.RemoveWebhookCommand, RelativeSource={RelativeSource AncestorType=UserControl}}"
+                            ToolTip="{Binding RemoveTip}" Command="{Binding DataContext.RemoveWebhookCommand, RelativeSource={RelativeSource AncestorType=UserControl}}"
                             CommandParameter="{Binding}">
-                      <TextBlock Text="Remove" FontSize="{StaticResource FontSmall}" Foreground="White"/>
+                      <TextBlock Text="{Binding RemoveText}" FontSize="{StaticResource FontSmall}" Foreground="White"/>
                     </Button>
                     <Button Style="{StaticResource ButtonBase}" Padding="10,4"
                             ToolTip="Keep the webhook" Command="{Binding DataContext.CancelRemoveWebhookCommand, RelativeSource={RelativeSource AncestorType=UserControl}}"
@@ -140,7 +146,7 @@
                       <TextBlock Text="Cancel" FontSize="{StaticResource FontSmall}"/>
                     </Button>
                   </StackPanel>
-                  <TextBlock Text="Remove this webhook?" FontSize="{StaticResource FontSmall}" Foreground="{StaticResource TextSoft}" VerticalAlignment="Center"/>
+                  <TextBlock Text="{Binding RemoveQuestion}" TextWrapping="Wrap" FontSize="{StaticResource FontSmall}" Foreground="{StaticResource TextSoft}" VerticalAlignment="Center"/>
                 </DockPanel>
 
                 <!-- Options: games and Forever rulesets, changed by clicking the chips -->
@@ -192,8 +198,8 @@
                       </DataTemplate>
                     </ItemsControl.ItemTemplate>
                   </ItemsControl>
-                  <TextBlock Text="MOMENTS (NONE PICKED = ALL)" FontSize="{StaticResource FontCaption}" FontWeight="SemiBold" Foreground="{StaticResource Dim}" Margin="0,6,0,5"/>
-                  <ItemsControl ItemsSource="{Binding Presets}" Margin="0,0,0,2">
+                  <TextBlock Text="{Binding MomentsTitle}" FontSize="{StaticResource FontCaption}" FontWeight="SemiBold" Foreground="{StaticResource Dim}" Margin="0,6,0,5"/>
+                  <ItemsControl ItemsSource="{Binding Presets}" Margin="0,0,0,2" Visibility="{Binding IsGroup, Converter={StaticResource Hidden}}">
                     <ItemsControl.ItemsPanel>
                       <ItemsPanelTemplate><WrapPanel/></ItemsPanelTemplate>
                     </ItemsControl.ItemsPanel>
@@ -220,6 +226,39 @@
                       </DataTemplate>
                     </ItemsControl.ItemTemplate>
                   </ItemsControl>
+
+                  <!-- Share as a group: a code that sets others up with this webhook (Services/GroupCode) -->
+                  <StackPanel Visibility="{Binding IsGroup, Converter={StaticResource Hidden}}" Margin="0,8,0,0">
+                    <Button Style="{StaticResource SmallButton}" HorizontalAlignment="Left" Content="Share as a group" ToolTip="Make a code that sets your guild or friends up to post here too"
+                            Command="{Binding DataContext.ShareGroupCommand, RelativeSource={RelativeSource AncestorType=UserControl}}" CommandParameter="{Binding}"/>
+                    <StackPanel DataContext="{Binding Share}" Margin="0,8,0,0"
+                                Visibility="{Binding DataContext.IsSharing, RelativeSource={RelativeSource AncestorType=ContentPresenter}, Converter={StaticResource Visible}}">
+                      <TextBlock Style="{StaticResource Hint}" TextWrapping="Wrap">
+                        <Run Text="Others paste the code, see what it does and join. It's for"/>
+                        <Run Text="{Binding Game, Mode=OneWay}"/><Run Text=", the game tab you're on."/>
+                      </TextBlock>
+                      <TextBlock Text="GROUP NAME" FontSize="{StaticResource FontCaption}" FontWeight="SemiBold" Foreground="{StaticResource Dim}" Margin="0,8,0,5"/>
+                      <TextBox AutomationProperties.Name="Group name" ToolTip="What the others see, like your guild's name" MaxLength="60" Text="{Binding Name, UpdateSourceTrigger=PropertyChanged}"/>
+                      <TextBlock Text="WHAT THE GROUP POSTS" FontSize="{StaticResource FontCaption}" FontWeight="SemiBold" Foreground="{StaticResource Dim}" Margin="0,8,0,5"/>
+                      <ItemsControl ItemsSource="{Binding Moments}">
+                        <ItemsControl.ItemsPanel>
+                          <ItemsPanelTemplate><WrapPanel/></ItemsPanelTemplate>
+                        </ItemsControl.ItemsPanel>
+                        <ItemsControl.ItemTemplate>
+                          <DataTemplate DataType="{x:Type vm:ToggleOption}">
+                            <CheckBox Style="{StaticResource OptionChip}" Content="{Binding Name}" IsChecked="{Binding IsOn}" Margin="0,0,6,6" ToolTip="{Binding Tip}"/>
+                          </DataTemplate>
+                        </ItemsControl.ItemTemplate>
+                      </ItemsControl>
+                      <CheckBox Content="{Binding GuildText}" IsChecked="{Binding OnlyGuild}" Margin="0,4,0,0" ToolTip="A character that leaves the guild stops posting to the group by itself"
+                                Visibility="{Binding HasGuild, Converter={StaticResource Visible}}"/>
+                      <TextBlock Foreground="{StaticResource TextSoft}" FontSize="{StaticResource FontSmall}" TextWrapping="Wrap" Margin="0,10,0,0"
+                                 Text="The webhook's link is in the code, so anyone who has the code can post to that channel. Give it out in private. If it gets out, delete the webhook in Discord and share a new one."/>
+                      <Button Style="{StaticResource IndigoButton}" HorizontalAlignment="Left" Margin="0,10,0,0" Content="Copy group code" ToolTip="Copy the code to give to the others" Command="{Binding CopyCommand}"/>
+                      <TextBlock Text="{Binding Status}" Foreground="{StaticResource TextSoft}" FontSize="{StaticResource FontSmall}" TextWrapping="Wrap" Margin="0,8,0,0"
+                                 Visibility="{Binding Status, Converter={StaticResource VisibleIfSet}}"/>
+                    </StackPanel>
+                  </StackPanel>
                 </StackPanel>
               </StackPanel>
             </Border>
@@ -307,6 +346,58 @@
             <Button Style="{StaticResource GhostButton}" ToolTip="Close this without adding anything" Content="Cancel" Command="{Binding ToggleAddWebhookCommand}" Margin="0,0,8,0"
                     Visibility="{Binding HasWebhooks, Converter={StaticResource Visible}}"/>
             <Button Style="{StaticResource IndigoButton}" ToolTip="Check the URL and add the webhook" Content="Save Webhook" Command="{Binding SaveWebhookCommand}" IsDefault="True"/>
+          </StackPanel>
+        </StackPanel>
+      </Border>
+
+      <!-- Join a group: paste its code, see what it does, then join -->
+      <Border Visibility="{Binding ShowJoinGroup, Converter={StaticResource Visible}}" Margin="0,8,0,0" Padding="16"
+              CornerRadius="{StaticResource RadiusM}" Background="{DynamicResource LineSoft}" BorderBrush="{DynamicResource Line2Soft}" BorderThickness="1">
+        <StackPanel>
+          <TextBlock Text="Join a Group" FontSize="{StaticResource FontBody}" FontWeight="Medium" Foreground="{StaticResource TextSoft}" Margin="0,0,0,10"/>
+          <Grid>
+            <TextBox AutomationProperties.Name="Group code" ToolTip="Paste the code you got from your guild or friends" Text="{Binding GroupCodeText, UpdateSourceTrigger=PropertyChanged}"/>
+            <TextBlock Text="Paste the group's code, WCTG1:..." Foreground="{StaticResource Dim}" FontSize="{StaticResource FontBody}" Margin="12,0,0,0"
+                       VerticalAlignment="Center" IsHitTestVisible="False"
+                       Visibility="{Binding GroupCodeText, Converter={StaticResource HiddenIfSet}}"/>
+          </Grid>
+          <StackPanel Visibility="{Binding HasJoining, Converter={StaticResource Visible}}" Margin="0,14,0,0">
+            <TextBlock Text="{Binding Joining.Title}" FontSize="{StaticResource FontHeading}" FontWeight="SemiBold" Foreground="White" TextWrapping="Wrap"/>
+            <TextBlock Text="{Binding Joining.Who}" Foreground="{StaticResource TextSoft}" FontSize="{StaticResource FontBody}" TextWrapping="Wrap" Margin="0,4,0,0"/>
+            <StackPanel Visibility="{Binding Joining.HasAlready, Converter={StaticResource Visible}}">
+              <TextBlock Text="YOU ALREADY POST THESE" FontSize="{StaticResource FontCaption}" FontWeight="SemiBold" Foreground="{StaticResource Dim}" Margin="0,8,0,5"/>
+              <ItemsControl ItemsSource="{Binding Joining.Already}">
+                <ItemsControl.ItemsPanel>
+                  <ItemsPanelTemplate><WrapPanel/></ItemsPanelTemplate>
+                </ItemsControl.ItemsPanel>
+                <ItemsControl.ItemTemplate>
+                  <DataTemplate DataType="{x:Type vm:ToggleOption}">
+                    <CheckBox Style="{StaticResource OptionChip}" Content="{Binding Name}" IsChecked="{Binding IsOn}" Margin="0,0,6,6" ToolTip="{Binding Tip}"/>
+                  </DataTemplate>
+                </ItemsControl.ItemTemplate>
+              </ItemsControl>
+            </StackPanel>
+            <StackPanel Visibility="{Binding Joining.HasTurnsOn, Converter={StaticResource Visible}}">
+              <TextBlock Text="OFF FOR YOU NOW, TURNED ON FOR THIS GROUP ONLY" FontSize="{StaticResource FontCaption}" FontWeight="SemiBold" Foreground="{StaticResource Dim}" Margin="0,8,0,5"/>
+              <ItemsControl ItemsSource="{Binding Joining.TurnsOn}">
+                <ItemsControl.ItemsPanel>
+                  <ItemsPanelTemplate><WrapPanel/></ItemsPanelTemplate>
+                </ItemsControl.ItemsPanel>
+                <ItemsControl.ItemTemplate>
+                  <DataTemplate DataType="{x:Type vm:ToggleOption}">
+                    <CheckBox Style="{StaticResource OptionChip}" Content="{Binding Name}" IsChecked="{Binding IsOn}" Margin="0,0,6,6" ToolTip="{Binding Tip}"/>
+                  </DataTemplate>
+                </ItemsControl.ItemTemplate>
+              </ItemsControl>
+            </StackPanel>
+            <TextBlock Style="{StaticResource Hint}" TextWrapping="Wrap" Margin="0,4,0,0" Text="Click a moment to leave it out. Your screenshots and other webhooks stay as they are, and you can leave whenever you want."/>
+          </StackPanel>
+          <TextBlock Text="{Binding JoinError}" Foreground="{StaticResource Red}" FontSize="{StaticResource FontSmall}" TextWrapping="Wrap" Margin="0,8,0,0"
+                     Visibility="{Binding JoinError, Converter={StaticResource VisibleIfSet}}"/>
+          <StackPanel Orientation="Horizontal" HorizontalAlignment="Right" Margin="0,12,0,0">
+            <Button Style="{StaticResource GhostButton}" ToolTip="Close this without joining" Content="Cancel" Command="{Binding ToggleJoinGroupCommand}" Margin="0,0,8,0"/>
+            <Button Style="{StaticResource IndigoButton}" ToolTip="Start posting to the group" Command="{Binding JoinGroupCommand}"
+                    Content="{Binding Joining.JoinText, FallbackValue=Join, TargetNullValue=Join}"/>
           </StackPanel>
         </StackPanel>
       </Border>

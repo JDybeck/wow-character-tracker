@@ -38,6 +38,7 @@ static class PostingCode
     // reason when the text isn't a settings code.
     public static (string? Game, string? Problem) Import(string text, FlavorSettings target)
     {
+        if (ShareCode.Has(GroupCode.Prefix, text)) return (null, "That's a group's code, not a settings code. Use Join a group under Discord.");
         if (!ShareCode.Has(Prefix, text)) return (null, "That isn't a settings code. Codes start with WCT1:");
         var d = ShareCode.Decode<Settings>(Prefix, text);
         if (d is null) return (null, "The settings code is damaged. Copy it again, the whole line.");

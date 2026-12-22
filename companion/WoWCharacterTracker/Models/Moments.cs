@@ -100,7 +100,11 @@ static class Moments
     public static IReadOnlyList<Moment> For(Flavor flavor) => [.. All.Where(m => EventKinds.OfferedIn(m.Key, flavor.HasRatings))];
 
     // The rule under a row's name, for the rows that have one.
-    public static string? Rule(Moment m, FlavorSettings s) => m.Key switch
+    public static string? Rule(Moment m, FlavorSettings s) =>
+        s.GroupOnly?.Contains(m.Key) != true ? OwnRule(m, s)
+        : OwnRule(m, s) is { } rule ? $"{rule} (only for your group)" : "only for your group";
+
+    static string? OwnRule(Moment m, FlavorSettings s) => m.Key switch
     {
         "level" => s.LevelEveryBefore == s.LevelEveryAfter
             ? (s.LevelEveryBefore == 1 ? "every level" : $"every {s.LevelEveryBefore}")

@@ -16,7 +16,13 @@ sealed class DiscordViewModel : Observable
         this.main = main;
         TestWebhookCommand = new RelayCommand(_ => SendTestAsync(),
             _ => main.SelectedFlavor is { } tab && Config.ActiveWebhooks(tab.Flavor).Count > 0);
-        ToggleAddWebhookCommand = new RelayCommand(_ => { ShowAddWebhook = !ShowAddWebhook; AddWebhookError = ""; });
+        ToggleAddWebhookCommand = new RelayCommand(_ => { ShowAddWebhook = !ShowAddWebhook; ShowJoinGroup = false; AddWebhookError = ""; });
+        ToggleJoinGroupCommand = new RelayCommand(_ => { ShowJoinGroup = !ShowJoinGroup; ShowAddWebhook = false; });
+        JoinGroupCommand = new RelayCommand(_ => JoinGroupAsync(), _ => Joining is not null);
+        ShareGroupCommand = new RelayCommand(p =>
+        {
+            if (p is WebhookRow row && main.SelectedFlavor is { } tab) row.Share = row.Share is null ? new GroupShareForm(row.Info, tab) : null;
+        });
         SaveWebhookCommand = new RelayCommand(_ => SaveWebhookAsync());
         SelectWebhookCommand = new RelayCommand(p => SelectWebhook((WebhookRow)p!));
         AskRemoveWebhookCommand = new RelayCommand(p => ((WebhookRow)p!).ConfirmRemove = true);
@@ -44,6 +50,58 @@ sealed class DiscordViewModel : Observable
     string addWebhookError = "";
     public string AddWebhookError { get => addWebhookError; set => Set(ref addWebhookError, value); }
 
+    // --- Join a group (Services/GroupCode) ---
+
+    bool showJoinGroup;
+    public bool ShowJoinGroup { get => showJoinGroup; set { if (Set(ref showJoinGroup, value)) GroupCodeText = ""; } }
+
+    // The pasted code is read as soon as it's in the box: what it does shows right away.
+    string groupCodeText = "";
+    public string GroupCodeText { get => groupCodeText; set { if (Set(ref groupCodeText, value)) ReadGroupCode(); } }
+    string joinError = "";
+    public string JoinError { get => joinError; private set => Set(ref joinError, value); }
+    GroupPreview? joining;
+    public GroupPreview? Joining { get => joining; private set { if (Set(ref joining, value)) Raise(nameof(HasJoining)); } }
+    public bool HasJoining => Joining is not null;
+
+    void ReadGroupCode()
+    {
+        (Joining, JoinError) = (null, "");
+        if (string.IsNullOrWhiteSpace(GroupCodeText)) return;
+        var (code, problem) = GroupCode.Import(GroupCodeText);
+        if (code is null) { JoinError = problem!; return; }
+        if (Config.Webhooks.Any(w => w.Id == code.Id)) { JoinError = "This is your own group's code. It's for the others."; return; }
+        if (main.FlavorTabs.FirstOrDefault(t => t.Flavor.Key == code.Game) is not { IsOn: true } tab)
+        {
+            JoinError = $"This group is for {Flavors.All.First(f => f.Key == code.Game).Name}, which is off in the app. Turn it on first.";
+            return;
+        }
+        Joining = new GroupPreview(code, tab, Config.JoinedAs(code) is not null);
+    }
+
+    async Task JoinGroupAsync()
+    {
+        if (Joining is not { } group) return;
+        JoinError = "";
+        var picked = group.Picked;
+        if (picked.Count == 0) { JoinError = "Pick at least one moment."; return; }
+        var (discordName, problem) = await DiscordWebhook.CheckAsync(group.Code.Url);
+        if (Joining != group) return; // cancelled, or another code pasted meanwhile
+        if (discordName is null) { JoinError = problem + " Ask the group for a new code if it stays like this."; return; }
+
+        var info = Config.JoinGroup(group.Code, group.Tab.Flavor, picked);
+        main.SaveConfig();
+        ShowJoinGroup = false;
+        Refresh();
+        group.Tab.PostingReplaced(); // moments may have been turned on
+        foreach (var tab in main.FlavorTabs) tab.NotesChanged(hint: false); // Settings.lua says whether there's a webhook
+        Log.Success($"[{group.Tab.Name}] {(group.Replaces ? "Updated" : "Joined")} the group \"{info.Name}\".");
+        main.CheckDiscordAll();
+    }
+
+    public ICommand ToggleJoinGroupCommand { get; }
+    public ICommand JoinGroupCommand { get; }
+    public ICommand ShareGroupCommand { get; }
     public ICommand TestWebhookCommand { get; }
     public ICommand ToggleAddWebhookCommand { get; }
     public ICommand SaveWebhookCommand { get; }
@@ -85,7 +143,7 @@ sealed class DiscordViewModel : Observable
             var moments = Moments.WebhookChoices.Where(c => offered.Contains(c.Key)).Select(c => new ToggleOption(c.Name, w.Moments?.Contains(c.Key) ?? false, on =>
             {
                 var picked = Config.Toggled(w.Moments, c.Key, on);
-                w.Moments = picked.Count == 0 ? null : picked; // none: back to every moment
+                w.Moments = picked.Count == 0 && w.Group is null ? null : picked; // none: back to every moment (a group: none at all)
                 if (w.Moments is null) Log.Warn($"\"{w.Name}\" has no moments picked now, so it posts every moment again.");
                 OptionsChanged();
             }) { Key = c.Key }).ToList();
@@ -187,10 +245,12 @@ sealed class DiscordViewModel : Observable
 
     void RemoveWebhook(WebhookRow row)
     {
+        var onlyForGroups = main.FlavorTabs.Where(t => t.Settings.GroupOnly is not null).ToList();
         Config.RemoveWebhook(row.Info);
         main.SaveConfig();
         Refresh();
-        Log.Info($"Removed webhook \"{row.Name}\".");
+        foreach (var tab in onlyForGroups) tab.PostingReplaced(); // what was on for the group may be off again
+        Log.Info(row.IsGroup ? $"Left the group \"{row.Name}\"." : $"Removed webhook \"{row.Name}\".");
         main.CheckDiscordAll();
     }
 

@@ -663,8 +663,8 @@ sealed class MainViewModel : Observable
     // webhooks that post for its tags. Says so in the console when there are none.
     List<WebhookInfo> WebhooksFor(FlavorViewModel tab, CharacterRow c, string? moment = null)
     {
-        var hooks = Config.WebhooksFor(tab.Flavor, c.Guid, c.Ruleset, c.Hardcore, moment);
-        if (hooks.Count == 0 && moment is not null && Config.WebhooksFor(tab.Flavor, c.Guid, c.Ruleset, c.Hardcore).Count > 0)
+        var hooks = Config.WebhooksFor(tab.Flavor, c.Guid, c.Ruleset, c.Hardcore, moment, c.Guild);
+        if (hooks.Count == 0 && moment is not null && Config.WebhooksFor(tab.Flavor, c.Guid, c.Ruleset, c.Hardcore, guild: c.Guild).Count > 0)
             Log.Warn($"[{tab.Name}] No webhook takes {MomentName(moment)} posts. Pick it under a webhook's Moments on Sharing, or pick none there for all of them.");
         else if (hooks.Count == 0)
             Log.Warn($"[{tab.Name}] No webhook to post {c.Name} to. Turn one on under Sharing" +

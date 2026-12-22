@@ -18,6 +18,17 @@ sealed class WebhookRow(WebhookInfo info, bool isActive, bool isExpanded,
     public IReadOnlyList<ToggleOption> Moments { get; } = moments;
     public IReadOnlyList<WebhookPreset> Presets { get; } = presets;
 
+    // Joined with a group's code: removing it is leaving the group, and only its own maker shares it on.
+    public bool IsGroup => Info.Group is not null;
+    public string MomentsTitle => IsGroup ? "MOMENTS" : "MOMENTS (NONE PICKED = ALL)";
+    public string RemoveTip => IsGroup ? "Leave this group" : "Remove this webhook";
+    public string RemoveQuestion => IsGroup ? "Leave this group? What it turned on for you goes off again." : "Remove this webhook?";
+    public string RemoveText => IsGroup ? "Leave" : "Remove";
+
+    GroupShareForm? share;
+    public GroupShareForm? Share { get => share; set { if (Set(ref share, value)) Raise(nameof(IsSharing)); } }
+    public bool IsSharing => Share is not null;
+
     bool isExpanded = isExpanded;
     public bool IsExpanded { get => isExpanded; set => Set(ref isExpanded, value); }
 
@@ -34,8 +45,9 @@ sealed class WebhookRow(WebhookInfo info, bool isActive, bool isExpanded,
                 on[on.IndexOf(forever)] = $"{forever} ({(rules.Count == 0 ? "no rulesets" : string.Join(", ", rules))})";
             var tagged = Tags.Where(t => t.IsOn).Select(t => t.Name).ToList();
             var picked = Moments.Where(m => m.IsOn).Select(m => m.Name).ToList();
-            return "Posts for " + string.Join(", ", on) + (tagged.Count > 0 ? $", only {string.Join(", ", tagged)}" : "")
-                + (picked.Count > 0 ? $". Only {(picked.Count <= 3 ? string.Join(", ", picked) : $"{picked.Count} moments")}" : "");
+            if (Info.Group?.Guild is { } guild) tagged.Add($"<{guild}>");
+            return (IsGroup ? "Group. " : "") + "Posts for " + string.Join(", ", on) + (tagged.Count > 0 ? $", only {string.Join(", ", tagged)}" : "")
+                + (IsGroup && picked.Count == 0 ? ". No moments picked" : picked.Count > 0 ? $". Only {(picked.Count <= 3 ? string.Join(", ", picked) : $"{picked.Count} moments")}" : "");
         }
     }
 

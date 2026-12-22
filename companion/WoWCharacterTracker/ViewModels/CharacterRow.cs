@@ -671,9 +671,7 @@ sealed class CharacterRow : Observable
         var xpSnaps = data.Characters.Where(c => c.XpMax > 0).GroupBy(c => c.Guid).ToDictionary(g => g.Key, g => g.MaxBy(c => c.LastSeen)!);
         var events = data.Events.GroupBy(e => e.Guid).ToDictionary(g => g.Key, g => g.OrderBy(e => e.At).ToList());
         var snaps = data.Characters.GroupBy(c => c.Guid).ToDictionary(g => g.Key, g => g.MaxBy(c => c.LastSeen)!);
-        // Live check-ins leave the guild out when there's none, so take the newest snapshot that knows it.
-        var guilds = data.Characters.Where(c => c.Guild is not null).GroupBy(c => c.Guid)
-            .ToDictionary(g => g.Key, g => g.MaxBy(c => c.LastSeen)!.Guild!);
+        var guilds = data.Guilds();
         // A live check-in may carry the talent code before the saved file has it, or the other way round.
         // Some things only come with the saved file (talent picks, stats) or only with some check-ins
         // (the talent code), so each is taken from the newest snapshot that has it.

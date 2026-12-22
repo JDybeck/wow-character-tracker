@@ -72,6 +72,11 @@ record CalendarEvent(string Guid, string Title, string Kind, long Starts, long E
 // the XP each level needs on that client ([level] = XP).
 record TrackerData(List<Entry> Events, List<Snapshot> Characters)
 {
+    // Each character's guild ("" = none). Live check-ins leave it out when there's none, so it's from the
+    // newest snapshot that knows it.
+    public Dictionary<string, string> Guilds() => Characters.Where(c => c.Guild is not null).GroupBy(c => c.Guid)
+        .ToDictionary(g => g.Key, g => g.MaxBy(c => c.LastSeen)!.Guild!);
+
     public List<Inventory> Inventories { get; init; } = [];
     public Dictionary<int, long> XpTable { get; init; } = [];
     public Dictionary<int, int> ItemClasses { get; init; } = []; // itemId -> the game's item class (Inventory.lua)
