@@ -2,6 +2,24 @@
 
 The app shows the notes for a new version when it finds an update, and the newest three under **What's new**. Each release takes its notes from its section here. A section has an optional intro, then `### New` for features and `### Fixes and tweaks` for the rest, leave out the one that's empty.
 
+## v0.51.1
+
+A lighter app and addon: less memory, less disk space and a smoother app while you play. Update the addon with the app (it does this by itself), then **fully restart WoW once**. The addon has a new file, and the game only sees that after a restart, a /reload isn't enough.
+
+### New
+
+- **The app uses less memory.** About a third less right after starting on the PC it was tested on. It also gives memory back to Windows when it's idle or in the tray.
+- **A smoother app when something happens in game.** Only the character that did something is updated, instead of every row in the app. If you're typing a note at that moment, the text box and cursor now stay.
+- **Leftover addon screenshots are cleaned up.** Pictures the addon took for the app while it was closed could stay in your Screenshots folder. The app now finds and removes them, and leaves your own screenshots alone.
+- **A smaller addon.** Its folder takes about 5 MB less, and the game's saved file for it is up to a third smaller.
+
+### Fixes and tweaks
+
+- **The login picture comes sooner.** It could take around 20 seconds when the game was slow to load your character's model. Now it's usually taken within a second or two.
+- **Veins, herbs, skins and fish are counted right with fast auto-loot.** Some were missed when the loot window closed at once, and a vein could be counted twice after a /reload.
+- **Loot on Home shows only the item's icon.** Your character's picture no longer sticks out behind it.
+- **Going back to 0.51.0 or older?** Type `/wct savefull` and then /reload before you install the older version. Older versions can't read the smaller saved file.
+
 ## v0.51.0
 
 Bigger, sharper character pictures everywhere, a new Home tab in the addon and shorter moments lists. Update the addon with the app (it does this by itself), then /reload.
