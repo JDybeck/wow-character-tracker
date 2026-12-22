@@ -339,6 +339,17 @@ end
 -- asks the guild; nothing about it shows anywhere else.
 local GUILD_ROWS = 4
 
+-- The Guild view is new: says so, with where to tell how it went. Goes under anchor; returns its last part.
+local function testingNote(p, anchor)
+  local note = ui.text(p, "GameFontHighlightSmall", "This is still being tested. Feedback is much appreciated, whether it works or not:")
+  note:SetPoint("TOPLEFT", anchor, "BOTTOMLEFT", 0, -10)
+  ui.wrap(note)
+  ui.tint(note, ui.COLOR.accent)
+  local link = ui.copyBox(p, ns.APP_URL .. "/discussions", 380)
+  link:SetPoint("TOPLEFT", note, "BOTTOMLEFT", 0, -6)
+  return link
+end
+
 -- Without the app: a guild member's app posts your moments (GuildPosts.lua). All of the Guild view then,
 -- since a setup from the guild needs the app.
 local function buildGuildPostsAsk(p, page)
@@ -347,7 +358,7 @@ local function buildGuildPostsAsk(p, page)
   local hint = ui.hint(p, "You don't have the app, but a guild member who does can post for you. No screenshot, and your guild's list decides which moments. A post shows up after their next /reload or logout.", title)
   local box = ui.checkbox(p, "Let my guild post my highlights", "Your new moments go to one guild member who offers to post them: what happened, your character and who was in the group.",
     function() return posts.on() end, function(on) posts.set(on) end)
-  box:SetPoint("TOPLEFT", hint, "BOTTOMLEFT", -2, -8)
+  box:SetPoint("TOPLEFT", testingNote(p, hint), "BOTTOMLEFT", -2, -8)
   local status = ui.text(p, "GameFontHighlightSmall")
   status:SetPoint("TOPLEFT", box.tip, "BOTTOMLEFT", 0, -12)
   ui.wrap(status, 40)
@@ -408,6 +419,7 @@ local function buildGuildView(p, page)
   local setup = ns.guildSetup
   local title = ui.heading(p, "Your guild's Discord setup")
   local hint = ui.hint(p, "Someone in your guild can share theirs, so everyone posts to the same channel. You see what it does in the app before you join.", title)
+  hint = testingNote(p, hint)
   local rows, last = {}, hint
   for i = 1, GUILD_ROWS do
     local row = CreateFrame("Frame", nil, p)

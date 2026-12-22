@@ -6,6 +6,17 @@
              xmlns:ui="clr-namespace:WoWCharacterTracker.Ui"
              xmlns:vm="clr-namespace:WoWCharacterTracker.ViewModels"
              xmlns:infra="clr-namespace:WoWCharacterTracker.Infrastructure">
+  <UserControl.Resources>
+    <!-- Sharing with a group is new: said where it is shared and joined, until it has been tried by many. -->
+    <DataTemplate x:Key="GroupTesting">
+      <DockPanel Margin="0,8,0,0">
+        <Button DockPanel.Dock="Right" Style="{StaticResource SmallButton}" Content="Give feedback" Margin="10,0,0,0" VerticalAlignment="Center" ToolTip="Tell us how it went on the Discussions page (opens GitHub)"
+                Command="{Binding DataContext.OpenUrlCommand, RelativeSource={RelativeSource AncestorType=Window}}" CommandParameter="https://github.com/JDybeck/wow-character-tracker/discussions"/>
+        <TextBlock Foreground="{DynamicResource Indigo}" FontSize="{StaticResource FontSmall}" TextWrapping="Wrap" VerticalAlignment="Center"
+                   Text="Group sharing is still being tested. Feedback is much appreciated, whether it works or not."/>
+      </DockPanel>
+    </DataTemplate>
+  </UserControl.Resources>
   <Border Style="{StaticResource CardBorder}" Padding="18,16">
     <StackPanel>
       <DockPanel Margin="0,0,0,4">
@@ -237,6 +248,7 @@
                         <Run Text="Others paste the code, see what it does and join. It's for"/>
                         <Run Text="{Binding Game, Mode=OneWay}"/><Run Text=", the game tab you're on."/>
                       </TextBlock>
+                      <ContentControl Focusable="False" ContentTemplate="{StaticResource GroupTesting}"/>
                       <TextBlock Text="GROUP NAME" FontSize="{StaticResource FontCaption}" FontWeight="SemiBold" Foreground="{StaticResource Dim}" Margin="0,8,0,5"/>
                       <TextBox AutomationProperties.Name="Group name" ToolTip="What the others see, like your guild's name" MaxLength="60" Text="{Binding Name, UpdateSourceTrigger=PropertyChanged}"/>
                       <TextBlock Text="WHAT THE GROUP POSTS" FontSize="{StaticResource FontCaption}" FontWeight="SemiBold" Foreground="{StaticResource Dim}" Margin="0,8,0,5"/>
@@ -375,6 +387,7 @@
                        VerticalAlignment="Center" IsHitTestVisible="False"
                        Visibility="{Binding GroupCodeText, Converter={StaticResource HiddenIfSet}}"/>
           </Grid>
+          <ContentControl Focusable="False" ContentTemplate="{StaticResource GroupTesting}"/>
           <StackPanel Visibility="{Binding HasJoining, Converter={StaticResource Visible}}" Margin="0,14,0,0">
             <TextBlock Text="{Binding Joining.Title}" FontSize="{StaticResource FontHeading}" FontWeight="SemiBold" Foreground="White" TextWrapping="Wrap"/>
             <TextBlock Text="{Binding Joining.Who}" Foreground="{StaticResource TextSoft}" FontSize="{StaticResource FontBody}" TextWrapping="Wrap" Margin="0,4,0,0"/>
