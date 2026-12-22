@@ -945,22 +945,24 @@ function ui.classIcon(texture, classFile)
   return true
 end
 
--- A left-to-right (down: top-to-bottom) fade of one color on texture, from alpha `from` to alpha `to`. Retail and the
--- newer classic clients take color objects, older ones SetGradientAlpha; whichever works.
+-- Fades a texture in one color between two alphas. Retail and the newer classic clients take color
+-- objects, older ones SetGradientAlpha; whichever works (neither: the alpha between them).
+local function tintFade(texture, way, r, g, b, from, to)
+  if CreateColor and texture.SetGradient
+    and pcall(texture.SetGradient, texture, way, CreateColor(r, g, b, from), CreateColor(r, g, b, to)) then
+    return
+  end
+  if texture.SetGradientAlpha then texture:SetGradientAlpha(way, r, g, b, from, r, g, b, to)
+  else texture:SetVertexColor(r, g, b, (from + to) / 2) end
+end
+
+-- A left-to-right (down: top-to-bottom) fade of one color on texture, from alpha `from` to alpha `to`.
 function ui.gradient(texture, r, g, b, from, to, down)
   local way = down and "VERTICAL" or "HORIZONTAL"
   if down then from, to = to, from end -- the game counts from the bottom
   texture:SetTexture("Interface\\Buttons\\WHITE8X8")
   texture:SetVertexColor(1, 1, 1, 1)
-  if CreateColor and texture.SetGradient
-    and pcall(texture.SetGradient, texture, way, CreateColor(r, g, b, from), CreateColor(r, g, b, to)) then
-    return
-  end
-  if texture.SetGradientAlpha then
-    texture:SetGradientAlpha(way, r, g, b, from, r, g, b, to)
-  else
-    texture:SetColorTexture(r, g, b, (from + to) / 2)
-  end
+  tintFade(texture, way, r, g, b, from, to)
 end
 
 -- Race crests, for Class colors. With the app: the race's shield (the app puts them in
@@ -984,8 +986,8 @@ function ui.crest(frame, layer, sub)
 end
 
 -- Shows the crest of c's race on t, or its side's for a race without one, size wide and at most height
--- high: a lower one shows the crest's middle. Nothing without Class colors, or when neither is known.
-function ui.setCrest(t, c, size, height, alpha)
+-- high: a lower one shows the crest's middle. fade: it fades out towards its bottom. Nothing without Class colors, or when neither is known.
+function ui.setCrest(t, c, size, height, alpha, fade)
   local shields = type(WoWCharacterTrackerCrests) == "table" and WoWCharacterTrackerCrests or {}
   local emblem = EMBLEMS[c.raceFile or ""]
   local side = FACTION_CRESTS[c.faction] and c.faction
@@ -1029,15 +1031,17 @@ function ui.setCrest(t, c, size, height, alpha)
     if not emblem and t.isRound then t:RemoveMaskTexture(t.round) end
     t.isRound = emblem and true or false
   end
+  t:SetVertexColor(1, 1, 1, 1)
+  if fade then tintFade(t, "VERTICAL", 1, 1, 1, 0, 1) end -- the game counts from the bottom
   t:SetAlpha(alpha)
   t:Show()
 end
 
 -- A character's card (ui.box) with Class colors on: its class's color on the edge and fading in from
 -- the left, and its race's crest, crestX from the card's left (nil: no crest). Off, it has the
--- plain edge. edge: an edge that always wins (a picked card's). open: an opened character's row and
--- info in one, so the crest is whole, at the top.
-function ui.classLook(card, c, height, crestX, edge, open)
+-- plain edge. edge: an edge that always wins (a picked card's). rowHeight: an opened character's row
+-- and info in one, with a row this high: the crest stays where the closed row had it, and fades out.
+function ui.classLook(card, c, height, crestX, edge, rowHeight)
   local on = ui.classColors() and c ~= nil and c.classFile ~= nil
   ui.box(card, COLOR.card, edge or (on and ui.colorsOf(c.classFile).edge) or COLOR.border)
   if on and not card.glow then
@@ -1053,9 +1057,8 @@ function ui.classLook(card, c, height, crestX, edge, open)
     ui.gradient(card.glow, r, g, b, 0.13, 0)
   end
   if on and crestX then
-    local side = open and "TOPLEFT" or "LEFT"
-    card.raceCrest:SetPoint(side, card, side, crestX, open and -4 or 0)
-    ui.setCrest(card.raceCrest, c, 170, height - 2, 0.16)
+    card.raceCrest:SetPoint("TOPLEFT", card, "TOPLEFT", crestX, -1)
+    ui.setCrest(card.raceCrest, c, 170, (rowHeight or height) - 2, 0.16, rowHeight ~= nil)
   else
     card.raceCrest:Hide()
   end
@@ -1083,10 +1086,10 @@ end
 
 -- The same for a character's row (newCharRow in Window.lua): the crest in the gap before the class,
 -- where the row is wide enough to have one. info: the opened character's info (newExpansion there),
--- which reaches up behind the row and has the one frame around both, so the row shows none itself.
-function ui.rowLook(row, c, height, info)
+-- which reaches up behind the row and has the one frame around both, so the row (rowHeight high) shows none itself.
+function ui.rowLook(row, c, height, info, rowHeight)
   local x = (row:GetWidth() or 0) - 540
-  ui.classLook(info or row, c, height, x >= 100 and x or nil, nil, info ~= nil)
+  ui.classLook(info or row, c, height, x >= 100 and x or nil, nil, rowHeight)
   local bare = info ~= nil
   if bare and row.glow then
     row.glow:Hide()
@@ -1311,66 +1314,66 @@ function ui.itemLevelText(ilvl)
   return tostring(math.floor(ilvl + 0.5))
 end
 
--- The item level tile at the top of a character's info: the average big, with the gear's icon, and
--- a click opens the gear (when there is some). ui.GEAR_TILE high.
-ui.GEAR_TILE = ui.FACT_TILE * 2 + ui.FACT_GAP -- two fact rows, so both columns keep one rhythm
-local function gearTileTip(self)
-  self.hover:Show()
-  if not GameTooltip then return end
-  GameTooltip:SetOwner(self, "ANCHOR_TOP")
-  GameTooltip:SetText(self.tip or "", 1, 0.82, 0)
-  GameTooltip:Show()
+-- What a character wears, as one line of icons in their quality's color: hover one for the item, click
+-- for the whole list. Sized so all of them fit in width; at most ui.GEAR_ICON.
+ui.GEAR_ICON = 30
+local function gearIconClick(self) if self.open then self.open() end end
+local function gearIconEnter(self) ui.itemTip(self, self.itemId, self.enchantId) end
+local function newGearIcon(parent)
+  local b = CreateFrame("Button", nil, parent)
+  b.edge = b:CreateTexture(nil, "BORDER")
+  b.edge:SetAllPoints()
+  b.icon = icon(b, 10)
+  b.icon:ClearAllPoints()
+  b.icon:SetPoint("TOPLEFT", b, "TOPLEFT", 1, -1)
+  b.icon:SetPoint("BOTTOMRIGHT", b, "BOTTOMRIGHT", -1, 1)
+  local hover = b:CreateTexture(nil, "HIGHLIGHT")
+  ui.fill(hover, COLOR.hover)
+  hover:SetAllPoints()
+  b:SetScript("OnEnter", gearIconEnter)
+  b:SetScript("OnLeave", ns.hideTip)
+  b:SetScript("OnClick", gearIconClick)
+  return b
 end
-local function gearTileLeave(self)
-  self.hover:Hide()
-  ns.hideTip()
-end
-function ui.gearTile(parent)
-  local t = CreateFrame("Button", nil, parent)
-  t:SetHeight(ui.GEAR_TILE)
-  t.bg = t:CreateTexture(nil, "BACKGROUND")
-  t.bg:SetAllPoints()
-  t.stripe = t:CreateTexture(nil, "BORDER")
-  t.stripe:SetPoint("TOPLEFT")
-  t.stripe:SetPoint("BOTTOMLEFT")
-  t.stripe:SetWidth(2)
-  t.hover = t:CreateTexture(nil, "BACKGROUND", nil, 1)
-  t.hover:SetAllPoints()
-  ui.fill(t.hover, COLOR.hover)
-  t.hover:Hide()
-  t.icon = icon(t, 40)
-  t.icon:SetPoint("LEFT", t, "LEFT", 8, 0)
-  t.icon:SetTexture(ICONS .. "INV_Chest_Chain_05")
-  t.value = ui.text(t, "GameFontNormalHuge")
-  t.value:SetPoint("LEFT", t.icon, "RIGHT", 10, 0)
-  t.label = ui.text(t, "GameFontHighlightSmall")
-  t.label:SetPoint("TOPLEFT", t.value, "TOPRIGHT", 8, -1)
-  t.hint = ui.text(t, "GameFontDisableSmall")
-  t.hint:SetPoint("TOPLEFT", t.label, "BOTTOMLEFT", 0, -2)
-  t:SetScript("OnEnter", gearTileTip)
-  t:SetScript("OnLeave", gearTileLeave)
-  t:SetScript("OnClick", function(self) if self.open then self.open() end end)
-  return t
-end
--- ilvl: the saved average (nil: none); count: gear pieces to show (0: none); open: what a click does.
--- Shown only with either; without gear it's just the number. colors: the character's (ui.colorsOf).
-function ui.drawGearTile(t, ilvl, count, open, colors)
-  local text = ui.itemLevelText(ilvl)
-  if not text and count <= 0 then t:Hide() return false end
-  ui.fill(t.bg, colors.selected)
-  ui.fill(t.stripe, colors.accent)
-  t.value:SetText(text or "Gear")
-  t.label:SetText(text and "Item level" or string.format("%d item%s", count, count == 1 and "" or "s"))
-  t.hint:SetText(count > 0 and (text and string.format("See %d item%s", count, count == 1 and "" or "s") or "Click for the gear") or "")
-  t.open = count > 0 and open or nil
-  t.tip = t.open and "Show or hide the gear" or nil
-  t:EnableMouse(t.open ~= nil)
-  if not t.open then
-    t.hover:Hide()
-    if GameTooltip and GameTooltip.GetOwner and GameTooltip:GetOwner() == t then GameTooltip:Hide() end
+-- items: ns.friendGear's; color(id): an item's quality color. Returns the y under the line (y: no gear).
+function ui.gearIcons(parent, pool, items, x, y, width, open, color)
+  local size = #items > 0 and math.min(ui.GEAR_ICON, math.floor((width + 4) / #items) - 4) or 0
+  for i, item in ipairs(items) do
+    local b = pool[i] or newGearIcon(parent)
+    pool[i] = b
+    b.itemId, b.enchantId, b.open = item.id, item.enchantId, open
+    b.icon:SetTexture(ns.itemIcon(item.id) or (ICONS .. "INV_Misc_QuestionMark"))
+    b.edge:SetColorTexture(color(item.id))
+    b:SetSize(size, size)
+    b:ClearAllPoints()
+    b:SetPoint("TOPLEFT", parent, "TOPLEFT", x + (i - 1) * (size + 4), -y)
+    b:Show()
   end
-  t:Show()
-  return true
+  for i = #items + 1, #pool do pool[i]:Hide() end
+  return #items > 0 and (y + size) or y
+end
+
+-- A highlight's icon when it has no item of its own, by its kind.
+ui.HIGHLIGHT_ICONS = {
+  boss = "INV_Misc_Bone_HumanSkull_01", keyrun = "INV_Misc_Key_03", mplus = "INV_Misc_Key_03", duel = "Ability_DualWield",
+  makgora = "Ability_DualWield", bg = "INV_BannerPVP_02", pvp = "INV_BannerPVP_02", death = "Ability_Rogue_FeignDeath",
+  profession = "INV_Misc_Book_11", reputation = "INV_Misc_Note_06",
+}
+function ui.highlightIcon(kind) return ICONS .. (ui.HIGHLIGHT_ICONS[kind] or "INV_Misc_Note_01") end
+
+-- The columns of character rows, named over them like the app's: class, level, item level, last seen.
+-- Made on parent; place(row width, x, y) puts them over rows there (roomy: ui.sizeCharRow's).
+function ui.charColumns(parent)
+  local heads = {}
+  for i, name in ipairs({ "CLASS", "LEVEL", "ITEM LEVEL", "LAST SEEN" }) do heads[i] = ui.text(parent, "GameFontDisableSmall", name) end
+  function heads.place(width, x, y, roomy)
+    for i, from in ipairs({ 360, roomy and 212 or 200, roomy and 164 or 158 }) do
+      heads[i]:SetPoint("TOPLEFT", parent, "TOPLEFT", x + width - from, -y)
+    end
+    heads[4]:SetPoint("TOPRIGHT", parent, "TOPLEFT", x + width - 12, -y)
+  end
+  function heads.show(on) for i = 1, 4 do heads[i]:SetShown(on) end end
+  return heads
 end
 
 -- "Tailoring 240/300, Enchanting 273/300" as { name, rank, max } (rank alone when there's no max).
@@ -1483,6 +1486,14 @@ function ui.buttonIcon(b, texture)
   end
   if texture then b.leftIcon:SetTexture(texture:find("\\") and texture or ICONS .. texture) end
   b.leftIcon:SetShown(texture ~= nil)
+end
+
+-- A button as wide as its label (and icon) needs. Returns the width.
+function ui.fitButton(b)
+  local fs = b:GetFontString()
+  local w = math.max(70, math.ceil(fs and ui.textWidth(fs) or 0) + (b.leftIcon and b.leftIcon:IsShown() and 36 or 24))
+  b:SetWidth(w)
+  return w
 end
 
 -- A small arrow (a texture, not "v" or "^") after a button's label: down to unfold, up to fold.
