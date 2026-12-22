@@ -858,8 +858,13 @@ public class IntroTests
 
     // The setup helper's steps, in order; the view shows each step's part by its key.
     [Fact]
-    public void Setup_goes_games_addon_discord_sharing_done() =>
-        Assert.Equal(["games", "addon", "discord", "sharing", "done"], IntroViewModel.Steps.Select(s => s.Key));
+    public void Setup_goes_games_addon_discord_sharing_game_done() =>
+        Assert.Equal(["games", "addon", "discord", "sharing", "game", "done"], IntroViewModel.Steps.Select(s => s.Key));
+
+    // Skip is for the steps that set something up; the ones that only tell have Next.
+    [Fact]
+    public void Only_the_steps_without_points_can_be_skipped() =>
+        Assert.Equal(["game", "done"], IntroViewModel.Steps.Where(s => s.Points.Count > 0).Select(s => s.Key));
 
     // (Closing saves the config, which other tests write too, so only opening is checked here.)
     [Fact]
@@ -869,7 +874,7 @@ public class IntroTests
         main.Intro.OpenAt("discord");
         Assert.True(main.Intro.IsOpen);
         Assert.Equal("discord", main.Intro.Step.Key);
-        Assert.Equal(["done", "done", "open", "", ""], main.Intro.Progress);
+        Assert.Equal(["done", "done", "open", "", "", ""], main.Intro.Progress);
     }
 
     // A binding that reads a command again (every Raise("")) gets the same one, not a new command

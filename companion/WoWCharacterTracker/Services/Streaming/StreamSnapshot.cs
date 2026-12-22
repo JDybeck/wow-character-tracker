@@ -19,7 +19,7 @@ sealed record StreamSnapshot(
 
     public bool HasCharacter => Character.Length > 0;
 
-    // "Ronnie Raket, level 21 Paladin"
+    // "Liora Fernsong, level 21 Paladin"
     public string CharacterLine => HasCharacter ? $"{Character}, level {Level} {ClassName}".TrimEnd() : "";
 
     const int LevelsShown = 5;
