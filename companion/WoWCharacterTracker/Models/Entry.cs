@@ -34,7 +34,7 @@ record Entry
     public string PvpRatings { get; init; } = ""; // retail: "bracket~rating,..." (GetPersonalRatedInfo brackets)
     public string ZoneType { get; init; } = ""; // dungeon, raid, pvp, rest (inn or city), zone; "" before 0.20.0
     public string? Guild { get; init; }         // "" = no guild, null = not known
-    public string Surname { get; init; } = ""; // Forever: "Raket" for Ronnie Raket
+    public string Surname { get; init; } = ""; // Forever: "Fernsong" for Liora Fernsong
     public string Region { get; init; } = "";  // "eu", "us", "kr", "tw", "cn"
 
     public long Seconds { get; init; }   // level: time the level took

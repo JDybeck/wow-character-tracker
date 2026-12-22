@@ -15,7 +15,7 @@ Type `/wct` or click the WCT button on the minimap.
 - **Characters**: every character on this WoW account, with realm, item level, zone, gold, professions, talents, level times and gear.
 - **Recipes**: browse any character's known recipes like the profession window, and **Who knows it?** finds a recipe across your characters and your friends'.
 - **Note**: a note per character, in a box you can lock anywhere on screen.
-- **Looks**: four themes, and the window can be resized.
+- **Looks**: seven color looks, class colors on top of any of them, and the window can be resized.
 
 ### Group lines
 
@@ -37,9 +37,9 @@ The lines wait until you're out of combat and are rate limited, so they never sp
 
 Friends who also have the addon can see the characters you share with them: level, class, spec, item level, gear, talents, professions, level times and highlights. Gold and map position are off unless you turn them on.
 
-- **Nothing is shared until you say so.** A friend asks, you get a popup with **Allow**, **Not now** or **Never**. You pick per friend what they get.
+- **Nothing is shared until you say so.** A friend asks, you get a popup with **Allow**, **Not now** or **Block**. You pick per friend what they get.
 - **Friends on the map**: friends who share their position show up on your world map with their class icon. On Forever it also tells you if they're on your layer. Never from inside a dungeon, raid or battleground.
-- **Friends' moments in chat**: "Kitty Pryde (Rasmus): Ding! Level 40." when a friend levels, kills a boss or gets a new mount.
+- **Friends' moments in chat**: "Brenna (Anna): Ding! Level 40." when a friend levels, kills a boss or gets a new mount.
 - **Find online friends** checks which of your Battle.net friends have the addon.
 - **Incognito** (`/wct incognito 1h`) keeps a stretch of play to yourself.
 
@@ -65,6 +65,7 @@ The addon only talks to your group chat and to Battle.net friends you've chosen 
 The addon is complete on its own. If you also want these, get **WoW Character Tracker** for Windows from [GitHub](https://github.com/JDybeck/wow-character-tracker/releases/latest):
 
 - **Discord posts** of your level-ups, boss kills, epic loot, mounts and hardcore deaths the moment they happen, with an in-game screenshot if you like
+- **Your character's own picture**, taken in game and cut out, in your posts, the app and the addon's window. You pick the pose and the framing
 - **Stream overlay** and **DING!** alerts for OBS or Streamlabs
 - **Every character on every WoW account**, every item in bags and bank searchable, and every profession side by side
 - **Keeps the addon up to date** for you

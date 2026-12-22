@@ -386,9 +386,9 @@
             <StackPanel ui:Spot.Key="name-in-posts" Visibility="{Binding HasSurnames, Converter={StaticResource Visible}}">
               <TextBlock Style="{StaticResource Group}" Text="Name in posts"/>
               <StackPanel Orientation="Horizontal">
-                <CheckBox Style="{StaticResource OptionChip}" Content="Full name (Ronnie Raket)" ToolTip="Posts and cards use first name and surname" IsChecked="{Binding NameFull}" Margin="0,0,6,0"/>
+                <CheckBox Style="{StaticResource OptionChip}" Content="Full name (Liora Fernsong)" ToolTip="Posts and cards use first name and surname" IsChecked="{Binding NameFull}" Margin="0,0,6,0"/>
                 <CheckBox Style="{StaticResource OptionChip}" Content="First name (Ronnie)" ToolTip="Posts and cards use just the first name" IsChecked="{Binding NameFirst}" Margin="0,0,6,0"/>
-                <CheckBox Style="{StaticResource OptionChip}" Content="Surname (Raket)" ToolTip="Posts and cards use just the surname" IsChecked="{Binding NameLast}"/>
+                <CheckBox Style="{StaticResource OptionChip}" Content="Surname (Fernsong)" ToolTip="Posts and cards use just the surname" IsChecked="{Binding NameLast}"/>
               </StackPanel>
             </StackPanel>
 
