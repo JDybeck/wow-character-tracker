@@ -1,6 +1,7 @@
 <!-- "Help me set it up" (IntroViewModel): a card over the dimmed window, one step at a time, each doing
      its part right there with the app's own checks and buttons: game folders (FolderStep), the addon
-     (AddonStep), Discord (the Discord panel itself) and how much gets shared (the preset cards).
+     (AddonStep), Discord (the Discord panel itself) and how much gets shared (the preset cards). The last
+     two only tell: what to expect in the game, and where things are (IntroStep.Points).
      DataContext: IntroViewModel; the window's DataContext is MainViewModel. -->
 <UserControl x:Class="WoWCharacterTracker.Views.SetupHelper"
              xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
@@ -60,7 +61,7 @@
           <StackPanel Orientation="Horizontal" HorizontalAlignment="Right">
             <Button Style="{StaticResource GhostButton}" Content="Skip" Command="{Binding NextCommand}" Padding="12,7" Margin="0,0,6,0"
                     ToolTip="Leave this for now. You can do it later on Sharing or in Settings."
-                    Visibility="{Binding IsLast, Converter={StaticResource Hidden}}"/>
+                    Visibility="{Binding CanSkip, Converter={StaticResource Visible}}"/>
             <Button Style="{StaticResource PrimaryButton}" Content="{Binding NextText}" Command="{Binding NextCommand}" Padding="20,7"/>
           </StackPanel>
         </DockPanel>
@@ -106,11 +107,16 @@
             </ItemsControl.ItemTemplate>
           </ItemsControl>
 
-          <!-- Discord: the same panel as on Sharing. -->
-          <ScrollViewer MaxHeight="360" VerticalScrollBarVisibility="Auto"
-                        Visibility="{Binding Step.Key, Converter={StaticResource PageIs}, ConverterParameter=discord}">
-            <views:DiscordPanel DataContext="{Binding DataContext.Discord, RelativeSource={RelativeSource AncestorType=Window}}"/>
-          </ScrollViewer>
+          <!-- Discord: the same panel as on Sharing, and the way in for a guild's or group's own setup. -->
+          <StackPanel Visibility="{Binding Step.Key, Converter={StaticResource PageIs}, ConverterParameter=discord}">
+            <ScrollViewer MaxHeight="360" VerticalScrollBarVisibility="Auto">
+              <views:DiscordPanel DataContext="{Binding DataContext.Discord, RelativeSource={RelativeSource AncestorType=Window}}"/>
+            </ScrollViewer>
+            <TextBlock Style="{StaticResource Hint}" TextWrapping="Wrap" Margin="0,12,0,0">
+              <Run FontWeight="SemiBold" Foreground="{StaticResource TextSoft}" Text="In a guild or group that uses the app?"/>
+              <Run Text="Click Join a group and paste their code, or ask for your guild's setup in the game: /wct, Sharing, Guild. A guild's webhook can also post for members without the app (in its options, the gear). This is new and still being tested, so feedback is welcome."/>
+            </TextBlock>
+          </StackPanel>
 
           <!-- How much: the presets and guild chat, for the open game. -->
           <StackPanel DataContext="{Binding DataContext.SelectedFlavor, RelativeSource={RelativeSource AncestorType=Window}}"
@@ -155,21 +161,20 @@
             </CheckBox>
           </StackPanel>
 
-          <!-- Done: where things are. -->
-          <StackPanel Visibility="{Binding Step.Key, Converter={StaticResource PageIs}, ConverterParameter=done}">
-            <DockPanel Margin="0,0,0,10">
-              <TextBlock DockPanel.Dock="Left" Style="{StaticResource Icon}" Text="&#xE80F;" FontSize="16" Foreground="{DynamicResource BlueText}" Width="28"/>
-              <TextBlock Style="{StaticResource Hint}" FontSize="{StaticResource FontBody}" TextWrapping="Wrap" Text="Home: your character and the newest moments, with Share."/>
-            </DockPanel>
-            <DockPanel Margin="0,0,0,10">
-              <TextBlock DockPanel.Dock="Left" Style="{StaticResource Icon}" Text="&#xE8BD;" FontSize="16" Foreground="{DynamicResource BlueText}" Width="28"/>
-              <TextBlock Style="{StaticResource Hint}" FontSize="{StaticResource FontBody}" TextWrapping="Wrap" Text="The right edge: quick switches for Discord, group chat and the stream, and the console."/>
-            </DockPanel>
-            <DockPanel>
-              <TextBlock DockPanel.Dock="Left" Style="{StaticResource Icon}" Text="&#xE9CE;" FontSize="16" Foreground="{DynamicResource BlueText}" Width="28"/>
-              <TextBlock Style="{StaticResource Hint}" FontSize="{StaticResource FontBody}" TextWrapping="Wrap" Text="The ? at the top: this helper again, what's new and the in game commands."/>
-            </DockPanel>
-          </StackPanel>
+          <!-- In the game and Done: what to expect, and where things are. -->
+          <ItemsControl ItemsSource="{Binding Step.Points}" Focusable="False">
+            <ItemsControl.ItemTemplate>
+              <DataTemplate DataType="{x:Type vm:IntroPoint}">
+                <DockPanel Margin="0,0,0,12">
+                  <TextBlock DockPanel.Dock="Left" Style="{StaticResource Icon}" Text="{Binding Glyph}" FontSize="16" Foreground="{DynamicResource BlueText}" Width="32" VerticalAlignment="Top" Margin="0,2,0,0"/>
+                  <StackPanel>
+                    <TextBlock Text="{Binding Title}" FontSize="{StaticResource FontBody}" FontWeight="SemiBold" Foreground="{StaticResource Text}"/>
+                    <TextBlock Style="{StaticResource Hint}" TextWrapping="Wrap" Margin="0,2,0,0" Text="{Binding Text}"/>
+                  </StackPanel>
+                </DockPanel>
+              </DataTemplate>
+            </ItemsControl.ItemTemplate>
+          </ItemsControl>
         </StackPanel>
       </DockPanel>
     </Border>

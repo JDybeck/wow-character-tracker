@@ -15,7 +15,7 @@ sealed record Flavor(string Key, string Name, string[] Folders, string WowheadPa
     public long StressTestBefore { get; init; }
     public string GroupLabel => HasRulesets ? "Ruleset" : "Realm";
 
-    // UnitName gives a surname (Ronnie Raket), so posts can use the first, last or full name.
+    // UnitName gives a surname (Liora Fernsong), so posts can use the first, last or full name.
     public bool HasSurnames { get; init; }
 
     // Your character's picture is the portrait the addon shows in its check-in shot.
