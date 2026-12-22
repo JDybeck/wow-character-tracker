@@ -48,6 +48,9 @@ sealed class SearchViewModel : Observable
 
     public ICommand OpenCommand { get; }
 
+    // A setting was picked and its page is open: the window scrolls to it (ui:Spot).
+    public event Action<string>? SpotAsked;
+
     public void Move(int step)
     {
         if (Results.Count == 0) return;
@@ -83,7 +86,11 @@ sealed class SearchViewModel : Observable
             .Select(c => SearchResult.ForCharacter("Characters", c, c.RealmText));
         var friends = Best(tab.Friends.Shown, c => Search.Score(q, c.FullName, $"{Words(c)} {c.FriendName}"), c => c.FullName, 4)
             .Select(c => SearchResult.ForCharacter("Friends", c, c.FriendName));
-        return [.. Group(own), .. Group(friends), .. Group(Items(tab, q)), .. Group(Topics(tab, q))];
+        var items = Items(tab, q).ToList();
+        var settings = Group(Topics(tab, q));
+        // With no item by that name, the line that searches every item comes last: Enter then opens the
+        // setting someone typed the name of.
+        return [.. Group(own), .. Group(friends), .. items.Count > 1 ? [.. Group(items), .. settings] : (IEnumerable<SearchResult>)[.. settings, .. Group(items)]];
     }
 
     static string Words(CharacterRow c) => $"{c.ClassName} {c.Race} {c.Spec} {c.RealmText} {c.Guild} {c.Ruleset}";
@@ -106,7 +113,7 @@ sealed class SearchViewModel : Observable
     }
 
     static IEnumerable<SearchResult> Topics(FlavorViewModel tab, string q) =>
-        Best(SearchTopic.All.Where(t => t.Shows?.Invoke(tab.Flavor) ?? true), t => Search.Score(q, t.Title, t.Words), t => t.Title, 5)
+        Best(SearchTopic.For(tab.Flavor), t => Search.Score(q, t.Title, t.Words), t => t.Title, 8)
             .Select(SearchResult.ForTopic);
 
     static IEnumerable<T> Best<T>(IEnumerable<T> all, Func<T, int?> score, Func<T, string> name, int count) => all
@@ -156,8 +163,18 @@ sealed class SearchViewModel : Observable
     {
         if (topic.Page == "data") main.ShowDataCommand.Execute(null);
         else if (topic.Page == "uninstall") main.ShowUninstallCommand.Execute(null);
-        else main.Page = topic.Page;
-        if (topic.Place.Length > 0) tab.OpenPlace = topic.Place;
+        else if (topic.Page.Length > 0) main.Page = topic.Page;
+        switch (topic.Place)
+        {
+            case "discord": tab.OpenPlace = "discord"; break;
+            case "stream":
+                tab.OpenPlace = "stream";
+                main.Stream.PanelOpen = true; // it can be folded while its place is open
+                break;
+            case "moments": tab.ShowCustomize = true; break;
+            case "friends": tab.Friends.ShowSettings = true; break;
+        }
+        if (topic.Spot.Length > 0) SpotAsked?.Invoke(topic.Spot);
     }
 }
 

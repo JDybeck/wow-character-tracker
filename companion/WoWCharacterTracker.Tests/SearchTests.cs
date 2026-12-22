@@ -1,3 +1,5 @@
+using System.Xml.Linq;
+
 namespace WoWCharacterTracker.Tests;
 
 public class HighlightAfterNameTests
@@ -34,15 +36,66 @@ public class SearchTests
     public void No_match_is_null(string query) =>
         Assert.Null(Search.Score(query, "Zeb", "Paladin Human"));
 
+    static readonly Flavor[] Games = [Flavors.Retail, Flavors.Forever];
+
     [Fact]
     public void Topics_open_pages_that_exist()
     {
-        string[] pages = ["settings", "sharing", "data", "uninstall", "friends", "stats", "professions", "items", "followed"];
-        Assert.All(SearchTopic.All, t => Assert.Contains(t.Page, pages));
-        Assert.All(SearchTopic.All.Where(t => t.Place.Length > 0), t => Assert.Contains(t.Place, new[] { "discord", "stream" }));
+        string[] pages = ["", "settings", "sharing", "data", "uninstall", "friends", "stats", "professions", "items", "followed"];
+        var topics = Games.SelectMany(SearchTopic.For).ToList();
+        Assert.All(topics, t => Assert.Contains(t.Page, pages));
+        Assert.All(topics, t => Assert.Contains(t.Place, new[] { "", "discord", "stream", "moments", "friends" }));
+        Assert.All(Games, g => Assert.Equal(SearchTopic.For(g).Count(), SearchTopic.For(g).Select(t => (t.Title, t.Where)).Distinct().Count()));
     }
 
+    // What someone types, and the setting that comes first (as the search sorts them).
+    [Theory]
+    [InlineData("class colors", "class-colors")]
+    [InlineData("theme", "look")]
+    [InlineData("webhooks", "discord")]
+    [InlineData("hide chat", "hide-chat")]
+    [InlineData("weekly recap", "recap")]
+    [InlineData("overlay colors", "stream-colors")]
+    [InlineData("world map", "share-map")]
+    [InlineData("animations", "animations")]
+    [InlineData("mak'gora", "moment-makgora")]
+    public void Finds_the_setting(string query, string spot) =>
+        Assert.Equal(spot, SearchTopic.For(Flavors.Forever)
+            .Select(t => (t.Spot, t.Title, Score: Search.Score(query, t.Title, t.Words)))
+            .Where(t => t.Score is not null).OrderBy(t => t.Score).ThenBy(t => t.Title, StringComparer.CurrentCultureIgnoreCase)
+            .First().Spot);
+
     [Fact]
-    public void Webhook_finds_the_discord_settings() =>
-        Assert.Contains(SearchTopic.All, t => t.Place == "discord" && Search.Score("webhook", t.Title, t.Words) is not null);
+    public void Settings_a_game_doesnt_have_arent_found()
+    {
+        Assert.DoesNotContain(SearchTopic.For(Flavors.Forever), t => t.Spot is "key-level" or "moment-keyrun");
+        Assert.DoesNotContain(SearchTopic.For(Flavors.Retail), t => t.Spot is "name-in-posts" or "first-boss-kill");
+    }
+
+    static string? SpotOf(XElement e) => (string?)e.Attributes().FirstOrDefault(a => a.Name.LocalName == "Spot.Key");
+
+    // A spot renamed on one side only would open the page and then do nothing.
+    [Fact]
+    public void Every_spot_is_in_the_search_and_on_a_page()
+    {
+        var onPages = AppXaml.All().SelectMany(f => f.Doc.Descendants()).Select(SpotOf).OfType<string>().Where(k => k[0] != '{').ToList();
+        var asked = SearchTopic.All.Select(t => t.Spot).Where(s => s.Length > 0).ToList();
+        Assert.Equal(asked.Order(StringComparer.Ordinal), onPages.Order(StringComparer.Ordinal));
+    }
+
+    // A new setting on these pages needs a ui:Spot.Key (its own, or one around it) and with that a SearchTopic.
+    [Theory]
+    [InlineData("SettingsPage")]
+    [InlineData("SharingPage")]
+    [InlineData("StreamPanel")]
+    [InlineData("DataPage")]
+    public void Every_setting_can_be_found(string page)
+    {
+        string[] settings = ["CheckBox", "RadioButton", "TextBox", "Slider", "ToggleButton", "ComboBox"];
+        var missed = AppXaml.Load($"Views/{page}.xaml").Doc.Descendants()
+            .Where(e => settings.Contains(e.Name.LocalName) && !e.Ancestors().Any(a => a.Name.LocalName is "UserControl.Resources"))
+            .Where(e => !e.AncestorsAndSelf().Any(a => SpotOf(a) is not null))
+            .Select(e => string.Join(" ", e.Attributes().Select(a => a.Value)));
+        Assert.Empty(missed);
+    }
 }

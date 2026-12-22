@@ -267,7 +267,7 @@ It all goes through Battle.net while you're both online: the character you're on
 
 The window has six tabs, **Home**, **Characters** (with **Items** and **Followed** in its switch at the right), **Friends**, **Professions**, **Stats** and **Sharing**, a search box, the **?** menu and the gear (Settings) at the top, and the rail at the right edge.
 
-The search box at the top finds your characters (by name, class, race, realm or guild), your friends' characters, items your characters carry and the app's settings and pages, all in a list under the box. Click a result or use the arrow keys and Enter: a character opens with its details, a setting opens the page it's on, and **Search all items** opens the Items page with the search done. Items show in the list once their names are loaded (after you've opened Items or a character's gear). Esc clears it.
+The search box at the top finds your characters (by name, class, race, realm or guild), your friends' characters, items your characters carry and the app's settings and pages, all in a list under the box. Click a result or use the arrow keys and Enter: a character opens with its details, a setting opens its page, scrolls to it and rings it for a moment, and **Search all items** opens the Items page with the search done. Items show in the list once their names are loaded (after you've opened Items or a character's gear). Esc clears it.
 
 ### Home
 
