@@ -914,19 +914,13 @@ function ns.buildHomeTab(p)
   local hintHeight = 0
   local width = WIDTH -- what the page is laid out for now (fit)
 
-  -- Playing now: the left column's first card ------------------------------------------------------
+  -- Your character: the left column's first card ----------------------------------------------------
   local card = newCard(p)
   local tint = card:CreateTexture(nil, "BORDER")
   tint:SetPoint("TOPLEFT", 1, -1)
   tint:SetPoint("TOPRIGHT", -1, -1)
   local crest = ui.crest(card, "BORDER", 1) -- your race's, faint behind the text (Class colors)
   crest:SetPoint("RIGHT", tint, "RIGHT", -8, 0)
-
-  local dot = card:CreateTexture(nil, "ARTWORK")
-  dot:SetSize(6, 6)
-  dot:SetColorTexture(0.3, 0.85, 0.4)
-  local nowLabel = bigText(card, "GameFontDisableSmall", "PLAYING NOW")
-  nowLabel:SetPoint("LEFT", dot, "RIGHT", 6, 0)
 
   local ring = card:CreateTexture(nil, "ARTWORK")
   ring:SetTexture(CIRCLE)
@@ -1082,7 +1076,7 @@ function ns.buildHomeTab(p)
         x = x + w + 14
       end
     end
-    local textHeight = 78 + (hasXp and 16 or 0) + (#lines > 0 and 6 or 0) + #lines * STAT_ROW
+    local textHeight = 63 + (hasXp and 16 or 0) + (#lines > 0 and 6 or 0) + #lines * STAT_ROW
     local band = math.max(heroSize, textHeight + 10) -- the colored top's height
     ring:ClearAllPoints()
     ring:SetPoint("CENTER", card, "TOPLEFT", 1 + heroSize / 2, -(1 + band - heroSize / 2)) -- on its bottom edge
@@ -1091,11 +1085,10 @@ function ns.buildHomeTab(p)
       w:ClearAllPoints()
       w:SetPoint("TOPLEFT", card, "TOPLEFT", textX, -(y + dy))
     end
-    beside(dot, 5)
-    beside(name, 15)
-    beside(sub, 43)
-    beside(zone, 62)
-    y = y + 78
+    beside(name, 0)
+    beside(sub, 28)
+    beside(zone, 47)
+    y = y + 63
     if hasXp then
       beside(xpBar, 6)
       y = y + 16

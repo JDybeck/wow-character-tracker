@@ -427,7 +427,8 @@
                a soft shade of the card colors. The inner border is the hover/open tint. -->
           <Grid Margin="10,4">
             <Border x:Name="Frame" CornerRadius="{StaticResource RadiusL}" BorderThickness="1" Background="{DynamicResource RowBg}" BorderBrush="{DynamicResource Frame}">
-              <Grid>
+              <!-- An opened character's crest can be longer than its details. -->
+              <Grid ClipToBounds="True">
                 <Border x:Name="Glow" CornerRadius="{StaticResource RadiusM}" Opacity="0.6" IsHitTestVisible="False"/>
                 <Border x:Name="Bd" CornerRadius="{StaticResource RadiusM}" Background="Transparent">
                   <ContentPresenter/>

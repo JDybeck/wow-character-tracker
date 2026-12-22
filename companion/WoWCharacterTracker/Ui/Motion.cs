@@ -12,6 +12,7 @@ namespace WoWCharacterTracker.Ui;
 //                             size, so only the frame's height changes each frame, not the content's layout.
 //   Motion.Size="112"         a square element's width and height: a change grows or shrinks it
 //                             there (a character's picture, when its row opens or closes).
+//   Motion.High="240"         the same for its height alone (the race crest behind them).
 //   Motion.FadeIn="True"      fades and slides the element in a little when it appears (details tabs);
 //                             Motion.Pop(el) does the same on demand (the tour's card).
 //   Motion.SlideGroup / SlideIndex
@@ -67,15 +68,23 @@ static class Motion
     public static void SetSize(DependencyObject d, double value) => d.SetValue(SizeProperty, value);
     public static double GetSize(DependencyObject d) => (double)d.GetValue(SizeProperty);
 
+    public static readonly DependencyProperty HighProperty = DependencyProperty.RegisterAttached("High", typeof(double), typeof(Motion),
+        new PropertyMetadata(double.NaN, (d, e) => { if (d is FrameworkElement el) Resize(el, FrameworkElement.HeightProperty, el.ActualHeight, (double)e.NewValue); }));
+    public static void SetHigh(DependencyObject d, double value) => d.SetValue(HighProperty, value);
+    public static double GetHigh(DependencyObject d) => (double)d.GetValue(HighProperty);
+
     static void Resize(FrameworkElement el, double size)
     {
         var from = el.ActualWidth;
-        foreach (var side in new[] { FrameworkElement.WidthProperty, FrameworkElement.HeightProperty })
-        {
-            el.SetValue(side, size);
-            // null: stops one still running.
-            el.BeginAnimation(side, el.IsLoaded && Animating && from > 0 ? new DoubleAnimation(from, size, Unfold) { EasingFunction = Ease, FillBehavior = FillBehavior.Stop } : null);
-        }
+        Resize(el, FrameworkElement.WidthProperty, from, size);
+        Resize(el, FrameworkElement.HeightProperty, from, size);
+    }
+
+    static void Resize(FrameworkElement el, DependencyProperty side, double from, double size)
+    {
+        el.SetValue(side, size);
+        // null: stops one still running.
+        el.BeginAnimation(side, el.IsLoaded && Animating && from > 0 ? new DoubleAnimation(from, size, Unfold) { EasingFunction = Ease, FillBehavior = FillBehavior.Stop } : null);
     }
 
     // --- FadeIn ---

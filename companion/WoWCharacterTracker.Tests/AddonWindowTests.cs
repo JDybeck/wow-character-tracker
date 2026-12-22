@@ -153,7 +153,6 @@ public class AddonWindowTests
             """);
         c.Script.Call(c.Script.LoadString(File.ReadAllText(AddonLuaTests.AddonFile("Announce.lua"))), "WoWCharacterTracker", c.Ns); // the moment lines
         c.Lua("SlashCmdList.CHARACTERTRACKER('')");
-        Assert.True(Bool(c, "shownText('PLAYING NOW') ~= nil"));
         Assert.True(Bool(c, "shownText('Zeb') ~= nil"));
         Assert.True(Bool(c, "shownText('Level 45 Night Elf Warrior') ~= nil"));
         Assert.True(Bool(c, "shownText('25%') ~= nil")); // beside the XP bar
@@ -194,7 +193,7 @@ public class AddonWindowTests
             """);
         c.Lua("SlashCmdList.CHARACTERTRACKER('')");
         c.Lua("""
-            home = find('PLAYING NOW')
+            home = shownText('Level 45 Warrior').owner
             while home and not (home.scripts and home.scripts.OnUpdate) do home = home.parent end
             function tick() home.scripts.OnUpdate(home, 2) end
             portraits = 0
@@ -1087,7 +1086,7 @@ public class AddonWindowTests
     {
         var c = Home("{ post = {} }");
         c.Lua("""
-            function cardOf() return shownText('PLAYING NOW').owner end
+            function cardOf() return shownText('Level 45 Night Elf Warrior').owner end
             win = named('WoWCharacterTrackerWindow')
             """);
         c.Lua("""
@@ -2029,8 +2028,13 @@ public class AddonWindowTests
             ui = ns.ui
             local classLook = ui.classLook
             ui.classLook = function(card, ch, height, crestX, edge, open)
-              if open then opened, openedHeight = card, height end
+              if height > ui.CHAR_ROW_ROOMY then opened, openedHeight = card, height end
               return classLook(card, ch, height, crestX, edge, open)
+            end
+            local setCrest = ui.setCrest
+            ui.setCrest = function(t, ch, size, height, alpha)
+              t.across, t.down = size, height
+              return setCrest(t, ch, size, height, alpha)
             end
             bars = {}
             local rows = ui.professionRows
@@ -2041,13 +2045,15 @@ public class AddonWindowTests
             end
             """);
         c.Call("openWindow", "characters");
-        c.Lua("row = shownText('Bram').owner");
+        c.Lua("row = shownText('Bram').owner; row.GetWidth = function() return 700 end");
         Assert.True(Bool(c, "row.boxBg.shown and row.stripe.shown and row.portrait.width < 70"));
         c.Lua("row.scripts.OnMouseUp(row)");
         // One frame around the row and its info (the row shows none itself), and one picture, grown.
         Assert.True(Bool(c, "opened ~= row and opened.glow.shown and openedHeight > 120"));
         Assert.True(Bool(c, "not row.boxBg.shown and not row.boxEdges[1].shown and not row.stripe.shown and not row.glow.shown"));
         Assert.True(Bool(c, "row.portrait.width == ui.OPEN_FACE and opened.picture == nil"));
+        // Its race's whole crest, down into the info, where the closed row has a cut of it.
+        Assert.True(Bool(c, "opened.raceCrest.shown and opened.raceCrest.across == ui.OPEN_CREST and opened.raceCrest.down > 100 and not row.raceCrest.shown"));
         // The Druid's orange, while the window's own accent is your Mage's blue.
         Assert.True(Bool(c, "ui.colorsOf('DRUID').accent[1] > ui.colorsOf('DRUID').accent[3] and ui.COLOR.accent[1] < ui.COLOR.accent[3]"));
         Assert.True(Bool(c, "bars[1].bar.filled[1] == ui.colorsOf('DRUID').accent[1] and bars[1].bar.filled[1] ~= ui.COLOR.accent[1]"));
@@ -2057,8 +2063,15 @@ public class AddonWindowTests
         Assert.Equal(0x67 / 255.0, Num(c, "bars[1].bar.filled[1]"), 3);
         c.Lua("ns.refreshWindow()");
         Assert.True(Bool(c, "not opened.glow.shown"));
+        c.Lua("ui.setClassColors(true); ns.refreshWindow()");
         c.Lua("row.IsVisible = function() return true end; row.scripts.OnMouseUp(row)"); // closed: it shrinks, over a moment
         Assert.True(Bool(c, "not opened.shown and row.boxBg.shown and row.stripe.shown"));
+        Assert.True(Bool(c, "row.raceCrest.shown and row.raceCrest.across == ui.OPEN_CREST and row.raceCrest.down < 70")); // it shrinks in the row
+        c.Lua("row.crestTimer.scripts.OnUpdate(row.crestTimer, 0.05)");
+        Assert.True(Bool(c, "row.raceCrest.across < ui.OPEN_CREST and row.raceCrest.across > 170"));
+        c.Lua("ns.refreshWindow()"); // a redraw meanwhile leaves it going
+        c.Lua("row.crestTimer.scripts.OnUpdate(row.crestTimer, 0.2)");
+        Assert.True(Bool(c, "row.raceCrest.across == 170 and row.crestTimer.scripts.OnUpdate == nil"));
         c.Lua("row.portrait.scripts.OnUpdate(row.portrait, 0.05)");
         Assert.True(Bool(c, "row.portrait.width < ui.OPEN_FACE and row.portrait.width > 70"));
         c.Lua("row.portrait.scripts.OnUpdate(row.portrait, 0.2)");
