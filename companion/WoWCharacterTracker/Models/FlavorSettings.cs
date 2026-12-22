@@ -464,6 +464,10 @@ class FlavorSettings
     public bool WantsFor(WebhookInfo w, Entry e, IEnumerable<Entry> history) =>
         GroupOnly is not { Count: > 0 } || (w.Group is null ? Own() : this).WantsHere(e, history);
 
+    // Whether this webhook posts that kind of moment: one that's on for groups only goes to groups' webhooks.
+    public bool PostsTo(WebhookInfo w, string? moment) =>
+        w.AcceptsMoment(moment) && (w.Group is not null || moment is null || GroupOnly?.Contains(moment) != true);
+
     bool WantsHere(Entry e, IEnumerable<Entry> history) =>
         !DiscordPaused && !Ignored.Contains(e.Guid) && Wants(e) && !(e.Kind == "boss" && IsRepeatKill(e, history));
 

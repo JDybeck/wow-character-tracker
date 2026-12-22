@@ -71,6 +71,18 @@ public class GroupCodeTests
         Assert.Contains("only for your group", Moments.Rule(Moments.All.First(m => m.Key == "died"), config.For(Game)));
     }
 
+    // The Test buttons follow the real posts.
+    [Fact]
+    public void A_test_of_a_group_only_moment_skips_the_own_webhook()
+    {
+        var (config, own) = Player();
+        var group = config.JoinGroup(Code(), Game, ["boss", "died"]);
+        var s = config.For(Game);
+        Assert.Equal((false, true), (s.PostsTo(own, "died"), s.PostsTo(group, "died")));
+        Assert.Equal((true, true), (s.PostsTo(own, "boss"), s.PostsTo(group, "boss")));
+        Assert.Equal((true, false), (s.PostsTo(own, "mount"), s.PostsTo(group, "mount")));
+    }
+
     // Runs trade a dungeon's loot and end boss posts for one: only the group gets that trade.
     [Fact]
     public void Runs_for_the_group_keep_the_own_loot_and_boss_posts()

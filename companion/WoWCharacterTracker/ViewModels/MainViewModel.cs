@@ -725,7 +725,7 @@ sealed class MainViewModel : Observable
         var sample = tab.SampleEntry(kind);
         // Only where that moment would go (a webhook's Moments), like the real post.
         var moment = Moments.KeyOf(sample);
-        hooks = [.. hooks.Where(w => w.AcceptsMoment(moment))];
+        hooks = [.. hooks.Where(w => tab.Settings.PostsTo(w, moment))];
         if (hooks.Count == 0)
         {
             Log.Warn($"[{tab.Name}] No webhook takes {MomentName(moment!)} posts. Pick it under a webhook's Moments on Sharing, or pick none there for all of them.");
