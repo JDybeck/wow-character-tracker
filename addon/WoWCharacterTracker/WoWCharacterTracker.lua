@@ -17,7 +17,9 @@ function on.ADDON_LOADED(name)
   db.start = db.start or {}               -- [guid] = total played at the start of the current level
   db.startLevel = db.startLevel or {}     -- [guid] = the level that start belongs to
   db.events = db.events or {}             -- level-ups and notable moments
-  ns.linkEvents(db)                       -- with what's saved once for many of them (EventSets.lua)
+  -- With what's saved once for many of them (EventSets.lua). An addon updated while the game runs gets
+  -- its new files only after a full restart of the game; until then there's no such function, and nothing to link.
+  if ns.linkEvents then ns.linkEvents(db) end
   -- Only the newest loot, duels and battlegrounds (Shared.lua), unless the app's In game page says keep everything.
   if not ns.setting("keepAllHistory") then ns.trimEvents(db.events) end
   db.chars = db.chars or {}               -- [guid] = latest snapshot of that character
@@ -62,6 +64,7 @@ function on.PLAYER_LOGOUT() -- also on /reload, right before the game writes the
   ns.saveCalendar() -- from what the game has loaded (Calendar.lua)
   ns.onLogout()
   local app = WoWCharacterTrackerSettings
+  if not ns.packEvents then return end
   ns.packEvents(WoWCharacterTrackerDB, app ~= nil and app.readsEventSets == true and not WoWCharacterTrackerDB.saveFull) -- last: nothing records after this
 end
 
