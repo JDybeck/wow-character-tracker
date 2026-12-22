@@ -1,7 +1,7 @@
 -- Today's numbers per character that aren't events: quests turned in, gold made or lost, item
 -- level gained, herbs, veins, skins and fish gathered. WoWCharacterTrackerDB.today[guid] holds one day
 -- ({ day = "2026-11-09", ilvlStart, ilvl, moneyStart, money, spent, earned, toAlts, fromAlts, quests,
--- herbs, ore, skins, fish }) and starts over on the next. ns.todayStats ranks them with the event counts for the Home tab (the
+-- herbs, ore, skins, fish, nodes }) and starts over on the next. ns.todayStats ranks them with the event counts for the Home tab (the
 -- app's TodayStats, same order). No game calls at load, so the app's tests load it.
 local ADDON, ns = ...
 
@@ -12,6 +12,7 @@ local function dayKey() return date("%Y-%m-%d") end
 local KEEP_DAYS = 8
 local function archive(db, guid, t)
   if type(t) ~= "table" or type(t.day) ~= "string" then return end
+  t.nodes = nil -- only needed while the day lasts (countNode)
   db.days = db.days or {}
   local list = db.days[guid] or {}
   list[t.day] = t
@@ -187,12 +188,16 @@ end
 -- window that follows says which node, so a vein mined three times counts once. Either can come first.
 -- When no gathering cast goes with a node's loot (a client that casts something else for it), the
 -- loot says it: ore or stone from an object is a vein, herbs from one a herb.
+-- The window is read at LOOT_READY and again at LOOT_OPENED: with fast auto-loot it can be empty, or
+-- never open, by the second one.
 local GATHER_SPELLS = { herbs = 2366, ore = 2575, skins = 8613 }
 local LOOT_KINDS = { [7] = "ore", [9] = "herbs" } -- Trade Goods (7) subclasses: Metal & Stone, Herb
 local gatherNames -- [spell name] = key, filled on first use (the names need the game)
 local castIds = {} -- [spellID] = key or false
-local seenNodes, seenDay = {}, nil
-local pendingCast, pendingLoot -- { key, at } / { source, at }
+local pendingCast, pendingLoot -- { key, at } / { source, kind, at }
+local lootWindow -- the last loot window: { source, at, counted (true, or the key its loot said), closedAt }
+local lastBlindVein -- when a vein was last mined from a window that didn't say which
+local BLIND_VEIN = 10 -- seconds between two hits on what is then taken for the same vein
 
 local spellName = ns.spellName
 
@@ -221,27 +226,48 @@ local function gatherKind(spellID)
   return key or nil
 end
 
+-- One more of key, unless this node already counted today. The day's nodes are saved with it, so a
+-- /reload halfway through a vein doesn't count it twice.
 local function countNode(key, source)
-  local day = dayKey()
-  if seenDay ~= day then seenNodes, seenDay = {}, day end
+  local t = todayFor(UnitGUID("player"))
+  if not t then return end
   if source then
     local id = key .. source
-    if seenNodes[id] then return note(key .. ": same node again") end
-    seenNodes[id] = true
+    t.nodes = t.nodes or {}
+    if t.nodes[id] then return note(key .. ": same node again") end
+    t.nodes[id] = true
+  elseif key == "ore" then
+    local now, last = GetTime(), lastBlindVein
+    lastBlindVein = now
+    if last and now - last < BLIND_VEIN then return note(key .. ": same node again (unknown source)") end
   end
   note(key .. " counted")
   ns.todayCount(key)
 end
 
--- What an object's loot says it was: "ore" or "herbs", or nil.
-local function lootKind(source)
-  if type(source) ~= "string" or not source:find("^GameObject%-") or not GetNumLootItems then return nil end
-  for slot = 1, GetNumLootItems() do
-    local link = GetLootSlotLink and ns.plain(GetLootSlotLink(slot))
-    local classID, subclassID = ns.itemClass(link)
-    if classID == 7 and LOOT_KINDS[subclassID] then return LOOT_KINDS[subclassID] end
+-- The open loot window: where it's from (nil when the game doesn't say, or it's empty already) and
+-- what its loot says was gathered ("ore", "herbs" or nil).
+local function readLoot()
+  local source, kind
+  for slot = 1, math.max(1, GetNumLootItems and GetNumLootItems() or 0) do
+    source = source or (GetLootSourceInfo and ns.plain((GetLootSourceInfo(slot)))) or nil
+    if not kind then
+      local classID, subclassID = ns.itemClass(GetLootSlotLink and ns.plain(GetLootSlotLink(slot)))
+      kind = classID == 7 and LOOT_KINDS[subclassID] or nil
+    end
   end
-  return nil
+  if type(source) ~= "string" or source == "" then source = nil end
+  return source, kind
+end
+
+local function fromObject(source) return source ~= nil and source:find("^GameObject%-") ~= nil end
+
+-- Whether a cast's loot can be this window: skins never come from an object, and ore or herbs from
+-- a creature only when that's what it holds (some can be mined), else it's just a mob looted after.
+local function fits(key, source, kind)
+  if not source then return true end
+  if key == "skins" then return not fromObject(source) end
+  return fromObject(source) or kind == key
 end
 
 function ns.onSpellcast(unit, _, spellID)
@@ -250,28 +276,53 @@ function ns.onSpellcast(unit, _, spellID)
   if not key then return end
   note("cast " .. tostring(spellID) .. " " .. tostring(spellName(spellID)) .. ": " .. key)
   local now = GetTime()
-  if pendingLoot and now - pendingLoot.at < 1 then
+  if pendingLoot and now - pendingLoot.at < 1 and fits(key, pendingLoot.source, pendingLoot.kind) then
     countNode(key, pendingLoot.source)
-    pendingLoot = nil
+    if lootWindow then lootWindow.counted = true end
+  elseif lootWindow and lootWindow.counted == key and now - lootWindow.at < 1 then
+    pendingCast = nil -- this cast's loot came first and counted already
   else
     pendingCast = { key = key, at = now }
+    lootWindow = nil -- the next loot is this cast's
+  end
+  pendingLoot = nil
+end
+
+-- LOOT_READY and LOOT_OPENED of one window (either can repeat): the same source, or one of them
+-- without any. LOOT_OPENED can come just after the window closed again.
+local function sameWindow(source, now)
+  local w = lootWindow
+  if not w or (w.closedAt and now - w.closedAt >= 1) then return false end
+  return not source or not w.source or source == w.source
+end
+
+-- LOOT_READY and LOOT_OPENED.
+function ns.onGatherLoot()
+  local now = GetTime()
+  local source, kind = readLoot()
+  if not sameWindow(source, now) then lootWindow = { at = now } end
+  local w = lootWindow
+  w.source = w.source or source
+  if w.counted then return end
+  if IsFishingLoot and IsFishingLoot() then
+    w.counted = true
+    return ns.todayCount("fish")
+  end
+  note("loot " .. (source and source:match("^[^-]+") or "?") .. (kind and (": " .. kind) or ""))
+  if pendingCast and now - pendingCast.at < 5 and fits(pendingCast.key, source, kind) then
+    w.counted = true
+    countNode(pendingCast.key, source)
+    pendingCast, pendingLoot = nil, nil
+  elseif kind and fromObject(source) then
+    w.counted = kind
+    countNode(kind, source)
+  elseif source or not pendingLoot then
+    pendingLoot = { source = source, kind = kind, at = now }
   end
 end
 
-function ns.onLootOpened()
-  local now = GetTime()
-  if IsFishingLoot and IsFishingLoot() then return ns.todayCount("fish") end
-  local source = GetLootSourceInfo and ns.plain((GetLootSourceInfo(1))) or nil
-  local kind = lootKind(source)
-  note("loot " .. tostring(source and source:match("^[^-]+") or "?") .. (kind and (": " .. kind) or ""))
-  if pendingCast and now - pendingCast.at < 5 then
-    countNode(pendingCast.key, source)
-    pendingCast = nil
-  elseif kind then
-    countNode(kind, source) -- the same node's cast, if one follows, finds it counted
-  else
-    pendingLoot = { source = source, at = now }
-  end
+function ns.onGatherLootClosed()
+  if lootWindow then lootWindow.closedAt = lootWindow.closedAt or GetTime() end
 end
 
 -- What Home's TODAY row shows, most important first: { key, name, value } where value is a count,

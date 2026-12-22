@@ -3135,7 +3135,12 @@ public class AddonLuaTests
             script.Call(script.LoadString(File.ReadAllText(AddonFile(file))), "WoWCharacterTracker", ns);
         double Today(string key) => script.DoString($"local d = WoWCharacterTrackerDB.today['Player-1'] return d and d.{key} or 0").Number;
         void Cast(int id) => script.Call(ns.Get("onSpellcast"), "player", "cast", id);
-        void Loot() => script.Call(ns.Get("onLootOpened"));
+        void Loot()
+        {
+            script.Call(ns.Get("onGatherLoot")); // LOOT_READY
+            script.Call(ns.Get("onGatherLoot")); // LOOT_OPENED
+            script.Call(ns.Get("onGatherLootClosed"));
+        }
 
         // A vein with no cast that says so: its ore counts it, the same vein's next loot doesn't.
         script.DoString("source, loot = 'GameObject-0-1-1-1-1813-A', { '|Hitem:2770|h' }");
@@ -3160,5 +3165,123 @@ public class AddonLuaTests
         Assert.Equal(1, Today("herbs"));
         Assert.Equal(1, Today("ore"));
         Assert.NotEqual(0, script.Call(ns.Get("gatherTrace")).Table.Length);
+    }
+
+    // Fast auto-loot: the window may only be readable at LOOT_READY, never open, or be empty at once.
+    [Fact]
+    public void Gathering_counts_right_with_fast_auto_loot_and_reloads()
+    {
+        var script = new Script();
+        script.DoString("""
+            t, loot, source, fishing = 100, {}, nil, false
+            function GetTime() return t end
+            function date(f) return f == "%Y-%m-%d" and '2026-11-25' or '12:00:00' end
+            function UnitGUID() return "Player-1" end
+            C_Spell = { GetSpellName = function(id) return ({ [2366] = 'Herb Gathering', [2575] = 'Mining', [8613] = 'Skinning' })[id] end }
+            function GetLootSourceInfo() return source end
+            function GetNumLootItems() return #loot end
+            function GetLootSlotLink(i) return loot[i] end
+            function IsFishingLoot() return fishing end
+            C_Item = { GetItemInfoInstant = function(link)
+              if link == 'ore' then return 1, nil, nil, nil, nil, 7, 7 end
+              if link == 'herb' then return 2, nil, nil, nil, nil, 7, 9 end
+              return 3, nil, nil, nil, nil, 0, 0
+            end }
+            WoWCharacterTrackerDB = {}
+            """);
+        Table ns = null!;
+        void Load()
+        {
+            ns = new Table(script);
+            foreach (var file in new[] { "Shared.lua", "Today.lua" })
+                script.Call(script.LoadString(File.ReadAllText(AddonFile(file))), "WoWCharacterTracker", ns);
+        }
+        double Today(string key) => script.DoString($"local d = WoWCharacterTrackerDB.today['Player-1'] return d and d.{key} or 0").Number;
+        void Cast(int id)
+        {
+            script.DoString("t = t + 3");
+            script.Call(ns.Get("onSpellcast"), "player", "cast", id);
+        }
+        void Event(string source, string loot)
+        {
+            script.DoString($"source, loot = {source}, {loot}");
+            script.Call(ns.Get("onGatherLoot"));
+        }
+        void Closed() => script.Call(ns.Get("onGatherLootClosed"));
+        Load();
+
+        // LOOT_READY only, the window never opens: every vein counts, and one mined in three hits once.
+        foreach (var vein in new[] { "A", "B", "B", "B" })
+        {
+            Cast(2575);
+            Event($"'GameObject-{vein}'", "{ 'ore' }");
+            Closed();
+        }
+        Assert.Equal(2, Today("ore"));
+
+        // Halfway through a vein, /reload: still the same vein.
+        Load();
+        Cast(2575);
+        Event("'GameObject-B'", "{ 'ore' }");
+        Closed();
+        Assert.Equal(2, Today("ore"));
+
+        // LOOT_OPENED after the window emptied and closed doesn't count it again.
+        Cast(2366);
+        Event("'GameObject-C'", "{ 'herb' }");
+        Closed();
+        Event("nil", "{}");
+        Assert.Equal(1, Today("herbs"));
+
+        // A window that never says its source: hits right after each other are one vein, a later one isn't.
+        for (var hit = 0; hit < 3; hit++)
+        {
+            Cast(2575);
+            Event("nil", "{}");
+            Event("nil", "{}");
+            Closed();
+        }
+        Assert.Equal(3, Today("ore"));
+        script.DoString("t = t + 60");
+        Cast(2575);
+        Event("nil", "{}");
+        Closed();
+        Assert.Equal(4, Today("ore"));
+
+        // No window at all, then a mob looted: the mob isn't the vein. One that holds ore (mined) is.
+        Cast(2575);
+        script.DoString("t = t + 2");
+        Event("'Creature-D'", "{ 'cloth' }");
+        Closed();
+        Assert.Equal(4, Today("ore"));
+        script.DoString("t = t + 60");
+        Cast(2575);
+        Event("'Creature-E'", "{ 'ore' }");
+        Closed();
+        Assert.Equal(5, Today("ore"));
+
+        // A corpse looted, then skinned: the skin counts, once.
+        script.DoString("t = t + 60");
+        Event("'Creature-F'", "{ 'cloth' }");
+        Closed();
+        Cast(8613);
+        Event("'Creature-F'", "{ 'leather' }");
+        Event("'Creature-F'", "{ 'leather' }");
+        Closed();
+        Assert.Equal(1, Today("skins"));
+
+        // A catch counts once for LOOT_READY and LOOT_OPENED together.
+        script.DoString("t, fishing = t + 60, true");
+        Event("'GameObject-G'", "{ 'fish' }");
+        Event("nil", "{}");
+        Closed();
+        Assert.Equal(1, Today("fish"));
+
+        // The next day starts over, and the finished day doesn't keep its nodes.
+        script.DoString("fishing = false; t = t + 60; function date(f) return f == '%Y-%m-%d' and '2026-11-26' or '12:00:00' end");
+        Cast(2575);
+        Event("'GameObject-H'", "{ 'ore' }");
+        Assert.Equal(1, Today("ore"));
+        Assert.True(script.DoString("return WoWCharacterTrackerDB.days['Player-1']['2026-11-25'].nodes == nil").Boolean);
     }
 }

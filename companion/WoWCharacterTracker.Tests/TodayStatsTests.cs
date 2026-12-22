@@ -36,13 +36,14 @@ public class TodayStatsTests
     {
         var (script, _) = Load();
         script.DoString("""
-            ns.onSpellcast('player', 'c1', 2576) ns.onLootOpened()            -- a vein
-            clock = 110 ns.onSpellcast('player', 'c2', 2576) ns.onLootOpened() -- the same vein again
+            ns.onSpellcast('player', 'c1', 2576) ns.onGatherLoot()            -- a vein
+            clock = 110 ns.onSpellcast('player', 'c2', 2576) ns.onGatherLoot() -- the same vein again
             clock = 120 lootSource = 'GameObject-0-1-1-1-1-2'
-            ns.onLootOpened() ns.onSpellcast('player', 'c3', 2366)            -- a herb, loot seen first
-            clock = 130 ns.onSpellcast('player', 'c4', 133) ns.onLootOpened() -- a fireball and a mob's loot
+            ns.onGatherLoot() ns.onSpellcast('player', 'c3', 2366)            -- a herb, loot seen first
+            clock = 130 ns.onSpellcast('player', 'c4', 133) ns.onGatherLoot() -- a fireball and a mob's loot
             ns.onSpellcast('party1', 'c5', 2366)                              -- someone else
-            fishing = true ns.onLootOpened() ns.onLootOpened()                -- two fish
+            clock = 150 fishing = true lootSource = 'GameObject-0-1-1-1-1-3' ns.onGatherLoot() ns.onGatherLootClosed()
+            clock = 170 lootSource = 'GameObject-0-1-1-1-1-4' ns.onGatherLoot() ns.onGatherLootClosed() -- two fish
             ns.todayCount('quests')
             """);
         var t = script.DoString("return WoWCharacterTrackerDB.today['Player-1-0000000A']").Table;
