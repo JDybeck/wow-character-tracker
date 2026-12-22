@@ -39,31 +39,6 @@
         </Setter.Value>
       </Setter>
     </Style>
-    <!-- A line in the ? menu: icon and text. -->
-    <Style x:Key="MenuLine" TargetType="Button">
-      <Setter Property="Cursor" Value="Hand"/>
-      <Setter Property="FocusVisualStyle" Value="{x:Null}"/>
-      <Setter Property="Template">
-        <Setter.Value>
-          <ControlTemplate TargetType="Button">
-            <Grid>
-              <Border x:Name="Bd" Padding="10,7" CornerRadius="{StaticResource RadiusM}" Background="Transparent">
-                <ContentPresenter HorizontalAlignment="Left"/>
-              </Border>
-              <Border x:Name="Ring" Style="{StaticResource FocusRingBorder}" CornerRadius="{StaticResource RadiusM}"/>
-            </Grid>
-            <ControlTemplate.Triggers>
-              <Trigger Property="IsMouseOver" Value="True">
-                <Setter TargetName="Bd" Property="Background" Value="{DynamicResource Hover}"/>
-              </Trigger>
-              <Trigger Property="ui:FocusCue.Shown" Value="True">
-                <Setter TargetName="Ring" Property="Visibility" Value="Visible"/>
-              </Trigger>
-            </ControlTemplate.Triggers>
-          </ControlTemplate>
-        </Setter.Value>
-      </Setter>
-    </Style>
   </UserControl.Resources>
 
   <!-- The tabs stay in the middle of the window: both sides get the same share of what's left (*),

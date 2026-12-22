@@ -125,15 +125,15 @@ function ui.theme()
   return THEMES[key] and key or "classic"
 end
 
--- Whether Class colors is on. Kept in WoWCharacterTrackerDB.window.classColors.
+-- Whether Class colors is on: yes, unless turned off (WoWCharacterTrackerDB.window.classColors = false).
 function ui.classColors()
   local w = WoWCharacterTrackerDB and WoWCharacterTrackerDB.window
-  return w ~= nil and w.classColors == true
+  return not (w and w.classColors == false)
 end
 
 function ui.setClassColors(on)
   WoWCharacterTrackerDB.window = WoWCharacterTrackerDB.window or {}
-  WoWCharacterTrackerDB.window.classColors = on or nil
+  if on then WoWCharacterTrackerDB.window.classColors = nil else WoWCharacterTrackerDB.window.classColors = false end
   ui.applyTheme()
 end
 

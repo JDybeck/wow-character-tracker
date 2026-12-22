@@ -1986,8 +1986,7 @@ public class AddonWindowTests
               ns.ui.rowLook(row, row.char, 52)
               return row
             end
-            ns.ui.applyTheme('wisp')
-            ns.ui.setClassColors(true)
+            ns.ui.applyTheme('wisp') -- Class colors is on by itself
             """);
         c.Call("openWindow", "characters");
         Assert.Equal("wisp", c.Lua("return ns.ui.theme()").String);
@@ -2002,6 +2001,9 @@ public class AddonWindowTests
         c.Lua("ns.ui.setClassColors(false)");
         Assert.Equal(0x67 / 255.0, Num(c, "ns.ui.COLOR.accent[1]"), 3);
         Assert.True(Bool(c, "not look('Bram').glow.shown and not look('Bram').raceCrest.shown"));
+        Assert.True(Bool(c, "WoWCharacterTrackerDB.window.classColors == false and not ns.ui.classColors()"));
+        c.Lua("ns.ui.setClassColors(true)");
+        Assert.True(Bool(c, "ns.ui.classColors()"));
     }
 
     // The looks and the class accent are the app's (Theme, ClassPalette): the same on every look.

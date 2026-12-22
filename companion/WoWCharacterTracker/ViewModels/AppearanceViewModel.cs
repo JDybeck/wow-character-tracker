@@ -4,8 +4,8 @@ using System.Windows.Media;
 
 namespace WoWCharacterTracker.ViewModels;
 
-// The color theme picker in the settings menu: one row with the picked palette, which unfolds into
-// small swatches of every palette (Ui/Theme), grouped. Saved per game in Config.Themes.
+// The color theme picker in the settings menu: a box with the picked palette, which drops down a
+// list of every palette (Ui/Theme), grouped. Saved per game in Config.Themes.
 sealed class AppearanceViewModel : Observable
 {
     readonly MainViewModel main;
@@ -14,18 +14,16 @@ sealed class AppearanceViewModel : Observable
     {
         this.main = main;
         PickCommand = new RelayCommand(p => Pick((string)p!));
-        ToggleCommand = new RelayCommand(_ => ShowAll = !ShowAll);
     }
 
     public ObservableCollection<ThemeGroup> Groups { get; } = [];
     public ICommand PickCommand { get; }
-    public ICommand ToggleCommand { get; }
     public string Title => main.SelectedFlavor is { } tab ? $"Colors for {tab.Name}" : "Colors";
 
     ThemeChoice? current;
     public ThemeChoice? Current { get => current; private set => Set(ref current, value); }
 
-    // The swatches are folded away until the row is clicked.
+    // Whether the list is dropped down. A pick closes it.
     bool showAll;
     public bool ShowAll { get => showAll; set => Set(ref showAll, value); }
 
@@ -42,12 +40,12 @@ sealed class AppearanceViewModel : Observable
     // its own class's color with its race's crest (ClassLook).
     public bool UseClassColors
     {
-        get => main.SelectedFlavor is { } tab && main.Config.ClassColors.Contains(tab.Flavor.Key);
+        get => main.SelectedFlavor is { } tab && !main.Config.ClassColorsOff.Contains(tab.Flavor.Key);
         set
         {
             if (main.SelectedFlavor is not { } tab || value == UseClassColors) return;
-            if (value) main.Config.ClassColors.Add(tab.Flavor.Key);
-            else main.Config.ClassColors.Remove(tab.Flavor.Key);
+            if (value) main.Config.ClassColorsOff.Remove(tab.Flavor.Key);
+            else main.Config.ClassColorsOff.Add(tab.Flavor.Key);
             main.SaveConfig();
             Apply();
         }
@@ -65,6 +63,7 @@ sealed class AppearanceViewModel : Observable
 
     void Pick(string key)
     {
+        ShowAll = false;
         if (main.SelectedFlavor is not { } tab) return;
         main.Config.Themes[tab.Flavor.Key] = key;
         main.SaveConfig();
@@ -91,7 +90,7 @@ sealed class ThemeChoice(Theme.Option option, bool isSelected)
     public string Key => option.Key;
     public string Name => option.Name;
     public string Description => option.Description;
-    public string Tip => $"{option.Name}: {option.Description}";
+    public string ReadName => isSelected ? $"{option.Name}, picked" : option.Name; // for screen readers: the check mark
     public bool IsSelected => isSelected;
     public SolidColorBrush Bg { get; } = Brush(option.Colors.Card);
     public SolidColorBrush Accent { get; } = Brush(option.Colors.Accent);

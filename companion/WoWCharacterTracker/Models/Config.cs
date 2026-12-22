@@ -121,8 +121,8 @@ class Config
 
     // The color theme picked per game tab (flavor key -> Theme option key); missing = the game's default.
     public Dictionary<string, string> Themes { get; set; } = [];
-    // Class colors on top of the theme (Ui/ClassPalette), per game tab like the theme (flavor keys where it's on).
-    public List<string> ClassColors { get; set; } = [];
+    // Class colors on top of the theme (Ui/ClassPalette), on unless turned off, per game tab like the theme (flavor keys).
+    public List<string> ClassColorsOff { get; set; } = [];
 
     // How the character list is sorted, per game tab (flavor key -> "key:asc"/"key:desc", ViewModels/CharacterSort).
     public Dictionary<string, string> CharacterSort { get; set; } = [];

@@ -91,10 +91,12 @@
 
               <!-- Color themes for the open game tab (AppearanceViewModel). -->
               <TextBlock Style="{StaticResource FactLabel}" Text="{Binding Appearance.Title}" Margin="0,8,0,8"/>
-              <Button Command="{Binding Appearance.ToggleCommand}" Cursor="Hand" FocusVisualStyle="{x:Null}" ToolTip="{Binding Appearance.Current.Tip}" HorizontalAlignment="Left" MinWidth="260"
-                      AutomationProperties.Name="{Binding Appearance.Current.Name, StringFormat='Color theme: {0}'}">
-                <Button.Template>
-                  <ControlTemplate TargetType="Button">
+              <!-- The button can't be clicked while the list is open, so a click outside (on it too) just closes it. -->
+              <ToggleButton x:Name="LookButton" IsChecked="{Binding Appearance.ShowAll}" Cursor="Hand" FocusVisualStyle="{x:Null}" HorizontalAlignment="Left" Width="260"
+                            IsHitTestVisible="{Binding IsOpen, ElementName=LookList, Converter={StaticResource Not}}"
+                            AutomationProperties.Name="{Binding Appearance.Current.Name, StringFormat='Color theme: {0}'}">
+                <ToggleButton.Template>
+                  <ControlTemplate TargetType="ToggleButton">
                     <Grid>
                       <Border x:Name="Bd" Padding="6,5" CornerRadius="{StaticResource RadiusM}" BorderThickness="1" BorderBrush="{DynamicResource BlueLine}" Background="Transparent">
                         <DockPanel>
@@ -110,56 +112,50 @@
                       <Trigger Property="IsMouseOver" Value="True">
                         <Setter TargetName="Bd" Property="Background" Value="{DynamicResource Hover}"/>
                       </Trigger>
-                      <DataTrigger Binding="{Binding Appearance.ShowAll}" Value="True">
+                      <Trigger Property="IsChecked" Value="True">
+                        <Setter TargetName="Bd" Property="Background" Value="{DynamicResource Hover}"/>
                         <Setter TargetName="Chevron" Property="Text" Value="&#xE70E;"/>
-                      </DataTrigger>
+                      </Trigger>
                       <Trigger Property="ui:FocusCue.Shown" Value="True">
                         <Setter TargetName="Ring" Property="Visibility" Value="Visible"/>
                       </Trigger>
                     </ControlTemplate.Triggers>
                   </ControlTemplate>
-                </Button.Template>
-              </Button>
-              <ItemsControl ItemsSource="{Binding Appearance.Groups}" Focusable="False" Margin="0,8,0,0"
-                            Visibility="{Binding Appearance.ShowAll, Converter={StaticResource Visible}}">
-                <ItemsControl.ItemTemplate>
-                  <DataTemplate DataType="{x:Type vm:ThemeGroup}">
-                    <StackPanel Margin="0,0,0,4">
-                      <TextBlock Text="{Binding Title}" FontSize="{StaticResource FontCaption}" Foreground="{StaticResource Dim}" Margin="2,0,0,4"/>
-                      <ItemsControl ItemsSource="{Binding Choices}" Focusable="False" ItemsPanel="{StaticResource Wrap}">
-                        <ItemsControl.ItemTemplate>
-                          <DataTemplate DataType="{x:Type vm:ThemeChoice}">
-                            <Button Command="{Binding DataContext.Appearance.PickCommand, RelativeSource={RelativeSource AncestorType=ItemsControl, AncestorLevel=2}}"
-                                    CommandParameter="{Binding Key}" Cursor="Hand" ToolTip="{Binding Tip}" Margin="0,0,4,4" FocusVisualStyle="{x:Null}" AutomationProperties.Name="{Binding Name}">
-                              <Button.Template>
-                                <ControlTemplate TargetType="Button">
-                                  <Grid>
-                                    <Border x:Name="Bd" Padding="1" CornerRadius="{StaticResource RadiusM}" BorderThickness="1" BorderBrush="Transparent">
-                                      <ContentPresenter Content="{Binding}" ContentTemplate="{StaticResource ThemeSwatch}"/>
-                                    </Border>
-                                    <Border x:Name="Ring" Style="{StaticResource FocusRingBorder}" CornerRadius="{StaticResource RadiusM}"/>
-                                  </Grid>
-                                  <ControlTemplate.Triggers>
-                                    <Trigger Property="IsMouseOver" Value="True">
-                                      <Setter TargetName="Bd" Property="BorderBrush" Value="{DynamicResource Line}"/>
-                                    </Trigger>
-                                    <DataTrigger Binding="{Binding IsSelected}" Value="True">
-                                      <Setter TargetName="Bd" Property="BorderBrush" Value="{DynamicResource BlueText}"/>
-                                    </DataTrigger>
-                                    <Trigger Property="ui:FocusCue.Shown" Value="True">
-                                      <Setter TargetName="Ring" Property="Visibility" Value="Visible"/>
-                                    </Trigger>
-                                  </ControlTemplate.Triggers>
-                                </ControlTemplate>
-                              </Button.Template>
-                            </Button>
-                          </DataTemplate>
-                        </ItemsControl.ItemTemplate>
-                      </ItemsControl>
-                    </StackPanel>
-                  </DataTemplate>
-                </ItemsControl.ItemTemplate>
-              </ItemsControl>
+                </ToggleButton.Template>
+              </ToggleButton>
+              <!-- Every look with its name, over the page (above the box when there's no room under it). -->
+              <Popup x:Name="LookList" IsOpen="{Binding Appearance.ShowAll}" StaysOpen="False" PlacementTarget="{Binding ElementName=LookButton}"
+                     Placement="Bottom" AllowsTransparency="True" PopupAnimation="Fade">
+                <Border Width="260" Margin="0,4" Padding="6" Background="{DynamicResource Card}" BorderBrush="{DynamicResource Line}" BorderThickness="1" CornerRadius="{StaticResource RadiusL}">
+                  <ScrollViewer MaxHeight="520" VerticalScrollBarVisibility="Auto">
+                    <ItemsControl ItemsSource="{Binding Appearance.Groups}" Focusable="False">
+                      <ItemsControl.ItemTemplate>
+                        <DataTemplate DataType="{x:Type vm:ThemeGroup}">
+                          <StackPanel>
+                            <TextBlock Text="{Binding Title}" FontSize="{StaticResource FontCaption}" Foreground="{StaticResource Dim}" Margin="8,6,0,2"/>
+                            <ItemsControl ItemsSource="{Binding Choices}" Focusable="False">
+                              <ItemsControl.ItemTemplate>
+                                <DataTemplate DataType="{x:Type vm:ThemeChoice}">
+                                  <Button Style="{StaticResource MenuLine}" Padding="8,4" HorizontalContentAlignment="Stretch" ToolTip="{Binding Description}" AutomationProperties.Name="{Binding ReadName}"
+                                          Command="{Binding DataContext.Appearance.PickCommand, RelativeSource={RelativeSource AncestorType=ItemsControl, AncestorLevel=2}}"
+                                          CommandParameter="{Binding Key}">
+                                    <DockPanel>
+                                      <ContentPresenter DockPanel.Dock="Left" Content="{Binding}" ContentTemplate="{StaticResource ThemeSwatch}" Margin="0,0,10,0"/>
+                                      <TextBlock DockPanel.Dock="Right" Style="{StaticResource Icon}" Text="&#xE73E;" FontSize="{StaticResource FontCaption}" Foreground="{DynamicResource BlueText}"
+                                                 VerticalAlignment="Center" Visibility="{Binding IsSelected, Converter={StaticResource Visible}}"/>
+                                      <TextBlock Text="{Binding Name}" FontSize="{StaticResource FontBody}" Foreground="{StaticResource Text}" VerticalAlignment="Center"/>
+                                    </DockPanel>
+                                  </Button>
+                                </DataTemplate>
+                              </ItemsControl.ItemTemplate>
+                            </ItemsControl>
+                          </StackPanel>
+                        </DataTemplate>
+                      </ItemsControl.ItemTemplate>
+                    </ItemsControl>
+                  </ScrollViewer>
+                </Border>
+              </Popup>
               <CheckBox Style="{StaticResource Option}" IsChecked="{Binding Appearance.UseClassColors}" Margin="0,10,0,0" AutomationProperties.Name="Class colors"
                         ToolTip="On top of the look you picked: buttons and highlights in the class color of the character you play, and each character in its own.">
                 <StackPanel>
