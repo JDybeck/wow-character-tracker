@@ -41,6 +41,9 @@ public sealed class ScreenshotChannelTests : IDisposable
     [WindowsFact]
     public async Task A_data_shot_comes_out_once_through_the_watcher()
     {
+        // Read one first: loading Windows' picture code isn't part of the time measured below, and
+        // which test runs first (and so pays for it) changes from run to run.
+        Assert.Equal(GridResult.Ok, GridDecoder.Decode(LiveGridTests.Shot(Level, "TOPLEFT", png: true), out _));
         using var channel = new ScreenshotChannel(game, () => "TOPLEFT", isRunning: () => true);
         var got = Collect(channel);
         channel.Start();
