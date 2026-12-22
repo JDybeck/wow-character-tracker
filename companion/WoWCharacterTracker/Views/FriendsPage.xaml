@@ -299,14 +299,14 @@
         <StackPanel Margin="35,10,35,20">
           <TextBlock Style="{StaticResource FactLabel}" Text="WHO CAN SEE YOU"/>
           <TextBlock FontSize="{StaticResource FontSmall}" Foreground="{StaticResource Muted}" Margin="0,0,0,6" TextWrapping="Wrap" Text="{Binding WhoText}"/>
-          <WrapPanel>
+          <WrapPanel ui:Spot.Key="share-friends">
             <CheckBox Style="{StaticResource OptionChip}" Content="Share with friends" IsChecked="{Binding Enabled}" Margin="0,0,6,6"
                       ToolTip="Off: nothing goes out to friends, and nothing they send is kept"/>
             <CheckBox Style="{StaticResource OptionChip}" Content="Share new characters" IsChecked="{Binding NewChars}" Margin="0,0,6,6"
                       ToolTip="Ones you haven't picked yet, like characters you make later"/>
           </WrapPanel>
           <TextBlock FontSize="{StaticResource FontSmall}" Foreground="{StaticResource Dim}" Margin="0,6,0,6" Text="Your characters friends can see"/>
-          <ItemsControl ItemsSource="{Binding OwnCharacters}" ItemsPanel="{StaticResource Wrap}" IsEnabled="{Binding Enabled}">
+          <ItemsControl ui:Spot.Key="share-characters" ItemsSource="{Binding OwnCharacters}" ItemsPanel="{StaticResource Wrap}" IsEnabled="{Binding Enabled}">
             <ItemsControl.ItemTemplate>
               <DataTemplate DataType="{x:Type vm:OwnCharacterShare}">
                 <CheckBox Style="{StaticResource OptionChip}" Content="{Binding Name}" IsChecked="{Binding IsShared}" Margin="0,0,6,6"
@@ -318,7 +318,7 @@
           <TextBlock Style="{StaticResource FactLabel}" Text="WHAT ALL FRIENDS SEE"/>
           <TextBlock FontSize="{StaticResource FontSmall}" Foreground="{StaticResource Muted}" Margin="0,0,0,6" TextWrapping="Wrap"
                      Text="Always shared: name, level, class, spec and item level. And:"/>
-          <WrapPanel IsEnabled="{Binding Enabled}">
+          <WrapPanel ui:Spot.Key="share-what" IsEnabled="{Binding Enabled}">
             <CheckBox Style="{StaticResource OptionChip}" Content="Gear" IsChecked="{Binding ShareGear}" Margin="0,0,6,6"/>
             <CheckBox Style="{StaticResource OptionChip}" Content="Talents" IsChecked="{Binding ShareTalents}" Margin="0,0,6,6"/>
             <CheckBox Style="{StaticResource OptionChip}" Content="Location" IsChecked="{Binding ShareLocation}" Margin="0,0,6,6" ToolTip="The zone you're in"/>
@@ -332,7 +332,7 @@
             <CheckBox Style="{StaticResource OptionChip}" Content="Gold" IsChecked="{Binding ShareGold}" Margin="0,0,6,6" ToolTip="Off until you turn it on"/>
           </WrapPanel>
           <!-- The map as a group of its own: its two options only mean something with it on. -->
-          <StackPanel Margin="0,8,0,0" IsEnabled="{Binding Enabled}">
+          <StackPanel ui:Spot.Key="share-map" Margin="0,8,0,0" IsEnabled="{Binding Enabled}">
             <WrapPanel>
               <CheckBox Style="{StaticResource OptionChip}" Content="Show me on their world map" IsChecked="{Binding ShareMap}" Margin="0,0,6,6"
                         ToolTip="Off until you turn it on"/>
@@ -356,7 +356,7 @@
           <TextBlock Style="{StaticResource FactLabel}" Text="JUST FOR ONE FRIEND"/>
           <TextBlock FontSize="{StaticResource FontSmall}" Foreground="{StaticResource Muted}" Margin="0,0,0,6" TextWrapping="Wrap"
                      Text="Each friend sees what all friends see, unless you change something just for them. Add friends in game: /wct friends share or ask &lt;BattleTag&gt;."/>
-          <ItemsControl ItemsSource="{Binding ContactRows}">
+          <ItemsControl ui:Spot.Key="share-one-friend" ItemsSource="{Binding ContactRows}">
             <ItemsControl.ItemTemplate>
               <DataTemplate DataType="{x:Type vm:FriendContactRow}">
                 <Border Style="{StaticResource PanelBorder}" Margin="0,0,0,8" Padding="12,8">
@@ -422,7 +422,7 @@
             </ItemsControl.ItemTemplate>
           </ItemsControl>
 
-          <StackPanel Visibility="{Binding HasBlocked, Converter={StaticResource Visible}}">
+          <StackPanel ui:Spot.Key="share-blocked" Visibility="{Binding HasBlocked, Converter={StaticResource Visible}}">
             <TextBlock Style="{StaticResource FactLabel}" Text="BLOCKED"/>
             <ItemsControl ItemsSource="{Binding Blocked}" ItemsPanel="{StaticResource Wrap}">
               <ItemsControl.ItemTemplate>

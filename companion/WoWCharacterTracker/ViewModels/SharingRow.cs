@@ -10,6 +10,7 @@ sealed class SharingRow(Moment moment, FlavorSettings settings, Func<List<string
     public Moment Moment { get; } = moment;
     public string Name => Moment.Name;
     public string Tip => Moment.Tip;
+    public string Spot => SearchTopic.SpotOf(Moment); // the header's search can take you to the row
     public string? Rule => Moments.Rule(Moment, settings);
     public bool HasRule => Rule is { Length: > 0 };
 

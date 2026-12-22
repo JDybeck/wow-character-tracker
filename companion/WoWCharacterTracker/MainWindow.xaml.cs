@@ -17,6 +17,7 @@ public partial class MainWindow : Window
         DataContext = vm;
         SourceInitialized += (_, _) => UseDarkTitleBar();
         WatchConsoleHover(vm);
+        vm.Search.SpotAsked += key => Dispatcher.BeginInvoke(DispatcherPriority.Loaded, () => Spot.Show(this, key)); // once the page is laid out
         vm.PageReset += () => Dispatcher.BeginInvoke(DispatcherPriority.Loaded, ScrollPagesToTop);
         if (ScreenshotMode.Target is { } shot) ScreenshotMode.Attach(this, vm, shot);
         else FadeInWhenReady();

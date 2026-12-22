@@ -135,15 +135,15 @@
           </Border>
         </UniformGrid>
         <!-- The open place's own settings, the whole width, right under the row. -->
-        <views:DiscordPanel Margin="0,10,0,0" DataContext="{Binding DataContext.Discord, RelativeSource={RelativeSource AncestorType=Window}}"
+        <views:DiscordPanel ui:Spot.Key="discord" Margin="0,10,0,0" DataContext="{Binding DataContext.Discord, RelativeSource={RelativeSource AncestorType=Window}}"
                             Visibility="{Binding DataContext.DiscordOpen, ElementName=PageRoot, Converter={StaticResource Visible}}"/>
-        <views:StreamPanel x:Name="StreamView" Margin="0,10,0,0" DataContext="{Binding DataContext.Stream, RelativeSource={RelativeSource AncestorType=Window}}"
+        <views:StreamPanel ui:Spot.Key="stream" x:Name="StreamView" Margin="0,10,0,0" DataContext="{Binding DataContext.Stream, RelativeSource={RelativeSource AncestorType=Window}}"
                            Visibility="{Binding DataContext.StreamOpen, ElementName=PageRoot, Converter={StaticResource Visible}}"/>
         <TextBlock Style="{StaticResource Hint}" Margin="0,8,0,0" Text="Turn each place on or off with the switches on the right edge. Chat changes reach the game on your next /reload."/>
 
         <!-- How much: the presets. -->
         <TextBlock Style="{StaticResource Group}" Text="How much gets shared"/>
-        <UniformGrid Columns="3" Margin="-5,0,-5,0">
+        <UniformGrid ui:Spot.Key="presets" Columns="3" Margin="-5,0,-5,0">
           <RadioButton AutomationProperties.Name="Quiet" Style="{StaticResource PresetCard}" Margin="5,0" IsChecked="{Binding PresetQuiet}" GroupName="{Binding Name, StringFormat=preset-{0}}">
             <StackPanel>
               <TextBlock Text="Quiet" FontSize="{StaticResource FontHeading}" FontWeight="SemiBold" Foreground="White"/>
@@ -192,7 +192,7 @@
             <TextBlock Style="{StaticResource Hint}" Margin="10,0,0,0" VerticalAlignment="Center" Text="pick per moment and per place"/>
           </StackPanel>
         </Button>
-        <Border Style="{StaticResource PanelBorder}" Padding="14,8" Visibility="{Binding ShowCustomize, Converter={StaticResource Visible}}">
+        <Border ui:Spot.Key="moments" Style="{StaticResource PanelBorder}" Padding="14,8" Visibility="{Binding ShowCustomize, Converter={StaticResource Visible}}">
           <StackPanel>
             <Grid Margin="8,4,8,6">
               <Grid.ColumnDefinitions>
@@ -214,7 +214,7 @@
             <ItemsControl ItemsSource="{Binding SharingRows}" Focusable="False">
               <ItemsControl.ItemTemplate>
                 <DataTemplate>
-                  <Border x:Name="RowBox" CornerRadius="{StaticResource RadiusM}" Padding="8,7" Background="Transparent" BorderBrush="{DynamicResource LineSoft}" BorderThickness="0,1,0,0">
+                  <Border x:Name="RowBox" ui:Spot.Key="{Binding Spot}" CornerRadius="{StaticResource RadiusM}" Padding="8,7" Background="Transparent" BorderBrush="{DynamicResource LineSoft}" BorderThickness="0,1,0,0">
                     <Grid>
                       <Grid.ColumnDefinitions>
                         <ColumnDefinition Width="*"/>
@@ -312,7 +312,7 @@
         <Border Style="{StaticResource PanelBorder}">
           <StackPanel>
             <TextBlock Style="{StaticResource SectionTitle}" Text="Level-ups"/>
-            <Grid Margin="0,10,0,0" IsEnabled="{Binding PostLevels}" HorizontalAlignment="Left">
+            <Grid ui:Spot.Key="level-steps" Margin="0,10,0,0" IsEnabled="{Binding PostLevels}" HorizontalAlignment="Left">
               <Grid.ColumnDefinitions>
                 <ColumnDefinition Width="Auto"/>
                 <ColumnDefinition Width="Auto"/>
@@ -332,22 +332,22 @@
 
             <TextBlock x:Name="FiltersTitle" Style="{StaticResource Group}" Text="Filters"/>
             <WrapPanel>
-              <CheckBox Style="{StaticResource ChipCheck}" Content="Rares: Bind on Equip only" IsChecked="{Binding RareBoeOnly}"
+              <CheckBox ui:Spot.Key="rare-boe" Style="{StaticResource ChipCheck}" Content="Rares: Bind on Equip only" IsChecked="{Binding RareBoeOnly}"
                         ToolTip="Only rare items that bind when equipped: world drops worth a shout, not every dungeon blue. Every rare still shows in the app's highlights."/>
-              <CheckBox Style="{StaticResource ChipCheck}" Content="End bosses: first kill only" IsChecked="{Binding FirstBossKillOnly}" Visibility="{Binding IsRetail, Converter={StaticResource Hidden}}"
+              <CheckBox ui:Spot.Key="first-boss-kill" Style="{StaticResource ChipCheck}" Content="End bosses: first kill only" IsChecked="{Binding FirstBossKillOnly}" Visibility="{Binding IsRetail, Converter={StaticResource Hidden}}"
                         ToolTip="Post each character's first kill of each end boss, not the runs after it. Every kill still shows in the app's highlights."/>
-              <CheckBox Style="{StaticResource ChipCheck}" Content="End boss in the dungeon run's post" IsChecked="{Binding RunTakesEndBoss}" Visibility="{Binding IsRetail, Converter={StaticResource Hidden}}"
+              <CheckBox ui:Spot.Key="run-takes-boss" Style="{StaticResource ChipCheck}" Content="End boss in the dungeon run's post" IsChecked="{Binding RunTakesEndBoss}" Visibility="{Binding IsRetail, Converter={StaticResource Hidden}}"
                         ToolTip="With Dungeon runs posted, the end boss kill isn't posted on its own: the run's post a few minutes later has it, with its screenshot. Off: both are posted."/>
-              <CheckBox Style="{StaticResource ChipCheck}" Content="Mythic+: timed only" IsChecked="{Binding KeyRunTimedOnly}" Visibility="{Binding IsRetail, Converter={StaticResource Visible}}"
+              <CheckBox ui:Spot.Key="key-timed" Style="{StaticResource ChipCheck}" Content="Mythic+: timed only" IsChecked="{Binding KeyRunTimedOnly}" Visibility="{Binding IsRetail, Converter={StaticResource Visible}}"
                         ToolTip="Only keys beaten in time. Every run still shows in the app's highlights."/>
             </WrapPanel>
-            <Grid Margin="0,10,0,0" HorizontalAlignment="Left" Visibility="{Binding IsRetail, Converter={StaticResource Visible}}">
+            <Grid ui:Spot.Key="key-level" Margin="0,10,0,0" HorizontalAlignment="Left" Visibility="{Binding IsRetail, Converter={StaticResource Visible}}">
               <Grid.ColumnDefinitions><ColumnDefinition Width="Auto"/><ColumnDefinition Width="Auto"/><ColumnDefinition Width="*"/></Grid.ColumnDefinitions>
               <TextBlock Text="Mythic+ from key level" Foreground="{StaticResource TextSoft}" FontSize="{StaticResource FontSmall}" VerticalAlignment="Center" Margin="0,0,10,0"/>
               <TextBox x:Name="KeyRunMinBox" AutomationProperties.Name="Mythic+ from key level" Grid.Column="1" Style="{StaticResource GridNumberBox}" ToolTip="Keys below this level aren't posted (2 or less = every key)" Text="{Binding KeyRunMinLevel, UpdateSourceTrigger=PropertyChanged}"/>
               <TextBlock Grid.Column="2" Text="and up" Foreground="{StaticResource TextSoft}" FontSize="{StaticResource FontSmall}" VerticalAlignment="Center"/>
             </Grid>
-            <StackPanel Margin="0,12,0,0" Visibility="{Binding IsRetail, Converter={StaticResource Hidden}}">
+            <StackPanel ui:Spot.Key="skip-boss" Margin="0,12,0,0" Visibility="{Binding IsRetail, Converter={StaticResource Hidden}}">
               <TextBlock Text="Skip a boss kill when someone in the group matches (regex)" Foreground="{StaticResource TextSoft}" FontSize="{StaticResource FontSmall}" Margin="0,0,0,4"/>
               <Grid MaxWidth="420" HorizontalAlignment="Left">
                 <TextBox AutomationProperties.Name="Skip boss kills when a group member matches (regex)" Width="420" ToolTip="Skip the kill post when a group member's name matches this regex" Text="{Binding SkipBossGroupRegex, UpdateSourceTrigger=PropertyChanged}" FontFamily="{StaticResource Mono}" Padding="8,4" FontSize="{StaticResource FontSmall}"/>
@@ -363,15 +363,15 @@
               <Grid.ColumnDefinitions><ColumnDefinition Width="130"/><ColumnDefinition Width="*"/></Grid.ColumnDefinitions>
               <Grid.RowDefinitions><RowDefinition/><RowDefinition/><RowDefinition/></Grid.RowDefinitions>
               <TextBlock Text="Profession skill" Foreground="{StaticResource TextSoft}" FontSize="{StaticResource FontSmall}" VerticalAlignment="Center"/>
-              <TextBox x:Name="ProfessionStepsBox" AutomationProperties.Name="Profession skill steps" Grid.Column="1" Margin="0,0,0,6" ToolTip="Skill levels that trigger a post, separated by commas" Text="{Binding ProfessionStepsText, UpdateSourceTrigger=LostFocus}" FontFamily="{StaticResource Mono}" Padding="8,4" FontSize="{StaticResource FontSmall}"/>
+              <TextBox ui:Spot.Key="profession-steps" x:Name="ProfessionStepsBox" AutomationProperties.Name="Profession skill steps" Grid.Column="1" Margin="0,0,0,6" ToolTip="Skill levels that trigger a post, separated by commas" Text="{Binding ProfessionStepsText, UpdateSourceTrigger=LostFocus}" FontFamily="{StaticResource Mono}" Padding="8,4" FontSize="{StaticResource FontSmall}"/>
               <TextBlock Grid.Row="1" Text="Mythic+ rating" Foreground="{StaticResource TextSoft}" FontSize="{StaticResource FontSmall}" VerticalAlignment="Center" Visibility="{Binding IsRetail, Converter={StaticResource Visible}}"/>
-              <TextBox AutomationProperties.Name="Mythic+ rating steps" Grid.Row="1" Grid.Column="1" Margin="0,0,0,6" ToolTip="Ratings that trigger a post, separated by commas" Text="{Binding MPlusStepsText, UpdateSourceTrigger=LostFocus}" FontFamily="{StaticResource Mono}" Padding="8,4" FontSize="{StaticResource FontSmall}"
+              <TextBox ui:Spot.Key="mplus-steps" AutomationProperties.Name="Mythic+ rating steps" Grid.Row="1" Grid.Column="1" Margin="0,0,0,6" ToolTip="Ratings that trigger a post, separated by commas" Text="{Binding MPlusStepsText, UpdateSourceTrigger=LostFocus}" FontFamily="{StaticResource Mono}" Padding="8,4" FontSize="{StaticResource FontSmall}"
                        Visibility="{Binding IsRetail, Converter={StaticResource Visible}}"/>
               <TextBlock Grid.Row="2" Text="PvP rating" Foreground="{StaticResource TextSoft}" FontSize="{StaticResource FontSmall}" VerticalAlignment="Center" Visibility="{Binding IsRetail, Converter={StaticResource Visible}}"/>
-              <TextBox AutomationProperties.Name="PvP rating steps" Grid.Row="2" Grid.Column="1" ToolTip="Ratings that trigger a post, separated by commas" Text="{Binding PvpStepsText, UpdateSourceTrigger=LostFocus}" FontFamily="{StaticResource Mono}" Padding="8,4" FontSize="{StaticResource FontSmall}"
+              <TextBox ui:Spot.Key="pvp-steps" AutomationProperties.Name="PvP rating steps" Grid.Row="2" Grid.Column="1" ToolTip="Ratings that trigger a post, separated by commas" Text="{Binding PvpStepsText, UpdateSourceTrigger=LostFocus}" FontFamily="{StaticResource Mono}" Padding="8,4" FontSize="{StaticResource FontSmall}"
                        Visibility="{Binding IsRetail, Converter={StaticResource Visible}}"/>
             </Grid>
-            <StackPanel x:Name="ReputationFromRow" Orientation="Horizontal" Margin="0,6,0,0">
+            <StackPanel ui:Spot.Key="reputation-from" x:Name="ReputationFromRow" Orientation="Horizontal" Margin="0,6,0,0">
               <TextBlock Text="Reputation from" Width="130" Foreground="{StaticResource TextSoft}" FontSize="{StaticResource FontSmall}" VerticalAlignment="Center"/>
               <ItemsControl ItemsSource="{Binding ReputationFromChoices}" Focusable="False" ItemsPanel="{StaticResource Row}">
                 <ItemsControl.ItemTemplate>
@@ -383,7 +383,7 @@
               </ItemsControl>
             </StackPanel>
 
-            <StackPanel Visibility="{Binding HasSurnames, Converter={StaticResource Visible}}">
+            <StackPanel ui:Spot.Key="name-in-posts" Visibility="{Binding HasSurnames, Converter={StaticResource Visible}}">
               <TextBlock Style="{StaticResource Group}" Text="Name in posts"/>
               <StackPanel Orientation="Horizontal">
                 <CheckBox Style="{StaticResource OptionChip}" Content="Full name (Ronnie Raket)" ToolTip="Posts and cards use first name and surname" IsChecked="{Binding NameFull}" Margin="0,0,6,0"/>
@@ -393,10 +393,10 @@
             </StackPanel>
 
             <TextBlock Style="{StaticResource Group}" Text="Weekly recap"/>
-            <CheckBox IsChecked="{Binding PostRecap}" Margin="0,0,0,8" ToolTip="Once a week, one Discord post with what each of your characters did that week">
+            <CheckBox ui:Spot.Key="recap" IsChecked="{Binding PostRecap}" Margin="0,0,0,8" ToolTip="Once a week, one Discord post with what each of your characters did that week">
               <TextBlock Style="{StaticResource OptionTitle}" Text="Post a weekly recap to Discord"/>
             </CheckBox>
-            <StackPanel IsEnabled="{Binding PostRecap}">
+            <StackPanel ui:Spot.Key="recap-time" IsEnabled="{Binding PostRecap}">
               <StackPanel Orientation="Horizontal">
                 <TextBlock Text="On" Foreground="{StaticResource TextSoft}" FontSize="{StaticResource FontBody}" VerticalAlignment="Center" Margin="0,0,10,0"/>
                 <ItemsControl ItemsSource="{Binding RecapDays}" Focusable="False" ItemsPanel="{StaticResource Row}">
@@ -417,16 +417,16 @@
             <TextBlock Style="{StaticResource Hint}" Margin="0,6,0,0" TextWrapping="Wrap" Text="{Binding RecapText}"/>
 
             <TextBlock Style="{StaticResource Group}" Text="Screenshots"/>
-            <CheckBox IsChecked="{Binding AttachShots}" Margin="0,0,0,10" ToolTip="Off: screenshots are only saved in your Screenshots folder">
+            <CheckBox ui:Spot.Key="attach-shots" IsChecked="{Binding AttachShots}" Margin="0,0,0,10" ToolTip="Off: screenshots are only saved in your Screenshots folder">
               <TextBlock Style="{StaticResource OptionTitle}" Text="Attach screenshots to Discord posts"/>
             </CheckBox>
-            <CheckBox IsChecked="{Binding HideChatInShots}" Margin="0,0,0,10" ToolTip="Hide the chat windows for the moment a screenshot is taken">
+            <CheckBox ui:Spot.Key="hide-chat" IsChecked="{Binding HideChatInShots}" Margin="0,0,0,10" ToolTip="Hide the chat windows for the moment a screenshot is taken">
               <TextBlock Style="{StaticResource OptionTitle}" Text="Hide chat in screenshots"/>
             </CheckBox>
-            <CheckBox IsChecked="{Binding HideUiInShots}" ToolTip="Just your character and the world: action bars, minimap, chat and frames are hidden for a split second. Nameplates stay.">
+            <CheckBox ui:Spot.Key="hide-ui" IsChecked="{Binding HideUiInShots}" ToolTip="Just your character and the world: action bars, minimap, chat and frames are hidden for a split second. Nameplates stay.">
               <TextBlock Style="{StaticResource OptionTitle}" Text="Hide the whole interface in screenshots (like Alt+Z)"/>
             </CheckBox>
-            <StackPanel Orientation="Horizontal" Margin="0,10,0,0" Visibility="{Binding HasInGamePortraits, Converter={StaticResource Visible}}">
+            <StackPanel ui:Spot.Key="picture-style" Orientation="Horizontal" Margin="0,10,0,0" Visibility="{Binding HasInGamePortraits, Converter={StaticResource Visible}}">
               <TextBlock Text="Your picture" Foreground="{StaticResource TextSoft}" FontSize="{StaticResource FontBody}" VerticalAlignment="Center" Width="96"
                          ToolTip="Shown in the app, in the addon and on your Discord posts"/>
               <RadioButton Style="{StaticResource DetailTab}" Content="No background" IsChecked="{Binding PortraitClearHd}" Margin="0,0,6,0" GroupName="PortraitStyle"
@@ -440,14 +440,14 @@
               <RadioButton Style="{StaticResource DetailTab}" Content="Armory" IsChecked="{Binding PortraitArmory}" GroupName="PortraitStyle"
                            ToolTip="Blizzard's armory picture: nothing shows in game, but it can be days old and new characters may have none"/>
             </StackPanel>
-            <CheckBox IsChecked="{Binding PictureHidesUi}" Margin="96,6,0,0" Visibility="{Binding HasInGamePortraits, Converter={StaticResource Visible}}"
+            <CheckBox ui:Spot.Key="picture-hides-ui" IsChecked="{Binding PictureHidesUi}" Margin="96,6,0,0" Visibility="{Binding HasInGamePortraits, Converter={StaticResource Visible}}"
                       ToolTip="For the split second your picture is taken, the interface is hidden so none of it (or another addon's 3D view) lands on the picture">
               <TextBlock Style="{StaticResource OptionTitle}" Text="Hide the interface while your picture is taken"/>
             </CheckBox>
-            <CheckBox IsChecked="{Binding KeepShots}" Margin="0,10,0,0" ToolTip="Each event screenshot is moved to Screenshots\WoW Character Tracker, a folder per character, named by date and what happened. Off: they stay in the game's Screenshots folder, and pictures of moments that weren't posted are deleted.">
+            <CheckBox ui:Spot.Key="keep-shots" IsChecked="{Binding KeepShots}" Margin="0,10,0,0" ToolTip="Each event screenshot is moved to Screenshots\WoW Character Tracker, a folder per character, named by date and what happened. Off: they stay in the game's Screenshots folder, and pictures of moments that weren't posted are deleted.">
               <TextBlock Style="{StaticResource OptionTitle}" Text="Keep every event screenshot, a folder per character"/>
             </CheckBox>
-            <StackPanel Orientation="Horizontal" Margin="0,8,0,0">
+            <StackPanel ui:Spot.Key="keep-shots-days" Orientation="Horizontal" Margin="0,8,0,0">
               <TextBlock Text="Keep them" Foreground="{StaticResource TextSoft}" FontSize="{StaticResource FontBody}" VerticalAlignment="Center" Width="96"/>
               <ItemsControl ItemsSource="{Binding KeepDaysChoices}" Focusable="False" ItemsPanel="{StaticResource Row}">
                 <ItemsControl.ItemTemplate>
@@ -458,7 +458,7 @@
                 </ItemsControl.ItemTemplate>
               </ItemsControl>
             </StackPanel>
-            <StackPanel Orientation="Horizontal" Margin="0,6,0,0">
+            <StackPanel ui:Spot.Key="keep-shots-size" Orientation="Horizontal" Margin="0,6,0,0">
               <TextBlock Text="At most" Foreground="{StaticResource TextSoft}" FontSize="{StaticResource FontBody}" VerticalAlignment="Center" Width="96"/>
               <ItemsControl ItemsSource="{Binding KeepSizeChoices}" Focusable="False" ItemsPanel="{StaticResource Row}">
                 <ItemsControl.ItemTemplate>
@@ -470,7 +470,7 @@
               </ItemsControl>
             </StackPanel>
             <DockPanel Margin="0,10,0,0">
-              <Button DockPanel.Dock="Left" Style="{StaticResource GhostButton}" Content="Open in Explorer" Command="{Binding OpenShotsCommand}" VerticalAlignment="Center"
+              <Button ui:Spot.Key="shots-folder" DockPanel.Dock="Left" Style="{StaticResource GhostButton}" Content="Open in Explorer" Command="{Binding OpenShotsCommand}" VerticalAlignment="Center"
                       ToolTip="Open the folder with the kept event screenshots for this game"/>
               <TextBlock Style="{StaticResource Hint}" Margin="10,0,0,0" VerticalAlignment="Center" TextWrapping="Wrap" Text="{Binding KeptShotsText}"/>
             </DockPanel>
@@ -478,7 +478,7 @@
                        Text="Cleanup only ever touches Screenshots\WoW Character Tracker. Your own screenshots are never deleted."/>
 
             <TextBlock Style="{StaticResource Group}" Text="The ask box in game"/>
-            <StackPanel Orientation="Horizontal">
+            <StackPanel ui:Spot.Key="ask-box" Orientation="Horizontal">
               <TextBlock Text="It stays" Foreground="{StaticResource TextSoft}" FontSize="{StaticResource FontBody}" VerticalAlignment="Center" Margin="0,0,10,0"/>
               <ItemsControl ItemsSource="{Binding AskSecondsChoices}" Focusable="False" ItemsPanel="{StaticResource Row}">
                 <ItemsControl.ItemTemplate>
@@ -491,7 +491,7 @@
             </StackPanel>
 
             <TextBlock Style="{StaticResource Group}" Text="Settings codes"/>
-            <StackPanel Orientation="Horizontal">
+            <StackPanel ui:Spot.Key="settings-codes" Orientation="Horizontal">
               <Button Style="{StaticResource GhostButton}" Content="Copy settings" ToolTip="Copy these settings as a code to share with friends"
                       Command="{Binding DataContext.CopyPostingCommand, RelativeSource={RelativeSource AncestorType=Window}}"/>
               <Button Style="{StaticResource GhostButton}" Content="Paste settings" ToolTip="Use a settings code someone shared (copy it first)"
