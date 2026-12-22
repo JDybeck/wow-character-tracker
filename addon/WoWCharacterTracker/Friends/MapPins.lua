@@ -12,6 +12,7 @@ local WHITE = "Interface\\Buttons\\WHITE8X8"
 
 local provider
 local redrawing = false
+local mapButton -- shows or hides friends, on the map itself
 local testPin -- /wct testpin: a made-up friend, memory only
 
 -- Where a pin falls on the shown map: x, y in 0..1, or nil. Through world coordinates for the maps
@@ -233,7 +234,7 @@ local function buildProvider()
     self:RemoveAllData()
     local map = self:GetMap()
     local shown = map and map:GetMapID()
-    if not shown then return end
+    if not shown or not ns.mapShows("friends") then return end
     local pins = ns.friendPins and ns.friendPins() or {}
     if testPin then pins[#pins + 1] = testPin end
     for _, friend in ipairs(pins) do
@@ -244,12 +245,92 @@ local function buildProvider()
   return p
 end
 
+-- The button on the map -----------------------------------------------------------------------
+-- In the map's top right corner, where the game has its own round buttons (filters and the map pin
+-- on Retail) and other addons add theirs: the first free place from the right.
+local BACKING = "Interface\\Minimap\\UI-Minimap-Background" -- the game's dark disc: our logo is see-through
+local PLACE = 32       -- one button's width
+local PLACES = 8
+local BUTTON_LEVEL = 9000 -- above the map's pins, which go up in the thousands
+
+-- The small frames sitting on the map now, as { left, right, bottom, top } on the screen.
+local function buttonsOnMap()
+  local out = {}
+  for _, f in ipairs({ WorldMapFrame:GetChildren() }) do
+    if f ~= mapButton and not (f.IsForbidden and f:IsForbidden()) and f:IsShown() then
+      local left, bottom, width, height = f:GetScaledRect()
+      if left and width > 0 and width <= 2 * PLACE * f:GetEffectiveScale() and height <= 2 * PLACE * f:GetEffectiveScale() then
+        out[#out + 1] = { left, left + width, bottom, bottom + height }
+      end
+    end
+  end
+  return out
+end
+
+local function placeButton()
+  local area = WorldMapFrame.ScrollContainer or WorldMapFrame
+  local left, bottom, width, height = area:GetScaledRect()
+  local place = 0
+  if left then
+    local scale, taken = mapButton:GetEffectiveScale(), buttonsOnMap()
+    local top = bottom + height - 2 * scale
+    local function free(n)
+      local r = left + width - (4 + n * PLACE) * scale
+      local l = r - PLACE * scale
+      for _, b in ipairs(taken) do
+        -- A pixel of overlap is still next to each other.
+        if b[1] < r - 1 and b[2] > l + 1 and b[3] < top - 1 and b[4] > top - PLACE * scale + 1 then return false end
+      end
+      return true
+    end
+    while place < PLACES and not free(place) do place = place + 1 end
+  end
+  mapButton:ClearAllPoints()
+  mapButton:SetPoint("TOPRIGHT", area, "TOPRIGHT", -4 - place * PLACE, -2)
+end
+
+local function buttonTooltip()
+  local on = ns.mapShows("friends")
+  GameTooltip:SetOwner(mapButton, "ANCHOR_LEFT")
+  GameTooltip:SetText("Friends on the map", 1, 1, 1)
+  GameTooltip:AddLine(on and "Shown. Click to hide them." or "Hidden. Click to show them.")
+  if not on then GameTooltip:AddLine("Friends you share your position with still see you.", 0.6, 0.6, 0.6) end
+  GameTooltip:Show()
+end
+
+-- Full color while friends show, logo and ring grey while hidden; gone when no friend could be on the map.
+local function drawButton()
+  if not mapButton then return end
+  mapButton:SetShown(testPin ~= nil or ns.friendsCanBeOnMap())
+  local on = ns.mapShows("friends")
+  mapButton.icon:SetDesaturated(not on)
+  mapButton.icon:SetAlpha(on and 1 or 0.4)
+  mapButton.border:SetDesaturated(not on)
+  if GameTooltip and GameTooltip:IsOwned(mapButton) then buttonTooltip() end
+end
+
+local function createButton()
+  mapButton = ns.roundButton("WoWCharacterTrackerMapButton", WorldMapFrame, ns.ICON)
+  -- A little bigger than on the minimap: the logo is wide, so it still fits the ring.
+  mapButton.icon:SetDrawLayer("ARTWORK")
+  mapButton.icon:SetSize(22, 22)
+  mapButton.icon:SetPoint("TOPLEFT", 5, -5)
+  local backing = mapButton:CreateTexture(nil, "BACKGROUND")
+  backing:SetSize(24, 24)
+  backing:SetPoint("CENTER", mapButton.icon, "CENTER")
+  backing:SetTexture(BACKING)
+  mapButton:SetFrameLevel(BUTTON_LEVEL)
+  mapButton:SetScript("OnClick", function() ns.setMapShows("friends", not ns.mapShows("friends")) end)
+  mapButton:SetScript("OnEnter", buttonTooltip)
+  mapButton:SetScript("OnLeave", function() GameTooltip:Hide() end)
+end
+
 local function redraw()
   if not (provider and WorldMapFrame:IsShown()) then
     redrawing = false
     return
   end
-  provider:RefreshAllData()
+  ns.friendPinsChanged()
   C_Timer.After(REFRESH, redraw)
 end
 
@@ -259,9 +340,18 @@ local function startRedrawing()
   C_Timer.After(REFRESH, redraw)
 end
 
--- FriendMap.lua: a position came or went.
+local function mapOpened()
+  drawButton()
+  placeButton()
+  ns.setMapOpen(true)
+  startRedrawing()
+end
+
+-- FriendMap.lua: a position came or went, or friends were hidden or shown.
 function ns.friendPinsChanged()
-  if provider and WorldMapFrame and WorldMapFrame:IsShown() then provider:RefreshAllData() end
+  if not (provider and WorldMapFrame and WorldMapFrame:IsShown()) then return end
+  provider:RefreshAllData()
+  drawButton()
 end
 
 -- A test friend a little east of you, to try the map without anyone online. True when placed, false
@@ -288,11 +378,9 @@ function ns.attachMapPins()
   buildPin()
   provider = buildProvider()
   WorldMapFrame:AddDataProvider(provider)
-  WorldMapFrame:HookScript("OnShow", function()
-    ns.setMapOpen(true)
-    startRedrawing()
-  end)
+  createButton()
+  WorldMapFrame:HookScript("OnShow", mapOpened)
   WorldMapFrame:HookScript("OnHide", function() ns.setMapOpen(false) end)
-  if WorldMapFrame:IsShown() then ns.setMapOpen(true) end
+  if WorldMapFrame:IsShown() then mapOpened() end
   return true
 end

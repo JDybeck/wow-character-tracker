@@ -370,7 +370,7 @@ local function buildSharingTab(p)
   end
   buildPostsView(panes.posts)
   local friendsLast = buildShareDefaults(panes.friends)
-  if ns.hasApp() then syncNote(panes.friends, friendsLast) end
+  if ns.hasApp() then syncNote(panes.friends, friendsLast, -28) end
   show("posts")
   ui.onRefresh(p, function() show(p.view) end)
 end
@@ -2314,6 +2314,12 @@ buildShareDefaults = function(p, anchor, x)
     quiet = "Their characters still come in, without chat lines or pop-ups. Requests wait on the Friends tab.",
     none = "Nothing they send is kept or shown on your map, and their requests are dropped. They still get what you share.",
   }
+  -- The same switch as the button on the map (MapPins.lua).
+  local onMap = ui.checkbox(p, "Show friends on my world map", "The round WCT button on the map does the same. Friends you share your position with still see you.",
+    function() return ns.mapShows("friends") end,
+    function(on) ns.setMapShows("friends", on) end)
+  onMap:SetPoint("TOPLEFT", fromHint, "BOTTOMLEFT", -2, -12)
+  ns.mapShowsChanged = function() ui.refresh(p) end
 
   ui.onRefresh(p, function()
     local s = ns.shareSettings()
@@ -2341,8 +2347,10 @@ buildShareDefaults = function(p, anchor, x)
       hint = hint .. " Incognito mutes them until " .. date("%H:%M", w["until"]) .. "."
     end
     fromHint:SetText(hint)
+    -- Dimmed while no friend can be on the map anyway.
+    onMap:SetAlpha((on and ns.fromFriends() ~= "none") and 1 or 0.4)
   end)
-  return fromHint
+  return onMap.tip
 end
 
 -- App -------------------------------------------------------------------------------------------
