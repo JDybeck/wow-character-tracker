@@ -44,34 +44,11 @@ sealed class ProfessionsViewModel : Observable
         ClearSearchCommand = new RelayCommand(_ => Query = "");
     }
 
-    // Whether it's on screen. While it isn't, only the last Show is remembered, and done once it is.
-    bool onScreen = true;
-    Action? waiting;
-    public bool IsShown
-    {
-        get => onScreen;
-        set
-        {
-            onScreen = value;
-            if (!onScreen || waiting is not { } show) return;
-            waiting = null;
-            show();
-        }
-    }
-
-    // What the page shows of a character: loot or a boss kill changes none of it.
-    sealed record Shown(CharacterRow Row, string Owner, string Professions, string Recipes, string Name, int Level, string ClassFile,
-        string Realm, string Faction, string FriendTag);
-    List<Shown>? shownFrom;
+    List<(CharacterRow Row, int Version, string Owner)>? shownFrom;
     public void Show(IEnumerable<CharacterRow> rows, Func<CharacterRow, string>? ownerOf = null)
     {
-        if (!onScreen)
-        {
-            waiting = () => Show(rows, ownerOf);
-            return;
-        }
-        // The same characters with nothing new (a filter clicked, loot, someone else's level-up): nothing to rebuild.
-        List<Shown> from = [.. rows.Select(r => new Shown(r, ownerOf?.Invoke(r) ?? "", r.Professions, r.Recipes, r.Name, r.Level, r.ClassFile, r.RealmText, r.Faction, r.FriendTag))];
+        // The same characters with nothing new (a filter clicked, someone else's level-up): nothing to rebuild.
+        List<(CharacterRow Row, int Version, string Owner)> from = [.. rows.Select(r => (r, r.Version, ownerOf?.Invoke(r) ?? ""))];
         if (shownFrom is not null && from.SequenceEqual(shownFrom)) return;
         shownFrom = from;
         // One line per character and profession it has.

@@ -108,23 +108,12 @@ sealed class FriendsViewModel : Observable
     }
 
     // Each friend's character against the one of yours it shares the most levels with.
-    // Only when someone's level times or names changed: it compares every pair, and most syncs bring none.
-    void AddRaces(List<CharacterRow> rows, TrackerData data)
+    static void AddRaces(List<CharacterRow> rows, TrackerData data)
     {
         var mine = data.Events.Where(e => e.Kind == "level").GroupBy(e => e.Guid)
             .Select(g => (Guid: g.Key, Timed: (IReadOnlyList<LevelStats.Level>)LevelStats.Timed(g), Last: g.MaxBy(e => e.At)!))
             .Where(c => c.Timed.Count > 0)
             .ToDictionary(c => c.Guid);
-        var names = mine.Values.ToDictionary(c => c.Guid, c =>
-        {
-            var snapshot = data.Characters.Where(s => s.Guid == c.Guid).MaxBy(s => s.LastSeen);
-            return (Name: snapshot?.Char is { Length: > 0 } n ? n : c.Last.Char, Level: Math.Max(snapshot?.Level ?? 0, c.Last.Level));
-        });
-        List<(object Who, string Name, long At, IReadOnlyList<LevelStats.Level> Timed)> from =
-            [.. mine.Values.Select(c => ((object)(c.Guid, names[c.Guid].Level), names[c.Guid].Name, c.Last.At, c.Timed)), .. rows.Select(r => ((object)r, r.Name, 0L, r.Timed))];
-        if (from.Count == racedFrom.Count && from.Zip(racedFrom).All(x => x.First.Who.Equals(x.Second.Who) && x.First.Name == x.Second.Name
-            && x.First.At == x.Second.At && x.First.Timed.SequenceEqual(x.Second.Timed))) return;
-        racedFrom = from;
         if (mine.Count == 0)
         {
             foreach (var row in rows) row.Rival = null;
@@ -140,11 +129,12 @@ sealed class FriendsViewModel : Observable
                 continue;
             }
             var rival = mine[guid];
-            var (name, level) = names[guid];
+            var snapshot = data.Characters.Where(c => c.Guid == guid).MaxBy(c => c.LastSeen);
+            var name = snapshot?.Char is { Length: > 0 } n ? n : rival.Last.Char;
+            var level = Math.Max(snapshot?.Level ?? 0, rival.Last.Level);
             row.Rival = LevelRaceRow.From(LevelRace.Compare(rival.Timed, theirs), row.Name, name, level);
         }
     }
-    List<(object Who, string Name, long At, IReadOnlyList<LevelStats.Level> Timed)> racedFrom = [];
 
     // A friend's header clicked: their characters fold away or come back, remembered.
     void FoldFriend(string tag, bool open)
@@ -373,11 +363,11 @@ sealed class FriendsViewModel : Observable
     }
 
     // The shown friends' professions (the same view as the Professions page), by friend first.
-    public ProfessionsViewModel Professions { get; } = new() { IsShown = false, EmptyText = "No professions from friends yet. Friends who share professions show up here, with their recipes." };
+    public ProfessionsViewModel Professions { get; } = new() { EmptyText = "No professions from friends yet. Friends who share professions show up here, with their recipes." };
 
     // What the page shows: the characters, their professions or the sharing settings.
     bool showProfessions;
-    public bool ShowProfessions { get => showProfessions; set { if (!Set(ref showProfessions, value)) return; Professions.IsShown = value; ViewChanged(value ? "professions" : null); } }
+    public bool ShowProfessions { get => showProfessions; set { if (Set(ref showProfessions, value)) ViewChanged(value ? "professions" : null); } }
     public bool ShowCharacters => !ShowSettings && !ShowProfessions;
 
     // Friends' armory pictures with the new (HD) or old (SD) models, for every friend's character
