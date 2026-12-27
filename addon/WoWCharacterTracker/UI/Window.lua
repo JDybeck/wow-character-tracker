@@ -598,7 +598,7 @@ local function hideFrom(pool, first)
   for i = first, #pool do pool[i]:Hide() end
 end
 
-local classRgb, gold = ui.classRgb, ui.gold
+local classRgb = ui.classRgb
 
 local function classColor(fs, classFile) fs:SetTextColor(classRgb(classFile)) end
 
@@ -814,7 +814,7 @@ local function facts(c)
     add("Realm", realm)
     add("Ruleset", rules)
   end
-  add("Gold", (c.money or 0) >= 10000 and ns.formatGold(c.money) or (c.money and c.money > 0 and gold(c.money)))
+  add("Gold", (c.money or 0) >= 10000 and ns.formatGold(c.money) or (c.money and c.money > 0 and ns.goldText(c.money)))
   local talents = ui.talentText(c.talents)
   if talents then out[#out + 1] = { "Talents", talents, nil, true } end -- a whole row: it's long
   return out

@@ -249,12 +249,6 @@ function ui.classHex(classFile)
   return string.format("|cff%02x%02x%02x", r * 255, g * 255, b * 255)
 end
 
--- "12g 34s 56c" from copper.
-function ui.gold(copper)
-  copper = math.floor(copper)
-  return string.format("%dg %ds %dc", math.floor(copper / 10000), math.floor(copper / 100) % 100, copper % 100)
-end
-
 function ui.fill(texture, c)
   painted[texture] = c
   texture:SetColorTexture(c[1], c[2], c[3], c[4] or 1)

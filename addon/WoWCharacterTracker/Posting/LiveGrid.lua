@@ -639,6 +639,7 @@ local setCVar = (C_CVar and C_CVar.SetCVar) or SetCVar
 local function useGridShotSettings(portrait)
   -- Still set from a grid shot that ended in combat: what's saved is the player's own.
   savedCVars = savedCVars or { format = getCVar("screenshotFormat"), quality = getCVar("screenshotQuality") }
+  if WoWCharacterTrackerDB then WoWCharacterTrackerDB.shotCVars = savedCVars end -- for ns.loadShotSettings
   -- A picture as TGA where the app reads it: nothing to compress, so the game writes it about a
   -- second quicker than a full-screen PNG. Lossless either way, as the see-through picture needs.
   local tga = WoWCharacterTrackerSettings and WoWCharacterTrackerSettings.readsTga
@@ -652,8 +653,18 @@ local function restoreShotSettings()
     if savedCVars.format then pcall(setCVar, "screenshotFormat", savedCVars.format) end
     if savedCVars.quality then pcall(setCVar, "screenshotQuality", savedCVars.quality) end
     savedCVars = nil
+    if WoWCharacterTrackerDB then WoWCharacterTrackerDB.shotCVars = nil end
   end
   if ActionStatus and ActionStatus.RegisterEvent then ActionStatus:RegisterEvent("SCREENSHOT_SUCCEEDED") end
+end
+
+-- At login: a /reload or logout in a fight right after a picture left the game on that picture's settings,
+-- so the player's own are put back now (or once the fight is over, ns.processShots).
+function ns.loadShotSettings()
+  local own = WoWCharacterTrackerDB and WoWCharacterTrackerDB.shotCVars
+  if savedCVars or type(own) ~= "table" then return end
+  savedCVars = own
+  if not InCombatLockdown() then restoreShotSettings() end
 end
 
 -- Game settings the app manages (Settings.lua). Only touched when the app set them (nil = leave

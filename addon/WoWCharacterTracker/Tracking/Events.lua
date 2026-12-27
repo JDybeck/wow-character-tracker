@@ -721,22 +721,29 @@ local function writeDeath()
 end
 
 -- Any other death ("died"): only recorded when the app posts that kind (the Deaths or PvP deaths
--- row), so a character that dies a lot doesn't fill the history for nothing.
+-- row), so a character that dies a lot doesn't fill the history for nothing. Without the app: when a
+-- guild member's app may post it (GuildPosts.lua), which then goes by what the guild posts.
+local function diedWanted(pvp)
+  if ns.guildPosts and ns.guildPosts.on() then return true end
+  local post = ns.postRules()
+  if not post then return false end
+  if pvp == nil then return (post.died or post.pvpdied) and true or false end -- not known yet
+  return post[pvp and "pvpdied" or "died"] and true or false
+end
+
 local function writeDied()
   deathWaiting = false
   lastDeathAt = time()
   local killer, byPlayer = deathCause()
   local pvp = byPlayer or inPvpInstance()
-  local post = ns.postRules()
-  if not (post and post[pvp and "pvpdied" or "died"]) then return end
+  if not diedWanted(pvp and true or false) then return end
   ns.record("died", { killer = killer, pvp = pvp or nil })
 end
 
 function ns.recordDeath()
   if UnitIsFeignDeath and UnitIsFeignDeath("player") then return end
   if not ns.isHardcore() then
-    local post = ns.postRules()
-    if not (post and (post.died or post.pvpdied)) then return end
+    if not diedWanted() then return end
     if deathWaiting or time() - lastDeathAt < DEATH_COOLDOWN then return end
     if deathCause() or not C_Timer then return writeDied() end
     deathWaiting = true
