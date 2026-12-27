@@ -4,16 +4,17 @@ namespace WoWCharacterTracker.Services;
 
 // Blizzard's own armory for games that have one without a realm in the address (Forever): the page is
 // found by name and surname, the picture by the number at the end of the GUID. Both need the region.
-// Seen with real characters (2026-11-16): Player-6948-003D4BBD is character 0x3D4BBD = 4017085, its
-// picture sits under 4017085 % 256 = 189. A character the armory has no picture for answers 403.
+// Seen with real characters (2026-12-27): Player-6948-003D4BBD is character 0x3D4BBD = 4017085 on
+// realm 6948, its picture sits under 6948/189 (4017085 % 256). Until about 2026-12-02 the realm wasn't
+// in the address (oldAddress): what's there is never rendered again, but some characters have only
+// that one. A character the armory has no picture for answers 403.
 static class BlizzardArmory
 {
     // game: Flavor.ArmoryGame ("forever"), region: "eu", "us"... sd: the old character models
     // ("-avatar-sd"), else the new ones; the armory has both for every character with a picture.
-    public static string? AvatarUrl(string game, string region, string guid, bool sd = false)
+    public static string? AvatarUrl(string game, string region, string guid, bool sd = false, bool oldAddress = false)
     {
-        if (game.Length == 0 || region.Length == 0 || CharacterId(guid) is not { } id) return null;
-        return $"https://render.worldofwarcraft.com/{game}-{region}/character/{id % 256}/{id}-avatar{(sd ? "-sd" : "")}.jpg";
+        return PictureBase(game, region, guid, oldAddress) is { } at ? $"{at}-avatar{(sd ? "-sd" : "")}.jpg" : null;
     }
 
     // The armory's whole-body render with a see-through background (1600x1200, new models only; the
@@ -21,12 +22,21 @@ static class BlizzardArmory
     // (CharacterArt.HeadShot). The fragment never goes to the server. Checked on Forever 2026-12-10.
     // The mark carries how much of the body's height the square takes for the race (HeadShare): a
     // gnome's head is a far bigger part of it than a human's (2026-12-21: gnomes showed only the eyes).
-    public static string? HeadUrl(string game, string region, string guid, string raceFile = "")
+    public static string? HeadUrl(string game, string region, string guid, string raceFile = "", bool oldAddress = false)
+    {
+        if (PictureBase(game, region, guid, oldAddress) is not { } at) return null;
+        int share = (int)Math.Round(HeadShare(raceFile) * 100), drop = (int)Math.Round(HeadDrop(raceFile) * 100);
+        return $"{at}-main-raw.png{HeadMark}{share}{(drop > 0 ? $"d{drop}" : "")}";
+    }
+
+    // What all of a character's pictures start with, up to the kind ("-avatar.jpg", "-main-raw.png").
+    static string? PictureBase(string game, string region, string guid, bool oldAddress)
     {
         if (game.Length == 0 || region.Length == 0 || CharacterId(guid) is not { } id) return null;
-        int share = (int)Math.Round(HeadShare(raceFile) * 100), drop = (int)Math.Round(HeadDrop(raceFile) * 100);
-        return $"https://render.worldofwarcraft.com/{game}-{region}/character/{id % 256}/{id}-main-raw.png{HeadMark}{share}{(drop > 0 ? $"d{drop}" : "")}";
+        var realm = oldAddress ? "" : $"{guid.Split('-')[1]}/";
+        return $"https://render.worldofwarcraft.com/{game}-{region}/character/{realm}{id % 256}/{id}";
     }
+
     // Count it up whenever the crop changes, so crops kept under the old address aren't reused.
     const string HeadMark = "#crop4-";
     public static bool IsHeadShot(string url) => url.Contains(HeadMark, StringComparison.Ordinal);
@@ -83,7 +93,7 @@ static class BlizzardArmory
     internal static long? CharacterId(string guid)
     {
         var parts = guid.Split('-');
-        if (parts.Length != 3 || parts[0] != "Player") return null;
+        if (parts.Length != 3 || parts[0] != "Player" || parts[1].Length == 0 || !parts[1].All(char.IsAsciiDigit)) return null;
         return long.TryParse(parts[2], NumberStyles.HexNumber, CultureInfo.InvariantCulture, out var id) && id > 0 ? id : null;
     }
 }

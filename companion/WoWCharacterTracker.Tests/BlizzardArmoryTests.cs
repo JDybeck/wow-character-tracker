@@ -6,13 +6,23 @@ public class BlizzardArmoryTests
     public void The_picture_comes_from_the_number_in_the_guid()
     {
         // A real character, its picture checked on the armory.
-        Assert.Equal("https://render.worldofwarcraft.com/forever-eu/character/189/4017085-avatar.jpg",
+        Assert.Equal("https://render.worldofwarcraft.com/forever-eu/character/6948/189/4017085-avatar.jpg",
             BlizzardArmory.AvatarUrl("forever", "eu", "Player-6948-003D4BBD"));
+    }
+
+    // Before December 2026 the address had no realm; some characters have only that picture.
+    [Fact]
+    public void The_old_address_has_no_realm()
+    {
+        Assert.Equal("https://render.worldofwarcraft.com/forever-eu/character/189/4017085-avatar.jpg",
+            BlizzardArmory.AvatarUrl("forever", "eu", "Player-6948-003D4BBD", oldAddress: true));
+        Assert.Equal("https://render.worldofwarcraft.com/forever-eu/character/189/4017085-main-raw.png#crop4-55",
+            BlizzardArmory.HeadUrl("forever", "eu", "Player-6948-003D4BBD", "Gnome", oldAddress: true));
     }
 
     [Fact]
     public void The_old_models_have_their_own_picture() =>
-        Assert.Equal("https://render.worldofwarcraft.com/forever-eu/character/189/4017085-avatar-sd.jpg",
+        Assert.Equal("https://render.worldofwarcraft.com/forever-eu/character/6948/189/4017085-avatar-sd.jpg",
             BlizzardArmory.AvatarUrl("forever", "eu", "Player-6948-003D4BBD", sd: true));
 
     // A friend's sharper picture: the big see-through render, marked to be cut down to the head.
@@ -20,7 +30,7 @@ public class BlizzardArmoryTests
     public void The_head_shot_comes_from_the_big_render()
     {
         var url = BlizzardArmory.HeadUrl("forever", "eu", "Player-6948-003D4BBD", "Gnome");
-        Assert.Equal("https://render.worldofwarcraft.com/forever-eu/character/189/4017085-main-raw.png#crop4-55", url);
+        Assert.Equal("https://render.worldofwarcraft.com/forever-eu/character/6948/189/4017085-main-raw.png#crop4-55", url);
         Assert.Equal(0.55, BlizzardArmory.HeadShareOf(url!));
         Assert.Equal(0.34, BlizzardArmory.HeadShareOf(BlizzardArmory.HeadUrl("forever", "eu", "Player-6948-003D4BBD", "Human")!));
         Assert.True(BlizzardArmory.IsHeadShot(url!));
@@ -80,6 +90,7 @@ public class BlizzardArmoryTests
     [InlineData("forever", "eu", "")]
     [InlineData("forever", "eu", "Creature-0-6948-0-1-2")]
     [InlineData("forever", "eu", "Player-6948-XYZ")]
+    [InlineData("forever", "eu", "Player--003D4BBD")]
     public void No_picture_without_game_region_or_player_guid(string game, string region, string guid) =>
         Assert.Null(BlizzardArmory.AvatarUrl(game, region, guid));
 
