@@ -9,7 +9,7 @@ Fixes for the app and the addon. Update the addon with the app (it does this by 
 ### Fixes and tweaks
 
 - **Armory pictures are back.** Blizzard moved them to a new address, so newer characters had none and older ones could show an old picture.
-- **Opening a character looks right.** The details unfold every time, and the name and picture no longer scroll out of view when you open one far down the list.
+- **Opening a character looks right.** The details unfold every time, and the character moves to the top of the list. Before, the name and picture could scroll out of view.
 - **Nothing is posted twice.** Closing or updating the app in the middle of posting could send the same moments again.
 - **One refused post no longer stops the rest.** When Discord won't take a post, the app tries it three times and then goes on with the next.
 - **The first start doesn't flood your channel.** This could happen when the game was saving at that very moment.
