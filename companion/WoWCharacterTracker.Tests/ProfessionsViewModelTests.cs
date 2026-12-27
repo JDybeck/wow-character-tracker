@@ -34,6 +34,26 @@ public class ProfessionsViewModelTests
         Assert.False(vm.IsEmpty);
     }
 
+    // Hidden, the page isn't built; opening it shows the latest. On screen it's rebuilt only for what it shows.
+    [Fact]
+    public void Its_built_when_open_and_only_for_what_it_shows()
+    {
+        var vm = new ProfessionsViewModel { IsShown = false };
+        vm.Show(Rows(Char("Zeb", "Firemaw", "Orc", "WARRIOR", "Mining 150/225")));
+        Assert.Empty(vm.Owners);
+        var zeb = Char("Zeb", "Firemaw", "Orc", "WARRIOR", "Mining 151/225");
+        var rows = Rows(zeb);
+        vm.Show(rows);
+        vm.IsShown = true;
+        Assert.Equal("Firemaw, Horde: Mining Zeb 151/225", Describe(vm));
+
+        var before = vm.Owners;
+        vm.Show(rows); // loot, a boss kill
+        Assert.Same(before, vm.Owners);
+        vm.Show(Rows(zeb with { Professions = "Mining 152/225" }));
+        Assert.Equal("Firemaw, Horde: Mining Zeb 152/225", Describe(vm));
+    }
+
     [Fact]
     public void A_line_has_the_class_color_and_a_bar_when_the_max_is_known()
     {

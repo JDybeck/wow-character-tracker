@@ -189,7 +189,7 @@ sealed class MainViewModel : Observable
             if (!Set(ref selectedFlavor, value) || value is null) return;
             if (old is not null) old.IsSelected = false;
             value.IsSelected = true;
-            ShowItemsWhereOpen();
+            ShowListsWhereOpen();
             Appearance.Apply();
             Config.SelectedFlavor = value.Flavor.Key;
             SaveSoon(); // not on the click itself: the write waits for the disk
@@ -200,12 +200,17 @@ sealed class MainViewModel : Observable
 
     // "characters", "sharing" and so on.
     string page = "home";
-    public string Page { get => page; set { if (Set(ref page, value)) ShowItemsWhereOpen(); } }
+    public string Page { get => page; set { if (Set(ref page, value)) ShowListsWhereOpen(); } }
 
-    // Only the open tab's Items page builds its list (ItemsViewModel.IsShown).
-    void ShowItemsWhereOpen()
+    // Only the open tab's Items, Stats and Professions pages build their lists (IsShown).
+    void ShowListsWhereOpen()
     {
-        foreach (var tab in FlavorTabs) tab.Items.IsShown = tab.IsSelected && page == "items";
+        foreach (var tab in FlavorTabs)
+        {
+            tab.Items.IsShown = tab.IsSelected && page == "items";
+            tab.Stats.IsShown = tab.IsSelected && page == "stats";
+            tab.Professions.IsShown = tab.IsSelected && page == "professions";
+        }
     }
 
     public ICommand SyncCommand { get; }

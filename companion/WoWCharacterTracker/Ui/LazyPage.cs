@@ -1,5 +1,6 @@
 using System.Windows;
 using System.Windows.Controls;
+using System.Windows.Threading;
 
 namespace WoWCharacterTracker.Ui;
 
@@ -13,8 +14,13 @@ public sealed class LazyPage : ContentControl
     public LazyPage()
     {
         Focusable = false;
-        IsVisibleChanged += (_, _) => Build();
-        Loaded += (_, _) => Build();
+        IsVisibleChanged += (_, _) =>
+        {
+            // While the window is first shown, this comes before the Visibility bindings are attached, so
+            // every page counts as visible for a moment and all of them were built. Look again once they are.
+            if (IsLoaded) Build();
+            else Dispatcher.BeginInvoke(DispatcherPriority.DataBind, Build);
+        };
     }
 
     void Build()

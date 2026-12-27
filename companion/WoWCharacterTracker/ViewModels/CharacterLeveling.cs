@@ -66,8 +66,6 @@ sealed class CharacterLeveling : Observable
         return bars;
     }
 
-    const int MaxOthers = 8;
-
     // Each finished level's tooltip also lists the other characters' times on it (yours and friends'),
     // fastest first. The same board again changes nothing.
     public void AddOthers(string guid, IReadOnlyDictionary<int, List<LevelRace.Time>> board)
@@ -83,18 +81,8 @@ sealed class CharacterLeveling : Observable
     IReadOnlyDictionary<int, List<LevelRace.Time>>? others;
     (IReadOnlyList<LevelBar> All, IReadOnlyList<LevelBar> Recent)? bare; // without the others' times
 
-    static List<LevelBar> WithOthers(IReadOnlyList<LevelBar> bars, string guid, IReadOnlyDictionary<int, List<LevelRace.Time>> board)
-    {
-        return [.. bars.Select(bar =>
-        {
-            if (bar.Current || !board.TryGetValue(bar.Level, out var times)) return bar;
-            var others = times.Where(t => t.Guid != guid).ToList();
-            if (others.Count == 0) return bar;
-            var lines = others.Take(MaxOthers).Select(t => $"{t.Name}: {Format.Duration(t.Seconds)}");
-            if (others.Count > MaxOthers) lines = lines.Append($"and {others.Count - MaxOthers} more");
-            return bar with { Tooltip = bar.Tooltip + "\n" + string.Join("\n", lines) };
-        })];
-    }
+    static List<LevelBar> WithOthers(IReadOnlyList<LevelBar> bars, string guid, IReadOnlyDictionary<int, List<LevelRace.Time>> board) =>
+        [.. bars.Select(bar => bar.Current || !board.TryGetValue(bar.Level, out var times) ? bar : bar with { Guid = guid, Others = times })];
 
     // "Item level 24 to 38 (levels 30 to 40)" and "Mining 75 to 210", from what each event recorded.
     static List<string> ProgressLines(IReadOnlyList<Entry> all)

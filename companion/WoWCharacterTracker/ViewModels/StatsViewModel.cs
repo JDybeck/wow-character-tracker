@@ -89,6 +89,19 @@ sealed class StatsViewModel : Observable
     public string YourPlace { get => yourPlace; private set { Set(ref yourPlace, value); Raise(nameof(HasYourPlace)); } }
     public bool HasYourPlace => yourPlace.Length > 0;
 
+    // Whether it's on screen: the boards are only built then (Yours is always up to date).
+    bool onScreen = true;
+    bool stale;
+    public bool IsShown
+    {
+        get => onScreen;
+        set
+        {
+            onScreen = value;
+            if (onScreen && stale) Rebuild();
+        }
+    }
+
     // own: your rows (no test characters); days: yours and friends' (DayHistory); friends: the shown friends' rows.
     public void Show(IReadOnlyList<CharacterRow> own, IReadOnlyList<Entry> events, IReadOnlyList<DayTotals> days, IEnumerable<CharacterRow> friends)
     {
@@ -114,6 +127,8 @@ sealed class StatsViewModel : Observable
 
     void Rebuild()
     {
+        stale = !onScreen;
+        if (stale) return;
         var built = Leaderboards.Build(Leaderboards.For(view.View, sources), DateTimeOffset.Now, period.Period,
             totals: view.View == Leaderboards.View.You); // all yours: what they made together means something
         Boards = [.. built.Select(b => new BoardView(b, expanded.Contains(b.Key), open => { if (open) expanded.Add(b.Key); else expanded.Remove(b.Key); }))];
