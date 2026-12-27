@@ -26,6 +26,30 @@ public sealed class DayHistoryTests : IDisposable
         Assert.Equal([("2026-10-01", 9), ("2026-11-13", 4)], days.Select(d => (d.Day, d.Quests)));
     }
 
+    // Another program has the file open: what's in it stays, and joins the days read meanwhile.
+    [Fact]
+    public void A_locked_file_isnt_overwritten()
+    {
+        new DayHistory(FilePath).Add([OnDay("y1", "2026-10-01", quests: 9)]);
+        DayHistory.WaitForWrites(FilePath);
+
+        var history = new DayHistory(FilePath);
+        using (File.Open(FilePath, FileMode.Open, FileAccess.ReadWrite, FileShare.None))
+            Assert.Single(history.Add([OnDay("y1", "2026-11-13", quests: 3)]));
+
+        Assert.Equal(["2026-10-01", "2026-11-13"], history.Add([]).Select(d => d.Day));
+        DayHistory.WaitForWrites(FilePath);
+        Assert.Equal(["2026-10-01", "2026-11-13"], new DayHistory(FilePath).All.Select(d => d.Day));
+    }
+
+    [Fact]
+    public void A_damaged_file_is_kept_beside_the_new_one()
+    {
+        File.WriteAllText(FilePath, "[{ damaged");
+        new DayHistory(FilePath).Add([OnDay("y1", "2026-11-13", quests: 3)]);
+        Assert.Equal("[{ damaged", File.ReadAllText(FilePath + ".broken"));
+    }
+
     [Fact]
     public void One_per_character_and_day_the_busiest_and_of_equals_the_latest()
     {

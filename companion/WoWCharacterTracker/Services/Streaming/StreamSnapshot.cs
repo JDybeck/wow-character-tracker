@@ -139,7 +139,8 @@ sealed record StreamSnapshot(
     static string PlayedThisLevel(StreamCharacter c, IEnumerable<Entry> events)
     {
         var ding = events.Where(e => e.Guid == c.Guid && e.Kind == "level" && e.Level == c.Level && e.Played > 0).MaxBy(e => e.At);
-        return ding is not null && c.PlayedSeconds >= ding.Played ? Format.Played(c.PlayedSeconds - ding.Played) : "";
+        if (ding is not null && c.PlayedSeconds >= ding.Played) return Format.Played(c.PlayedSeconds - ding.Played);
+        return ding is null && c.LevelTime > 0 ? Format.Played(c.LevelTime) : ""; // no ding recorded: what the addon saved
     }
 
     // Under the card: what it counts, when it's not all time.
@@ -234,7 +235,8 @@ sealed record StreamSnapshot(
 // The character as the stream sees it (filled in from the character list).
 sealed record StreamCharacter(string Guid, string Name, string Game, int Level, string ClassName, string ClassColor, string Race,
     string Realm, string Zone, string Played, string ItemLevel, long LastSeen, string Spec = "", string Gold = "", string Keystone = "",
-    IReadOnlyList<StreamRating>? Ratings = null, string Talents = "", long PlayedSeconds = 0, bool AtMaxLevel = false);
+    IReadOnlyList<StreamRating>? Ratings = null, string Talents = "", long PlayedSeconds = 0, bool AtMaxLevel = false,
+    long LevelTime = 0);
 
 // The card's right column in place of the level times (at max level): a title, an optional big line
 // and label/value rows. None (no title) leaves the stats alone on the card.

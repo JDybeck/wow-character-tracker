@@ -29,6 +29,14 @@ public class TgaTests
         Assert.Equal(new byte[] { 1, 2, 3, 255, 1, 2, 3, 255, 1, 2, 3, 255, 9, 9, 9, 255 }, p.Area(0, 0, 2, 2));
     }
 
+    [WindowsFact]
+    public void A_picture_becomes_a_jpeg_of_the_same_size()
+    {
+        var jpeg = Tga.Open([.. Header(2, 16, 8, 24, 0), .. new byte[16 * 8 * 3]])!.ToJpeg();
+        var frame = System.Windows.Media.Imaging.BitmapDecoder.Create(new MemoryStream(jpeg), default, default).Frames[0];
+        Assert.Equal((16, 8), (frame.PixelWidth, frame.PixelHeight));
+    }
+
     [Fact]
     public void Other_files_and_cut_off_ones_are_not_read()
     {

@@ -129,7 +129,9 @@ sealed class OverlayServer : IDisposable
         res.Headers["Cache-Control"] = "no-store";
         // The + prefix takes any host name, so a web page can't reach /state through its own
         // domain pointed at 127.0.0.1 (DNS rebinding): only this PC's own names are answered.
-        if (LocalOnly && (!ctx.Request.IsLocal || !IsLocalHost(ctx.Request.Url?.Host)))
+        // With LAN on, other devices may ask too, by this PC's address or name.
+        var host = ctx.Request.Url?.Host;
+        if (LocalOnly ? !ctx.Request.IsLocal || !IsLocalHost(host) : Lan && !IsThisPc(host))
         {
             res.StatusCode = 403;
             res.Close();
@@ -151,6 +153,12 @@ sealed class OverlayServer : IDisposable
 
     internal static bool IsLocalHost(string? host) =>
         host is not null && (host.Equals("localhost", StringComparison.OrdinalIgnoreCase) || host == "127.0.0.1" || host == "[::1]" || host == "::1");
+
+    // localhost, an IP address, or this PC's name (also as "name.local" and the like). A web page's own
+    // domain is none of these.
+    internal static bool IsThisPc(string? host) =>
+        IsLocalHost(host) || host is not null && (System.Net.IPAddress.TryParse(host.Trim('[', ']'), out _)
+            || host.Split('.')[0].Equals(Environment.MachineName, StringComparison.OrdinalIgnoreCase));
 
     public void Dispose()
     {

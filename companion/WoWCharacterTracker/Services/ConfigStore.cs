@@ -27,8 +27,27 @@ sealed class ConfigStore(string dir, WriteQueue writes)
 
     static readonly JsonSerializerOptions Json = new() { WriteIndented = true };
 
+    // The settings file is there but couldn't be read: nothing may be saved over it.
+    volatile bool unread;
+
+    // Load, waiting for a file that another program has open (a virus scanner or a backup when Windows
+    // starts): starting with default settings would write them over every webhook, tag and note.
+    public async Task<Config> LoadAsync(TimeSpan? retryAfter = null)
+    {
+        for (var said = false; ; said = true)
+        {
+            try { return Load(); }
+            catch (Exception ex) when (ex is IOException or UnauthorizedAccessException)
+            {
+                if (!said) Log.Warn($"Your settings file can't be opened yet ({ex.Message}). The app starts as soon as it can.");
+                await Task.Delay(retryAfter ?? TimeSpan.FromSeconds(1));
+            }
+        }
+    }
+
     public Config Load()
     {
+        unread = true;
         Directory.CreateDirectory(dir);
         Config config;
         try
@@ -45,6 +64,7 @@ sealed class ConfigStore(string dir, WriteQueue writes)
             Log.Warn($"Your settings file couldn't be read, so the app started with default settings. The old one is saved as {FilePath}.broken: fix it and rename it back to config.json (with the app closed) to get your webhooks and settings back.");
             config = new Config();
         }
+        unread = false;
 
         var changed = false;
         if (!string.IsNullOrWhiteSpace(config.WebhookUrl))
@@ -198,15 +218,18 @@ sealed class ConfigStore(string dir, WriteQueue writes)
         return config;
     }
 
-    public void Save(Config config) =>
+    public void Save(Config config)
+    {
+        if (unread) return;
         writes.Write(FilePath, JsonSerializer.SerializeToUtf8Bytes(config, Json),
             failed: ex => Log.Warn($"Your settings couldn't be saved ({ex.Message}). The next change tries again."));
+    }
 
     // The addon's Settings.lua (AddonInstaller.SettingsLua), written only when it changed, and only
     // while the addon is installed (it never makes the addon's folder).
     public void SaveAddonSettings(string flavorDir, string lua, string gameName) =>
         writes.Write(AddonInstaller.SettingsFile(flavorDir), Encoding.UTF8.GetBytes(lua), onlyIfChanged: true,
-            failed: ex => Log.Warn($"[{gameName}] Couldn't save the screenshot settings for the addon: {ex.Message}"));
+            failed: ex => Log.Warn($"[{gameName}] Couldn't save the addon's settings: {ex.Message}"));
 
     // Waits until every save so far is on disk. Call it before quitting and before anything removes
     // or replaces the folders it writes to.

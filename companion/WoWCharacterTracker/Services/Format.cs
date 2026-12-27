@@ -34,14 +34,18 @@ static partial class Format
     }
 
     // The "Are you sure?" line for deleting a tag that characters or webhooks still use.
-    public static string DeleteTagQuestion(string tag, IReadOnlyList<string> characters, IReadOnlyList<string> webhooks)
+    public static string DeleteTagQuestion(string tag, IReadOnlyList<string> characters, IReadOnlyList<string> webhooks,
+        IReadOnlyList<string>? turnedOff = null)
     {
         var text = $"Delete the tag \"{tag}\"?";
         if (characters.Count > 0)
             text += characters.Count == 1 ? $" It's on {characters[0]}." : $" It's on {characters.Count} characters: {AndList(characters)}.";
         if (webhooks.Count > 0)
             text += webhooks.Count == 1 ? $" The webhook {webhooks[0]} posts by it." : $" The webhooks {AndList(webhooks)} post by it.";
-        return text + " It's taken off all of them.";
+        text += " It's taken off all of them.";
+        if (turnedOff is { Count: > 0 })
+            text += turnedOff.Count == 1 ? $" {turnedOff[0]} has no other tag, so it's turned off." : $" {AndList(turnedOff)} have no other tag, so they're turned off.";
+        return text;
     }
 
     public static string ProfessionsWithEmoji(string professions) => string.Join(", ", ProfessionSkills.Parse(professions)

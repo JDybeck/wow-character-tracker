@@ -23,6 +23,7 @@ sealed class CharacterRow : Observable
     public required string Professions { get; init; }
     public required string Talents { get; init; }
     public required long LastSeen { get; init; }
+    public long PlayedThisLevel { get; init; } // seconds; 0 at max level or when it isn't known
     public required bool Hardcore { get; init; }
     public required string Ruleset { get; init; }
     public required bool Dead { get; init; }
@@ -725,6 +726,7 @@ sealed class CharacterRow : Observable
                     Professions = Pick(s?.Professions, last?.Professions),
                     Talents = Pick(s?.Talents, last?.Talents),
                     LastSeen = Math.Max(s?.LastSeen ?? 0, last?.At ?? 0),
+                    PlayedThisLevel = thisLevel,
                     Hardcore = hardcore,
                     Ruleset = Pick(s?.Ruleset, last?.Ruleset) is { Length: > 0 } rs ? rs : hardcore ? "Hardcore" : "Normal",
                     Dead = all.Any(e => e.Kind == "death"),

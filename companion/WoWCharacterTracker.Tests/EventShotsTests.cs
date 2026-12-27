@@ -1,3 +1,5 @@
+using static WoWCharacterTracker.Services.Discord.DiscordWebhook;
+
 namespace WoWCharacterTracker.Tests;
 
 // Every event screenshot is kept, a folder per character, named by date and what happened.
@@ -187,7 +189,7 @@ public sealed class EventShotsTests : IDisposable
             $"{{ id = 'a', kind = 'level', guid = 'Player-1-0000000A', char = 'Aldric', level = 20, at = {at}, shot = true }}" + " } }");
 
         var settings = new FlavorSettings { KeepShots = keep };
-        using var tracker = new Tracker(flavor, dir, () => [], () => settings, _ => [], (_, _, _) => Task.FromResult(true), backfill: true)
+        using var tracker = new Tracker(flavor, dir, () => [], () => settings, _ => [], (_, _, _) => Task.FromResult(Result.Sent), backfill: true)
         {
             KeepShotsSince = at - 10,
         };
@@ -218,7 +220,7 @@ public sealed class EventShotsTests : IDisposable
         var hook = new WebhookInfo { Name = "hook", Url = "https://example.invalid" };
         var sent = new List<(string Id, string? Shot)>();
         using var tracker = new Tracker(flavor, dir, () => [hook], () => settings, _ => [hook],
-            (_, e, shot) => { lock (sent) sent.Add((e.Id, shot)); return Task.FromResult(true); }, backfill: true)
+            (_, e, shot) => { lock (sent) sent.Add((e.Id, shot)); return Task.FromResult(Result.Sent); }, backfill: true)
         {
             KeepShotsSince = at + 1_000, // nothing kept: the picture stays where the game put it
         };
@@ -246,7 +248,7 @@ public sealed class EventShotsTests : IDisposable
         var hook = new WebhookInfo { Name = "hook", Url = "https://example.invalid" };
         var sent = new List<(string Id, string? Shot)>();
         using var tracker = new Tracker(flavor, dir, () => [hook], () => settings, _ => [hook],
-            (_, e, shot) => { lock (sent) sent.Add((e.Id, shot)); return Task.FromResult(true); }, backfill: true)
+            (_, e, shot) => { lock (sent) sent.Add((e.Id, shot)); return Task.FromResult(Result.Sent); }, backfill: true)
         {
             KeepShotsSince = at + 1_000,
         };

@@ -576,11 +576,13 @@ sealed class FlavorViewModel : Observable
             Log.Warn($"[{Name}] No webhook for the weekly recap. Turn one on under Sharing (and check it takes the weekly recap).");
             return null;
         }
-        var weeks = Stats.Yours is { } yours
-            ? WeeklyRecap.Build(allRows.Where(r => !r.IsTest).Select(r => new WeeklyRecap.Character(r.Guid, Format.Name(r.Name, r.Surname, Settings.NameStyle), r.Level)),
-                yours.Events, yours.Days, at)
-            : [];
-        if (WeeklyRecap.Embed(weeks, Flavor.Name, at) is not { } embed)
+        // Each webhook's recap has only the characters it posts for: its tags, rulesets and guild.
+        Dictionary<string, object>? For(WebhookInfo w) => Stats.Yours is not { } yours ? null : WeeklyRecap.Embed(
+            WeeklyRecap.Build(allRows.Where(r => !r.IsTest && main.Config.WebhooksFor(Flavor, r.Guid, r.Ruleset, r.Hardcore, Moments.Recap, r.Guild).Contains(w))
+                    .Select(r => new WeeklyRecap.Character(r.Guid, Format.Name(r.Name, r.Surname, Settings.NameStyle), r.Level)),
+                yours.Events, yours.Days, at, ShownData.Incognito), Flavor.Name, at);
+        var recaps = hooks.Select(w => (Webhook: w, Embed: For(w))).Where(x => x.Embed is not null).ToList();
+        if (recaps.Count == 0)
         {
             Log.Info($"[{Name}] None of your characters did anything this week, so there's no weekly recap.");
             return null;
@@ -589,8 +591,8 @@ sealed class FlavorViewModel : Observable
         try
         {
             var sent = false;
-            foreach (var w in hooks)
-                if (await main.PosterFor(this, w).PostRecapAsync(embed))
+            foreach (var (w, embed) in recaps)
+                if (await main.PosterFor(this, w).PostRecapAsync(embed!))
                 {
                     sent = true;
                     Log.Success($"[{Name}] Posted the weekly recap to \"{w.Name}\".");
@@ -1246,19 +1248,12 @@ sealed class FlavorViewModel : Observable
         if (main.ShowTestCharacters && Flavor.HasRulesets)
         {
             var test = TestCharacters.Build();
-            data = new TrackerData([.. data.Events, .. test.Events], [.. data.Characters, .. test.Characters])
+            data = data with
             {
+                Events = [.. data.Events, .. test.Events],
+                Characters = [.. data.Characters, .. test.Characters],
                 Inventories = [.. data.Inventories, .. test.Inventories],
                 XpTable = data.XpTable.Count > 0 ? data.XpTable : test.XpTable,
-                ItemClasses = data.ItemClasses,
-                Notes = data.Notes,
-                Nicknames = data.Nicknames,
-                FriendOrder = data.FriendOrder,
-                OwnPicks = data.OwnPicks,
-                GroupCode = data.GroupCode,
-                Today = data.Today,
-                Days = data.Days,
-                Calendar = data.Calendar,
             };
         }
         main.TakeGameNotes(data.Notes); // notes edited in game, newer than the app's

@@ -32,6 +32,16 @@ public class FriendDataTests
         Assert.Equal("Crusader", Assert.Single(inv.Enchants).Text);
     }
 
+    // A time far in the future (a friend's wrong clock) is no time at all: it can't be shown as a date.
+    [Fact]
+    public void A_time_from_the_far_future_is_dropped()
+    {
+        var friends = FriendData.ReadFriends(Lua("""
+            { ['Zeb#2222'] = { seen = 2000, chars = { ['Player-1-0000000B'] = { guid = 'Player-1-0000000B', char = 'Zeb', level = 42, at = 9e15 } } } }
+            """));
+        Assert.InRange(Assert.Single(Assert.Single(friends).Characters).LastSeen, 0, DateTimeOffset.UtcNow.AddDays(2).ToUnixTimeSeconds());
+    }
+
     // Every highlight kind the addon sends becomes an event the app can show, in the addon's field order.
     [Fact]
     public void Highlights_from_the_addon_become_the_characters_events()

@@ -16,7 +16,11 @@ sealed partial class DiscordWebhook(string url)
     // get the same, but there's no way to ask which). Bigger files are tried first anyway.
     public const long FreeUploadLimit = 9_500_000;
 
-    public enum Result { Sent, Failed, TooLarge }
+    // Rejected: Discord won't take this very post, however often it's sent. Failed: maybe next time.
+    public enum Result { Sent, Failed, TooLarge, Rejected }
+
+    // The longest a rate limit is waited out. Longer ones fail the post, so other webhooks aren't held up.
+    internal static readonly TimeSpan LongestWait = TimeSpan.FromSeconds(30);
 
     // The sender picture. Discord caches avatars by URL, so the query changes whenever the logo does.
     internal const string LogoUrl = "https://raw.githubusercontent.com/JDybeck/wow-character-tracker/main/companion/WoWCharacterTracker/Assets/logo.png?v=2";
@@ -130,7 +134,13 @@ sealed partial class DiscordWebhook(string url)
 
                 if (res.StatusCode == HttpStatusCode.TooManyRequests)
                 {
-                    await Task.Delay(res.Headers.RetryAfter?.Delta ?? TimeSpan.FromSeconds(2));
+                    var wait = res.Headers.RetryAfter?.Delta ?? TimeSpan.FromSeconds(2);
+                    if (wait > LongestWait)
+                    {
+                        Log.Warn($"Discord asks to wait {Format.Duration((long)wait.TotalSeconds)} before the next post. Will try again on a later sync.");
+                        return Result.Failed;
+                    }
+                    await Task.Delay(wait);
                     continue;
                 }
 
@@ -138,7 +148,7 @@ sealed partial class DiscordWebhook(string url)
                     Log.Error("The Discord webhook no longer works (was it deleted?). Add a new one on Sharing, or ask for the new code if it came with a group.");
                 else
                     Log.Warn($"Discord returned {(int)res.StatusCode}: {await res.Content.ReadAsStringAsync()}");
-                return Result.Failed;
+                return res.StatusCode is HttpStatusCode.BadRequest or HttpStatusCode.UnprocessableEntity or HttpStatusCode.RequestEntityTooLarge ? Result.Rejected : Result.Failed;
             }
         }
 

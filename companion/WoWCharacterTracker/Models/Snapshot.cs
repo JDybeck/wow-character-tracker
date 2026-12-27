@@ -95,5 +95,9 @@ record TrackerData(List<Entry> Events, List<Snapshot> Characters)
     public List<CalendarEvent> Calendar { get; init; } = []; // what's coming up in each character's game calendar (Calendar.lua)
     public long CleanedAt { get; init; } // the newest Data page cleanup the addon has done (Cleanup.lua); merged: the oldest of all accounts
 
+    // What each account's saved file holds, and the accounts whose file couldn't be read this time (Tracker's first run).
+    public IReadOnlyDictionary<string, IEnumerable<Entry>> ByAccount { get; init; } = new Dictionary<string, IEnumerable<Entry>>();
+    public IReadOnlyList<string> UnreadAccounts { get; init; } = [];
+
     public static TrackerData Empty { get; } = new([], []);
 }

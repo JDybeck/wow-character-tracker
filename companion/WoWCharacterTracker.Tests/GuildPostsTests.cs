@@ -1,4 +1,5 @@
 using MoonSharp.Interpreter;
+using static WoWCharacterTracker.Services.Discord.DiscordWebhook;
 
 namespace WoWCharacterTracker.Tests;
 
@@ -107,6 +108,19 @@ public sealed class GuildPostsTests : IDisposable
         Assert.Equal(("boss", "Hogger; the \\ Great", "Elwynn", 11, "Bram", Guild, 5), (e.Kind, e.Boss, e.Instance, e.Level, e.Char, e.Guild, e.GroupSize));
         Assert.Equal(20, e.Members.Count(m => m.Name == "Åke"));
         Assert.Equal((0, ""), (e.Money, e.Relay)); // what they own stays home
+    }
+
+    // A death to a player is its own kind of post, so it goes only where the guild posts that.
+    [Theory]
+    [InlineData("pvpdied", 1)]
+    [InlineData("died", 0)]
+    public void A_pvp_death_is_sent_as_one(string offered, int kept)
+    {
+        var (member, helper) = (Member(), Client("A", App(Helping(offered))));
+        Moment(member, "died:1", "kind = 'died', killer = 'Bram', pvp = true, level = 11");
+        Play(60, null, ("Bram-Realm", member), ("Aria-Realm", helper));
+        Assert.Equal(kept, Kept(helper));
+        if (kept > 0) Assert.True(helper.Lua("return WoWCharacterTrackerDB.guildPosts[1].pvp").Boolean);
     }
 
     // The helper logs off before it all arrived. Another one is there the whole time, and gets nothing.
@@ -329,7 +343,7 @@ public sealed class GuildPostsTests : IDisposable
     {
         var got = new List<(string, Entry, string?)>();
         using var tracker = new Tracker(Flavors.Forever, dir, () => [.. hooks], () => new FlavorSettings { PostBosses = true }, _ => [.. hooks],
-            (w, e, shot) => { if (works(w)) got.Add((w.Id, e, shot)); return Task.FromResult(works(w)); }, backfill: true);
+            (w, e, shot) => { if (works(w)) got.Add((w.Id, e, shot)); return Task.FromResult(works(w) ? Result.Sent : Result.Failed); }, backfill: true);
         await tracker.SyncAsync();
         await tracker.SyncAsync();
         return got;
@@ -380,7 +394,7 @@ public sealed class GuildPostsTests : IDisposable
         Save("ACCOUNT", $"guildPosts = {{ {string.Join(", ", Enumerable.Range(1, 8).Select(i => Lua($"boss:{i}")))} }}");
         var got = new List<string>();
         using var tracker = new Tracker(Flavors.Forever, dir, () => [Helping()], () => new FlavorSettings(), _ => [],
-            (_, e, _) => { var ok = !(e.Id[^1] is '1' or '2' or '3' or '4'); if (ok) got.Add(e.Id); return Task.FromResult(ok); }, backfill: true);
+            (_, e, _) => { var ok = !(e.Id[^1] is '1' or '2' or '3' or '4'); if (ok) got.Add(e.Id); return Task.FromResult(ok ? Result.Sent : Result.Failed); }, backfill: true);
         for (var i = 0; i < 4; i++) await tracker.SyncAsync();
         Assert.Equal(4, got.Distinct().Count());
         Assert.Equal(4, got.Count);

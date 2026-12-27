@@ -337,6 +337,24 @@ public class StreamTests
         Assert.DoesNotContain("Survival", text);
     }
 
+    // Another website can point its own name at this PC: only the PC's name and addresses are answered.
+    [Theory]
+    [InlineData("localhost", true)]
+    [InlineData("192.168.1.20", true)]
+    [InlineData("[::1]", true)]
+    [InlineData("evil.example", false)]
+    [InlineData("192.168.1.20.evil.example", false)]
+    [InlineData(null, false)]
+    public void The_overlay_answers_to_this_pcs_names_only(string? host, bool answers) =>
+        Assert.Equal(answers, WoWCharacterTracker.Services.Streaming.OverlayServer.IsThisPc(host));
+
+    [Fact]
+    public void Played_at_this_level_without_a_ding_is_what_the_addon_saved()
+    {
+        Assert.Equal("15m 0s", StreamSnapshot.Build(Ronnie with { LevelTime = 900 }, [], Now).LevelPlayed);
+        Assert.Equal("", StreamSnapshot.Build(Ronnie, [], Now).LevelPlayed);
+    }
+
     [Fact]
     public void Played_at_this_level_counts_from_the_ding()
     {

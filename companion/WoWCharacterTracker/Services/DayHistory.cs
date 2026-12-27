@@ -1,4 +1,5 @@
 using System.Collections.Concurrent;
+using System.Diagnostics.CodeAnalysis;
 using System.Text.Json;
 using System.Text.Json.Serialization;
 
@@ -14,13 +15,17 @@ sealed class DayHistory(string filePath)
     Dictionary<(string Guid, string Day), int>? index; // where each character day is in days
     // Writes in order, off the UI thread; a read of the same file waits for them.
     static readonly ConcurrentDictionary<string, Task> Writes = new(StringComparer.OrdinalIgnoreCase);
+    // The file is there but couldn't be read (another program has it open): days is only what came since,
+    // nothing is written over the file, and each use tries again.
+    bool unread;
+    readonly List<Func<DayTotals, bool>> removedMeanwhile = [];
 
     // Adds the days just read and returns all of them, one per character and day. Runs on every
     // sync, so it only looks at the days just read (the same pick as OnePerDay: the busiest, of equals
     // the later one) and keeps the list as it was when nothing changed.
     public IReadOnlyList<DayTotals> Add(IEnumerable<DayTotals> seen)
     {
-        days ??= Read();
+        Load();
         index ??= Index(days);
         List<DayTotals>? next = null;
         var added = false;
@@ -59,12 +64,13 @@ sealed class DayHistory(string filePath)
     }
 
     // Every day kept, one per character and day.
-    public IReadOnlyList<DayTotals> All => days ??= Read();
+    public IReadOnlyList<DayTotals> All { get { Load(); return days; } }
 
     // Drops the days a Data page cleanup removes.
     public void Remove(Func<DayTotals, bool> gone)
     {
-        days ??= Read();
+        Load();
+        if (unread) removedMeanwhile.Add(gone);
         var kept = days.Where(d => !gone(d)).ToList();
         if (kept.Count < days.Count) { Save(kept); index = null; }
     }
@@ -73,6 +79,7 @@ sealed class DayHistory(string filePath)
     void Save(List<DayTotals> next)
     {
         days = next;
+        if (unread) return;
         void Write()
         {
             try { Files.WriteAtomic(filePath, Serialize(next)); }
@@ -101,10 +108,39 @@ sealed class DayHistory(string filePath)
         if (Writes.TryGetValue(filePath, out var writing)) writing.Wait();
     }
 
-    List<DayTotals> Read()
+    // Every write of every game's file so far (quitting the app).
+    public static void WaitForAllWrites() => Task.WaitAll([.. Writes.Values], TimeSpan.FromSeconds(5));
+
+    [MemberNotNull(nameof(days))]
+    void Load()
+    {
+        if (days is not null && !unread) return;
+        if (Read() is not { } read)
+        {
+            unread = true;
+            days ??= [];
+            return;
+        }
+        if (days is null) { days = read; return; }
+        unread = false; // readable again: the file's days and what came meanwhile
+        index = null;
+        var all = OnePerDay([.. read.Where(d => !removedMeanwhile.Any(gone => gone(d))), .. days]);
+        removedMeanwhile.Clear();
+        if (all.SequenceEqual(read)) days = read; else Save(all);
+    }
+
+    // Null when the file can't be read just now. A damaged one is kept as days-<game>.json.broken.
+    List<DayTotals>? Read()
     {
         WaitForWrites(filePath);
         try { return File.Exists(filePath) ? OnePerDay(Deserialize(File.ReadAllText(filePath))) : []; }
-        catch (Exception ex) when (ex is IOException or UnauthorizedAccessException or JsonException) { return []; }
+        catch (JsonException)
+        {
+            try { File.Move(filePath, filePath + ".broken", overwrite: true); }
+            catch (Exception ex) when (ex is IOException or UnauthorizedAccessException) { return null; }
+            Log.Warn($"The kept day history couldn't be read, so it starts over. The old file is saved as {filePath}.broken.");
+            return [];
+        }
+        catch (Exception ex) when (ex is IOException or UnauthorizedAccessException) { return null; }
     }
 }
