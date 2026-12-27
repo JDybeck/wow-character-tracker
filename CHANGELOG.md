@@ -2,6 +2,25 @@
 
 The app shows the notes for a new version when it finds an update, and the newest three under **What's new**. Each release takes its notes from its section here. A section has an optional intro, then `### New` for features and `### Fixes and tweaks` for the rest, leave out the one that's empty.
 
+## v0.52.1
+
+Fixes for the app and the addon. Update the addon with the app (it does this by itself), then /reload.
+
+### Fixes and tweaks
+
+- **Armory pictures are back.** Blizzard moved them to a new address, so newer characters had none and older ones could show an old picture.
+- **Opening a character looks right.** The details unfold every time, and the name and picture no longer scroll out of view when you open one far down the list.
+- **Nothing is posted twice.** Closing or updating the app in the middle of posting could send the same moments again.
+- **One refused post no longer stops the rest.** When Discord won't take a post, the app tries it three times and then goes on with the next.
+- **The first start doesn't flood your channel.** This could happen when the game was saving at that very moment.
+- **Your settings and daily stats are safer.** When another program had their files open, the app could start over with empty ones.
+- **A better weekly recap.** Each webhook only gets the characters it posts for, what you did in Incognito is left out, and recaps with many characters are posted too.
+- **Deleting a tag.** A webhook that posted only for that tag is turned off, instead of posting for every character.
+- **Your own screenshots are left alone.** With **Keep event screenshots** off, the app could delete one you took right after an event.
+- **Your screenshot format and quality come back** after a /reload in the middle of a fight.
+- **Deaths of guild members without the app** can be posted by the guild's webhook, and PvP deaths count as PvP deaths.
+- **Stream overlay on your network.** It only answers to this PC's name and addresses.
+
 ## v0.52.0
 
 Class colors in the app and the addon, one shared Discord setup for your guild or friends, and a search that finds every setting. Update the addon with the app (it does this by itself), then **fully restart WoW once**. The addon has new files, and the game only sees them after a restart, a /reload isn't enough.
