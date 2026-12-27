@@ -937,6 +937,18 @@ public class LevelingEstimateTests
     }
 }
 
+// Where a clicked character's row goes while its details unfold (RowOpening).
+public class RowOpeningTests
+{
+    [Theory]
+    [InlineData(200, 90, 600, 200)]  // room for it: it stays under the mouse
+    [InlineData(200, 500, 600, 100)] // up just as far as its details need
+    [InlineData(200, 900, 600, 0)]   // taller than the list: its name at the top, never above it
+    [InlineData(-20, 90, 600, -20)]  // half out of view, and it fits: no jump
+    public void The_clicked_row_stays_in_sight(double clickedAt, double height, double view, double place) =>
+        Assert.Equal(place, Ui.RowOpening.Place(clickedAt, height, view));
+}
+
 // Reading `dotnet --list-runtimes` for the Settings check that offers the lite exe.
 public class DotNetRuntimeTests
 {
