@@ -84,10 +84,31 @@ public class PostingListsTests
         Assert.Equal(["Main"], hookTags!);
 
         Assert.Equal(["A", "B"], config.Webhooks.Select(w => w.Name));
-        Assert.Equal(["a", "b"], config.For(Flavors.Retail).ActiveWebhookIds!);
+        Assert.Equal(["b"], config.For(Flavors.Retail).ActiveWebhookIds!); // A posted by the deleted tag alone
         Assert.Equal(["Alts"], config.TagsOf("Player-1-0000000A"));
         Assert.Equal(["Alts"], config.Tags);
         Assert.Empty(a.Tags!);
+    }
+
+    // With its last tag gone a webhook would post for every character, so it's turned off. One with another
+    // tag, or none from the start, stays on.
+    [Fact]
+    public void Deleting_a_webhooks_only_tag_turns_it_off()
+    {
+        var config = new Config();
+        var only = new WebhookInfo { Id = "a", Name = "Alts only", Tags = ["Alts"] };
+        var both = new WebhookInfo { Id = "b", Name = "Both", Tags = ["Alts", "Main"] };
+        var all = new WebhookInfo { Id = "c", Name = "All" };
+        foreach (var w in new[] { only, both, all })
+        {
+            config.AddWebhook(w);
+            config.SetActive(Flavors.Retail, w, true);
+        }
+
+        Assert.Equal(["Alts only"], config.OnlyBy("Alts").Select(w => w.Name));
+        Assert.Equal(["Alts only"], config.DeleteTag("Alts"));
+        Assert.Equal(["Both", "All"], config.ActiveWebhooks(Flavors.Retail).Select(w => w.Name));
+        Assert.EndsWith("Alts only has no other tag, so it's turned off.", Format.DeleteTagQuestion("Alts", [], ["Alts only"], ["Alts only"]));
     }
 
     // Same results as the old in-place edits: the clicked one goes last, an emptied character goes.

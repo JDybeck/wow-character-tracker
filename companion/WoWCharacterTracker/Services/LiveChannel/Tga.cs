@@ -1,3 +1,6 @@
+using System.Windows.Media;
+using System.Windows.Media.Imaging;
+
 namespace WoWCharacterTracker.Services.LiveChannel;
 
 // The game's TGA screenshots (the addon takes pictures as TGA: no compression to do, so the game
@@ -65,6 +68,16 @@ sealed class Tga
             else for (var i = 0; i < width; i++) Put(start + (int)(((long)row * Width + x + i) * bpp), px, (j * width + i) * 4);
         }
         return px;
+    }
+
+    // The whole picture as a JPEG, for what can't show a TGA (Discord, Windows).
+    public byte[] ToJpeg()
+    {
+        var jpeg = new JpegBitmapEncoder { QualityLevel = 90 };
+        jpeg.Frames.Add(BitmapFrame.Create(BitmapSource.Create(Width, Height, 96, 96, PixelFormats.Bgr32, null, Area(0, 0, Width, Height), Width * 4)));
+        using var ms = new MemoryStream();
+        jpeg.Save(ms);
+        return ms.ToArray();
     }
 
     void Unpack(int row, int x, int width, byte[] px, int to)

@@ -18,7 +18,10 @@ local VALUABLES = { [272016] = 100000, [272015] = 200000, [272014] = 400000, [27
 local VALUABLE_NAMES = { ["Gold Nugget"] = 100000, ["Huge Quartz Gem"] = 200000, ["Silver Necklace"] = 400000, ["Gold Ring"] = 1000000 }
 local KEEP_QUEST = 8 * 86400 -- a quest turned in longer ago than a week (and a bit) isn't this satchel's
 
-local function plain(v) return ns.plain and ns.plain(v) or v end
+local function plain(v)
+  if ns.plain then return ns.plain(v) end -- nil for a secret value
+  return v
+end
 
 local function idOf(link) return type(link) == "string" and tonumber(link:match("item:(%d+)")) or nil end
 

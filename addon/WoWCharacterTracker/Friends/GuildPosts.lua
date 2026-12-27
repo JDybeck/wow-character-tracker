@@ -33,13 +33,13 @@ local MAX_KEPT, MAX_PER_DAY = 300, 60
 local FIELDS = { "id", "kind", "guid", "char", "surname", "realm", "region", "level", "at", "class", "classFile", "race",
   "raceFile", "sex", "faction", "hardcore", "ruleset", "spec", "role", "ilvl", "zone", "zoneType", "professions", "maxLevel", "seconds", "played",
   "boss", "midBoss", "raid", "instance", "groupSize", "item", "itemId", "quality", "boe", "mat", "mount", "spellId", "bought",
-  "killer", "gold", "opponent", "opponentInfo", "fled", "profession", "rating", "step", "bracket",
+  "killer", "pvp", "gold", "opponent", "opponentInfo", "fled", "profession", "rating", "step", "bracket",
   "achievement", "achievementId", "reputation", "factionId", "renown", "sell", "quest", "bag", "extras", "extraIds",
   "keyLevel", "upgrades", "cleared", "bosses", "group", "drops" } -- the long ones last: they go first when it's too long
 local NUMBER, SWITCH, KNOWN, KINDS = {}, {}, {}, {}
 for _, k in ipairs({ "level", "at", "ilvl", "seconds", "played", "groupSize", "itemId", "quality", "spellId", "gold", "rating",
   "step", "achievementId", "factionId", "renown", "sell", "keyLevel", "upgrades" }) do NUMBER[k] = true end
-for _, k in ipairs({ "hardcore", "maxLevel", "midBoss", "raid", "boe", "mat", "bought", "fled", "cleared" }) do SWITCH[k] = true end
+for _, k in ipairs({ "hardcore", "maxLevel", "midBoss", "raid", "boe", "mat", "bought", "fled", "cleared", "pvp" }) do SWITCH[k] = true end
 for _, k in ipairs(FIELDS) do KNOWN[k] = true end
 for _, k in ipairs({ "level", "loot", "mount", "boss", "run", "keyrun", "death", "died", "duel", "makgora", "bg", "profession",
   "achievement", "reputation", "weekly", "mplus", "pvp" }) do KINDS[k] = true end
@@ -314,6 +314,7 @@ local function keyOf(e)
   if e.kind == "level" then return e.maxLevel and "maxlevel" or "level" end
   if e.kind == "loot" then return (e.quality or 0) >= 4 and "epic" or "rare" end
   if e.kind == "run" and e.raid then return "boss" end
+  if e.kind == "died" and e.pvp then return "pvpdied" end
   return e.kind
 end
 

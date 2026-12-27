@@ -112,9 +112,20 @@ static class EventShots
         foreach (var e in events) RenameOldFolder(flavorDir, e);
         try
         {
+            // A TGA (an event in a fight that began right after a character picture) is kept as a JPEG:
+            // Windows has nothing to show a TGA with.
+            var source = picture;
+            var jpeg = Path.GetExtension(picture).Equals(".tga", StringComparison.OrdinalIgnoreCase) ? LiveChannel.Tga.Open(File.ReadAllBytes(picture))?.ToJpeg() : null;
+            if (jpeg is not null) picture = Path.ChangeExtension(picture, ".jpg");
             var first = Unique(PathFor(flavorDir, events[0], picture));
             Directory.CreateDirectory(Path.GetDirectoryName(first)!);
-            File.Move(picture, first);
+            if (jpeg is null) File.Move(picture, first);
+            else
+            {
+                File.WriteAllBytes(first, jpeg);
+                File.SetLastWriteTimeUtc(first, File.GetLastWriteTimeUtc(source)); // the cleanup goes by age
+                Files.TryDelete(source);
+            }
             kept[events[0].Id] = first;
             foreach (var e in events.Skip(1))
             {

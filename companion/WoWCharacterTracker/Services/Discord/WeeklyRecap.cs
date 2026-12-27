@@ -12,6 +12,7 @@ static class WeeklyRecap
 {
     public static readonly TimeSpan CatchUp = TimeSpan.FromDays(2);
     const int Color = GameColors.Gold;
+    const int MaxTotal = 5800;    // Discord takes 6000 characters in all; the app's credit is added to the footer
     const int MaxCharacters = 24; // Discord takes 25 fields; the last says how many more there were
     const int Named = 3;          // epics, mounts, bosses...: the first three by name, then "and 2 more"
 
@@ -52,25 +53,36 @@ static class WeeklyRecap
 
     // Every character that did something in the seven days up to at, the busiest first.
     // events and days: your own (not friends'); days count by the addon's local date.
-    public static List<Week> Build(IEnumerable<Character> characters, IReadOnlyList<Entry> events, IReadOnlyList<DayTotals> days, DateTimeOffset at)
+    // incognito: nothing from then is in it. A day's counts can't be split, so a day with any incognito
+    // in it is left out whole.
+    public static List<Week> Build(IEnumerable<Character> characters, IReadOnlyList<Entry> events, IReadOnlyList<DayTotals> days, DateTimeOffset at,
+        IReadOnlyList<IncognitoWindow>? incognito = null)
     {
         var from = at.ToUnixTimeSeconds() - 7 * 86400L;
         var until = at.ToUnixTimeSeconds();
         var firstDay = at.Date.AddDays(-6).ToString("yyyy-MM-dd", CultureInfo.InvariantCulture);
         var lastDay = at.Date.ToString("yyyy-MM-dd", CultureInfo.InvariantCulture);
-        var inWeek = events.Where(e => e.At > from && e.At <= until).Select(e => e.Moment).ToLookup(e => e.Guid);
+        var inWeek = events.Where(e => e.At > from && e.At <= until && !IncognitoWindow.Any(incognito ?? [], e.At)).Select(e => e.Moment).ToLookup(e => e.Guid);
         var weekDays = DayHistory.OnePerDay(days.Where(d =>
             string.CompareOrdinal(d.Day, firstDay) >= 0 && string.CompareOrdinal(d.Day, lastDay) <= 0)).ToLookup(d => d.Guid);
 
         return [.. characters
-            .Select(c => Of(c, [.. inWeek[c.Guid]], [.. weekDays[c.Guid].OrderBy(d => d.Day, StringComparer.Ordinal)]))
+            .Select(c => Of(c, [.. inWeek[c.Guid]], [.. weekDays[c.Guid].OrderBy(d => d.Day, StringComparer.Ordinal)], d => Hidden(d, incognito ?? [])))
             .OfType<Week>()
             .OrderByDescending(w => w.Score)
             .ThenBy(w => w.Title, StringComparer.CurrentCultureIgnoreCase)];
     }
 
-    static Week? Of(Character c, List<Entry> events, List<DayTotals> days)
+    static bool Hidden(DayTotals d, IReadOnlyList<IncognitoWindow> incognito)
     {
+        if (incognito.Count == 0 || !DateTime.TryParseExact(d.Day, "yyyy-MM-dd", CultureInfo.InvariantCulture, DateTimeStyles.AssumeLocal, out var day)) return false;
+        var (from, until) = (new DateTimeOffset(day).ToUnixTimeSeconds(), new DateTimeOffset(day.AddDays(1)).ToUnixTimeSeconds());
+        return incognito.Any(w => w.From < until && w.Until >= from);
+    }
+
+    static Week? Of(Character c, List<Entry> events, List<DayTotals> all, Func<DayTotals, bool> hidden)
+    {
+        var days = all.Where(d => !hidden(d)).ToList();
         var lines = new List<string>();
         var score = 0;
         void Add(string line, int weight = 1) { lines.Add(line); score += weight; }
@@ -135,8 +147,9 @@ static class WeeklyRecap
         // between your own characters. Under a gold either way is left out.
         var (spent, made) = (0L, 0L);
         DayTotals? before = null;
-        foreach (var d in days.Where(d => d.Money > 0 || d.MoneyStart > 0))
+        foreach (var d in all.Where(d => d.Money > 0 || d.MoneyStart > 0))
         {
+            if (hidden(d)) { before = null; continue; } // nor what changed around it
             var (s, m) = Gold(d);
             var between = before is null ? 0 : d.MoneyStart - before.Money;
             spent += s + Math.Max(0, -between);
@@ -176,11 +189,17 @@ static class WeeklyRecap
     public static Dictionary<string, object>? Embed(IReadOnlyList<Week> weeks, string footer, DateTimeOffset at)
     {
         if (weeks.Count == 0) return null;
-        var fields = weeks.Take(MaxCharacters)
-            .Select(w => (object)new { name = w.Title, value = Cut(string.Join("\n", w.Lines), 1024), inline = false })
-            .ToList();
-        if (weeks.Count > MaxCharacters)
-            fields.Add(new { name = "​", value = $"And {Format.Count(weeks.Count - MaxCharacters, "more character")} played.", inline = false });
+        var fields = new List<object>();
+        var length = 200 + footer.Length; // the title, the description and the last line
+        foreach (var w in weeks.Take(MaxCharacters))
+        {
+            var value = Cut(string.Join("\n", w.Lines), 1024);
+            length += w.Title.Length + value.Length;
+            if (length > MaxTotal) break;
+            fields.Add(new { name = w.Title, value, inline = false });
+        }
+        if (weeks.Count > fields.Count)
+            fields.Add(new { name = "​", value = $"And {Format.Count(weeks.Count - fields.Count, "more character")} played.", inline = false });
 
         return new Dictionary<string, object>
         {

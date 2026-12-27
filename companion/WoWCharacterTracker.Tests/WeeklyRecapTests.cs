@@ -179,6 +179,34 @@ public class WeeklyRecapTests
         Assert.Null(WeeklyRecap.Embed(weeks, "WoW Forever", Slot));
     }
 
+    // What happened in Incognito is in no recap: not the moment, nor a day's counts or gold it's part of.
+    [Fact]
+    public void Incognito_stays_out()
+    {
+        var noon = new DateTimeOffset(DateTime.Parse("2026-11-18T12:00:00", System.Globalization.CultureInfo.InvariantCulture)).ToUnixTimeSeconds();
+        IncognitoWindow[] hidden = [new(noon, noon + 3600, false)];
+        Entry[] events = [E("y1", "loot", 1) with { Quality = 4, Item = "Hidden Epic", At = noon + 60 }];
+        DayTotals[] days = [Day("y1", 17, quests: 2), Day("y1", 18, quests: 50, moneyStart: 100_0000, money: 900_0000), Day("y1", 19, quests: 3)];
+
+        var lines = Assert.Single(WeeklyRecap.Build([Zeb], events, days, Slot, hidden)).Lines;
+        Assert.Equal(["📜 5 quests done"], lines);
+    }
+
+    // Discord takes 6000 characters in all: the characters that don't fit are counted instead.
+    [Fact]
+    public void A_recap_of_many_characters_fits_a_post()
+    {
+        var many = Enumerable.Range(1, 24).Select(i => new WeeklyRecap.Character($"y{i}", $"Character number {i}", 60)).ToList();
+        var loot = many.SelectMany(c => Enumerable.Range(1, 4).Select(i => E(c.Guid, "loot", i) with { Quality = 4, Item = new string('x', 90) })).ToArray();
+        var embed = JsonSerializer.SerializeToElement(WeeklyRecap.Embed(WeeklyRecap.Build(many, loot, [], Slot), "WoW Forever", Slot));
+
+        var fields = embed.GetProperty("fields").EnumerateArray().ToList();
+        var length = embed.GetProperty("title").GetString()!.Length + embed.GetProperty("description").GetString()!.Length
+            + fields.Sum(f => f.GetProperty("name").GetString()!.Length + f.GetProperty("value").GetString()!.Length);
+        Assert.InRange(length, 3000, 5900);
+        Assert.InRange(fields.Count, 5, 24);
+    }
+
     // A recap posted late still covers the week up to its planned time.
     [Fact]
     public void A_late_recap_covers_the_week_up_to_its_planned_time()

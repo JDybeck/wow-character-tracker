@@ -2130,6 +2130,33 @@ public class AddonLuaTests
         Assert.Equal("screenshotFormat=jpeg,screenshotQuality=3,screenshotFormat=png,screenshotQuality=10", Cvars());
     }
 
+    // A /reload in that fight: the player's settings were saved, and are put back at the next login.
+    [Theory]
+    [InlineData(false)]
+    [InlineData(true)] // logged in while still in the fight
+    public void Settings_left_by_a_reload_in_combat_come_back_at_login(bool stillFighting)
+    {
+        var (script, ns) = LiveScript();
+        SendLive(script, ns, "level");
+        script.DoString("wait(3) frame() inCombat = true");
+        script.Call(ns.Get("onScreenshotEvent"), true);
+        var saved = script.DoString("return WoWCharacterTrackerDB.shotCVars").Table;
+        Assert.Equal(("png", "10"), (saved.Get("format").String, saved.Get("quality").String));
+
+        var (after, next) = LiveScript();
+        after.DoString($"WoWCharacterTrackerDB.shotCVars = {{ format = 'png', quality = '10' }} inCombat = {(stillFighting ? "true" : "false")}");
+        string Cvars() => after.DoString("return table.concat(cvars, ',')").String;
+        after.Call(next.Get("loadShotSettings"));
+        if (stillFighting)
+        {
+            Assert.Equal("", Cvars());
+            after.DoString("inCombat = false");
+            after.Call(next.Get("processShots"));
+        }
+        Assert.Equal("screenshotFormat=png,screenshotQuality=10", Cvars());
+        Assert.True(after.DoString("return WoWCharacterTrackerDB.shotCVars").IsNil());
+    }
+
     // Loads Events.lua after the test's own Lua setup; recorded collects what it records.
     static (Script Script, Table Ns, List<Table> Recorded) LoadEvents(string setup)
     {
@@ -2244,6 +2271,20 @@ public class AddonLuaTests
 
     [Fact]
     public void Feign_death_is_no_death() => Assert.Empty(Die("function UnitIsFeignDeath() return true end"));
+
+    // Not hardcore, without the app: a death is a moment only while a guild member's app may post it.
+    [Theory]
+    [InlineData(true)]
+    [InlineData(false)]
+    public void A_death_without_the_app_is_kept_for_the_guild(bool guildPosts)
+    {
+        var (script, ns, recorded) = LoadEvents(HardcoreDeath);
+        ns["isHardcore"] = (Func<bool>)(() => false);
+        ns["postRules"] = (Func<DynValue>)(() => DynValue.Nil);
+        ns["guildPosts"] = new Table(script) { ["on"] = (Func<bool>)(() => guildPosts) };
+        script.Call(ns.Get("recordDeath"));
+        Assert.Equal(guildPosts ? ["died"] : [], recorded.Select(e => e.Get("kind").String));
+    }
 
     [Fact]
     public void A_death_line_names_the_killer() =>

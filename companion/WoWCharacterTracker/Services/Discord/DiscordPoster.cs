@@ -16,7 +16,7 @@ sealed class DiscordPoster(string webhookUrl, Flavor flavor, string nameStyle = 
     // Posts the event. Loot and mounts get a picture of the item's (or mount spell's) tooltip, icon
     // and all, like Wowhead's, as the embed's image. A screenshot is uploaded with the message: the
     // embed's image, or a second embed under the item picture.
-    public async Task<bool> PostAsync(Entry e, bool isTest = false, string? screenshot = null)
+    public async Task<DiscordWebhook.Result> PostAsync(Entry e, bool isTest = false, string? screenshot = null)
     {
         if (e.Realm.Length == 0) e = e with { Realm = Realms.Of(e.Guid, "") }; // older events from when the game gave no realm
         var picture = await CharacterPicture.StandardAsync(flavor, SubjectOf(e));
@@ -41,7 +41,7 @@ sealed class DiscordPoster(string webhookUrl, Flavor flavor, string nameStyle = 
             embed["image"] = new { url = "attachment://item.png" };
             files.Add((item, "item.png"));
         }
-        if (screenshot is null) return await webhook.SendAsync(list, files);
+        if (screenshot is null) return await webhook.SendOrReportAsync(list, files);
         byte[] image;
         try
         {
@@ -50,7 +50,7 @@ sealed class DiscordPoster(string webhookUrl, Flavor flavor, string nameStyle = 
         catch (Exception ex) when (ex is IOException or UnauthorizedAccessException)
         {
             Log.Warn($"The screenshot for this post couldn't be read ({Path.GetFileName(screenshot)}: {ex.Message}), so it went out without one.");
-            return await webhook.SendAsync(list, files);
+            return await webhook.SendOrReportAsync(list, files);
         }
 
         var shotEmbed = embed;
@@ -65,12 +65,12 @@ sealed class DiscordPoster(string webhookUrl, Flavor flavor, string nameStyle = 
         // Discord says it's too large, and the post without it as the last resort. A webhook that
         // turned down this size before gets the smaller copy straight away, instead of every big
         // screenshot going up twice.
-        var name = "screenshot" + Path.GetExtension(screenshot).ToLowerInvariant();
+        var name = "screenshot" + (Path.GetExtension(screenshot).ToLowerInvariant() is var type && type == ".tga" ? ".jpg" : type); // ScreenshotBytesAsync
         shotEmbed["image"] = new { url = "attachment://" + name };
         if (!(TooLargeFrom.TryGetValue(webhookUrl, out var limit) && image.Length >= limit))
         {
             var result = await webhook.SendOrReportAsync(list, [.. files, (image, name)]);
-            if (result != DiscordWebhook.Result.TooLarge) return result == DiscordWebhook.Result.Sent;
+            if (result != DiscordWebhook.Result.TooLarge) return result;
             TooLargeFrom.AddOrUpdate(webhookUrl, image.Length, (_, had) => Math.Min(had, image.Length));
         }
 
@@ -79,12 +79,12 @@ sealed class DiscordPoster(string webhookUrl, Flavor flavor, string nameStyle = 
             Log.Info($"The screenshot was too big for this Discord server ({image.Length / 1_000_000.0:0.#} MB), so a smaller copy was sent.");
             shotEmbed["image"] = new { url = "attachment://screenshot.jpg" };
             if (await webhook.SendOrReportAsync(list, [.. files, (smaller, "screenshot.jpg")]) is var r && r != DiscordWebhook.Result.TooLarge)
-                return r == DiscordWebhook.Result.Sent;
+                return r;
         }
         if (shotEmbed == embed) embed.Remove("image");
         else list.Remove(shotEmbed);
         Log.Warn("The screenshot was too big for Discord even when shrunk, so the post went out without it.");
-        return await webhook.SendAsync(list, files);
+        return await webhook.SendOrReportAsync(list, files);
     }
 
     // The smallest screenshot each webhook said was too large (its server isn't boosted that far).
@@ -99,6 +99,7 @@ sealed class DiscordPoster(string webhookUrl, Flavor flavor, string nameStyle = 
         var written = File.GetLastWriteTimeUtc(path);
         if (lastShot is { } shot && shot.Path == path && shot.WrittenAt == written) return shot.Data;
         var data = await File.ReadAllBytesAsync(path);
+        if (LiveChannel.Tga.Open(data) is { } tga) data = await Task.Run(tga.ToJpeg); // Discord can't show a TGA
         lastShot = new(path, written, data);
         return data;
     }

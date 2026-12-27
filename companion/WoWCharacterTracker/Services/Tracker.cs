@@ -1,5 +1,6 @@
 using System.Collections.Concurrent;
 using System.Text.Json;
+using static WoWCharacterTracker.Services.Discord.DiscordWebhook;
 
 namespace WoWCharacterTracker.Services;
 
@@ -11,7 +12,7 @@ sealed class Tracker : IDisposable
     readonly string flavorDir;
     readonly Func<List<WebhookInfo>> webhooks;
     readonly Func<Entry, List<WebhookInfo>> webhooksFor; // the tab's webhooks that take this event's character (Config.WebhooksFor)
-    readonly Func<WebhookInfo, Entry, string?, Task<bool>> post; // sends one event (and screenshot) to one webhook
+    readonly Func<WebhookInfo, Entry, string?, Task<Result>> post; // sends one event (and screenshot) to one webhook
     readonly Func<FlavorSettings> settings;
     readonly bool backfill;
     readonly string statePath;
@@ -29,7 +30,12 @@ sealed class Tracker : IDisposable
     // When each live event's data screenshot was taken, for the timing on its post line.
     readonly ConcurrentDictionary<string, DateTime> sentAt = new();
     readonly Dictionary<string, int> guildFails = []; // guild members' moments Discord turned down, and how often (PostForGuildAsync)
-    HashSet<string>? posted; // event ids handled, and "<id>@<webhook>" per webhook it went to
+    // Event ids handled, "<id>@<webhook>" per webhook it went to, "<id>!<webhook>" per webhook whose
+    // Discord won't take it, and "unread|<account>|<time>" (SkipOlderOfUnread). Changed through Mark.
+    HashSet<string>? posted;
+    bool postedChanged; // since posted was last written
+    readonly Dictionary<string, int> turnedDown = []; // "<id>!<webhook>": how often Discord said no to that post
+    const int MostTurnedDown = 3;
     FileSystemWatcher? watcher;
     CancellationTokenSource? debounce;
     Timer? safetyNet;
@@ -70,7 +76,7 @@ sealed class Tracker : IDisposable
     public event Action? GameClosed; // noticed by the minute check, so up to a minute late
 
     public Tracker(Flavor flavor, string flavorDir, Func<List<WebhookInfo>> webhooks, Func<FlavorSettings> settings,
-        Func<Entry, List<WebhookInfo>> webhooksFor, Func<WebhookInfo, Entry, string?, Task<bool>> post, bool backfill)
+        Func<Entry, List<WebhookInfo>> webhooksFor, Func<WebhookInfo, Entry, string?, Task<Result>> post, bool backfill)
     {
         this.flavor = flavor;
         this.flavorDir = flavorDir;
@@ -245,11 +251,11 @@ sealed class Tracker : IDisposable
         try
         {
             posted ??= ReadPosted();
-            var handled = posted.Count;
 
             // On the very first run, mark old entries as posted instead of flooding the channel.
             var skipPosting = !initialDone && firstRun && !backfill;
             initialDone = true;
+            SkipOlderOfUnread(data);
 
             var pending = data.Events
                 .Where(e => !posted.Contains(e.Id))
@@ -258,7 +264,8 @@ sealed class Tracker : IDisposable
 
             if (skipPosting)
             {
-                foreach (var e in pending.Concat(data.GuildPosts)) posted.Add(e.Id);
+                foreach (var e in pending.Concat(data.GuildPosts)) Mark(e.Id);
+                foreach (var account in data.UnreadAccounts) Mark($"{Unread}{account}|{DateTimeOffset.UtcNow.ToUnixTimeSeconds()}");
                 if (pending.Count > 0)
                     Log.Info($"{Tag}Skipped {Format.Count(pending.Count, "older event")} so the channel isn't flooded.");
             }
@@ -266,7 +273,7 @@ sealed class Tracker : IDisposable
             {
                 // Incognito in game: what happened then is never posted, also not later.
                 var hidden = pending.Where(e => IncognitoWindow.Any(data.Incognito, e.At)).ToList();
-                foreach (var e in hidden) posted!.Add(e.Id);
+                foreach (var e in hidden) Mark(e.Id);
                 if (hidden.Count > 0)
                 {
                     Log.Info($"{Tag}Not posting {Format.Count(hidden.Count, "moment")} from while you were incognito.");
@@ -274,7 +281,7 @@ sealed class Tracker : IDisposable
                 }
                 // From before this player had the app: a guild member's app has them or may still get them.
                 var relayed = pending.Where(e => e.Relay.Length > 0).ToList();
-                foreach (var e in relayed) posted!.Add(e.Id);
+                foreach (var e in relayed) Mark(e.Id);
                 if (relayed.Count > 0)
                 {
                     Log.Info($"{Tag}Not posting {Format.Count(relayed.Count, "moment")} that a guild member's app posts for you.");
@@ -289,9 +296,7 @@ sealed class Tracker : IDisposable
             // Shot times of live events handled without a post (Timing removes the posted ones).
             foreach (var id in sentAt.Keys.Where(posted.Contains).ToList()) sentAt.TryRemove(id, out _);
 
-            if (posted.Count != handled || firstRun && !File.Exists(statePath)) // only ever grows
-                Files.WriteAtomic(statePath, JsonSerializer.Serialize(posted));
-            if (posted.Count != handled || sentIds.Count == 0) sentIds = SentIdsOf(posted);
+            if (postedChanged || firstRun && !File.Exists(statePath)) SavePosted();
             if (report)
             {
                 var chars = data.Characters.Select(c => c.Guid).Concat(data.Events.Select(e => e.Guid)).Distinct().Count();
@@ -302,6 +307,37 @@ sealed class Tracker : IDisposable
         catch (Exception ex)
         {
             Log.Error($"{Tag}Sync failed: {ex.Message}");
+        }
+    }
+
+    void Mark(string key)
+    {
+        if (posted!.Add(key)) postedChanged = true;
+    }
+
+    // After every post that went out, not only when the run is done: quitting or updating the app
+    // halfway mustn't post any of them again.
+    void SavePosted()
+    {
+        postedChanged = true; // until it's written
+        Files.WriteAtomic(statePath, JsonSerializer.Serialize(posted));
+        postedChanged = false;
+        sentIds = SentIdsOf(posted!);
+    }
+
+    // An account whose file couldn't be read on the very first run (the game was writing it): what it had
+    // then is marked as handled once it's read, also after a restart, instead of flooding the channel.
+    const string Unread = "unread|";
+    void SkipOlderOfUnread(TrackerData data)
+    {
+        foreach (var key in posted!.Where(k => k.StartsWith(Unread, StringComparison.Ordinal)).ToList())
+        {
+            var parts = key.Split('|');
+            if (parts.Length != 3 || !long.TryParse(parts[2], out var firstRunAt)) { posted!.Remove(key); continue; }
+            if (!data.ByAccount.TryGetValue(parts[1], out var had)) continue;
+            foreach (var e in had.Where(e => e.At <= firstRunAt)) Mark(e.Id);
+            posted!.Remove(key);
+            postedChanged = true;
         }
     }
 
@@ -349,12 +385,12 @@ sealed class Tracker : IDisposable
                 Log.Info($"{Tag}Not posting {e.Boss} on its own: it goes into the dungeon run's post.");
             else if (e.Kind == "boss" && s.PostBosses && s.IsRepeatKill(e, history))
                 Log.Info($"{Tag}Not posting {e.Boss}: {e.Char} has killed it before (only first kills are posted).");
-            posted!.Add(e.Id);
+            Mark(e.Id);
             // Without keeping, only posted highlights keep their screenshot. (The addon normally doesn't
             // take one for these, unless the settings changed since the game last loaded them.)
             // A boss in a run keeps its picture for the run's post (RunShot).
             if (!s.KeepShots && e.Shot && !NearWantedShot(e, history, s) && !(e.Kind == "boss" && e.Run != 0)
-                && ScreenshotFileFor(e, within: 20) is { } unwantedShot)
+                && AddonShotFileFor(e) is { } unwantedShot)
                 Files.TryDelete(unwantedShot);
         }
 
@@ -372,7 +408,8 @@ sealed class Tracker : IDisposable
         // Each webhook is tracked on its own ("<id>@<webhook>"), so one that fails gets the post
         // later without the others getting it twice. A failed webhook gets nothing more this sync (its
         // posts stay in order for the next one), while the others go on: a deleted webhook mustn't
-        // hold back the ones that work.
+        // hold back the ones that work. A post that Discord turns down for what's in it (Rejected) holds
+        // up nothing either: it's tried a few times, then left out for that webhook.
         var sent = 0;
         var failed = new HashSet<string>();
         foreach (var e in toPost)
@@ -381,9 +418,9 @@ sealed class Tracker : IDisposable
             // Marked followed before the webhooks are picked: a webhook can take only followed items.
             var followed = s.PostsAsFollowed(e) ? e with { Followed = true } : null;
             var forThis = webhooksFor(followed ?? e).Where(w => s.WantsFor(w, e, history)).ToList();
-            var due = forThis.Where(w => !posted!.Contains($"{e.Id}@{w.Id}")).ToList();
+            var due = forThis.Where(w => !posted!.Contains($"{e.Id}@{w.Id}") && !posted.Contains($"{e.Id}!{w.Id}")).ToList();
             // The app shows it as posted once any webhook has it, not only when all have.
-            var shown = due.Count < forThis.Count;
+            var shown = forThis.Any(w => posted!.Contains($"{e.Id}@{w.Id}"));
             var waiting = due.Where(w => failed.Contains(w.Id)).ToList();
             due = [.. due.Except(waiting)];
             var shot = due.Count > 0 && e.Shot && s.PostsShot(Moments.ShotOf(e)) ? await FindScreenshotAsync(e)
@@ -395,23 +432,30 @@ sealed class Tracker : IDisposable
             var allSent = waiting.Count == 0;
             foreach (var w in due)
             {
-                if (await post(w, followed ?? e.Moment, shot))
+                var result = await post(w, followed ?? e.Moment, shot);
+                if (result == Result.Sent)
                 {
-                    posted!.Add($"{e.Id}@{w.Id}");
+                    Mark($"{e.Id}@{w.Id}");
+                    SavePosted();
                     sent++;
                     Log.Success($"{Tag}Posted to \"{w.Name}\": {Describe(e.Moment)}.{Timing(e)}");
                     if (!shown) Posted?.Invoke(e.Moment);
                     shown = true;
                 }
+                else if (result == Result.Rejected && (turnedDown[$"{e.Id}!{w.Id}"] = turnedDown.GetValueOrDefault($"{e.Id}!{w.Id}") + 1) >= MostTurnedDown)
+                {
+                    Mark($"{e.Id}!{w.Id}");
+                    Log.Warn($"{Tag}Discord won't take this post for \"{w.Name}\", so it's left out: {Describe(e.Moment)}.");
+                }
                 else
                 {
                     allSent = false;
-                    failed.Add(w.Id);
+                    if (result != Result.Rejected) failed.Add(w.Id);
                 }
             }
             if (!allSent) continue; // tried again on the next sync, for the webhooks that didn't get it
-            posted!.Add(e.Id);
-            if (!shown) Posted?.Invoke(e.Moment); // no webhook takes it: handled all the same
+            Mark(e.Id);
+            if (!shown && !forThis.Any(w => posted!.Contains($"{e.Id}!{w.Id}"))) Posted?.Invoke(e.Moment); // no webhook takes it: handled all the same
         }
         return sent;
     }
@@ -427,27 +471,27 @@ sealed class Tracker : IDisposable
         foreach (var e in all.Where(e => !posted!.Contains(e.Id)).OrderBy(e => guildFails.GetValueOrDefault(e.Id)).ThenBy(e => e.At).ToList())
         {
             if (disposed) break;
-            if (GuildPosts.TooOld(e)) { posted!.Add(e.Id); continue; }
+            if (GuildPosts.TooOld(e)) { Mark(e.Id); continue; }
             var active = webhooks();
             if (GuildPosts.Waits(active, flavor, s, e)) continue;
             var allSent = true;
             foreach (var w in active.Where(w => GuildPosts.Takes(w, flavor, s, e, all) && !posted!.Contains($"{e.Id}@{w.Id}")))
             {
                 if (fails.GetValueOrDefault(w.Id) >= 3) { allSent = false; continue; }
-                if (!await post(w, e, null))
+                if (await post(w, e, null) != Result.Sent)
                 {
                     allSent = false;
                     fails[w.Id] = fails.GetValueOrDefault(w.Id) + 1;
                     guildFails[e.Id] = guildFails.GetValueOrDefault(e.Id) + 1;
                     continue;
                 }
-                posted!.Add($"{e.Id}@{w.Id}");
+                Mark($"{e.Id}@{w.Id}");
                 fails[w.Id] = 0;
-                Files.WriteAtomic(statePath, JsonSerializer.Serialize(posted));
+                SavePosted();
                 sent++;
                 Log.Success($"{Tag}Posted to \"{w.Name}\" for a guild member: {Describe(e)}.");
             }
-            if (allSent) posted!.Add(e.Id);
+            if (allSent) Mark(e.Id);
         }
         return sent;
     }
@@ -545,7 +589,15 @@ sealed class Tracker : IDisposable
     // refused mid-fight is taken again when combat ends, so it can come late). Data grid
     // screenshots are deleted as soon as they're read, so they don't get picked here. Kept
     // pictures are in a folder below, so they aren't either.
-    string? ScreenshotFileFor(Entry e, int within = 90)
+    string? ScreenshotFileFor(Entry e) => PicturesIn(e, 90).FirstOrDefault();
+
+    // The picture the addon surely took for this event, to delete it: written within seconds, and the only
+    // one around. Any other could be a screenshot the player took, and those are never deleted.
+    string? AddonShotFileFor(Entry e) =>
+        PicturesIn(e, 20).ToList() is [var only] && File.GetLastWriteTime(only) <= DateTimeOffset.FromUnixTimeSeconds(e.At).LocalDateTime.AddSeconds(6) ? only : null;
+
+    // The pictures written from just before the event to so many seconds after, oldest first.
+    IEnumerable<string> PicturesIn(Entry e, int within)
     {
         var pictures = Pictures();
         var at = DateTimeOffset.FromUnixTimeSeconds(e.At).LocalDateTime;
@@ -558,8 +610,7 @@ sealed class Tracker : IDisposable
             if (pictures[mid].Written < from) lo = mid + 1; else hi = mid;
         }
         for (; lo < pictures.Count && pictures[lo].Written <= at.AddSeconds(within); lo++)
-            if (File.Exists(pictures[lo].Path)) return pictures[lo].Path; // not moved or deleted since the listing
-        return null;
+            if (File.Exists(pictures[lo].Path)) yield return pictures[lo].Path; // not moved or deleted since the listing
     }
 
     // The game's Screenshots folder (pictures only, oldest first), listed at most once a second
@@ -575,7 +626,7 @@ sealed class Tracker : IDisposable
         {
             if (Directory.Exists(dir))
                 list = [.. new DirectoryInfo(dir).EnumerateFiles()
-                    .Where(f => f.Extension.ToLowerInvariant() is ".jpg" or ".jpeg" or ".png")
+                    .Where(f => f.Extension.ToLowerInvariant() is ".jpg" or ".jpeg" or ".png" or ".tga") // .tga: an event in a fight that began right after a character picture
                     .Select(f => (f.LastWriteTime, f.FullName))
                     .OrderBy(f => f.LastWriteTime)];
         }
@@ -629,6 +680,8 @@ sealed class Tracker : IDisposable
         var days = new List<DayTotals>();
         var calendar = new List<CalendarEvent>();
         long? cleanedAt = null;
+        var byAccount = new Dictionary<string, IEnumerable<Entry>>();
+        var unread = new List<string>();
         var stamp = new System.Text.StringBuilder().Append(Volatile.Read(ref liveVersion));
         foreach (var account in Wow.Accounts(flavorDir))
         {
@@ -640,6 +693,7 @@ sealed class Tracker : IDisposable
                 var d = Read(info);
                 stamp.Append('|').Append(file).Append(info.LastWriteTimeUtc.Ticks).Append(':').Append(info.Length);
                 foreach (var e in d.Events) events[e.Id] = e;
+                byAccount[account] = d.Events.Concat(d.GuildPosts);
                 chars.AddRange(d.Characters);
                 inventories.AddRange(d.Inventories);
                 foreach (var (level, xp) in d.XpTable) xpTable[level] = xp;
@@ -664,6 +718,7 @@ sealed class Tracker : IDisposable
             catch (Exception ex)
             {
                 parsed.Remove(file);
+                unread.Add(account);
                 cleanedAt = 0; // unknown for this account, so no Data page cleanup counts as done everywhere
                 Log.Warn($"{Tag}Couldn't read the data for account {account} ({ex.Message}). Will try again on the next change.");
             }
@@ -675,7 +730,8 @@ sealed class Tracker : IDisposable
         // A live check-in newer than the saved snapshot wins (CharacterRow picks the latest per character).
         chars.AddRange(presence.Values.Select(Snapshot.Of));
         return (new TrackerData(events.Values.ToList(), chars) { Inventories = inventories, XpTable = xpTable, ItemClasses = itemClasses, Notes = [.. notes.Values], Nicknames = [.. nicknames.Values], FriendOrder = friendOrder, OwnPicks = ownPicks, GroupCode = groupCode, GuildPosts = [.. guildPosts.Values], InGame = inGame,
-            Friends = FriendData.Merge(friends), Share = share, Incognito = incognito, Today = today, Days = days, Calendar = calendar, CleanedAt = cleanedAt ?? 0 },
+            Friends = FriendData.Merge(friends), Share = share, Incognito = incognito, Today = today, Days = days, Calendar = calendar, CleanedAt = cleanedAt ?? 0,
+            ByAccount = byAccount, UnreadAccounts = unread },
             stamp.ToString());
     }
 

@@ -937,6 +937,18 @@ public class LevelingEstimateTests
     }
 }
 
+// Where a clicked character's row goes while its details unfold (RowOpening).
+public class RowOpeningTests
+{
+    [Theory]
+    [InlineData(200, 0, 200)] // from under the mouse
+    [InlineData(200, 0.5, 100)]
+    [InlineData(200, 1, 0)]   // to the top of the list
+    [InlineData(-20, 1, 0)]   // also one that was half out of view above
+    public void The_clicked_row_moves_to_the_top(double clickedAt, double unfolded, double place) =>
+        Assert.Equal(place, Ui.RowOpening.Place(clickedAt, unfolded));
+}
+
 // Reading `dotnet --list-runtimes` for the Settings check that offers the lite exe.
 public class DotNetRuntimeTests
 {

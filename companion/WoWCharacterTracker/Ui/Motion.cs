@@ -7,8 +7,8 @@ namespace WoWCharacterTracker.Ui;
 
 // The app's animations, as attached properties, all switched off by On (Settings, Animations, and
 // Windows' own Animation effects):
-//   Motion.Reveal="True"      unfolds the element when it appears (character details): its height
-//                             grows from 0 while it fades in. The content inside keeps its measured
+//   Motion.Reveal="True"      unfolds the element when a click makes it appear (character details,
+//                             with RowOpening): its height grows from 0 while it fades in. The content inside keeps its measured
 //                             size, so only the frame's height changes each frame, not the content's layout.
 //   Motion.Size="112"         a square element's width and height: a change grows or shrinks it
 //                             there (a character's picture, when its row opens or closes).
@@ -37,28 +37,88 @@ static class Motion
 
     // 150 ms at most: longer slides (they were 220 and 280 ms) feel like waiting for the app.
     static readonly Duration Quick = TimeSpan.FromMilliseconds(150);
-    static readonly Duration Unfold = TimeSpan.FromMilliseconds(150);
+    static readonly TimeSpan Unfold = TimeSpan.FromMilliseconds(150);
     static IEasingFunction Ease => new CubicEase { EasingMode = EasingMode.EaseOut };
+
+    // --- Steps ---
+
+    // The unfold and the growing pictures go by the frames shown, not by the clock: opening a character takes
+    // up to 200 ms the first time, and WPF's own animations were over before their first frame was drawn.
+    sealed class Run(FrameworkElement el, DependencyProperty side, Action<double> step)
+    {
+        public readonly FrameworkElement El = el;
+        public readonly DependencyProperty Side = side;
+        public readonly Action<double> Step = step;
+        public double Done;
+    }
+    static readonly List<Run> Runs = [];
+    static readonly TimeSpan LongestStep = TimeSpan.FromMilliseconds(20); // however slow a frame is, so there are always a few
+    static TimeSpan lastFrame;
+
+    static void Start(FrameworkElement el, DependencyProperty side, Action<double> step)
+    {
+        Stop(el, side);
+        if (Runs.Count == 0)
+        {
+            lastFrame = TimeSpan.MaxValue;
+            CompositionTarget.Rendering += NextFrame;
+        }
+        Runs.Add(new Run(el, side, step));
+    }
+
+    static void Stop(FrameworkElement el, DependencyProperty side) => Runs.RemoveAll(r => r.El == el && r.Side == side);
+
+    static void NextFrame(object? sender, EventArgs e)
+    {
+        var now = ((RenderingEventArgs)e).RenderingTime;
+        if (now == lastFrame) return; // the same frame again
+        var passed = now - lastFrame;
+        lastFrame = now;
+        if (passed < TimeSpan.Zero) return; // the first frame: from here on
+        if (passed > LongestStep) passed = LongestStep;
+        foreach (var run in Runs.ToList())
+        {
+            run.Done = run.El.IsLoaded ? Math.Min(1, run.Done + passed / Unfold) : 1;
+            if (run.Done >= 1) Runs.Remove(run);
+            run.Step(1 - Math.Pow(1 - run.Done, 3)); // eases out
+        }
+        if (Runs.Count == 0) CompositionTarget.Rendering -= NextFrame;
+    }
 
     // --- Reveal (unfold) ---
 
     public static readonly DependencyProperty RevealProperty = DependencyProperty.RegisterAttached("Reveal", typeof(bool), typeof(Motion),
-        new PropertyMetadata(false, (d, e) => { if (d is FrameworkElement el && (bool)e.NewValue) el.Loaded += RevealOnLoaded; }));
+        new PropertyMetadata(false, (d, e) =>
+        {
+            if (d is not FrameworkElement el || !(bool)e.NewValue) return;
+            if (Animating && RowOpening.Clicked) el.Height = el.Opacity = 0; // from the start, or it shows whole for a frame
+            el.Loaded += RevealOnLoaded;
+        }));
     public static void SetReveal(DependencyObject d, bool value) => d.SetValue(RevealProperty, value);
     public static bool GetReveal(DependencyObject d) => (bool)d.GetValue(RevealProperty);
 
     static void RevealOnLoaded(object sender, RoutedEventArgs e)
     {
         var el = (FrameworkElement)sender;
-        if (!Animating || el.ActualHeight <= 0) return;
-        var full = el.ActualHeight;
+        var follow = RowOpening.Follow(el);
+        if (el.Height != 0)
+        {
+            follow?.Invoke(1);
+            return;
+        }
+        el.Height = double.NaN;
+        el.Measure(new Size(el.ActualWidth + el.Margin.Left + el.Margin.Right, double.PositiveInfinity));
+        var full = el.DesiredSize.Height - el.Margin.Top - el.Margin.Bottom;
+        el.Height = 0;
         el.ClipToBounds = true;
-        var grow = new DoubleAnimation(0, full, Unfold) { EasingFunction = Ease, FillBehavior = FillBehavior.Stop };
-        // Back to its natural height afterwards, so it follows its content again (icons arriving...).
-        grow.Completed += (_, _) => { el.Height = double.NaN; el.ClipToBounds = false; };
-        el.Height = full;
-        el.BeginAnimation(FrameworkElement.HeightProperty, grow);
-        el.BeginAnimation(UIElement.OpacityProperty, new DoubleAnimation(0, 1, Unfold) { EasingFunction = Ease });
+        Start(el, FrameworkElement.HeightProperty, at =>
+        {
+            // Back to its natural height afterwards, so it follows its content again (icons arriving...).
+            el.Height = at < 1 ? full * at : double.NaN;
+            el.Opacity = at;
+            if (at >= 1) el.ClipToBounds = false;
+            follow?.Invoke(at);
+        });
     }
 
     // --- Size (grow, shrink) ---
@@ -82,9 +142,12 @@ static class Motion
 
     static void Resize(FrameworkElement el, DependencyProperty side, double from, double size)
     {
-        el.SetValue(side, size);
-        // null: stops one still running.
-        el.BeginAnimation(side, el.IsLoaded && Animating && from > 0 ? new DoubleAnimation(from, size, Unfold) { EasingFunction = Ease, FillBehavior = FillBehavior.Stop } : null);
+        if (el.IsLoaded && Animating && from > 0) Start(el, side, at => el.SetValue(side, from + (size - from) * at));
+        else
+        {
+            Stop(el, side);
+            el.SetValue(side, size);
+        }
     }
 
     // --- FadeIn ---

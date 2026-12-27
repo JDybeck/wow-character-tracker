@@ -40,6 +40,27 @@ public sealed class ConfigStoreTests : IDisposable
 
     // --- the file itself ---
 
+    // Another program has the file open when the app starts: it waits, instead of starting with default
+    // settings and writing those over every webhook.
+    [Fact]
+    public async Task A_file_that_cant_be_opened_yet_is_waited_for_and_never_overwritten()
+    {
+        File.WriteAllText(ConfigFile, Fixture);
+        var store = new ConfigStore(dir.FullName);
+        Task<Config> loading;
+        using (File.Open(ConfigFile, FileMode.Open, FileAccess.ReadWrite, FileShare.None))
+        {
+            loading = store.LoadAsync(TimeSpan.FromMilliseconds(20));
+            await Task.Delay(100);
+            Assert.False(loading.IsCompleted);
+            store.Save(new Config());
+            store.Flush();
+        }
+        Assert.NotEmpty((await loading).Webhooks);
+        store.Flush();
+        Assert.NotEmpty(JsonSerializer.Deserialize<Config>(File.ReadAllText(ConfigFile))!.Webhooks);
+    }
+
     // A config made fresh already has today's defaults: what the player picks in the first session
     // survives the next start (the one-time moves are for configs from before only).
     [Fact]

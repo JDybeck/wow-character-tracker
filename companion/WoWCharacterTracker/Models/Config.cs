@@ -50,15 +50,25 @@ class Config
         CharacterTags = WithTags(CharacterTags, guid, Toggled(TagsOf(guid), tag, on));
 
     // "Delete this tag everywhere": the tag, every character's and every webhook's.
-    public void DeleteTag(string tag)
+    // A webhook that posted only by this tag is turned off: with no tags it would post for every
+    // character. Returns those webhooks' names.
+    public IReadOnlyList<string> DeleteTag(string tag)
     {
+        var only = OnlyBy(tag);
+        foreach (var w in only)
+            foreach (var f in Models.Flavors.All.Where(f => IsActive(f, w)).ToList()) SetActive(f, w, false);
         Tags.Remove(tag);
         CharacterTags = CharacterTags
             .Select(kv => (kv.Key, Tags: (IReadOnlyList<string>)[.. kv.Value.Where(t => t != tag)]))
             .Where(c => c.Tags.Count > 0)
             .ToDictionary(c => c.Key, c => c.Tags);
         foreach (var w in Webhooks.Where(w => w.Tags is not null)) w.Tags = [.. w.Tags!.Where(t => t != tag)];
+        return [.. only.Select(w => w.Name.Length > 0 ? w.Name : "(no name)")];
     }
+
+    // The webhooks that are on and post for this tag alone.
+    public List<WebhookInfo> OnlyBy(string tag) =>
+        [.. Webhooks.Where(w => w.Tags is { Count: > 0 } tags && tags.All(t => t == tag) && Models.Flavors.All.Any(f => IsActive(f, w)))];
 
     // A removed character's tags are forgotten (Data page, stress test cleanup).
     public void ForgetTags(string guid)

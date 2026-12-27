@@ -418,6 +418,7 @@
   <!-- List items (this one, FlavorTab, GroupChipItem) set AutomationProperties.Name: without it a
        screen reader reads the view model's type name. -->
   <Style x:Key="CharacterItem" TargetType="ListBoxItem">
+    <Setter Property="ui:RowOpening.On" Value="True"/>
     <Setter Property="HorizontalContentAlignment" Value="Stretch"/>
     <Setter Property="Cursor" Value="Hand"/>
     <Setter Property="FocusVisualStyle" Value="{x:Null}"/>

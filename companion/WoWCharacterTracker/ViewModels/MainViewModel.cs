@@ -244,7 +244,7 @@ sealed class MainViewModel : Observable
 
     public async Task StartAsync()
     {
-        Config = Store.Load();
+        Config = await Store.LoadAsync();
         Motion.Enabled = Config.Animations;
         Raise(nameof(ConsolePinned));
         Raise(nameof(ConsoleOpen));
@@ -306,6 +306,7 @@ sealed class MainViewModel : Observable
         SaveWaiting();
         foreach (var tab in FlavorTabs) tab.Shutdown();
         Stream.Shutdown();
+        DayHistory.WaitForAllWrites();
         Store.Flush(); // last: what the steps above saved is on disk before the app goes
     }
 
@@ -634,17 +635,18 @@ sealed class MainViewModel : Observable
         if (names.Count == 0 && hooks.Count == 0) { DeleteTag(tag); return; }
         foreach (var c in rows) c.TagToDelete = null;
         if (rows.FirstOrDefault(c => c.TagOptions.Contains(chip)) is not { } row) return;
-        row.DeleteTagQuestion = Format.DeleteTagQuestion(tag, names, hooks);
+        row.DeleteTagQuestion = Format.DeleteTagQuestion(tag, names, hooks, [.. Config.OnlyBy(tag).Select(w => w.Name.Length > 0 ? w.Name : "(no name)")]);
         row.TagToDelete = tag;
     }
 
     // "Delete this tag everywhere": after the ask under a character's tags, or a webhook tag chip's right-click menu.
     void DeleteTag(string tag)
     {
-        Config.DeleteTag(tag);
+        var off = Config.DeleteTag(tag);
         SaveConfig();
         RefreshTags();
-        Log.Info($"Deleted the tag \"{tag}\" from all characters and webhooks.");
+        Log.Info($"Deleted the tag \"{tag}\" from all characters and webhooks."
+            + (off.Count > 0 ? $" It was the only tag of {Format.AndList(off)}, which {(off.Count == 1 ? "is" : "are")} turned off now instead of posting for every character." : ""));
     }
 
     void RefreshTags()
@@ -694,7 +696,7 @@ sealed class MainViewModel : Observable
     {
         if (SelectedFlavor is not { } tab || h.Source is not { } e || c is null) return;
         foreach (var w in WebhooksFor(tab, c, Moments.KeyOf(e))) // says so when there's none
-            if (await PosterFor(tab, w).PostAsync(e))
+            if (await PosterFor(tab, w).PostAsync(e) == Services.Discord.DiscordWebhook.Result.Sent)
             {
                 Log.Success($"[{tab.Name}] Posted {h.Text.Trim()} to \"{w.Name}\".");
                 tab.Home.MarkPosted(e.Id);
@@ -732,7 +734,7 @@ sealed class MainViewModel : Observable
             return;
         }
         foreach (var w in hooks)
-            if (await PosterFor(tab, w).PostAsync(sample, isTest: true))
+            if (await PosterFor(tab, w).PostAsync(sample, isTest: true) == Services.Discord.DiscordWebhook.Result.Sent)
                 Log.Success($"[{tab.Name}] Test {kind} post sent to \"{w.Name}\".");
     }
 }
