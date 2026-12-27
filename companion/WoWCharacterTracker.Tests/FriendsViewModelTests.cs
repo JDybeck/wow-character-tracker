@@ -346,6 +346,8 @@ public class FriendsViewModelTests
         var f = new Fixture();
         f.Config.FriendNicknames["Zeb#2222"] = "Zebbe";
         f.Vm.Show(f.Data);
+        Assert.Empty(f.Vm.Professions.Owners); // built when the view is opened
+        f.Vm.ShowProfessions = true;
         Assert.Equal(["Kalle#3333", "Zebbe"], f.Vm.Professions.Owners.Select(o => o.Name));
         var mining = f.Vm.Professions.Owners[1].Realms.Single().Professions.Single();
         Assert.Equal(("Mining", "Zeb", "150/225"), (mining.Name, mining.Characters.Single().Name, mining.Characters.Single().SkillText));
