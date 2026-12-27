@@ -103,7 +103,7 @@ static class Motion
         var follow = RowOpening.Follow(el);
         if (el.Height != 0)
         {
-            follow?.Invoke();
+            follow?.Invoke(1);
             return;
         }
         el.Height = double.NaN;
@@ -117,7 +117,7 @@ static class Motion
             el.Height = at < 1 ? full * at : double.NaN;
             el.Opacity = at;
             if (at >= 1) el.ClipToBounds = false;
-            follow?.Invoke();
+            follow?.Invoke(at);
         });
     }
 

@@ -6,10 +6,9 @@ using System.Windows.Threading;
 
 namespace WoWCharacterTracker.Ui;
 
-// Keeps a clicked row in sight while it opens (RowOpening.On on the list's rows). The list itself scrolled
-// to a focused row before its details had their height, so a character far down the list opened with its
-// name out of view. Here the row stays where it was clicked, and moves up only as far as its details need,
-// never past the top. Motion.Reveal, which unfolds the details, calls Follow for every step.
+// Brings a clicked row to the top of its list while it opens (RowOpening.On on the list's rows). The list
+// itself scrolled to a focused row before its details had their height, so a character far down the list
+// opened with its name out of view. Motion.Reveal, which unfolds the details, calls Follow for every step.
 static class RowOpening
 {
     public static readonly DependencyProperty OnProperty = DependencyProperty.RegisterAttached("On", typeof(bool), typeof(RowOpening),
@@ -37,24 +36,25 @@ static class RowOpening
     // Whether a click is opening a row right now (its details are being made).
     public static bool Clicked => clicked is not null;
 
-    // For the details of a row that was just clicked: what keeps that row in its place. Null for any other
-    // (opened from Home, by a key, or scrolled back into view).
-    public static Action? Follow(DependencyObject details)
+    // For the details of a row that was just clicked: what moves that row up, by how far it has unfolded
+    // (0 to 1). Null for any other (opened from Home, by a key, or scrolled back into view).
+    public static Action<double>? Follow(DependencyObject details)
     {
         if (clicked is not { } row || !row.IsAncestorOf(details) || ScrollOf(row) is not { } scroll) return null;
         clicked = null;
         var from = clickedAt;
-        return () =>
+        return at =>
         {
             if (!row.IsLoaded) return;
             row.UpdateLayout();
             if (!scroll.IsAncestorOf(row)) return;
-            scroll.ScrollToVerticalOffset(scroll.VerticalOffset + Top(row, scroll) - Place(from, row.ActualHeight, scroll.ViewportHeight));
+            scroll.ScrollToVerticalOffset(scroll.VerticalOffset + Top(row, scroll) - Place(from, at));
         };
     }
 
-    // Where the row's top belongs: where it was clicked, or higher when it doesn't fit below there.
-    public static double Place(double clickedAt, double height, double view) => Math.Min(clickedAt, Math.Max(0, view - height));
+    // Where the row's top belongs: from where it was clicked to the top of the list. (The last rows stop
+    // where the list ends.)
+    public static double Place(double clickedAt, double unfolded) => clickedAt * (1 - unfolded);
 
     static double Top(ListBoxItem row, ScrollViewer scroll) => row.TranslatePoint(new Point(0, 0), scroll).Y;
 
