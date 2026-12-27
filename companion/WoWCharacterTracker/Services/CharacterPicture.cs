@@ -59,10 +59,15 @@ static class CharacterPicture
     // else (no render, or none that could be loaded and cut) its small avatar; old models: the avatar,
     // the only picture the armory has of them. The render is loaded here, so its address is only
     // handed out with a picture behind it (ImageCache keeps it for whoever shows it).
-    public static async Task<string?> ArmoryAsync(Flavor flavor, PictureSubject who, bool sd)
+    // The old address, without the realm, only when there's nothing at the new one: its pictures are
+    // from 2026-12-02 at the latest.
+    public static async Task<string?> ArmoryAsync(Flavor flavor, PictureSubject who, bool sd) =>
+        await ArmoryAtAsync(flavor, who, sd, oldAddress: false) ?? await ArmoryAtAsync(flavor, who, sd, oldAddress: true);
+
+    static async Task<string?> ArmoryAtAsync(Flavor flavor, PictureSubject who, bool sd, bool oldAddress)
     {
-        if (!sd && BlizzardArmory.HeadUrl(flavor.ArmoryGame, who.Region, who.Guid, who.RaceFile) is { } head
+        if (!sd && BlizzardArmory.HeadUrl(flavor.ArmoryGame, who.Region, who.Guid, who.RaceFile, oldAddress) is { } head
             && await CharacterArt.ExistsAsync(head) && await ImageCache.LoadAsync(head) is not null) return head;
-        return BlizzardArmory.AvatarUrl(flavor.ArmoryGame, who.Region, who.Guid, sd) is { } url && await CharacterArt.ExistsAsync(url) ? url : null;
+        return BlizzardArmory.AvatarUrl(flavor.ArmoryGame, who.Region, who.Guid, sd, oldAddress) is { } url && await CharacterArt.ExistsAsync(url) ? url : null;
     }
 }
